@@ -8,6 +8,16 @@
 
 ### Added
 
+### v0.11.2 —— 补 audit 页 h1 + 全库回归
+
+`/system/audit` 缺 h1（视觉标题在 `AuditRecords` 组件内部），补 `sr-only h1`
+让文档大纲与屏幕阅读器有落点 —— 与本轮 chat / tasks / workspace 的处理一致。
+
+**全库回归**：
+- `go test -p 1 ./...` 通过（agent 15.9s / db 99s / server 161.6s / guard / reportx）
+- 14 个主要页面逐个打开：**0 崩溃、0 控制台错误**
+- 全部页面 h1 齐全
+
 ### v0.11.1 —— 剩余 8 个系统页接入统一三态
 
 体检 8 个 system 页后发现两类问题：
