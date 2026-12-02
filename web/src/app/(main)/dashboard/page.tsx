@@ -29,6 +29,7 @@ import {
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { IntentLauncher } from "@/app/(main)/dashboard/_components/intent-launcher";
+import { AnimatedNumber } from "@/components/animated-number";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -599,7 +600,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
               <BugIcon className="size-3" /> 确认发现
             </div>
-            <div className="text-2xl font-semibold tabular-nums">{findings.length}</div>
+            <div className="text-2xl font-semibold tabular-nums"><AnimatedNumber value={findings.length} /></div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-[10px]">
             <span className="text-rose-500">严重 {findingsBySev.critical}</span>
@@ -632,7 +633,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
               <NetworkIcon className="size-3" /> 资产节点
             </div>
-            <div className="text-2xl font-semibold tabular-nums">{totalAssets}</div>
+            <div className="text-2xl font-semibold tabular-nums"><AnimatedNumber value={totalAssets} /></div>
           </CardHeader>
           <CardContent className="text-[10px] text-muted-foreground">跨任务共享</CardContent>
         </Card>

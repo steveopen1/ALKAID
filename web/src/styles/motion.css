@@ -1,0 +1,225 @@
+/**
+ * motion.css：全局微动效层。
+ *
+ * 设计原则（为什么这么做，而不是到处写 animate-*）：
+ *
+ * 1. **只做"有信息含义"的动效**。动效的价值是告诉用户"刚才发生了什么"，
+ *    不是让页面一直在动。所以这里只覆盖四类事件：
+ *      ① 内容进入（页面切换、列表首屏）→ 说明"这是新内容"
+ *      ② 数字变化（KPI 计数）→ 说明"这个值刚更新了"
+ *      ③ 悬停/聚焦反馈（卡片、行、按钮）→ 说明"这里可点"
+ *      ④ 状态流转（加载→加载完）→ 说明"我等的东西到了"
+ *    不做：背景粒子、持续脉动、边框流光 —— 那些在长时间盯屏的工具里是干扰，
+ *    而且会让 backdrop-filter 每帧重算（本项目已经为此把环境层降到 15fps）。
+ *
+ * 2. **纯 CSS，零 JS 依赖**。项目已引入 tw-animate-css，不额外装 framer-motion
+ *    （那是 40KB+ 的运行时，只为几个入场动画不值得）。
+ *
+ * 3. **统一的时长与曲线**。分散的 `duration-200` / `duration-300` 混用会让
+ *    整个应用"手感不齐" —— 下面的 --mo-* 令牌是唯一口径：
+ *      入场 260ms（略慢，读得出"新内容出现"）
+ *      交互 140ms（快，跟手）
+ *      曲线 `cubic-bezier(.16,1,.3,1)`：起步快、收尾缓，像实物落位
+ *
+ * 4. **可关闭**。`prefers-reduced-motion: reduce` 下所有动效退化为无动画，
+ *    但**保留**最终状态（不是 display:none —— 那会让内容消失）。
+ */
+
+:root {
+  /* 动效令牌：全站唯一口径 */
+  --mo-dur-enter: 260ms;
+  --mo-dur-interact: 140ms;
+  --mo-dur-slow: 420ms;
+  --mo-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --mo-lift: translateY(-2px);
+}
+
+/* ═══ ① 内容进入 ═══
+   页面切换：主内容区在一次导航后重新挂载，给它一个极短的淡入上浮。
+   位移只有 6px —— 够让人察觉"换页了"，又不至于像幻灯片那样干扰阅读。 */
+@keyframes mo-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mo-enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 数据行/卡片逐条入场：用 nth-child 做阶梯延迟，最多 8 档
+   （再多就开始拖沓，第 9 条起与第 8 条同拍）。 */
+@keyframes mo-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ═══ ③ 交互反馈 ═══ */
+@keyframes mo-pulse-once {
+  0% {
+    box-shadow: 0 0 0 0 rgba(129, 167, 255, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(129, 167, 255, 0);
+  }
+}
+
+/* ═══ 应用：页面容器进入 ═══
+   主内容区的内容容器（SidebarInset 里的第一个 flex 列）在导航后重新挂载。
+   用 animation 而不是 transition：transition 需要状态变化，而页面挂载天然就是
+   "从无到有"，animation 更贴合。 */
+[data-slot="sidebar-inset"] > div,
+[data-slot="sidebar-inset"] > main,
+[data-slot="sidebar-inset"] > [class*="flex-1"] {
+  animation: mo-enter var(--mo-dur-enter) var(--mo-ease) both;
+}
+
+/* ═══ 应用：表格/列表行阶梯入场 ═══
+   只对"首屏可见的行"生效：nth-child 到 8 为止，之后的直接显示，
+   避免长列表在滚动时还在一条条冒出来（那会让人以为是自己滚动的副作用）。 */
+[data-slot="table-body"] > tr,
+[data-slot="card"] > * > [class*="divide-y"] > * {
+  animation: mo-row-in var(--mo-dur-enter) var(--mo-ease) both;
+}
+[data-slot="table-body"] > tr:nth-child(1) {
+  animation-delay: 0ms;
+}
+[data-slot="table-body"] > tr:nth-child(2) {
+  animation-delay: 26ms;
+}
+[data-slot="table-body"] > tr:nth-child(3) {
+  animation-delay: 52ms;
+}
+[data-slot="table-body"] > tr:nth-child(4) {
+  animation-delay: 78ms;
+}
+[data-slot="table-body"] > tr:nth-child(5) {
+  animation-delay: 104ms;
+}
+[data-slot="table-body"] > tr:nth-child(6) {
+  animation-delay: 130ms;
+}
+[data-slot="table-body"] > tr:nth-child(7) {
+  animation-delay: 156ms;
+}
+[data-slot="table-body"] > tr:nth-child(n + 8) {
+  animation-delay: 176ms;
+}
+
+/* ═══ 应用：卡片悬停微抬 ═══
+   只对**可点击**的卡片生效（带 cursor-pointer 或 role=button 的），
+   纯展示卡片不做 —— 抬了却点不动，是比不动更糟的误导。
+   同时给一个极淡的阴影加深，读作"浮起来了"。 */
+[data-slot="card"]:is(.cursor-pointer, [role="button"]):hover,
+a > [data-slot="card"]:hover {
+  transform: var(--mo-lift);
+  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.7);
+  transition:
+    transform var(--mo-dur-interact) var(--mo-ease),
+    box-shadow var(--mo-dur-interact) var(--mo-ease);
+}
+
+/* 表格行悬停：左侧一条 2px 蓝色指示条滑入。
+   比整行改背景更"轻"，且在密集表格里能瞬间定位到鼠标所在行。 */
+[data-slot="table-body"] > tr {
+  position: relative;
+  transition: background-color var(--mo-dur-interact) var(--mo-ease);
+}
+[data-slot="table-body"] > tr::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: #81a7ff;
+  opacity: 0;
+  transform: scaleY(0.3);
+  transform-origin: center;
+  transition:
+    opacity var(--mo-dur-interact) var(--mo-ease),
+    transform var(--mo-dur-interact) var(--mo-ease);
+  pointer-events: none;
+}
+[data-slot="table-body"] > tr:hover::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* ═══ 应用：按钮按下 ═══
+   按下时轻微内缩 1px（不是 0.95 那种夸张缩放），读作"按到底了"。 */
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: translateY(0.5px);
+  transition: transform 60ms ease-out;
+}
+
+/* ═══ 应用：焦点可见 ═══
+   键盘导航时给一圈柔和外环（鼠标点击不触发 —— :focus-visible）。
+   这是无障碍要求，不做的话键盘用户完全看不到焦点在哪。 */
+:focus-visible {
+  outline: 2px solid rgba(129, 167, 255, 0.75);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ═══ 应用：数字变化的"闪一下" ═══
+   加在数字容器上（.mo-flash），值更新时闪一次蓝色底 —— 说明"这个数刚变过"。
+   比把数字滚动的实现简单得多（那需要 JS 插值），信息量一样。 */
+@keyframes mo-flash {
+  from {
+    background-color: rgba(129, 167, 255, 0.16);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.mo-flash {
+  animation: mo-flash 600ms var(--mo-ease-out);
+  border-radius: 4px;
+}
+
+/* ═══ 应用：骨架屏呼吸 ═══
+   加载态用极慢的明暗呼吸（2s），而不是原地闪烁 —— 后者在长时间等待时会烦。 */
+@keyframes mo-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+[data-slot="skeleton"] {
+  animation: mo-breathe 2s ease-in-out infinite;
+}
+
+/* ═══ 无障碍：减少动态 ═══
+   全部退化为无动画，但**保留最终状态**（opacity:1 / transform:none）。
+   注意不能用 animation:none —— 那些 animate ... both 的元素会停在第一帧（透明）。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -167,6 +167,8 @@ export default function WorkspacePage() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* 面包屑已是最强的视觉标题，补一个 sr-only h1 让文档大纲/屏幕阅读器有落点 */}
+      <h1 className="sr-only">工作空间</h1>
       {/* 头部：面包屑 + 操作 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1 text-sm">

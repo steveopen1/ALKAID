@@ -6,6 +6,8 @@
    其它预设（brutalist / soft-pop / tangerine）已移除 —— 全站统一一套深空配色，
    避免"某个角落还在用旧主题的令牌"这类不一致。 */
 @import "../styles/presets/abyss.css";
+/* 全局微动效层：入场/悬停/焦点/骨架屏。纯 CSS，prefers-reduced-motion 下自动关闭。 */
+@import "../styles/motion.css";
 
 @custom-variant dark (&:is(.dark *));
 

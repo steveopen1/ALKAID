@@ -901,6 +901,10 @@ export default function TasksPage() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
+      {/* 页面标题：之前这个页面没有 h1（只有 tab），屏幕阅读器读不出"这是哪一页"，
+          浏览器历史/书签也拿不到名称。用 sr-only 保留视觉（tab 本身就是最强的
+          视觉标题），但让可访问性树和文档大纲里有它。 */}
+      <h1 className="sr-only">任务管理</h1>
       <TabsList className="mx-4 lg:mx-6">
         <TabsTrigger value="current">当前任务</TabsTrigger>
         <TabsTrigger value="archived">已归档</TabsTrigger>
