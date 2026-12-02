@@ -183,7 +183,10 @@ value: abyss
 
   /* 面：alkaid 的 --alkaid-card-bg rgba(48,60,84,.80) 叠在面板上的合成值。
      实测控件内部 #252e3f —— 卡片必须比面板亮一档，深色里"浮起的面"是更亮。 */
-  --card: #252e3f;
+  /* alkaid 的 --alkaid-card-bg = rgba(48,60,84,.80)：**半透明**，
+     叠在面板玻璃上合成 #252e3f。用 rgba 而不是实色，卡片才能跟着背景的
+     光池/网格轻微透色 —— 实测 alkaid 卡片就是这么透的。 */
+  --card: rgba(48, 60, 84, 0.80);
   --card-foreground: #edeef0;
   --popover: #283142;             /* 弹层再亮一点点（浮得更高） */
   --popover-foreground: #edeef0;
@@ -232,15 +235,16 @@ value: abyss
   --chart-4: #7cbf80;
   --chart-5: #e08a55;
 
-  /* 圆角：alkaid 控件三档 6/8/10，面板 12 */
-  --radius: 10px;
+  /* 圆角：alkaid 实测 —— 面板与卡片统一 16px（.panel.glass radius:16px），
+     控件用 6/8/10 三档。 */
+  --radius: 16px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
-  --radius-4xl: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 16px;
+  --radius-4xl: 16px;
 }
 
 /* 侧栏：与地面同色 + 半透，让点阵与光池从下面透上来（参考的 shell-sidebar 就是同值）。
@@ -251,7 +255,11 @@ value: abyss
     侧栏与内容区之间同样是 ~10px 的 #0a0d12 缝隙）。
    这正是它"大框感"的来源 —— 不是描边，是**留白**。 */
 [data-theme-preset="abyss"] [data-slot="sidebar-wrapper"] {
-  background-color: #0a0f1a;
+  /* **必须透明**：外壳色由 html 提供（画在环境层之下），
+     这里若铺不透明色会把整个 .abyss-backdrop（光池 + 拓扑网格）盖死。
+     实测踩过：wrapper 是 body 的直接子元素且 z-index 高于画布，
+     给它 #0a0f1a 之后画布上的红色测试块都看不见 —— 网格等于没做。 */
+  background-color: transparent;
   /* 间距交给 shadcn inset 变体自带的 m-2（面板各内缩 8px）——
      再加 wrapper 的 padding/gap 会变成 8+10+10=28px 的缝，实测过宽。
      alkaid 是 10px 内缩 + 10px 缝，8px 已经很接近，再靠圆角与 rim 补齐观感。 */
@@ -274,7 +282,7 @@ value: abyss
   /* 与内容区**同一块玻璃**（alkaid 的 --shell-sidebar 与 --shell-panel 同值同材质） */
   background: rgba(38, 48, 68, 0.55);
   border: none;
-  border-radius: 12px;
+  border-radius: 16px;
   /* 玻璃 rim + 阴影：直接取 alkaid 的 --alkaid-glass-rim / --alkaid-glass-shadow */
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
@@ -295,7 +303,7 @@ value: abyss
      **必须保留半透**：玻璃感就是这层叠出来的，改实色会变成一块平色板。 */
   background: rgba(38, 48, 68, 0.55);
   border: none;
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     inset 0 0 0 1px rgba(120, 170, 255, 0.06),
@@ -524,62 +532,60 @@ value: abyss
   display: none;
 }
 
-.dark[data-theme-preset="abyss"] .abyss-backdrop {
+/* 亮色/暗色都显示（alkaid 的环境层两套主题共用，只是配色不同，canvas 内部判定） */
+[data-theme-preset="abyss"] .abyss-backdrop {
   display: block;
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  /* 外壳色：参考的 --shell-chrome #0A0F1A */
-  background-color: #0a0f1a;
+  contain: strict;
 }
 
-.dark[data-theme-preset="abyss"] body > *:not(.abyss-backdrop) {
+[data-theme-preset="abyss"] body > *:not(.abyss-backdrop) {
   position: relative;
   z-index: 1;
 }
 
-/* 极淡的点阵：参考的亮度抖动只有 2~3 个色阶（p50=36 → p75=38），
-   这部分来自 28px 点阵（rgba(255,255,255,.028)）。
-   它是**透过玻璃**看到的那一层 —— 玻璃 blur 会把它抹成均匀磨砂，
-   这正是"面板看起来是块玻璃"而不是"一块纯色"的物理原因。 */
-.abyss-backdrop__layer {
+/* ── 环境光池：右上品牌蓝 + 左下蓝紫（照抄 alkaid 的 .amb-pool-a / -b）──
+   是**局部**的角部光，不是整屏铺色 —— 所以内容区依然是干净的一块面板。 */
+.abyss-backdrop__pool {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+}
+.abyss-backdrop__pool--a {
+  top: -26vh;
+  right: -12vw;
+  width: 78vw;
+  height: 78vh;
+  background: radial-gradient(circle at 50% 50%, rgba(22, 119, 255, 0.16), transparent 62%);
+}
+.abyss-backdrop__pool--b {
+  bottom: -26vh;
+  left: -12vw;
+  width: 66vw;
+  height: 66vh;
+  background: radial-gradient(circle at 50% 50%, rgba(113, 103, 248, 0.1), transparent 64%);
+}
+
+/* ── 拓扑网格（canvas）── 抖动节点 + 邻接连线 + 枢纽外环，程序生成 */
+.abyss-backdrop__canvas {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.028) 1px, transparent 0);
-  background-size: 28px 28px;
-  will-change: transform;
-  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform: translate3d(
-    calc(var(--abyss-px, 0) * 5px),
-    calc(var(--abyss-py, 0) * 5px),
-    0
+  display: block;
+}
+
+/* ── 晕影：四角压暗，把视线收回中间 ── */
+.abyss-backdrop__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    120% 90% at 50% 42%,
+    transparent 55%,
+    color-mix(in srgb, var(--background) 70%, transparent) 100%
   );
-}
-
-/* 参考还给暗色加了两记极淡的中性灰环境光池（base.css 的 html.dark body）：
-   rgba(190,198,215,.055) 1100x620 @74%/-12% 与 rgba(150,158,175,.04) 900x560 @6%/108%。
-   强度是"几乎看不见但少了会觉得底很平"的量级 —— 照抄原值。
-   ⚠️ 它画在外壳层（#0A0F1A）上，再被玻璃盖住，所以视觉上更淡；不能因为"看起来没有"
-   就把它删掉，删了底会变成一块死平。 */
-.abyss-backdrop__glow {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1100px 620px at 74% -12%, rgba(190, 198, 215, 0.055), transparent 62%),
-    radial-gradient(900px 560px at 6% 108%, rgba(150, 158, 175, 0.04), transparent 60%);
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .abyss-backdrop__layer {
-    transition: none;
-    transform: none !important;
-  }
-}
-.abyss-backdrop[data-abyss-still="1"] .abyss-backdrop__layer {
-  transform: none !important;
 }
 
 /* ═══════════ 亮色：玻璃 + 淡蓝点阵 ═══════════
