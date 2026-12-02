@@ -191,7 +191,11 @@ value: abyss
      同样是 0.80，透到网格的比例却高得多（0.20×0.45 ≈ 9% vs 0.20×0.1 ≈ 2%）。
      实测在这套叠法下 0.80 会让连线**清晰地穿过**整张卡片，正好是 alkaid 注释里
      说的"看着脏"。提到 0.92 后透光降到 ~3.6%，网格只留在卡片之间的缝隙里。 */
-  --card: rgba(48, 60, 84, 0.92);
+  /* 卡片再降一档（原来 0.92 叠出来 #2d394f，比面板 #1a2131 亮 23 阶）：
+     alkaid 的**大面**就是面板色（#1b2230），卡片只在小块上浮起（#2b364d）。
+     我们页面里卡片占比很高，整页于是被抬成 #2d394f 的"灰板"—— 用户反复指的就是这个。
+     降到 0.72 叠出来约 #232c3c（比面板亮 ~14 阶），既有层次，又不至于整页发灰。 */
+  --card: rgba(44, 55, 78, 0.72);
   --card-foreground: #edeef0;
   --popover: #283142;             /* 弹层再亮一点点（浮得更高） */
   --popover-foreground: #edeef0;
@@ -328,6 +332,18 @@ value: abyss
     radial-gradient(1100px 620px at 74% -12%, rgba(188, 196, 214, 0.05), transparent 62%),
     radial-gradient(900px 560px at 6% 108%, rgba(148, 156, 174, 0.036), transparent 60%);
   background-attachment: fixed;
+}
+
+/* ═══ 包表格的卡片 = 透明，直接铺在面板上 ═══
+   alkaid 的表格页（docs/screenshots/04-containers.png 实测）：
+     面板 #1b2333 / 表格区 #1a2131（**同色**，表格直接坐在面板上）
+     表头 #242e43（略亮）、行 #131a29 与 #1a2231 交替（**更暗**的斑马纹）
+   也就是说 alkaid 根本不给表格套一层"亮卡片"。我们把表格包在 --card 里，
+   整页就抬成一块灰板（用户两次都在指这个）。
+   用 :has() 精准只影响"含表格的卡片"，KPI 小卡不受影响。 */
+.dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) {
+  background-color: transparent;
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 /* ═══ 表单控件 = "提亮叠层"，不是"暗色深井" ═══
