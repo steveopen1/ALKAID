@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 
 import { AbyssBackdrop } from "@/components/abyss-backdrop";
+import { PollGuardMount } from "@/components/poll-guard-mount";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_CONFIG } from "@/config/app-config";
@@ -47,6 +48,10 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         {/* 氛围背板：只在 dark + abyss 预设下显示（由 CSS 判定），
             放 body 第一子元素以保证它永远在最底层。 */}
         <AbyssBackdrop />
+        {/* 全局轮询守卫：页面隐藏时挂起所有 ≥500ms 的 setInterval/setTimeout，
+            可见时每个定时器最多补跑一次。全库 45 处轮询，逐个改不现实，
+            这一层兜底能覆盖全部（含以后新增的页面）。 */}
+        <PollGuardMount />
         <TooltipProvider>
           <PreferencesStoreProvider
             themeMode={theme_mode}

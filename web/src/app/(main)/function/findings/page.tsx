@@ -30,6 +30,7 @@ import { FindingDateFilter, type FindingDateRange } from "@/components/finding-d
 import { FindingRetestDialog } from "@/components/finding-retest-dialog";
 import { PageSkeleton } from "@/components/page-state";
 import { RefreshingBar } from "@/components/loading-indicator";
+import { usePoll } from "@/hooks/use-poll";
 import { SelectAllToolbarButton } from "@/components/select-all-control";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
@@ -153,6 +154,10 @@ export default function FindingsPage() {
   const [task, setTask] = React.useState<string>("all");
   const [sort, setSort] = React.useState<"severity" | "time">("severity");
   const [search, setSearch] = React.useState("");
+  // 两路轮询共用同一个 hook 实现（隐藏暂停 / 在飞跳过 / 失败退避）。
+  // 列表与统计各自独立，所以用两个实例。
+  const runPoll = usePoll({ intervalMs: 5000 });
+  const runStatsPoll = usePoll({ intervalMs: 5000 });
   const [query, setQuery] = React.useState("");
   const [dateRange, setDateRange] = React.useState<FindingDateRange>({});
   const [expanded, setExpanded] = React.useState<string | null>(null);
@@ -654,11 +659,11 @@ export default function FindingsPage() {
         if (state?.loaded && !state.loading) void loadGroup(key, state.page, state.pageSize);
       }
     };
-    refresh();
-    if (view === "asset") return;
-    const timer = setInterval(refresh, 5000);
-    return () => clearInterval(timer);
-  }, [activeRetestFingerprint, loadFlat, loadGroup, preferencesHydrated, refreshGroups, view]);
+    // 轮询交给 usePoll：页面隐藏时暂停、请求在飞时跳过、失败指数退避。
+    // 之前是裸 setInterval —— 切到别的标签页也照跑（实测 20 秒 27 个请求）。
+    runPoll(view === "asset" ? null : refresh);
+    return () => runPoll(null);
+  }, [activeRetestFingerprint, loadFlat, loadGroup, preferencesHydrated, refreshGroups, runPoll, view]);
 
   React.useEffect(() => {
     const lastPage = Math.max(1, Math.ceil(groupTotal / pageSize));
@@ -688,13 +693,13 @@ export default function FindingsPage() {
           // Keep the previous aggregate snapshot until the next poll.
         });
     };
-    load();
-    const t = setInterval(load, 5000);
+    load(); // 首轮仍立即拉（统计卡片不该等 5 秒才有数）
+    runStatsPoll(load);
     return () => {
       alive = false;
-      clearInterval(t);
+      runStatsPoll(null);
     };
-  }, []);
+  }, [runStatsPoll]);
 
   React.useEffect(() => {
     if (!statsLoaded) return;
