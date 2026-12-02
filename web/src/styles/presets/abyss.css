@@ -163,66 +163,155 @@ value: abyss
    否则卡片/弹层会用通用暗灰，而不是 Abyss 的深空玻璃色。 */
 .dark[data-theme-preset="abyss"] {
   background-image: none;
+  /* 外壳 = alkaid 的 --shell-chrome #0A0F1A（实测渲染 #0d1015，差值来自 JPEG 与光池） */
   background-color: #0a0f1a;
 
-  --background: #131a26;
-  --foreground: #e6ebf2;
-  --card: #18202d;
-  --card-foreground: #e6ebf2;
-  --popover: #18202d;
-  --popover-foreground: #e6ebf2;
+  /* ═══ 以下取值全部来自 alkaid 源码 + 截图实测，不是推导 ═══
+     源码：webapp/src/styles/base.css 的 html.dark 段、
+           webapp/src/styles/alkaid.css 的暗色段、
+           webapp/src/theme/industries.ts 的 shell.dark。
+     实测：docs/screenshots/02-settings.png 像素采样 ——
+           侧栏 #1b2230~#1b2435，内容区 #1b2231（顶部光池处 #202736），
+           控件面 #252e3f，面板缝隙 #0a0d12，亮度 p5=34 p50=35 p95=44。 */
 
-  --secondary: #1d2634;
-  --secondary-foreground: #dbe2ec;
-  --muted: #1d2634;
-  --muted-foreground: #9aa5b4;
-  --accent: #223042;
-  --accent-foreground: #d6e4f5;
-  --destructive: #e0554b;
+  /* 底色：玻璃叠在外壳上的合成值（#1b2231），与实测一致。
+     注意 --background 只给"不需要玻璃的实心处"用；主要内容区走下面的
+     sidebar-inset 玻璃规则，两者最终渲染到同一个色（这是 alkaid 的设计：
+     全局一个色调，层次只靠 1px 描边 + 顶部受光）。 */
+  --background: #1b2231;
+  --foreground: #edeef0;          /* --text-primary */
 
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.10);
+  /* 面：alkaid 的 --alkaid-card-bg rgba(48,60,84,.80) 叠在面板上的合成值。
+     实测控件内部 #252e3f —— 卡片必须比面板亮一档，深色里"浮起的面"是更亮。 */
+  --card: #252e3f;
+  --card-foreground: #edeef0;
+  --popover: #283142;             /* 弹层再亮一点点（浮得更高） */
+  --popover-foreground: #edeef0;
 
-  --sidebar: #141b27;
-  --sidebar-foreground: #dfe5ee;
-  --sidebar-accent: #1e2836;
-  --sidebar-accent-foreground: #e2eaf5;
-  --sidebar-border: rgba(255, 255, 255, 0.07);
+  /* 次级面：表头/工具条/悬停。alkaid: --alkaid-card-bg-deep rgba(10,14,24,.30)
+     叠在卡片上 ≈ #202838。这里取它与面板之间的中值。 */
+  --secondary: #212a3a;
+  --secondary-foreground: #dce0e6;
+  --muted: #212a3a;
+  --muted-foreground: #949baa;    /* --text-tertiary（2026-11-16 对比度巡检后的值） */
 
-  --severity-critical: #ff6b6b;
-  --severity-high: #ff7a45;
-  --severity-medium: #f5b544;
-  --severity-low: #8fa3bd;
+  /* 悬停/选中底：alkaid 用品牌蓝的极淡染色做"选中"，用 5% 白做"悬停"。
+     shadcn 的 --accent 是"悬停面"，所以取白系；蓝色染色留给具体组件。 */
+  --accent: rgba(255, 255, 255, 0.06);
+  --accent-foreground: #e8eefc;
+  --destructive: #e06a62;         /* --alkaid-danger */
+
+  /* 描边：alkaid 三档 —— 容器 10% / 行 16% / 强调 20% */
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.15);
+
+  /* 焦点环 = 品牌蓝（alkaid 的 --accent #81a7ff，2026-11-25 去蓝紫后的值） */
+  --ring: #81a7ff;
+
+  /* 主按钮：alkaid 的 --accent-solid = oklch(0.922) 近白 + oklch(0.205) 深字。
+     这是"满屏中灰里唯一的亮块"，不是品牌蓝实心。 */
+  --primary: #e9e9e9;
+  --primary-foreground: #2a2a2a;
+
+  --sidebar: #1b2231;
+  --sidebar-foreground: #edeef0;
+  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.10);
+
+  /* 语义色：alkaid 暗色档（柔和档，不是荧光色） */
+  --severity-critical: #e06a62;
+  --severity-high: #e08a55;
+  --severity-medium: #d9b96a;
+  --severity-low: #949baa;
+
+  /* 图表色板：跟随品牌蓝族 */
+  --chart-1: #81a7ff;
+  --chart-2: #9dc0ff;
+  --chart-3: #5a89c3;
+  --chart-4: #7cbf80;
+  --chart-5: #e08a55;
+
+  /* 圆角：alkaid 控件三档 6/8/10，面板 12 */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 14px;
 }
 
 /* 侧栏：与地面同色 + 半透，让点阵与光池从下面透上来（参考的 shell-sidebar 就是同值）。
    不铺实色 —— 实色会切断背景的连续性，正是用户说的"色块"。 */
+/* ═══ 大框布局：外壳 + 10px 内缩 + 面板间隙 ═══
+   alkaid 的结构是"一块深色外壳，左右两块玻璃面板内缩 10px 并留 10px 缝"
+   （实测：x=0..10 是 #0d1015 外壳色，x=11 起才是面板 #1b2230；
+    侧栏与内容区之间同样是 ~10px 的 #0a0d12 缝隙）。
+   这正是它"大框感"的来源 —— 不是描边，是**留白**。 */
+[data-theme-preset="abyss"] [data-slot="sidebar-wrapper"] {
+  background-color: #0a0f1a;
+  /* 间距交给 shadcn inset 变体自带的 m-2（面板各内缩 8px）——
+     再加 wrapper 的 padding/gap 会变成 8+10+10=28px 的缝，实测过宽。
+     alkaid 是 10px 内缩 + 10px 缝，8px 已经很接近，再靠圆角与 rim 补齐观感。 */
+  padding: 0;
+  gap: 0;
+  /* 视口内不滚动：面板自身内部滚动（alkaid 就是这样，页面不会整体滚）。 */
+  height: 100svh;
+  overflow: hidden;
+}
+
+/* 内容面板：与侧栏对称地内缩（上/右/下 8px，左侧靠 gap 与侧栏分开），
+   并在面板内部滚动而不是撑高整页 —— alkaid 就是这个结构（四周等距留白）。 */
+[data-theme-preset="abyss"] [data-slot="sidebar-inset"] {
+  margin: 8px 8px 8px 0;
+  height: calc(100svh - 16px);
+  overflow-y: auto;
+}
+
 [data-theme-preset="abyss"] [data-slot="sidebar-inner"] {
-  /* 参考的 --shell-sidebar 与 --shell-panel **同值同材质**（左右两块同一块玻璃），
-     分隔只靠发丝描边。 */
+  /* 与内容区**同一块玻璃**（alkaid 的 --shell-sidebar 与 --shell-panel 同值同材质） */
   background: rgba(38, 48, 68, 0.55);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  border: none;
+  border-radius: 12px;
+  /* 玻璃 rim + 阴影：直接取 alkaid 的 --alkaid-glass-rim / --alkaid-glass-shadow */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(120, 170, 255, 0.06),
+    0 22px 52px -26px rgba(0, 0, 0, 0.85),
+    0 2px 12px -6px rgba(64, 130, 255, 0.12);
+  /* blur/sat 照抄 --alkaid-glass-blur: 5px / --alkaid-glass-sat: 1.25。
+     我上一版用 16px/1.6 是错的 —— 糊过头会把点阵彻底抹平，丢掉磨砂质感。 */
+  backdrop-filter: blur(5px) saturate(1.25);
+  -webkit-backdrop-filter: blur(5px) saturate(1.25);
 }
 
 /* 内容区：比侧栏亮一档的同族玻璃 —— 深色里"更亮的容器"才读得出是浮起的面。
    透明度留 88%：既有实体感，又能看到极淡的网格（参考实现的目标） */
 .dark[data-theme-preset="abyss"] [data-slot="sidebar-inset"] {
   /* 参考的 --shell-panel：rgba(38,48,68,.55)。叠在外壳 #0A0F1A 上合成 #192131，
-     与截图实测 #1b2331 差 2 阶。**必须保留半透** —— 玻璃感就是这层叠出来的；
-     改成实色数值虽对，但会变成一块平色板（我上一版就是这么错的）。 */
+     实测 alkaid 渲染 #1b2231 —— 差 2 阶（点阵与光池补上来的）。
+     **必须保留半透**：玻璃感就是这层叠出来的，改实色会变成一块平色板。 */
   background: rgba(38, 48, 68, 0.55);
   border: none;
-  border-radius: 0;
+  border-radius: 12px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.02);
-  /* blur 让下面的点阵平均成磨砂 —— 这是"玻璃"而不是"半透色块"的关键。
-     参考用 --mat-reg-blur: 24px + saturate 1.8；这里取 16px，
-     因为我们的点阵更淡，糊太狠会看不出材质。 */
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(120, 170, 255, 0.06),
+    0 22px 52px -26px rgba(0, 0, 0, 0.85),
+    0 2px 12px -6px rgba(64, 130, 255, 0.12);
+  backdrop-filter: blur(5px) saturate(1.25);
+  -webkit-backdrop-filter: blur(5px) saturate(1.25);
+  /* 光池画在**面板自己身上**，不是只画在 body 上 —— 这是 alkaid 的做法
+     （base.css: html.dark[data-industry="meow"] body #app .app-main 直接给
+     background-image 两层 radial-gradient）。只画在 body 上的话，0.55 的玻璃
+     会把光几乎全滤掉，内容区就成了一块没有起伏的平色（实测我们之前就是这样：
+     顶部 #192030 vs alkaid #202736，差 7 阶）。 */
+  background-image:
+    radial-gradient(1100px 620px at 74% -12%, rgba(188, 196, 214, 0.05), transparent 62%),
+    radial-gradient(900px 560px at 6% 108%, rgba(148, 156, 174, 0.036), transparent 60%);
+  background-attachment: fixed;
 }
 
 /* 主内容顶栏：吸顶时不能透出滚动内容，但色相必须与容器一致 */

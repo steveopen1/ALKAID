@@ -725,7 +725,10 @@ export default function SystemSettingsPage() {
                       setSettingQuery("");
                     }}
                     className={`group flex min-w-max items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors lg:min-w-0 ${
-                      active ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-muted"
+                      // 选中态用"极淡白叠加"（--accent），不是 bg-primary：
+            // Abyss 的 --primary 是 alkaid 的近白 CTA（#e9e9e9），只该给真正的动作按钮；
+            // 拿它当导航选中底会变成一块刺眼的白砖 —— alkaid 的选中是淡色块 + 白字。
+            active ? "bg-accent text-foreground" : "hover:bg-accent/60"
                     }`}
                   >
                     <Icon className="size-4 shrink-0" />

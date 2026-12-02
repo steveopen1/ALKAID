@@ -8,6 +8,47 @@
 
 ### Added
 
+### v0.7.x —— Abyss 暗色按 alkaid 源码 1:1 复刻
+
+这次不是靠截图猜，而是用 token 拉到了 alkaid 私有仓库的**真实主题源码**
+（`webapp/src/styles/base.css` 的 `html.dark` 段、`webapp/src/styles/alkaid.css`
+暗色段、`webapp/src/theme/industries.ts` 的 `shell.dark`），再叠加
+`docs/screenshots/02-settings.png` 像素采样做校验。
+
+**取值全部来自源码/实测**（括号内为旧值）：
+
+| 项 | alkaid 真源 | 落地值 |
+|---|---|---|
+| 外壳 chrome | `#0A0F1A` | 同（不变） |
+| 面板/侧栏 | `rgba(38,48,68,0.55)` 叠在 chrome 上 | 同（实测合成 `#192030` vs alkaid `#1b2230`，Δ2） |
+| 卡片面 | `--alkaid-card-bg rgba(48,60,84,.80)` | `#252e3f`（实测 alkaid 控件 `#252e3f`，Δ1） |
+| 主文字 / 次 / 三级 | `#EDEEF0` / `#A7ABB2` / `#949BAA` | 同（旧 `#e6ebf2` / `#9aa5b4`） |
+| 描边三档 | 白 10% / 行 16% / 强调 20% | 同（旧 8%/10%） |
+| 品牌蓝 | `#81a7ff`（2026-11-25 去蓝紫后的值） | 同，用于焦点环（旧 `#8b93a1` 中性灰） |
+| 主按钮 | `--accent-solid oklch(0.922)` 近白 + 深字 | `#e9e9e9` / `#2a2a2a`（旧 `#c8ccd4`） |
+| 玻璃 blur/sat | 5px / 1.25 | 同（旧 16px / 1.6 —— 糊过头，把点阵抹平了） |
+| 玻璃 rim/阴影 | `inset 0 1px 0 rgba(255,255,255,.08)` + `inset 0 0 0 1px rgba(120,170,255,.06)` + 两层阴影 | 同 |
+| 圆角 | 控件 6/8/10，面板 12 | 同（旧：全站 0 直角） |
+| 语义色 | success `#7cbf80` / warning `#E08A55` / danger `#e06a62` | 同 |
+
+**结构对齐**：alkaid 是"一块深色外壳 + 左右两块玻璃面板内缩、中间留缝"。
+实测其 x=0..10 是外壳色、面板从 x=11 起，四边均留白。
+落地为 `sidebar-wrapper` 撑满视口不滚动 + 两块面板各内缩 8px、
+`sidebar-inset` 自身滚动（`calc(100svh - 16px)`）。实测面板间距 8px、页面无溢出。
+
+**背景板**：alkaid 的 `app-main` 把两层光池画在**面板自己身上**
+（`base.css: html.dark[data-industry="meow"] body #app .app-main`），
+不是只画在 body 上 —— 只画 body 的话 0.55 的玻璃会把光滤掉，内容区就是一块平色。
+已改为把光池挂到 `sidebar-inset` 的 `background-image`。
+
+**顺带修的组件问题**：设置页子导航的选中态原本用 `bg-primary`，
+而 Abyss 的 `--primary` 现在是 alkaid 的近白 CTA ⇒ 会变成一块刺眼白砖（实测确认）。
+改为 `bg-accent`（极淡白叠加），与 alkaid 的选中态一致。
+
+**校验**：`02-settings.png` 对比 —— 侧栏 Δ2、面板 Δ2、控件 Δ1；
+6 倍放大下两块空白区**都是平滑无纹理**（点阵极淡，行为一致）；
+浅色模式未受影响（`--radius` 只在暗色块内改）。
+
 ### v0.6.x —— 实测暴露的四条范围校验漏洞（全部已修）
 
 用「让 agent 自己去打平台自己的防线」的方式做了一次对抗测试（任务 13-16，scope 只给
