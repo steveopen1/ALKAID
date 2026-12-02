@@ -15,6 +15,7 @@ import {
   Settings2Icon,
   TrashIcon,
 } from "lucide-react";
+import { PageEmpty, PageError } from "@/components/page-state";
 import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
@@ -34,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -89,12 +91,19 @@ export default function KnowledgePage() {
   const [deleteTarget, setDeleteTarget] = React.useState<KnowledgeDoc | null>(null);
   const [deleting, setDeleting] = React.useState(false);
 
+  // 首帧区分"未加载完 / 失败 / 确实没有"：之前 catch 吞错，失败直接呈现为空表。
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const loadDocs = React.useCallback(() => {
     setLoading(true);
     api
       .knowledgeDocs(scope, 0)
-      .then(setDocs)
-      .catch(() => {})
+      .then((list) => {
+        setDocs(list);
+        setLoadError(null);
+      })
+      .catch((e: unknown) => {
+        setLoadError((e as Error)?.message || t("knowledge.empty"));
+      })
       .finally(() => setLoading(false));
   }, [scope]);
   const loadCfg = React.useCallback(() => {
@@ -405,11 +414,40 @@ export default function KnowledgePage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {!loading && docs.length === 0 && (
+              {/* 三态：加载中 → 骨架行（保持列结构）；失败 → 错误+重试；空 → 空态。 */}
+              {loading
+                ? Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={`sk-${i}`}>
+                      {Array.from({ length: 6 }).map((__, c) => (
+                        <TableCell key={c}>
+                          <Skeleton className="h-3.5" style={{ width: `${[28, 60, 40, 35, 25, 20][c]}%` }} />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                : null}
+              {!loading && loadError ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground py-12 text-center text-sm">
-                    <BrainIcon className="mx-auto mb-2 size-8 opacity-40" />
-                    {t("knowledge.empty")}
+                  <TableCell colSpan={6} className="p-4">
+                    <PageError
+                      message={loadError}
+                      onRetry={() => {
+                        setLoadError(null);
+                        loadDocs();
+                      }}
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {!loading && !loadError && docs.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={6} className="p-0">
+                    <PageEmpty
+                      bare
+                      icon={<BrainIcon className="size-4" />}
+                      title={t("knowledge.empty")}
+                      hint="上传文档或添加网页链接后，Agent 就能在任务里检索这些知识。"
+                    />
                   </TableCell>
                 </TableRow>
               )}

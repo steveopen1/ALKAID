@@ -9,6 +9,7 @@
 
 import * as React from "react";
 
+import { PageEmpty } from "@/components/page-state";
 import { PlugZapIcon, PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +17,7 @@ import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -426,6 +428,30 @@ export default function MCPPage() {
           <span className="text-sm">添加 MCP</span>
         </button>
 
+        {/* 首屏：只有「添加 MCP」卡时页面看起来像"已经空了"。补骨架行说明还在加载。 */}
+        {!listLoaded
+          ? Array.from({ length: 3 }).map((_, i) => (
+              <div key={`sk-${i}`} className="flex min-h-[116px] flex-col gap-2 rounded-xl border p-4">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="size-8 rounded-lg" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-4/5" />
+                <Skeleton className="mt-1 h-5 w-16 rounded" />
+              </div>
+            ))
+          : null}
+        {listLoaded && servers.length === 0 ? (
+          <div className="col-span-full">
+            <PageEmpty
+              bare
+              icon={<PlugZapIcon className="size-4" />}
+              title="还没有 MCP 服务器"
+              hint="MCP 让 Agent 调用外部工具（浏览器、数据库、内部 API）。点左侧「添加 MCP」接入一个。"
+            />
+          </div>
+        ) : null}
         {servers.map((s) => (
           <Card
             key={s.id}

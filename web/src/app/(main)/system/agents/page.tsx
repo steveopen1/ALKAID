@@ -9,6 +9,7 @@
 
 import * as React from "react";
 
+import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
 import { Bot, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -250,6 +251,10 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
 
 export default function AgentsPage() {
   const [agents, setAgents] = React.useState<Agent[]>([]);
+  // 首帧必须区分"还没加载完"与"确实没有"：之前没有 loading，一进页面先显示
+  // "暂无 Agent" 再跳成网格，用户会以为数据被清空。初值 true = 尚未拿到结果。
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
   const [editKey, setEditKey] = React.useState<string | null>(null);
   // 【二开·P-TPL·U8】起 —— planner模板管理面板开合状态（模板数据由 PlannerTemplateManager 自管，本页不拉列表）
   const [plannerTplMgrOpen, setPlannerTplMgrOpen] = React.useState(false);
@@ -259,8 +264,15 @@ export default function AgentsPage() {
   const reload = React.useCallback(() => {
     api
       .agents()
-      .then(setAgents)
-      .catch(() => setAgents([]));
+      .then((list) => {
+        setAgents(list);
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        // 不再吞错：失败要与"确实没有"可区分；保留旧数据，避免误清空。
+        setError((e as Error)?.message || "Agent 列表加载失败");
+      })
+      .finally(() => setLoading(false));
   }, []);
   React.useEffect(() => {
     reload();
@@ -289,16 +301,23 @@ export default function AgentsPage() {
           <CardDescription>共 {agents.length} 个</CardDescription>
         </CardHeader>
         <CardContent>
-          {agents.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Bot />
-                </EmptyMedia>
-                <EmptyTitle>暂无 Agent</EmptyTitle>
-                <EmptyDescription>还没有 Agent，点击右上角「新建 Agent」创建一个会话型助手。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+          {loading ? (
+            <PageSkeleton shape="cards" rows={6} className="p-1" />
+          ) : error ? (
+            <PageError
+              message={error}
+              onRetry={() => {
+                setLoading(true);
+                reload();
+              }}
+            />
+          ) : agents.length === 0 ? (
+            <PageEmpty
+              bare
+              icon={<Bot />}
+              title="暂无 Agent"
+              hint="还没有 Agent，点击右上角「新建 Agent」创建一个会话型助手。"
+            />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {agents.map((a) => (

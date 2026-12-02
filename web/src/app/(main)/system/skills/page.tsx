@@ -25,6 +25,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
+import { PageEmpty, PageSkeleton } from "@/components/page-state";
 import { toast } from "sonner";
 
 import { ClickableRow } from "@/components/clickable-row";
@@ -1044,16 +1045,16 @@ export default function SkillsPage() {
                 );
               })}
 
-              {skills.length === 0 && (
-                <Empty className="border-dashed p-4">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <BookOpenIcon />
-                    </EmptyMedia>
-                    <EmptyTitle>暂无 Skill</EmptyTitle>
-                    <EmptyDescription>点击「新建」开始添加技能。</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
+              {/* 三态：首屏未加载完 → 列表骨架（左树是主视图，形状用 list）；
+                  空 → 空态。错误已由 toast 报出，这里不重复占位。 */}
+              {!listLoaded ? <PageSkeleton shape="list" rows={6} className="p-1" /> : null}
+              {listLoaded && skills.length === 0 && (
+                <PageEmpty
+                  bare
+                  icon={<BookOpenIcon />}
+                  title="暂无 Skill"
+                  hint="Skill 是可复用的方法论（带步骤与参考文件），Agent 会在需要时自动读取。点「新建」开始添加。"
+                />
               )}
             </div>
           </ScrollArea>

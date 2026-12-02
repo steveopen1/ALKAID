@@ -124,16 +124,19 @@ export function PageEmpty({
   title,
   hint,
   action,
+  /** true = 嵌在已有 Card 内，不再画外边框（避免双层描边）。 */
+  bare = false,
   className,
 }: {
   icon?: React.ReactNode;
   title: string;
   hint?: string;
   action?: React.ReactNode;
+  bare?: boolean;
   className?: string;
 }) {
   return (
-    <Empty className={cn("border py-14", className)}>
+    <Empty className={cn(bare ? "py-10" : "border py-14", className)}>
       <EmptyHeader>
         {icon ? <EmptyMedia variant="icon">{icon}</EmptyMedia> : null}
         <EmptyTitle>{title}</EmptyTitle>

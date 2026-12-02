@@ -9,7 +9,8 @@
 
 import * as React from "react";
 
-import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
+import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon, WrenchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
@@ -357,11 +358,21 @@ export default function ToolsPage() {
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   const [customEdit, setCustomEdit] = React.useState<Tool | "new" | null>(null);
 
+  // 首帧区分"未加载完 / 失败 / 确实没有"：之前 catch 把失败变成空数组，
+  // 页面显示"等待后端 seed"——把请求失败伪装成了正常的空数据。
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const reload = React.useCallback(() => {
     api
       .tools()
-      .then(setTools)
-      .catch(() => setTools([]));
+      .then((list) => {
+        setTools(list);
+        setLoadError(null);
+      })
+      .catch((e: unknown) => {
+        setLoadError((e as Error)?.message || "工具列表加载失败");
+      })
+      .finally(() => setLoading(false));
   }, []);
   React.useEffect(() => {
     reload();
@@ -396,8 +407,18 @@ export default function ToolsPage() {
   const allCustomCount = tools.filter((t) => !t.system).length;
   const clearQuery = React.useCallback(() => setQuery(""), []);
   const hasQuery = query.trim() !== "";
-  // 系统工具为空时：搜过 → 提示清搜索；没搜过 → 后端还没 seed。
-  const systemToolsEmpty = hasQuery ? (
+  // 系统工具为空时：加载中 → 骨架；失败 → 错误+重试；搜过 → 清搜索；没搜过 → 真没数据。
+  const systemToolsEmpty = loading ? (
+    <PageSkeleton shape="cards" rows={6} />
+  ) : loadError ? (
+    <PageError
+      message={loadError}
+      onRetry={() => {
+        setLoading(true);
+        reload();
+      }}
+    />
+  ) : hasQuery ? (
     <FilteredEmptyState
       title="没有匹配的系统工具"
       description="当前搜索条件下没有匹配的系统工具，可以清除搜索条件后重新浏览。"
@@ -406,10 +427,25 @@ export default function ToolsPage() {
       onClearFilters={clearQuery}
     />
   ) : (
-    <p className="text-muted-foreground py-6 text-center text-sm">（暂无系统工具，等待后端 seed）</p>
+    <PageEmpty
+      bare
+      icon={<WrenchIcon className="size-4" />}
+      title="暂无系统工具"
+      hint="内置工具通常由服务端首次启动时写入；如果一直是空的，检查后端日志里的 tool seed 步骤。"
+    />
   );
   // 自定义工具为空时：搜过 → 提示清搜索；没搜过 → 引导新建。
-  const customToolsEmpty = hasQuery ? (
+  const customToolsEmpty = loading ? (
+    <PageSkeleton shape="cards" rows={4} />
+  ) : loadError ? (
+    <PageError
+      message={loadError}
+      onRetry={() => {
+        setLoading(true);
+        reload();
+      }}
+    />
+  ) : hasQuery ? (
     <FilteredEmptyState
       title="没有匹配的自定义工具"
       description="当前搜索条件下没有匹配的自定义工具，可以清除搜索条件后重新浏览。"
@@ -418,7 +454,12 @@ export default function ToolsPage() {
       onClearFilters={clearQuery}
     />
   ) : (
-    <p className="text-muted-foreground py-6 text-center text-sm">（暂无自定义工具，点击右上角「新建自定义工具」）</p>
+    <PageEmpty
+      bare
+      icon={<WrenchIcon className="size-4" />}
+      title="暂无自定义工具"
+      hint="自定义工具可以是一条命令、一段脚本或一个 HTTP 请求，建好后就能绑定给 Agent 使用。"
+    />
   );
   // clicking a built-in tool opens the binding drawer; a custom tool opens its full editor.
   const openTool = (t: Tool) => (t.system ? setSelectedKey(t.key) : setCustomEdit(t));

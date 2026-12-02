@@ -9,6 +9,7 @@
 
 import * as React from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2Icon, RefreshCwIcon, ScrollTextIcon, SearchIcon } from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
@@ -112,7 +113,19 @@ export function AuditRecords() {
   // 「没有匹配的记录」——那会把故障说成空数据，用户以为本来就没日志。
   let emptyCell: React.ReactNode;
   if (loading) {
-    emptyCell = <div className="py-10 text-center text-muted-foreground text-sm">加载中…</div>;
+    // 骨架行而不是「加载中…」文字：表格里文字态加载是一整块空格 + 一行灰字，
+    // 骨架能保持列结构，加载完不跳。
+    emptyCell = (
+      <div className="flex flex-col gap-2 p-2">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3">
+            {[14, 22, 30, 18, 12].map((w, c) => (
+              <Skeleton key={c} className="h-3.5" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
   } else if (error) {
     emptyCell = <div className="py-10 text-center text-muted-foreground text-sm">日志读取失败，请刷新重试。</div>;
   } else {

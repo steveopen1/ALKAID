@@ -12,6 +12,7 @@
 import * as React from "react";
 
 import {
+  BrainIcon,
   Loader2Icon,
   PlugZapIcon,
   PlusIcon,
@@ -22,6 +23,7 @@ import {
   Trash2Icon,
   ZapIcon,
 } from "lucide-react";
+import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
 import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
@@ -815,6 +817,9 @@ function ProfileSheet({
 
 export default function LLMPage() {
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
+  // 首帧区分"未加载完 / 失败 / 确实没有"：之前三者都呈现为"还没有模型配置"。
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [pool, setPool] = React.useState<LLMPoolStatus | null>(null);
   const [poolOpen, setPoolOpen] = React.useState(false);
   // 抽屉的开关和内容分开存：关闭时 editing 保持不变，否则关闭动画期间标题会从
@@ -843,8 +848,12 @@ export default function LLMPage() {
   const load = React.useCallback(async () => {
     try {
       setProfiles(await api.llmProfiles());
-    } catch {
-      /* ignore */
+      setLoadError(null);
+    } catch (e) {
+      // 失败保留旧数据、单独记错，避免把"请求失败"显示成"还没有配置"。
+      setLoadError((e as Error)?.message || "模型配置加载失败");
+    } finally {
+      setLoading(false);
     }
     await loadPool();
   }, [loadPool]);
@@ -1035,11 +1044,34 @@ export default function LLMPage() {
                 </Card>
               );
             })}
-            {profiles.length === 0 && (
-              <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
-                还没有模型配置，点击右上角「新建」创建第一个。
+            {loading ? (
+              <div className="col-span-full">
+                <PageSkeleton shape="cards" rows={6} />
               </div>
-            )}
+            ) : loadError ? (
+              <div className="col-span-full">
+                <PageError
+                  message={loadError}
+                  onRetry={() => {
+                    setLoading(true);
+                    void load();
+                  }}
+                />
+              </div>
+            ) : profiles.length === 0 ? (
+              <div className="col-span-full">
+                <PageEmpty
+                  icon={<BrainIcon className="size-4" />}
+                  title="还没有模型配置"
+                  hint="添加一个 LLM 配置后，任务才能调用模型。支持 OpenAI 兼容端点、Anthropic、Responses 协议。"
+                  action={
+                    <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
+                      新建配置
+                    </Button>
+                  }
+                />
+              </div>
+            ) : null}
           </div>
         </TabsContent>
 

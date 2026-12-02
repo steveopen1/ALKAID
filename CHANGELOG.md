@@ -8,6 +8,48 @@
 
 ### Added
 
+### v0.11.1 —— 剩余 8 个系统页接入统一三态
+
+体检 8 个 system 页后发现两类问题：
+
+**① 5 页首帧直接暴露空态**（`agents` / `llm` / `tools` / `notify` / `mcp`）。
+它们没有 `loading` 变量，`useState([])` 初值让页面**先渲染成"暂无数据"**、
+等请求回来才跳成网格。用户看到的是"刚进来数据是空的，然后突然冒出来"。
+
+**② 7 页把请求失败吞成空数组**。`.catch(() => setXxx([]))` 让失败与"确实没有"
+完全不可区分 —— 页面照样显示"暂无 Agent / 还没有模型配置"，用户会以为是数据丢了。
+只有 `audit` 一处做对了（error state + Alert + 重试）。
+
+改法：统一接入 `page-state.tsx`，并按页面形态配骨架形状：
+
+| 页面 | 骨架 | loading 初值 | 失败处理 |
+|---|---|---|---|
+| agents | cards | 新增 true | 错误 + 重试 |
+| llm | cards | 新增 true | 错误 + 重试 |
+| tools | cards | 新增 true | 错误 + 重试 |
+| notify | cards（手写，保持 4 列网格） | 新增 true | 错误 + 重试 |
+| mcp | cards（手写，保持添加卡） | 已有 listLoaded | 保留 toast + 骨架 |
+| knowledge | table 骨架行 | 已有 loading | 错误 + 重试 |
+| skills | list | 已有 listLoaded | 保留 toast |
+| audit | table 骨架行 | 已有 loading | 已正确，只换骨架 |
+
+空态一律改成 `PageEmpty` 并**补上说明文案**（原本文案只说"暂无 X"，
+没说 X 是什么、点了会怎样）。表格内的骨架必须是**骨架行**（每列一个 Skeleton），
+塞整块骨架会撑坏列结构。
+
+### 实测（拦截 API 慢 4.5s）
+
+| 页面 | 骨架元素数 |
+|---|---|
+| agents / llm / tools / knowledge | 36 |
+| audit | 40 |
+| skills | 24 |
+| mcp | 15 |
+| notify | 12 |
+
+失败态验证（拦截 `/api/agents`）：页面显示"加载失败 + 重试"，
+**不再出现"暂无 Agent"**。
+
 ### v0.11.0 —— 无感刷新：页面隐藏即暂停 + 请求不堆积 + 失败退避
 
 用户反馈"发现界面一直刷新导致没法正常使用"。实测先量化问题：

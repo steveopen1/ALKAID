@@ -7,6 +7,7 @@
 
 import * as React from "react";
 
+import { PageEmpty, PageError } from "@/components/page-state";
 import { BellIcon, PlusIcon, SendIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,6 +63,9 @@ export default function NotifyPage() {
   const [baseURL, setBaseURL] = React.useState("");
   const [digestMin, setDigestMin] = React.useState("");
 
+  // 首帧区分"未加载完 / 失败 / 确实没有渠道"。
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const load = React.useCallback(() => {
     api
       .notifyMeta()
@@ -69,13 +74,22 @@ export default function NotifyPage() {
         setBaseURL(m.public_base_url);
         setDigestMin(m.digest_interval_min);
       })
-      .catch((e) => toast.error("读取推送配置失败：" + (e as Error).message));
+      .catch((e: unknown) => {
+        setLoadError((e as Error)?.message || "推送配置加载失败");
+        toast.error("读取推送配置失败：" + (e as Error).message);
+      });
     // 渠道列表加载失败要报出来：静默失败会显示成「一个渠道都没有」，
     // 用户会以为配置丢了，比直接报错更让人慌。
     api
       .notifyChannels()
-      .then(setChannels)
-      .catch((e) => toast.error("读取渠道列表失败：" + (e as Error).message));
+      .then((list) => {
+        setChannels(list);
+      })
+      .catch((e: unknown) => {
+        setLoadError((e as Error)?.message || "渠道列表加载失败");
+        toast.error("读取渠道列表失败：" + (e as Error).message);
+      })
+      .finally(() => setLoading(false));
   }, []);
   React.useEffect(() => {
     load();
@@ -372,6 +386,40 @@ export default function NotifyPage() {
               <span className="text-sm">添加渠道</span>
             </button>
 
+            {loading
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <div key={`sk-${i}`} className="flex min-h-[130px] flex-col gap-2 rounded-xl border p-4">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="size-8 rounded-lg" />
+                      <Skeleton className="h-4 w-24" />
+                    </div>
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-4/5" />
+                  </div>
+                ))
+              : null}
+            {!loading && loadError ? (
+              <div className="col-span-full">
+                <PageError
+                  message={loadError}
+                  onRetry={() => {
+                    setLoading(true);
+                    setLoadError(null);
+                    load();
+                  }}
+                />
+              </div>
+            ) : null}
+            {!loading && !loadError && channels.length === 0 ? (
+              <div className="col-span-full">
+                <PageEmpty
+                  bare
+                  icon={<BellIcon className="size-4" />}
+                  title="还没有推送渠道"
+                  hint="配置一个渠道后，任务完成、发现高危漏洞时会主动推送到飞书/钉钉/邮件。"
+                />
+              </div>
+            ) : null}
             {channels.map((ch) => (
               <Card
                 key={ch.id}
