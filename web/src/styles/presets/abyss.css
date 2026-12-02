@@ -330,6 +330,29 @@ value: abyss
   background-attachment: fixed;
 }
 
+/* ═══ 表单控件 = "提亮叠层"，不是"暗色深井" ═══
+   项目里的输入框写的是 `bg-background/60`（= 页面底色 60%）—— 落在卡片上就比卡片
+   **更暗**，于是大输入框读作一整块灰（用户圈的就是总览页那个"说一句话"输入区）。
+   alkaid 的控件口径相反：`--alkaid-control-bg: rgba(255,255,255,.05)` 是**提亮**
+   的叠层 —— 输入框/下拉比卡片亮一档，"可输入"这件事靠明度表达。
+   这里按 alkaid 改过来，只作用于表单控件，不动其它面。
+   深井（--alkaid-well）留给代码块/终端这类确实该下沉的地方。 */
+/* ⚠️ 必须 !important：这些控件上的 `bg-background/60`、`dark:bg-input/30` 是
+   Tailwind utility，而 Tailwind v4 把 utilities 放进**靠后的 @layer** ——
+   级联层顺序优先于选择器权重，所以即使我们的选择器更具体也赢不了
+   （实测：只有本规则匹配到该 textarea，computed 却仍是 utility 的值）。 */
+.dark[data-theme-preset="abyss"] textarea,
+.dark[data-theme-preset="abyss"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.dark[data-theme-preset="abyss"] [data-slot="select-trigger"] {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.dark[data-theme-preset="abyss"] textarea:hover,
+.dark[data-theme-preset="abyss"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover,
+.dark[data-theme-preset="abyss"] [data-slot="select-trigger"]:hover {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+}
+
 /* 主内容顶栏：吸顶时不能透出滚动内容，但色相必须与容器一致 */
 .dark[data-theme-preset="abyss"] header[data-slot="dashboard-header"],
 .dark.dark[data-theme-preset="abyss"] .abyss-band {
