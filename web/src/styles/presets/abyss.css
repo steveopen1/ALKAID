@@ -186,16 +186,24 @@ value: abyss
   /* alkaid 的 --alkaid-card-bg = rgba(48,60,84,.80)：**半透明**，
      叠在面板玻璃上合成 #252e3f。用 rgba 而不是实色，卡片才能跟着背景的
      光池/网格轻微透色 —— 实测 alkaid 卡片就是这么透的。 */
-  --card: rgba(48, 60, 84, 0.80);
+  /* 0.92 而不是 alkaid 的 0.80：alkaid 的卡片是叠在**不透明**的 .app-main 上
+     （他们壳层有 --alkaid-panel-solid #252b37 兜底），而我们是叠在 0.55 的玻璃上 ——
+     同样是 0.80，透到网格的比例却高得多（0.20×0.45 ≈ 9% vs 0.20×0.1 ≈ 2%）。
+     实测在这套叠法下 0.80 会让连线**清晰地穿过**整张卡片，正好是 alkaid 注释里
+     说的"看着脏"。提到 0.92 后透光降到 ~3.6%，网格只留在卡片之间的缝隙里。 */
+  --card: rgba(48, 60, 84, 0.92);
   --card-foreground: #edeef0;
   --popover: #283142;             /* 弹层再亮一点点（浮得更高） */
   --popover-foreground: #edeef0;
 
   /* 次级面：表头/工具条/悬停。alkaid: --alkaid-card-bg-deep rgba(10,14,24,.30)
      叠在卡片上 ≈ #202838。这里取它与面板之间的中值。 */
-  --secondary: #212a3a;
+  --secondary: #1b2433;
   --secondary-foreground: #dce0e6;
-  --muted: #212a3a;
+  /* 表头/工具条/空态用**凹陷面**：alkaid 的 --alkaid-card-bg-deep rgba(10,14,24,.30)
+     叠在卡片上 ≈ #202838 —— 比卡片**暗**一档。之前给 #212a3a 时，它落在 0.55 的面板
+     上反而比面板亮，于是表头成了一块突兀的亮带（用户圈的就是这个）。 */
+  --muted: #1b2433;
   --muted-foreground: #949baa;    /* --text-tertiary（2026-11-16 对比度巡检后的值） */
 
   /* 悬停/选中底：alkaid 用品牌蓝的极淡染色做"选中"，用 5% 白做"悬停"。
@@ -327,7 +335,10 @@ value: abyss
 .dark.dark[data-theme-preset="abyss"] .abyss-band {
   /* 参考的 p5–p75 只有 34–38，说明页面背景基本是**实色**（玻璃几乎不透）。
      这里用 96% —— 留一点点让点阵在最底层若隐若现，不用 88%（那会让画布偏蓝偏亮）。 */
-  background: color-mix(in oklab, var(--background) 96%, transparent);
+  /* alkaid 的 --alkaid-sticky-head: rgba(38,48,68,.92) —— 与壳层**同色相**、
+     接近不透明（真正遮住滚过的内容），而不是拿 --background 调透明度
+     （那样会与面板差一点点，出现一条看得见的接缝）。 */
+  background: rgba(38, 48, 68, 0.92);
   backdrop-filter: blur(10px) saturate(1.15);
   -webkit-backdrop-filter: blur(10px) saturate(1.15);
   border-bottom: 1px solid var(--border);
