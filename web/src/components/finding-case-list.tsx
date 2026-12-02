@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { PageSkeleton } from "@/components/page-state";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import type {
@@ -155,11 +156,9 @@ export function FindingCaseMembers({
       </Alert>
     );
   if (!data)
-    return (
-      <div className="flex justify-center p-5">
-        <Spinner />
-      </div>
-    );
+    // 首屏加载：用列表骨架而不是居中转圈。
+    // 转圈时整块内容区是空的，加载完会"从无到有"跳一下；骨架把版面先定下来。
+    return <PageSkeleton shape="list" rows={6} className="p-1" />;
   return (
     <div className={cn("flex min-w-0 flex-col", nested && "gap-2 border-primary/25 border-l-2 pl-4 sm:pl-5")}>
       {renderRecords
@@ -480,11 +479,7 @@ export function FindingCaseList({
           </AlertDescription>
         </Alert>
       ) : null}
-      {!data && !error ? (
-        <div className="flex justify-center p-6">
-          <Spinner />
-        </div>
-      ) : null}
+      {!data && !error ? <PageSkeleton shape="list" rows={6} /> : null}
       {data ? (
         <p className="text-muted-foreground text-xs">
           {data.stats.total} 个独立漏洞 · {data.stats.reports} 条上报

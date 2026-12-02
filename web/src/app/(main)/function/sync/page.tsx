@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import type { SSProject, SSTask } from "@/lib/types";
 
@@ -368,13 +369,17 @@ function SyncWorkbench() {
 
   const renderRows = () => {
     if (loading) {
-      return (
-        <TableRow>
-          <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
-            加载中…
-          </TableCell>
+      // 表格内的加载态用「骨架行」而不是在单元格里塞一整个列表骨架 ——
+      // 后者会把表格的列结构撑坏。benefit：加载完不会从"一张卡片"跳成"四列行"。
+      return Array.from({ length: 5 }).map((_, i) => (
+        <TableRow key={`sk-${i}`}>
+          {Array.from({ length: 4 }).map((__, c) => (
+            <TableCell key={c}>
+              <Skeleton className="h-3.5" style={{ width: `${[70, 50, 40, 30][c]}%` }} />
+            </TableCell>
+          ))}
         </TableRow>
-      );
+      ));
     }
     if (rows.length === 0) {
       const isProject = dimension === "project";

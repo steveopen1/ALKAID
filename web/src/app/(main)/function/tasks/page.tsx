@@ -136,9 +136,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -526,6 +528,10 @@ export default function TasksPage() {
   // 之后表格保留旧数据 + 顶部进度线，避免内容闪烁。
   const [listLoading, setListLoading] = React.useState(false);
   const [listLoaded, setListLoaded] = React.useState(false);
+  // 首屏失败要能区分"真的没有任务"和"没加载出来"。之前 catch 里吞掉错误、
+  // finally 里照样把 listLoaded 置 true ⇒ 请求失败时页面显示"暂无任务，点击新建"，
+  // 用户会以为数据被清空了（实测：拦截 API 后就是这个表现）。
+  const [listError, setListError] = React.useState<string | null>(null);
 
   // load 拉取任务列表。silent=true 用于后台轮询（每 POLL_MS 一次，不该让进度线
   // 闪来闪去）；用户主动触发的刷新（新建/归档/暂停等）才亮进度线。
@@ -540,8 +546,10 @@ export default function TasksPage() {
         lastRef.current = sig;
         setTasks(next);
       })
-      .catch(() => {
-        // Polling is best-effort; the next interval retries automatically.
+      .catch((e: unknown) => {
+        // 后台轮询失败不打扰用户（下一轮会重试）；但**首屏**失败必须留下痕迹，
+        // 否则空态会把"加载失败"说成"暂无数据"。
+        if (!listLoaded) setListError((e as Error)?.message || "任务列表加载失败");
       })
       .finally(() => {
         setListLoaded(true);
@@ -1049,9 +1057,24 @@ export default function TasksPage() {
               />
             </div>
 
-            {tasks.length === 0 ? (
-              <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                暂无任务，点击右上角「新建任务」开始。
+            {/* 三态顺序很重要：先判"还没加载完"，再判"加载失败"，最后才是"真的没有"。
+                之前只有 tasks.length === 0 一个分支，于是加载失败也会显示
+                "暂无任务，点击新建" —— 用户会以为数据被清空。 */}
+            {!listLoaded ? (
+              <div className="mx-4 py-3 lg:mx-6">
+                <PageSkeleton shape="table" rows={6} />
+              </div>
+            ) : listError ? (
+              <div className="mx-4 py-3 lg:mx-6">
+                <PageError message={listError} onRetry={() => { setListError(null); load(); }} />
+              </div>
+            ) : tasks.length === 0 ? (
+              <div className="mx-4 lg:mx-6">
+                <PageEmpty
+                  icon={<GlobeIcon className="size-4" />}
+                  title="还没有任务"
+                  hint="新建一个任务，或从右上角调整筛选条件；任务会在执行时自动产出资产与发现。"
+                />
               </div>
             ) : filtered.length === 0 ? (
               /* 筛空后原来只有一句「没有匹配的任务。」，用户想恢复只能自己把
@@ -1132,6 +1155,20 @@ export default function TasksPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {/* 首屏加载：listLoaded=false 时表格是空的（paginated 还在初值），
+                      页面会先闪一帧"空表格 + 空态插画"再跳成真实数据。
+                      这里补骨架行，让版面在等待时就定型。 */}
+                  {!listLoaded
+                    ? Array.from({ length: 6 }).map((_, i) => (
+                        <TableRow key={`sk-${i}`}>
+                          {Array.from({ length: 8 }).map((__, c) => (
+                            <TableCell key={c}>
+                              <Skeleton className="h-3.5" style={{ width: `${[40, 70, 50, 60, 30, 40, 45, 20][c]}%` }} />
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))
+                    : null}
                   {paginated.map((task) => (
                     <TaskRow
                       key={task.id}
@@ -2203,11 +2240,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
             </>
           )}
         </div>
-        {loading && !loaded ? (
-          <div className="flex justify-center py-20">
-            <Spinner />
-          </div>
-        ) : archives.length === 0 ? (
+        {archives.length === 0 ? (
           <Empty className="mx-4 border border-dashed lg:mx-6">
             <EmptyHeader>
               <EmptyTitle>暂无任务归档</EmptyTitle>

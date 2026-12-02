@@ -425,6 +425,24 @@ body.artex-resizing-sidebar [data-slot="sidebar-container"] {
   display: none;
 }
 
+/* ═══ 表格吸顶/冻结列的底色 ═══
+   为什么单独一个令牌：表格卡被设成实心 #1c2434（为了挡住背景网格），
+   而吸顶表头/冻结列写的是 `bg-card`（#232c3c）—— 两者差 7 个色阶，
+   滚动时会在表格右侧露出一块**比表格更浅的竖条**（实测：卡片 #1c2434 vs
+   冻结列 #232c3c）。必须与表格卡严格同色，否则冻结列就是一块补丁。
+   用 --table-sticky 统一，改表格底色时只需要改这一处。 */
+[data-theme-preset="abyss"] {
+  --table-sticky: #1c2434;
+}
+.dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) th.sticky,
+.dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) td.sticky {
+  background-color: var(--table-sticky);
+}
+/* 悬停时也要跟着整行的悬停色走，否则冻结列"不跟着亮"，读起来是脱节的 */
+.dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) tr:hover td.sticky {
+  background-color: color-mix(in oklab, var(--table-sticky) 88%, #ffffff);
+}
+
 /* ═══ 表单控件 = "提亮叠层"，不是"暗色深井" ═══
    项目里的输入框写的是 `bg-background/60`（= 页面底色 60%）—— 落在卡片上就比卡片
    **更暗**，于是大输入框读作一整块灰（用户圈的就是总览页那个"说一句话"输入区）。

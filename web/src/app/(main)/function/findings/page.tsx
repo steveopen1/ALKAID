@@ -28,6 +28,7 @@ import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { FindingCaseList } from "@/components/finding-case-list";
 import { FindingDateFilter, type FindingDateRange } from "@/components/finding-date-filter";
 import { FindingRetestDialog } from "@/components/finding-retest-dialog";
+import { PageSkeleton } from "@/components/page-state";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { SelectAllToolbarButton } from "@/components/select-all-control";
 import { StatusBadge } from "@/components/status-badge";
@@ -929,9 +930,14 @@ export default function FindingsPage() {
           顶部一条进度线 + 轻微降透明度告诉用户「在更新」。 */}
       <RefreshingBar active={flat.loading && flat.loaded} />
       <CardContent className="px-0">
-        {flat.loading && !flat.loaded ? (
-          <div className="flex min-h-36 items-center justify-center">
-            <Spinner />
+        {/* `!flat.loaded` 本身就说明"还没拿到过数据" —— 初始态 loading 是 false
+            （避免 SSR 期就有 spinner），只判 loading 会让首帧什么都不显示（空白）。
+            两个条件取或：首屏未加载完、或已在加载中，都走骨架。 */}
+        {!flat.loaded || flat.loading ? (
+          /* 表格骨架而不是转圈：骨架的形状贴近真实表格，加载完不会"跳一下"；
+             转圈则整块内容区是空的，甲方演示时是最掉价的一秒。 */
+          <div className="px-4 py-3">
+            <PageSkeleton shape="table" rows={8} />
           </div>
         ) : (
           <>

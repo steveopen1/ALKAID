@@ -73,6 +73,7 @@ import {
 } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageEmpty, PageSkeleton } from "@/components/page-state";
 import { api } from "@/lib/api";
 import { parseCompanyScopeText } from "@/lib/company-scope";
 import type { Asset, AssetHostRow, Company, CompanyScopeRule } from "@/lib/types";
@@ -904,9 +905,15 @@ function AssetsContent() {
             <RefreshingBar active={loading && loaded} />
             <div className="min-h-0 flex-1 overflow-auto p-4">
               {loaded && hostRows.length === 0 ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">暂无数据。</div>
+                <PageEmpty
+                  icon={<NetworkIcon className="size-4" />}
+                  title="还没有资产"
+                  hint="资产会在任务执行时自动登记；也可以从「资产同步」或批量导入补进来。"
+                />
               ) : !loaded ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">加载中…</div>
+                /* 骨架代替「加载中…」纯文字：文字态加载是整屏空白 + 一行灰字，
+                   骨架能让版面在等待时就"定型"，加载完不跳。 */
+                <PageSkeleton shape="table" rows={10} />
               ) : (
                 <HostAssets rows={hostRows} selectedKey={selectedHostKey} onSelect={setSelectedHostKey} />
               )}
@@ -1195,7 +1202,7 @@ function AssetCard({
                       onClearFilters={onClearFilters}
                     />
                   ) : (
-                    <div className="py-12 text-center text-sm text-muted-foreground">加载中…</div>
+                    <PageSkeleton shape="list" rows={8} />
                   )}
                 </TableCell>
               </TableRow>
