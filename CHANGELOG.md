@@ -8,6 +8,37 @@
 
 ### Added
 
+### v0.9.0 —— 主题收敛到 Abyss + 侧边栏可拖拽调宽
+
+参考 `zgsfsec/Full-Chain-Sentinel-System` 的 shell（`ConsoleShell.tsx` 的 Sider
+折叠 + 窄屏抽屉、`resizable-columns.tsx` 的拖拽手柄写法）。
+
+**1. 只保留 Abyss 一套主题**
+
+- 删除 `brutalist.css` / `soft-pop.css` / `tangerine.css` 与 globals.css 里的三条 import。
+- `THEME_PRESET_OPTIONS` 只剩 abyss；`PREFERENCE_DEFAULTS.theme_preset` 改为 `"abyss"`。
+- **旧 cookie 归一**：`ThemeBootScript` 与 `applyThemePreset` 里把任何输入都钉成
+  `abyss` —— 老用户 cookie 里还存着 `brutalist`/`default` 等值，若不归一，
+  `data-theme-preset` 会是一个没有任何 CSS 命中的值，整站退回未配色状态。实测：
+  cookie 写 `brutalist` 时 `data-theme-preset` 仍为 `abyss`，html 底色 `#0a0f1a`。
+- 偏好面板移除已无意义的「主题预设」选择器（只剩一个选项）。
+
+**2. 侧边栏可拖拽调宽**
+
+固定 16rem 满足不了两头：窄屏四字导航项 + 徽标会挤，宽屏又嫌窄。
+新增 `SidebarResizer`：
+
+- 侧栏右缘 6px 热区，指针拖动改宽（200–420px），双击复位，方向键 ±8px 微调；
+- 宽度写到 `<html>` 的 `--artex-sb-w`，样式表用 `!important` 覆盖
+  **sidebar-wrapper 上的内联 `--sidebar-width`** —— 内联优先级高于样式表，
+  只有 `!important` 能压过；反过来直接改内联值会被 React 重渲染改回去；
+- 拖动期间给 body 加类：光标跟随 + 禁用文本选择 + 关掉宽度过渡
+  （否则每帧都在跑 200ms transition，拖起来发飘）；
+- 持久化到 localStorage；折叠成图标栏或窄屏时自动隐藏。
+
+实测：拖到 376px → 侧栏 360px（内缩 16px），刷新后保持；双击复位回 256px 并清空存储；
+折叠后手柄 `display:none`。
+
 ### v0.8.6/7 —— 网格透过卡片 + 网格强度校准
 
 用户第三次指出问题，两张图都指向同一个现象：**拓扑网格从内容面里透出来**。

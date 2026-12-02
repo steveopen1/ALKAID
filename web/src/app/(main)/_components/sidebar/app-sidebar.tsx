@@ -9,6 +9,8 @@ import Link from "next/link";
 
 import { useShallow } from "zustand/react/shallow";
 
+import { SidebarResizer } from "@/components/sidebar-resizer";
+
 import {
   Sidebar,
   SidebarContent,
@@ -60,6 +62,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarFooter>
         <NavUser user={currentUser} />
       </SidebarFooter>
+      {/* 拖拽调整侧栏宽度。渲染在 Sidebar 内部以便拿到 useSidebar 的折叠状态；
+          元素自身是 fixed 定位，不参与侧栏的 flex 布局。 */}
+      <SidebarResizer />
     </Sidebar>
   );
 }

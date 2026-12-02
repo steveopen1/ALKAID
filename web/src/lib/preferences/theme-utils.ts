@@ -29,7 +29,10 @@ export function applyThemeMode(mode: ThemeMode): ResolvedThemeMode {
 }
 
 export function applyThemePreset(value: string) {
-  document.documentElement.setAttribute("data-theme-preset", value);
+  // 只剩一个预设：任何输入都归一到 abyss，避免旧 cookie/localStorage 把
+  // data-theme-preset 设成一个没有 CSS 命中的值（那样整站会退回未配色状态）。
+  void value;
+  document.documentElement.setAttribute("data-theme-preset", "abyss");
 }
 
 export function subscribeToSystemTheme(onChange: (mode: ResolvedThemeMode) => void): () => void {

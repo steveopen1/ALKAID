@@ -2,10 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Theme preset styles: these override CSS variables based on the selected data-theme-preset */
-@import "../styles/presets/brutalist.css";
-@import "../styles/presets/soft-pop.css";
-@import "../styles/presets/tangerine.css";
+/* 主题预设：只保留 Abyss 深空。
+   其它预设（brutalist / soft-pop / tangerine）已移除 —— 全站统一一套深空配色，
+   避免"某个角落还在用旧主题的令牌"这类不一致。 */
 @import "../styles/presets/abyss.css";
 
 @custom-variant dark (&:is(.dark *));

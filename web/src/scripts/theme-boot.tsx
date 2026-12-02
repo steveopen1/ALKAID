@@ -85,7 +85,9 @@ export function ThemeBootScript() {
           mode === "system" && window.matchMedia
             ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
             : mode;
-        var preset = rawPreset || DEFAULTS.theme_preset;
+        // 只保留了 abyss。老 cookie 里可能还是 default/brutalist/tangerine —— 直接归一，
+        // 否则 data-theme-preset 会是一个没有任何 CSS 命中的值，整站退回未配色的默认样式。
+        var preset = "abyss";
         var font = rawFont || DEFAULTS.font;
         var contentLayout = rawContentLayout || DEFAULTS.content_layout;
         var navbarStyle = rawNavbarStyle || DEFAULTS.navbar_style;

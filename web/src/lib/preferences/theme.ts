@@ -15,51 +15,17 @@ export type ThemeMode = (typeof THEME_MODE_VALUES)[number];
 export type ResolvedThemeMode = "light" | "dark";
 
 // --- generated:themePresets:start ---
+// 只保留 Abyss。其余预设（Default / Brutalist / Soft Pop / Tangerine）已移除：
+// 全站统一一套深空配色，多一套预设就多一份"某个组件只在旧预设下正确"的风险。
 
 export const THEME_PRESET_OPTIONS = [
-  {
-    label: "Default",
-    labelZh: "默认",
-    value: "default",
-    primary: {
-      light: "oklch(0.205 0 0)",
-      dark: "oklch(0.922 0 0)",
-    },
-  },
-  {
-    label: "Brutalist",
-    labelZh: "粗野风",
-    value: "brutalist",
-    primary: {
-      light: "oklch(0.6489 0.237 26.9728)",
-      dark: "oklch(0.7044 0.1872 23.1858)",
-    },
-  },
-  {
-    label: "Soft Pop",
-    labelZh: "柔和明快",
-    value: "soft-pop",
-    primary: {
-      light: "oklch(0.5106 0.2301 276.9656)",
-      dark: "oklch(0.6801 0.1583 276.9349)",
-    },
-  },
-  {
-    label: "Tangerine",
-    labelZh: "橘色",
-    value: "tangerine",
-    primary: {
-      light: "oklch(0.64 0.17 36.44)",
-      dark: "oklch(0.64 0.17 36.44)",
-    },
-  },
   {
     label: "Abyss",
     labelZh: "深空",
     value: "abyss",
     primary: {
-      light: "oklch(0.58 0.17 252)",
-      dark: "oklch(0.72 0.15 252)",
+      light: "oklch(0.4223 0.0354 252)",
+      dark: "oklch(0.7568 0.117 253)",
     },
   },
 ] as const;
