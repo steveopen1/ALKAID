@@ -465,152 +465,99 @@ body.artex-resizing-sidebar [data-slot="sidebar-container"] {
 /* 选中项：右侧是"拉直的竖线"，不是跟着圆角走的 inset shadow。
    原来用 inset box-shadow 画指示条时，线的两端会被圆角切成弧形，看着像个小括号；
    改成独立绝对定位的竖条后两端是齐平直角 —— 侧栏导航这类纵向列表要的就是这个观感。 */
-.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"] {
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"],
+.dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"] {
   position: relative;
+  /* 参考图的行：圆角矩形、36px 高、13px 字。 */
+  height: 36px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #c3ccda;
 }
-.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"] {
-  background: color-mix(in oklab, var(--primary) 12%, transparent);
-  color: #eef1f7;
+/* 悬停：极淡白叠加（与 alkaid 的 control-bg 同口径） */
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"]:hover,
+.dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"]:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e6ebf2;
+}
+
+/* ── 选中态 = 品牌蓝 ──
+   参考图（CyberStrikeAI）的选中是「淡蓝底 + 左侧 3px 蓝条 + 蓝字」。
+   注意不能用 --primary：那套令牌里 --primary 是 alkaid 的**近白 CTA**，
+   拿它做侧栏选中会变成一条白条（之前就是这样，选中态看着像没生效）。
+   这里直接用品牌蓝 --ring(#81a7ff)。 */
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"],
+.dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"][data-active="true"] {
+  /* !important：SidebarMenuButton 自带 `data-active:bg-sidebar-accent`，
+     那条在 Tailwind 的 utilities 层里，级联层顺序优先于本文件的权重。 */
+  background: rgba(129, 167, 255, 0.13) !important;
+  color: #e8efff;
   font-weight: 500;
   box-shadow: none;
 }
-.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"]::before {
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"]::before,
+.dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"][data-active="true"]::before {
   content: "";
   position: absolute;
   left: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
-  height: 62%;
-  border-radius: 1px;
-  background: var(--primary);
-  box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 55%, transparent);
+  height: 60%;
+  border-radius: 2px;
+  background: #81a7ff;
 }
-.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"] svg {
-  color: var(--primary);
-}
-.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"]:hover {
-  background: color-mix(in oklab, var(--sidebar-accent) 55%, transparent);
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"] svg,
+.dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"][data-active="true"] svg {
+  color: #81a7ff;
 }
 
-/* 侧栏分组标题：字母间距拉开 + 降饱和，与内容区形成层级差 */
+/* ── 子项 ──
+   参考图的子项：缩进、无图标、字号小一档；选中同样有淡蓝底 + 左蓝条。 */
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"] {
+  height: 32px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: #98a3b4;
+}
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"]:hover {
+  background: rgba(255, 255, 255, 0.045) !important;
+  color: #dfe6f0;
+}
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"][data-active="true"] {
+  position: relative;
+  background: rgba(129, 167, 255, 0.13) !important;
+  color: #bcd3ff;
+  font-weight: 500;
+}
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"][data-active="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  border-radius: 2px;
+  background: #81a7ff;
+}
+
+/* ── 分组标题 ──
+   参考图是「小字 + 字距 + 上方留白」，起分节作用而不是当标题。 */
 .dark[data-theme-preset="abyss"] [data-slot="sidebar-group-label"] {
-  color: color-mix(in oklab, var(--sidebar-foreground) 52%, transparent);
-  letter-spacing: 0.06em;
-  font-size: 0.72rem;
+  padding: 14px 10px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #79839a;
+  text-transform: none;
 }
 
-/* 输入/卡片：暗色下用半透描边分层，避免"一片深灰糊在一起" */
-/* 卡片：参考的暗色卡片是**半透面板色**（比地面亮一档），不是纯黑。
-   用 --card #252b37 的 62% 透明度：既浮在点阵之上，又透出一点背景。
-   ⚠️ 必须显式写 background —— 容器（sidebar-inset）改成 transparent 后，
-   卡片的 bg-card 若被降级规则清掉，整块会变成全透明（实测就是这个问题：
-   computed backgroundColor 是 rgba(0,0,0,0)，卡片看起来像"没有底"）。 */
-.dark[data-theme-preset="abyss"] [data-slot="card"] {
-  background: color-mix(in oklab, var(--card) 96%, transparent);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
-}
-/* 输入类控件：比画布**亮**半档（不是压暗），否则在大片深色里就是一个黑洞。
-   参考实现踩过同样的坑：暗色控件用"更深"会让整块区域像被挖空。 */
-.dark[data-theme-preset="abyss"] [data-slot="input"],
-.dark[data-theme-preset="abyss"] textarea,
-.dark[data-theme-preset="abyss"] input[type="text"],
-.dark[data-theme-preset="abyss"] input[type="search"] {
-  background: color-mix(in oklab, var(--card) 55%, var(--background));
-  border-color: var(--border);
-}
-.dark[data-theme-preset="abyss"] [data-slot="input"]:focus-visible,
-.dark[data-theme-preset="abyss"] textarea:focus-visible {
-  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
-}
-
-/* ═══════════ 直角（0 radius）下的细节补偿 ═══════════
-   圆角原本承担了"柔和"和"焦点指示"两项功能，归零后这两件事要换别的方式表达，
-   否则界面会显得生硬、且焦点不可见。
-
-   1) 保留必须为圆的控件：头像、开关、滑块、进度环、单选点、滚动条拇指。
-      这些是"物理上是圆的"，改成方的会读成 bug 而不是风格。 */
-[data-theme-preset="abyss"] [data-slot="avatar"],
-[data-theme-preset="abyss"] [data-slot="avatar-image"],
-[data-theme-preset="abyss"] [data-slot="avatar-fallback"],
-[data-theme-preset="abyss"] [data-slot="switch"],
-[data-theme-preset="abyss"] [data-slot="switch-thumb"],
-[data-theme-preset="abyss"] [data-slot="slider-thumb"],
-[data-theme-preset="abyss"] [data-slot="progress-indicator"],
-[data-theme-preset="abyss"] [data-slot="radio-group-item"] {
-  border-radius: 9999px;
-}
-
-/* 2) 焦点环：没有圆角后，2px ring 偏移会显得很近，改成外扩 2px 的清晰描边 */
-[data-theme-preset="abyss"] button:focus-visible,
-[data-theme-preset="abyss"] a:focus-visible,
-[data-theme-preset="abyss"] [role="button"]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* 3) 卡片/面板：直角下靠 1px 描边立边界（见上方 card 规则，此处不再覆盖） */
-
-/* 4) 侧栏选中态：直角 + 3px 竖条会更硬，改用左缘整条描边更利落 */
-.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"][data-active="true"] {
-  background: color-mix(in oklab, var(--primary) 10%, transparent);
-}
-
-/* 5) 弹层：直角下阴影是唯一的"浮起"信号，权重加大 */
-.dark[data-theme-preset="abyss"] [data-slot="popover-content"],
-.dark[data-theme-preset="abyss"] [data-slot="dropdown-menu-content"],
-.dark[data-theme-preset="abyss"] [data-slot="dialog-content"] {
-  border: 1px solid var(--border);
-  box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.7);
-}
-
-/* ═══════════ 全局直角兜底 ═══════════
-   --radius 归零只能覆盖走 token 的圆角（rounded-sm/md/lg）。shadcn 组件里还有一批
-   直接写死的 Tailwind 档位（rounded-xl / rounded-2xl / rounded-t-xl / rounded-[min(...)]），
-   它们读的是 Tailwind 内建 scale，不跟 --radius 走 —— 实测卡片仍是 4px，就是这条漏网。
-
-   这里按 data-slot 精确覆盖，不用 `* { border-radius: 0 }` 这种暴力写法：
-   那会把头像、开关、滑块、进度环、单选点一起压成方的，看着像坏了。
-   只有明确"必须是圆的"那几个 slot 例外（见下方白名单）。 */
-[data-theme-preset="abyss"] :where(
-  [data-slot="card"],
-  [data-slot="card-header"],
-  [data-slot="card-footer"],
-  [data-slot="card-action"],
-  [data-slot="button"],
-  [data-slot="input"],
-  [data-slot="textarea"],
-  [data-slot="select-trigger"],
-  [data-slot="select-content"],
-  [data-slot="select-item"],
-  [data-slot="dropdown-menu-content"],
-  [data-slot="dropdown-menu-item"],
-  [data-slot="popover-content"],
-  [data-slot="dialog-content"],
-  [data-slot="dialog-header"],
-  [data-slot="dialog-footer"],
-  [data-slot="sheet-content"],
-  [data-slot="drawer-content"],
-  [data-slot="tabs-list"],
-  [data-slot="tabs-trigger"],
-  [data-slot="badge"],
-  [data-slot="alert"],
-  [data-slot="table"],
-  [data-slot="sidebar-menu-button"],
-  [data-slot="sidebar-group-label"],
-  [data-slot="sidebar-menu-sub-button"],
-  [data-slot="tooltip-content"],
-  [data-slot="command"],
-  [data-slot="command-item"],
-  [data-slot="checkbox"],
-  [data-slot="separator"],
-  [data-slot="scroll-area-thumb"]
-) {
-  border-radius: 0 !important;
+/* 只对侧栏菜单保留小圆角；其余控件（输入框/下拉/表格）仍是直角气质 */
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"],
+.dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"],
+.dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"] {
+  border-radius: 6px !important;
 }
 
 /* 卡片内的图片与页脚也要跟着直角（组件里写的是 rounded-t-xl / rounded-b-xl） */

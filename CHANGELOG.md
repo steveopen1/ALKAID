@@ -8,6 +8,34 @@
 
 ### Added
 
+### v0.9.1/3 —— 侧边栏按参考图重排（CyberStrikeAI 的信息架构）
+
+参考图（zgsfsec/Full-Chain-Sentinel-System 同族形态）的侧栏特征是：
+**分组标题 + 可展开父项 + 缩进子项 + 全宽淡蓝底/左侧蓝条**，折叠键在侧栏右上角。
+
+1. **导航按"用户在做什么"重排**（原来是按代码模块分的"功能/系统"两组平铺）：
+   - 工作台：仪表盘、对话
+   - 安全作业：资产管理(资产/资产同步)、发现、任务管理(任务/计划任务)、
+     流量分析(流量/请求重发)、工具执行、报告管理、工作空间
+   - 能力中心：Agent、LLM、技能、MCP、知识库、工具
+   - 系统：拦截规则(工具拦截/资产拦截)、审批记录、通知推送、LLM 录制、
+     日志、审计日志、系统配置
+   同类操作挨在一起（资产/同步、任务/计划、流量/重发），这是参考图的组织逻辑。
+
+2. **选中态改用品牌蓝**。之前用 `--primary`，而那套令牌里 `--primary` 是 alkaid 的
+   **近白 CTA** ⇒ 侧栏选中是一条白条，看着像没生效。改用 `#81a7ff`：
+   淡蓝底 rgba(129,167,255,.13) + 左侧 3px 蓝条 + 蓝字。
+
+3. **折叠键移进侧栏右上角**（原来只在顶栏），与参考图一致。
+
+**踩到的两个坑**：
+- 父项按钮的 `data-slot` 被 `CollapsibleTrigger` 改写成了 `collapsible-trigger`，
+  只写 `[data-slot="sidebar-menu-button"]` 的选择器完全命中不到它 —— 所有规则
+  必须同时覆盖这两个 slot。
+- 即便选择器命中，`data-active:bg-sidebar-accent` / `hover:bg-sidebar-accent`
+  这些 Tailwind 工具类仍会赢：它们在**靠后的 @layer** 里，级联层顺序优先于
+  选择器权重。选中态/悬停的底色必须 `!important`（本文件第三次踩同一个坑）。
+
 ### v0.9.0 —— 主题收敛到 Abyss + 侧边栏可拖拽调宽
 
 参考 `zgsfsec/Full-Chain-Sentinel-System` 的 shell（`ConsoleShell.tsx` 的 Sider

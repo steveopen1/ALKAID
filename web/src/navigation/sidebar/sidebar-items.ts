@@ -72,40 +72,88 @@ export interface NavGroup {
   items: NavMainItem[];
 }
 
+/**
+ * 导航结构参照 CyberStrikeAI 的侧栏形态：
+ *   分组标题（工作台 / 安全作业 / 能力中心 / 系统）
+ *   + 可展开父项（资产管理、任务管理、流量分析、拦截规则）
+ *   + 缩进子项。
+ * 分组按"用户在做什么"切，而不是按代码模块切 —— 这是参考图的信息架构，
+ * 好处是同类操作挨在一起（资产/资产同步、任务/计划任务、流量/重发）。
+ */
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
-    label: "功能",
+    label: "工作台",
     items: [
       { id: "dashboard", title: "仪表盘", url: "/dashboard", icon: LayoutDashboard },
       { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
-      { id: "tasks", title: "任务", url: "/function/tasks", icon: Target },
-      { id: "schedules", title: "计划任务", url: "/function/schedules", icon: CalendarClock },
-      { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
-      { id: "reports", title: "报告管理", url: "/system/reports", icon: FileText },
-      { id: "traffic", title: "流量", url: "/function/traffic", icon: Activity },
-      { id: "repeater", title: "请求重发", url: "/function/repeater", icon: Repeat },
-      { id: "commands", title: "工具执行", url: "/function/commands", icon: Terminal },
-      { id: "llm-records", title: "LLM 录制", url: "/function/llm-records", icon: Radio },
-      { id: "assets", title: "资产", url: "/function/assets", icon: Network },
-      { id: "sync", title: "资产同步", url: "/function/sync", icon: FolderSync },
-      { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
     ],
   },
   {
     id: 2,
-    label: "系统",
+    label: "安全作业",
     items: [
-      { id: "llm", title: "LLM", url: "/system/llm", icon: Brain },
+      {
+        id: "assets",
+        title: "资产管理",
+        icon: Network,
+        subItems: [
+          { id: "assets-list", title: "资产", url: "/function/assets" },
+          { id: "sync", title: "资产同步", url: "/function/sync" },
+        ],
+      },
+      { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
+      {
+        id: "tasks-group",
+        title: "任务管理",
+        icon: Target,
+        subItems: [
+          { id: "tasks", title: "任务", url: "/function/tasks" },
+          { id: "schedules", title: "计划任务", url: "/function/schedules" },
+        ],
+      },
+      {
+        id: "traffic-group",
+        title: "流量分析",
+        icon: Activity,
+        subItems: [
+          { id: "traffic", title: "流量", url: "/function/traffic" },
+          { id: "repeater", title: "请求重发", url: "/function/repeater" },
+        ],
+      },
+      { id: "commands", title: "工具执行", url: "/function/commands", icon: Terminal },
+      { id: "reports", title: "报告管理", url: "/system/reports", icon: FileText },
+      { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
+    ],
+  },
+  {
+    id: 3,
+    label: "能力中心",
+    items: [
       { id: "agents", title: "Agent", url: "/system/agents", icon: Bot },
+      { id: "llm", title: "LLM", url: "/system/llm", icon: Brain },
+      { id: "skills", title: "技能", url: "/system/skills", icon: Sparkles },
       { id: "mcp", title: "MCP", url: "/system/mcp", icon: Plug },
-      { id: "skills", title: "Skill", url: "/system/skills", icon: Sparkles },
       { id: "knowledge", title: "知识库", url: "/system/knowledge", icon: LibraryBig },
       { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
-      { id: "notify", title: "通知推送", url: "/system/notify", icon: BellRing },
-      { id: "intercept", title: "拦截规则", url: "/system/intercept", icon: ShieldAlert },
-      { id: "asset-intercept", title: "资产拦截", url: "/system/intercept/assets", icon: Ban },
+    ],
+  },
+  {
+    id: 4,
+    label: "系统",
+    items: [
+      {
+        id: "intercept-group",
+        title: "拦截规则",
+        icon: ShieldAlert,
+        subItems: [
+          { id: "intercept", title: "工具拦截", url: "/system/intercept" },
+          { id: "asset-intercept", title: "资产拦截", url: "/system/intercept/assets" },
+        ],
+      },
       { id: "approvals", title: "审批记录", url: "/system/intercept/approvals", icon: ClipboardList },
+      { id: "notify", title: "通知推送", url: "/system/notify", icon: BellRing },
+      { id: "llm-records", title: "LLM 录制", url: "/function/llm-records", icon: Radio },
       { id: "logs", title: "日志", url: "/system/logs", icon: ScrollText },
       { id: "audit", title: "审计日志", url: "/system/audit", icon: FileClock },
       { id: "settings", title: "系统配置", url: "/system/settings", icon: Settings2 },
