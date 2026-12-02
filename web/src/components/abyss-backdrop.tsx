@@ -154,10 +154,14 @@ export function AbyssBackdrop() {
 
       const line = dark ? "rgba(120,170,255," : "rgba(22,119,255,";
       const dot = dark ? "rgba(150,195,255," : "rgba(22,119,255,";
-      // 暗色保持原强度（深色里网格是氛围的一部分）；亮色更淡
-      const lineA = dark ? 0.36 : 0.22;
-      const dotA = dark ? 0.48 : 0.3;
-      const gridDotA = dark ? 0.13 : 0.08;
+      // 强度按**实测对比度**校准，不直接照抄源码数值。
+      // alkaid 的画布按 DPR 1.5 渲染再缩回 CSS 尺寸，1px 线被抗锯齿柔化；
+      // 我们在 1x 屏上画的是 1px 硬线，同样的 0.36 会显得强一倍多。
+      // 实测（空白区亮度）：alkaid 线比底色高 ~6，我们原来高 ~15。
+      // 按比例降到 0.45 倍后对齐。
+      const lineA = dark ? 0.16 : 0.11;
+      const dotA = dark ? 0.22 : 0.15;
+      const gridDotA = dark ? 0.06 : 0.04;
 
       // 节点漂移：极慢正弦、幅度几像素 —— 看着像"活的"，不像在动
       for (const n of nodes) {
