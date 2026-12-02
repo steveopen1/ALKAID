@@ -8,6 +8,23 @@
 
 ### Added
 
+### v0.9.5 —— 图表画布不再是一块纯黑
+
+用户指出「探索链路」和「资产覆盖图」两个 tab 的背景色块与主题不搭。查实是三处
+**写死了 Tailwind 的 neutral/slate 色板**，而不是用主题令牌：
+
+| 位置 | 原值 | 现值 |
+|---|---|---|
+| 探索链路画布（ExplorationGraph 的 ReactFlow） | `dark:!bg-neutral-950`（≈#0a0a0a，纯黑） | `dark:!bg-card`（#232c3c） |
+| 图节点卡片 | `dark:bg-neutral-900`（#171717 灰） | `dark:bg-popover`（#283142，在卡片上浮起一档） |
+| 资产覆盖图画布 | `dark:bg-slate-950/30` | `dark:bg-card` |
+
+探索链路页整块画布就嵌在一张 Card 里，画布再铺纯黑等于**在卡片里挖了个黑洞** ——
+与 Abyss 的深蓝面板放在一起看，是整页最突兀的一块。
+
+顺带记一个语法坑：JSX **标签属性之间不能写 `/* */` 注释**（`tsc` 不报错，
+但打包时会出问题），注释要移到元素外或改成子元素里的 `{/* */}`。
+
 ### v0.9.1/3 —— 侧边栏按参考图重排（CyberStrikeAI 的信息架构）
 
 参考图（zgsfsec/Full-Chain-Sentinel-System 同族形态）的侧栏特征是：

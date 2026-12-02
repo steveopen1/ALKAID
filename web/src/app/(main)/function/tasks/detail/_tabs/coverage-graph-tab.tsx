@@ -980,7 +980,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const inScope = data?.nodes.filter((n) => n.in_scope).length ?? 0;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-slate-100/80 dark:bg-slate-950/30">
+    <div className="relative h-full w-full overflow-hidden bg-slate-100/80 dark:bg-card">
       {viewMode === "network" ? (
         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
           <div
