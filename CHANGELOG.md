@@ -8,6 +8,39 @@
 
 ### Added
 
+### v0.9.10 —— 修：所有弹层被背景板规则打成普通流内元素
+
+用户报 Agent 编辑器抽屉"卡在页面中间、右侧露着底"。查实是**一条背景板规则误伤了
+所有 portal 弹层**：
+
+```css
+/* 旧：为了把内容抬到环境层之上 */
+[data-theme-preset="abyss"] body > *:not(.abyss-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+```
+
+Radix 的 Sheet / Dialog / DropdownMenu / Tooltip / Popover / Toast **都是 portal 到
+`<body>` 的**，也是 `body` 的直接子元素 —— 于是它们统统被改成
+`position: relative; z-index: 1`：
+
+    实测（Agent 抽屉）：sheet  pos=relative  w=864 h=1086
+                        overlay pos=relative  h=0      ← 遮罩塌成 0 高
+
+弹层不再 `fixed`、遮罩高度归零，抽屉就嵌进页面流里、右侧露出底层页面。
+
+**改法**：不再抬 body 的每个子元素，改为把环境层自己沉到 `z-index: -1`。
+`fixed` + 负 z-index 的元素画在 body 内容之下、`html` 背景之上 —— 效果等价，
+且不会碰到任何弹层。暗色/亮色两处规则都已替换。
+
+**同类问题排查**（都是同一套 portal 机制，一并验证）：
+- Sheet 抽屉 → `fixed`，864×971，遮罩 1920×971 ✓
+- Dialog（并发设置） → `fixed`，遮罩全屏 ✓
+- Popover（偏好设置） → 在视口内 ✓
+- DropdownMenu（表格行操作） → 在视口内 ✓
+- 环境层仍正常显示（`z-index:-1`，截图确认网格还在）✓
+
 ### v0.9.5 —— 图表画布不再是一块纯黑
 
 用户指出「探索链路」和「资产覆盖图」两个 tab 的背景色块与主题不搭。查实是三处

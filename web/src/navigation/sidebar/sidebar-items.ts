@@ -12,7 +12,6 @@ import {
   Brain,
   Bug,
   CalendarClock,
-  ClipboardList,
   FileClock,
   FileText,
   FolderOpen,
@@ -110,6 +109,8 @@ export const sidebarItems: NavGroup[] = [
         subItems: [
           { id: "tasks", title: "任务", url: "/function/tasks" },
           { id: "schedules", title: "计划任务", url: "/function/schedules" },
+          // 审批的对象就是任务的执行动作，挂在任务管理下面
+          { id: "approvals", title: "拦截审批", url: "/function/tasks/approvals" },
         ],
       },
       {
@@ -151,7 +152,8 @@ export const sidebarItems: NavGroup[] = [
           { id: "asset-intercept", title: "资产拦截", url: "/system/intercept/assets" },
         ],
       },
-      { id: "approvals", title: "审批记录", url: "/system/intercept/approvals", icon: ClipboardList },
+      // 审批记录已并入「任务管理 → 审批记录」tab：审批的对象就是任务的执行动作，
+      // 放在任务页里用户处置更快，侧栏不再保留重复入口。
       { id: "notify", title: "通知推送", url: "/system/notify", icon: BellRing },
       { id: "llm-records", title: "LLM 录制", url: "/function/llm-records", icon: Radio },
       { id: "logs", title: "日志", url: "/system/logs", icon: ScrollText },

@@ -619,9 +619,14 @@ body.artex-resizing-sidebar [data-slot="sidebar-container"] {
   contain: strict;
 }
 
-[data-theme-preset="abyss"] body > *:not(.abyss-backdrop) {
-  position: relative;
-  z-index: 1;
+/* 环境层用 z-index:-1 沉到内容之下，而不是把 body 的每个直接子元素抬成 relative。
+   为什么改：Radix 的 Sheet / Dialog / Dropdown / Tooltip 都是 **portal 到 body** 的，
+   它们也是 body 的直接子元素 —— 一条 `body > *` 会把弹层也改成
+   `position: relative; z-index: 1`，于是 Sheet 不再 fixed、overlay 高度塌成 0，
+   弹层直接嵌进页面流里（实测就是截图里那个"面板卡在页面中间"的样子）。
+   z-index:-1 的 fixed 元素画在 body 内容之下、html 背景之上，效果等价且不误伤弹层。 */
+[data-theme-preset="abyss"] .abyss-backdrop {
+  z-index: -1;
 }
 
 /* ── 环境光池：右上品牌蓝 + 左下蓝紫（照抄 alkaid 的 .amb-pool-a / -b）──
@@ -680,9 +685,8 @@ body.artex-resizing-sidebar [data-slot="sidebar-container"] {
   background-color: #fdfeff;
 }
 
-:root:not(.dark)[data-theme-preset="abyss"] body > *:not(.abyss-backdrop) {
-  position: relative;
-  z-index: 1;
+:root:not(.dark)[data-theme-preset="abyss"] .abyss-backdrop {
+  z-index: -1;
 }
 
 :root:not(.dark) .abyss-backdrop__layer {

@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { DateSelect } from "@/components/date-select";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { TablePagination } from "@/components/table-pagination";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -817,6 +818,10 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
   // 按规则聚合的命中数。单独置空即可：拿不到统计不该让整个审批页报错，
   // 只是这一块不显示（estimate: 统计是辅助信息，不是主流程）。
   const [ruleStats, setRuleStats] = React.useState<InterceptRuleStat[]>([]);
+  // 顶层 tab：命中汇总 / 待处理 / 全部记录。
+  // 之前三块是纵向堆叠的，页面很长、要一直往下滚才能到"待处理"；改成顶部 tab
+  // 与任务详情页的 tab 条一致，一屏只呈现一件事。
+  const [topTab, setTopTab] = React.useState<"summary" | "pending" | "records">("pending");
   const [deciding, setDeciding] = React.useState(false);
   const [revision, setRevision] = React.useState(0);
   const request = React.useRef(0);
@@ -967,133 +972,67 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       ...historyById.get(row.id),
       ...row,
     }));
-  const title = taskId ? "拦截审批" : "审批记录";
+  // 页面与侧栏统一叫「拦截审批」：同一功能两个名字会让人以为在看两个东西。
+  const title = "拦截审批";
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <ClipboardListIcon className="size-5 text-muted-foreground" />
-          <h1 className="font-semibold tracking-tight text-xl">{title}</h1>
-          {pending.length ? <Badge variant="secondary">{pending.length} 待审批</Badge> : null}
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* 页头：标题 + 待办徽标在左，刷新在右，底部一条分线把「头」和「内容」分开。
+          之前没有分线、说明文字又占一整行、刷新按钮还是 outline 实心描边，
+          三者在 1900px 宽里各飘一处，读起来不像一个页头。 */}
+      <div className="flex items-start justify-between gap-3 border-b pb-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <ClipboardListIcon className="size-5 shrink-0 text-muted-foreground" />
+            <h1 className="truncate font-semibold text-xl tracking-tight">{title}</h1>
+            {pending.length ? (
+              // 待办用琥珀色：和 tab 上的徽标同色，一眼能看出"有活要处置"，
+              // 中性灰的 secondary 徽标把它读成了普通标签。
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-400 text-xs ring-1 ring-amber-500/30 ring-inset">
+                {pending.length > 99 ? "99+" : pending.length} 待审批
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-muted-foreground text-sm">
+            展开记录查看工具请求和审批裁决，以及当时的上下文与执行结果。输入 #编号 可精确定位审批。
+          </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0"
+          onClick={() => void load(true)}
+          disabled={loading || refreshing}
+        >
           <RefreshCwIcon data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
           刷新
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">
-        展开记录查看工具请求和审批裁决，以及当时的上下文与执行结果。输入 #编号 可精确定位审批。
-      </p>
-      <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label="审批记录筛选">
-        <Field className="w-full sm:min-w-80 sm:flex-1">
-          <FieldLabel htmlFor={`${filterID}-search`}>搜索审批内容</FieldLabel>
-          <div className="flex gap-2">
-            <div className="relative min-w-0 flex-1">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id={`${filterID}-search`}
-                className="pl-8"
-                value={searchText}
-                maxLength={200}
-                placeholder="编号、标题、URL、命令或脚本内容"
-                onChange={(event) => setSearchText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    submitSearch();
-                  }
-                }}
-              />
-            </div>
-            <Button type="button" variant="outline" onClick={submitSearch}>
-              搜索
-            </Button>
-          </div>
-        </Field>
-        <Field className="w-full sm:w-40">
-          <FieldLabel>审批时间从</FieldLabel>
-          <DateSelect
-            value={fromDate}
-            onValueChange={(value) => changeDate("from", value)}
-            optional
-            placeholder="选择开始日期"
-            aria-label="审批时间从"
-          />
-        </Field>
-        <Field className="w-full sm:w-40">
-          <FieldLabel>审批时间至</FieldLabel>
-          <DateSelect
-            value={toDate}
-            onValueChange={(value) => changeDate("to", value)}
-            optional
-            placeholder="选择结束日期"
-            aria-label="审批时间至"
-          />
-        </Field>
-        <Field className="w-full sm:w-40">
-          <FieldLabel htmlFor={`${filterID}-status`}>审批状态</FieldLabel>
-          <Select
-            value={filter.status ?? "all"}
-            onValueChange={(value) =>
-              changeFilter({
-                ...filter,
-                status: value === "all" ? undefined : (value as InterceptApprovalFilter["status"]),
-              })
-            }
-          >
-            <SelectTrigger id={`${filterID}-status`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="denied">已拒绝</SelectItem>
-                <SelectItem value="pending">待审批</SelectItem>
-                <SelectItem value="allowed">已允许</SelectItem>
-                <SelectItem value="timeout">已超时</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field className="w-full sm:w-40">
-          <FieldLabel htmlFor={`${filterID}-source`}>判定来源</FieldLabel>
-          <Select
-            value={filter.decision_source ?? "all"}
-            onValueChange={(value) =>
-              changeFilter({
-                ...filter,
-                decision_source: value === "all" ? undefined : (value as InterceptApprovalFilter["decision_source"]),
-              })
-            }
-          >
-            <SelectTrigger id={`${filterID}-source`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">全部来源</SelectItem>
-                <SelectItem value="model">模型判定</SelectItem>
-                <SelectItem value="rule">规则判定</SelectItem>
-                <SelectItem value="manual">人工判定</SelectItem>
-                <SelectItem value="unknown">来源未知</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        {filtered ? (
-          <Button variant="ghost" size="sm" onClick={() => changeFilter({})}>
-            清除筛选
-          </Button>
-        ) : null}
-      </FieldGroup>
+      {/* 顶层 tab：与任务详情页的 tab 条同一套样式。
+          ⚠️ TabsList/TabsTrigger 必须挂在 <Tabs> 里（它们读 Tabs 的 context），
+          单独渲染会在运行时报错、整页白屏 —— 这里用受控 Tabs + 条件渲染，
+          不需要 TabsContent（三个分支各自是整块视图，不适合常驻 DOM）。 */}
+      <Tabs value={topTab} onValueChange={(v) => setTopTab(v as typeof topTab)} className="gap-4">
+      <div className="no-scrollbar -mb-1 min-w-0 overflow-x-auto">
+        <TabsList variant="default" className="min-w-max">
+          <TabsTrigger value="summary">命中汇总</TabsTrigger>
+          <TabsTrigger value="pending">
+            待处理
+            {pending.length > 0 && (
+              <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
+                {pending.length > 99 ? "99+" : pending.length}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="records">全部记录</TabsTrigger>
+        </TabsList>
+      </div>
+      {/* ── 命中汇总 ── */}
+      {topTab === "summary" ? (
+      <div className="flex flex-col gap-4">
+      <p className="text-muted-foreground text-xs">按最近命中时间与命中次数排序：判断哪条规则实际在挡，哪条已经形同虚设。</p>
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
-        </Alert>
-      ) : null}
-      {pendingError ? (
-        <Alert variant="destructive">
-          <AlertDescription>待审批加载失败：{pendingError}。请点击刷新重试。</AlertDescription>
         </Alert>
       ) : null}
       {ruleStats.length ? (
@@ -1134,6 +1073,21 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             </TableBody>
           </Table>
         </section>
+      ) : (
+        <section className="text-muted-foreground rounded-xl border px-4 py-10 text-center text-sm">
+          暂无命中记录。规则被触发过之后，这里会按规则汇总命中数。
+        </section>
+      )}
+      </div>
+      ) : null}
+
+      {/* ── 待处理 ── */}
+      {topTab === "pending" ? (
+      <div className="flex flex-col gap-4">
+      {pendingError ? (
+        <Alert variant="destructive">
+          <AlertDescription>待审批加载失败：{pendingError}。请点击刷新重试。</AlertDescription>
+        </Alert>
       ) : null}
       {pending.length ? (
         <section className="rounded-xl border">
@@ -1143,6 +1097,122 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           </div>
           <ApprovalTable rows={pending} busy={deciding} decide={decide} revision={revision} label="待处理审批" />
         </section>
+      ) : (
+        <section className="text-muted-foreground rounded-xl border px-4 py-10 text-center text-sm">
+          当前没有待处理的审批请求。
+        </section>
+      )}
+      </div>
+      ) : null}
+
+      {/* ── 全部记录 ── */}
+      {topTab === "records" ? (
+      <div className="flex flex-col gap-4">
+      <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label="审批记录筛选">
+                <Field className="w-full sm:min-w-80 sm:flex-1">
+                  <FieldLabel htmlFor={`${filterID}-search`}>搜索审批内容</FieldLabel>
+                  <div className="flex gap-2">
+                    <div className="relative min-w-0 flex-1">
+                      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id={`${filterID}-search`}
+                        className="pl-8"
+                        value={searchText}
+                        maxLength={200}
+                        placeholder="编号、标题、URL、命令或脚本内容"
+                        onChange={(event) => setSearchText(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            submitSearch();
+                          }
+                        }}
+                      />
+                    </div>
+                    <Button type="button" variant="outline" onClick={submitSearch}>
+                      搜索
+                    </Button>
+                  </div>
+                </Field>
+                <Field className="w-full sm:w-40">
+                  <FieldLabel>审批时间从</FieldLabel>
+                  <DateSelect
+                    value={fromDate}
+                    onValueChange={(value) => changeDate("from", value)}
+                    optional
+                    placeholder="选择开始日期"
+                    aria-label="审批时间从"
+                  />
+                </Field>
+                <Field className="w-full sm:w-40">
+                  <FieldLabel>审批时间至</FieldLabel>
+                  <DateSelect
+                    value={toDate}
+                    onValueChange={(value) => changeDate("to", value)}
+                    optional
+                    placeholder="选择结束日期"
+                    aria-label="审批时间至"
+                  />
+                </Field>
+                <Field className="w-full sm:w-40">
+                  <FieldLabel htmlFor={`${filterID}-status`}>审批状态</FieldLabel>
+                  <Select
+                    value={filter.status ?? "all"}
+                    onValueChange={(value) =>
+                      changeFilter({
+                        ...filter,
+                        status: value === "all" ? undefined : (value as InterceptApprovalFilter["status"]),
+                      })
+                    }
+                  >
+                    <SelectTrigger id={`${filterID}-status`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="all">全部状态</SelectItem>
+                        <SelectItem value="denied">已拒绝</SelectItem>
+                        <SelectItem value="pending">待审批</SelectItem>
+                        <SelectItem value="allowed">已允许</SelectItem>
+                        <SelectItem value="timeout">已超时</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field className="w-full sm:w-40">
+                  <FieldLabel htmlFor={`${filterID}-source`}>判定来源</FieldLabel>
+                  <Select
+                    value={filter.decision_source ?? "all"}
+                    onValueChange={(value) =>
+                      changeFilter({
+                        ...filter,
+                        decision_source: value === "all" ? undefined : (value as InterceptApprovalFilter["decision_source"]),
+                      })
+                    }
+                  >
+                    <SelectTrigger id={`${filterID}-source`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="all">全部来源</SelectItem>
+                        <SelectItem value="model">模型判定</SelectItem>
+                        <SelectItem value="rule">规则判定</SelectItem>
+                        <SelectItem value="manual">人工判定</SelectItem>
+                        <SelectItem value="unknown">来源未知</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                {filtered ? (
+                  <Button variant="ghost" size="sm" onClick={() => changeFilter({})}>
+                    清除筛选
+                  </Button>
+                ) : null}
+              </FieldGroup>{error ? (
+        <Alert variant="destructive">
+          <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
+        </Alert>
       ) : null}
       <section className="rounded-xl border">
         <div className="border-b px-4 py-3 font-medium text-sm">
@@ -1187,6 +1257,9 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           />
         ) : null}
       </section>
+      </div>
+      ) : null}
+      </Tabs>
     </div>
   );
 }
