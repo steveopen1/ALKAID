@@ -625,6 +625,20 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	// 【二开·审核流 PR1】planner 侧审核流三回调：送审唤醒 / 任务审核开关现读 / target_executor 校验。
 	pl.SetNotifyReview(func(int64) { s.wakeReviewRunner() })
 	pl.SetReviewEnabled(func(int64) bool { return t.ReviewEnabled })
+	// 探索策略每轮现读 DB：用户在任务配置里改档位/阈值后，下一轮规划立即生效，
+	// 不必重启任务。读失败时回落到 balanced 默认（不能让配置读失败卡住规划）。
+	pl.SetExplorationPolicy(func(taskID int64) (string, agent.PolicyThresholds) {
+		raw, th, err := s.m.pg.TaskExplorationPolicy(strconv.FormatInt(taskID, 10))
+		if err != nil {
+			return string(agent.PolicyBalanced), agent.PolicyThresholds{}
+		}
+		return raw, agent.PolicyThresholds{
+			UntestedMinCount: th.UntestedMinCount,
+			UntestedPct:      th.UntestedPct,
+			StaleMinutes:     th.StaleMinutes,
+			DryRunStreak:     th.DryRunStreak,
+		}
+	})
 	pl.SetExecutorChecker(s.checkExecutorKey)
 	pl.SetExecutorCatalog(s.executorCatalog)
 	pl.SetProxy(proxy, s.m.ProxyCACert())

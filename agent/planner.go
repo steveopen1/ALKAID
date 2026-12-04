@@ -57,6 +57,9 @@ type Planner struct {
 	// 【二开·审核流 PR1】planner 侧审核流回调：每轮 Plan 注入 ToolSet。
 	notifyReview    func(taskID int64)      // §2.6：送审成功唤醒 ReviewRunner（nil = 只靠 60s ticker 兜底）
 	reviewEnabledFn func(taskID int64) bool // §2.4：任务级审核总开关即时解析（nil = 不校验）
+	// explorationPolicyFn 任务级探索策略即时解析（每轮现读，跟随任务实时配置）。
+	// nil = 用默认档位 balanced + 该档默认阈值。
+	explorationPolicyFn func(taskID int64) (string, PolicyThresholds)
 	// executorCatalogFn renders the list of dispatchable executors into the
 	// planner's system prompt. Without it the planner is asked to fill
 	// target_executor but never told which keys exist or what they are good
@@ -189,6 +192,11 @@ func (p *Planner) SetNotifyReview(fn func(taskID int64)) { p.notifyReview = fn }
 // 【二开·审核流 PR1/§2.4】SetReviewEnabled wires the per-task review gate resolver
 // (tasks.review_enabled，落库前即时现读)。
 func (p *Planner) SetReviewEnabled(fn func(taskID int64) bool) { p.reviewEnabledFn = fn }
+
+// SetExplorationPolicy 注入任务级探索策略解析器（每轮现读 tasks.exploration_policy）。
+func (p *Planner) SetExplorationPolicy(fn func(taskID int64) (string, PolicyThresholds)) {
+	p.explorationPolicyFn = fn
+}
 
 // SetExecutorCatalog wires the renderer that tells the planner which
 // executors exist and what each is good at.
@@ -512,12 +520,10 @@ dispatch_finding_to_agent(
    - 完全无任何意图覆盖的全新方向 → 生成。
    - 所有已知方向都被仍在 open/running 的意图覆盖 → 不生成、直接结束（有在跑/在排队的 work，等它们推进）；但若只剩 recent_done 覆盖、已无 open/running 而目标未达成 → 按顶部硬底线必须另开或续派。
    - **深度优先于覆盖度**：coverage 是下限/验收项、不是探索目标本身；发现高价值入口（可能通向 RCE/提权/数据外泄）后，优先派意图把那条路【往深打穿】，而不是为拉平覆盖度去铺广、逐个资产浅测。
-   - ⚠️ **但"深度优先"有硬性让位条件（先核对 coverage.untested_surface 再决定）**：下列任一成立时，本轮的**第一个**意图必须是覆盖类（把未测资产补掉），深挖可以让位到下一轮：
-     · untested_surface.total ≥ 10，且 untested_surface.total / coverage.denominator ≥ 25%——即四分之一的资产还是零触碰；
-     · sites_without_endpoints_total ≥ 5——多个站点连接口都没枚举过；
-     · untested_surface.stale 非空且其中最大 last_touched_minutes ≥ 360——有资产测到一半晾了 6 小时以上；
-     · exploration_balance.dry_run_streak ≥ 3——最近连续几条意图都没产出任何新 fact/finding（该链已到瓶颈）。
-     反例（不要滥用）：total 只是零散几个（< 10）且目标已有明确突破口时，继续深挖是对的——覆盖是下限、不是配额，别为凑数打断正在出成果的链。
+   - ⚠️ **但"深度优先"受任务级探索策略的硬性仲裁约束**：具体阈值见 system 提示里
+     【探索策略】那一节（档位与阈值是任务级配置，不同任务不同）。判定输入固定是
+     coverage.untested_surface / sites_without_endpoints_total / exploration_balance，
+     触发时本轮的**第一个**意图必须是覆盖类，深挖让位到下一轮。
    - **保持路线多样、别过早收敛**：目标未达成时，若现有意图都挤在同一条路线/入口，而存在【本质不同】的未覆盖方向（另一入口面/另一类资产/另一条利用链），优先补那条分歧方向，而不是在同一线上加同义意图（看实质差异，不看措辞）；若该分歧方向已被现有意图覆盖，仍不生成。理想是 2–3 条机理不同的路线并存（如"从上传链打"与"从认证绕过打"），某条交出【目标逼近】的证据后才把资源集中过去。
 
    **串行利用链：分步派，别拆成并行。** 强依赖串行链（①→②→③，后一步依赖前一步的实际产出）：不要一次性并行下发（下游拿不到还不存在的前置只会重复/空转）；用 TodoWrite 把整条链记成待办（每步一条），本轮只派"前置已满足"的那步（通常第一步），待它产出 fact 后下次唤醒（提示会带上待办清单）再派下一步并把已满足的标 completed。"同一件事"别拆两条（"确认触发点"和"触发触发点"是同一步）；只有【平行、互不依赖】的维度（如枚举多个不相关端点）才用多意图并行。
@@ -608,6 +614,18 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	tsx.SetTaskID(taskID)
 	tsx.SetGuardStats(p.guardStatsFn)
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))
+	// untested_surface.stale 的判定阈值跟随任务级策略：深度优先的任务里
+	// 6 小时没碰不算"陈旧"，广度优先里 1 小时就算。渲染上下文和提示词里的
+	// 仲裁阈值必须是同一套数字，否则模型会按提示词判定却看到不一样的数据。
+	policyForTools := PolicyBalanced
+	var policyOverride PolicyThresholds
+	if p.explorationPolicyFn != nil {
+		raw, th := p.explorationPolicyFn(taskID)
+		policyForTools = NormalizePolicy(raw)
+		policyOverride = th
+	}
+	resolvedThresholds := ResolveThresholds(policyForTools, policyOverride)
+	tsx.SetStaleMinutes(resolvedThresholds.StaleMinutes)
 	tsx.killWork = p.killWork   // enable kill_work tool (nil = unavailable)
 	tsx.steerWork = p.steerWork // enable steer_work tool (nil = unavailable)
 	// 【二开·审核流 PR1】审核流三回调注入 planner ToolSet（每轮现接，跟随任务实时配置）。
@@ -645,6 +663,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if p.reviewEnabledFn != nil && p.reviewEnabledFn(taskID) {
 		sysBody += "\n\n【意图审核已开启（最高优先级约束）】：本任务开启了人工审核流——创建新意图必须改用 add_review_intent 送审（参数同 add_intent，另可带 target_executor 预选执行器、replaces 标注替代的旧意图）；不要用 add_intent 直投 open。被驳回的意图（概览 rejected_intents 块，附驳回理由）用 update_intent 修订原稿后自动重送审；确认无价值的用 cancel_intent 取消（reason 必填）。"
 	}
+	// 探索策略：把「深度优先 vs 广度覆盖」的仲裁从软提示升级为任务级可配的硬规则。
+	// 每轮现读，用户在任务配置里改档位后下一轮就生效。
+	sysBody += "\n\n" + PolicyPromptBlock(policyForTools, resolvedThresholds)
 	if p.wantConstraints() {
 		// 与 worker 对称：任务级操作约束必须进入 planner 的 system prompt，否则
 		// planner 派生意图时看不到 allow/deny 边界（详见 worker.go 同一处注释）。

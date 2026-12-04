@@ -589,6 +589,26 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS model_fallback_approval BOOLEAN NOT N
 -- 执行成功后两列清空；服务重启时若 scheduled_at 已过期，立即补执行一次（不静默丢弃）。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scheduled_action TEXT NOT NULL DEFAULT '';
+-- 【ALKAID·探索策略】任务级调度倾向，决定「深度优先」与「广度覆盖」的仲裁方式。
+--
+-- 背景：多资产任务后期，planner 容易把资源全压在单条攻击链上（反复组合烧 token），
+-- 其他资产测了一半就晾着。提示词里本来就有「深度优先」和「保持路线多样」两条规则，
+-- 但二者优先级相同、冲突时无人裁决，模型天然滑向深挖（即时正反馈更强）。
+--
+-- exploration_policy 取值：
+--   balanced    均衡（默认）——未覆盖面超过阈值时强制先补测，否则允许深挖
+--   depth       深度优先——几乎不打断正在出成果的链，仅在极端情况（大量零触碰）才转
+--   breadth     广度优先——先把范围内资产铺满基础测试，再回头深挖高价值线索
+--
+-- 阈值列：0/NULL = 用该档位的默认值（见 agent/exploration_policy.go）。非零 = 覆盖默认。
+--   - untested_min_count / untested_pct：未测资产数达到多少（且占比多少）算「覆盖不足」
+--   - stale_minutes：资产多久没被触碰算「陈旧」（只影响提示里 stale 的展示与仲裁）
+--   - dry_run_streak：连续多少条意图无产出算「该换方向」
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS exploration_policy TEXT NOT NULL DEFAULT 'balanced';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS untested_min_count INT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS untested_pct INT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stale_minutes INT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS dry_run_streak INT NOT NULL DEFAULT 0;
 -- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;

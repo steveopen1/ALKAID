@@ -86,6 +86,14 @@ type Task struct {
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
 	// ScheduledAction 定时到点后执行的动作：'pause' | 'resume'（与 /control 的 action 同义）。
 	ScheduledAction string `json:"scheduled_action,omitempty"`
+	// ExplorationPolicy 任务级调度倾向：balanced（默认）/ depth / breadth。
+	// 决定「深度优先」与「广度覆盖」冲突时谁让位，见 agent/exploration_policy.go。
+	ExplorationPolicy string `json:"exploration_policy"`
+	// 四个仲裁阈值；0 = 用该档位默认值。
+	UntestedMinCount int `json:"untested_min_count"`
+	UntestedPct      int `json:"untested_pct"`
+	StaleMinutes     int `json:"stale_minutes"`
+	DryRunStreak     int `json:"dry_run_streak"`
 	// AssetMode 资产图模式标签（m04039/D12 占位）：pentest/vuln_research/code_audit；建任务从分类快照，展示层后做。
 	AssetMode string `json:"asset_mode"`
 	// 【二开·P-TPL·D2】止
@@ -495,11 +503,11 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 const taskCols = `id, COALESCE(name,''), remark, category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,'')` // 【二开·P-TPL·D2】尾部追加两列【二开·P-REVIEW·D2b】再追加 review_auto【二开·P-REVIEW·D2c】再追加 review_enabled【二开·P-REVIEW·D12】再追加 asset_mode
+description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0)` // 【二开·P-TPL·D2】尾部追加两列【二开·P-REVIEW·D2b】再追加 review_auto【二开·P-REVIEW·D2c】再追加 review_enabled【二开·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
+	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -650,6 +658,42 @@ SELECT id::text, scheduled_action
 type TaskTimer struct {
 	ID     string `json:"id"`
 	Action string `json:"action"` // 'pause' | 'resume'
+}
+
+// TaskPolicyThresholds 是探索策略的四个仲裁阈值。0 = 用档位默认值。
+type TaskPolicyThresholds struct {
+	UntestedMinCount int
+	UntestedPct      int
+	StaleMinutes     int
+	DryRunStreak     int
+}
+
+// TaskExplorationPolicy 只取探索策略与四个阈值，供 planner 每轮判定。
+//
+// 独立成窄查询而不是复用 GetTask：planner 每轮都要读一次，只需要 5 个标量，
+// 不该为此拉整行 + hydrate。任务不存在时返回空结构（调用方用默认档位兜底）。
+func (d *DB) TaskExplorationPolicy(id string) (policy string, th TaskPolicyThresholds, err error) {
+	err = d.QueryRow(`SELECT COALESCE(exploration_policy,'balanced'),
+       COALESCE(untested_min_count,0), COALESCE(untested_pct,0),
+       COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0)
+FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).
+		Scan(&policy, &th.UntestedMinCount, &th.UntestedPct, &th.StaleMinutes, &th.DryRunStreak)
+	if err == sql.ErrNoRows {
+		return "", th, nil
+	}
+	return policy, th, err
+}
+
+// SetTaskExplorationPolicy 写入策略与阈值。空 policy 视为 balanced。
+func (d *DB) SetTaskExplorationPolicy(id, policy string, th TaskPolicyThresholds) error {
+	if policy == "" {
+		policy = "balanced"
+	}
+	_, err := d.Exec(`UPDATE tasks SET exploration_policy=$2,
+       untested_min_count=$3, untested_pct=$4, stale_minutes=$5, dry_run_streak=$6
+WHERE id::text=$1 AND deleted_at IS NULL`,
+		id, policy, th.UntestedMinCount, th.UntestedPct, th.StaleMinutes, th.DryRunStreak)
+	return err
 }
 
 // TaskStatus 只取任务当前的真实 status，绕过内存态。

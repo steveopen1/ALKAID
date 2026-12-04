@@ -1,0 +1,150 @@
+// exploration_policy.go：任务级探索策略 —— 「深度优先」与「广度覆盖」的仲裁阈值。
+// 主要函数/类型：
+//   - ExplorationPolicy / PolicyThresholds：三档策略与解析后的阈值。
+//   - ResolveThresholds：合并档位默认值与任务级覆盖值。
+//   - PolicyPromptBlock：把策略渲染成 planner 提示词里的一段硬约束。
+//
+// 为什么要做成任务级而不是全局常量：
+// 一个授权范围只有单个站点的任务，最优策略是「打穿为止」；一个 300 资产的大范围任务，
+// 最优策略是「先把面铺开」。同一个阈值套在所有任务上必然有一半是错的。
+//
+// 三档的差别只在阈值松紧，仲裁逻辑本身完全一致 —— 避免出现三套并行规则，
+// 那样改一处就会漏改另外两处。
+package agent
+
+import (
+	"fmt"
+	"strings"
+)
+
+// ExplorationPolicy 是任务的调度倾向。
+type ExplorationPolicy string
+
+const (
+	// PolicyBalanced 均衡：未覆盖面超过阈值时强制先补测，否则允许深挖。默认值。
+	PolicyBalanced ExplorationPolicy = "balanced"
+	// PolicyDepth 深度优先：几乎不打断正在出成果的链，只在极端情况才转。
+	PolicyDepth ExplorationPolicy = "depth"
+	// PolicyBreadth 广度优先：先把范围内资产铺满基础测试，再回头深挖。
+	PolicyBreadth ExplorationPolicy = "breadth"
+)
+
+// PolicyThresholds 是仲裁用的四个阈值。零值表示「用档位默认」，
+// 由 ResolveThresholds 填成实际值。
+type PolicyThresholds struct {
+	// UntestedMinCount 未测资产数达到多少算「覆盖不足」。
+	UntestedMinCount int `json:"untested_min_count"`
+	// UntestedPct 未测资产占比达到多少算「覆盖不足」（百分数，0-100）。
+	UntestedPct int `json:"untested_pct"`
+	// StaleMinutes 资产多久没被触碰算「陈旧」。
+	StaleMinutes int `json:"stale_minutes"`
+	// DryRunStreak 连续多少条意图无产出算「该换方向」。
+	DryRunStreak int `json:"dry_run_streak"`
+}
+
+// policyDefaults 是各档位的默认阈值。
+//
+// 设计依据（不是拍脑袋的数字）：
+//   - balanced 用 10 个 / 25%：10 个以下属于零散尾巴，为它打断深挖不划算；
+//     25% 是「四分之一还没碰」——这时继续深挖会让漏测变成系统性问题。
+//   - depth 放宽到 30 个 / 60%：只拦「大半个范围还没碰」这种明显失控的情况。
+//   - breadth 收紧到 1 个 / 5%：几乎只要还有没测的就先测完。
+//   - stale：balanced 6 小时（一个工作时段）、depth 24 小时、breadth 1 小时。
+//   - streak：balanced 3 条（约三轮 planner 唤醒）、depth 6 条、breadth 2 条。
+var policyDefaults = map[ExplorationPolicy]PolicyThresholds{
+	PolicyBalanced: {UntestedMinCount: 10, UntestedPct: 25, StaleMinutes: 360, DryRunStreak: 3},
+	PolicyDepth:    {UntestedMinCount: 30, UntestedPct: 60, StaleMinutes: 1440, DryRunStreak: 6},
+	PolicyBreadth:  {UntestedMinCount: 1, UntestedPct: 5, StaleMinutes: 60, DryRunStreak: 2},
+}
+
+// NormalizePolicy 把任意输入收敛到合法档位。空值/未知值 → balanced。
+func NormalizePolicy(p string) ExplorationPolicy {
+	switch ExplorationPolicy(strings.TrimSpace(strings.ToLower(p))) {
+	case PolicyDepth:
+		return PolicyDepth
+	case PolicyBreadth:
+		return PolicyBreadth
+	default:
+		return PolicyBalanced
+	}
+}
+
+// PolicyLabel 是给 UI/日志用的中文名。
+func PolicyLabel(p ExplorationPolicy) string {
+	switch p {
+	case PolicyDepth:
+		return "深度优先"
+	case PolicyBreadth:
+		return "广度优先"
+	default:
+		return "均衡"
+	}
+}
+
+// ResolveThresholds 合并档位默认值与任务级覆盖值。
+//
+// 覆盖语义：字段 > 0 时用任务值，否则用档位默认。之所以用 0 而不是指针：
+// 这四个阈值的合法值都 > 0，0 天然是「未设置」，省掉一层 nil 判断。
+func ResolveThresholds(p ExplorationPolicy, override PolicyThresholds) PolicyThresholds {
+	base, ok := policyDefaults[NormalizePolicy(string(p))]
+	if !ok {
+		base = policyDefaults[PolicyBalanced]
+	}
+	if override.UntestedMinCount > 0 {
+		base.UntestedMinCount = override.UntestedMinCount
+	}
+	if override.UntestedPct > 0 {
+		base.UntestedPct = override.UntestedPct
+	}
+	if override.StaleMinutes > 0 {
+		base.StaleMinutes = override.StaleMinutes
+	}
+	if override.DryRunStreak > 0 {
+		base.DryRunStreak = override.DryRunStreak
+	}
+	return base
+}
+
+// PolicyPromptBlock 渲染成 planner 提示词里的一段。
+//
+// 关键设计：三档共用**同一套仲裁判定**，只是阈值不同。不写三套流程，
+// 否则模型在档位间切换时要重新理解规则，容易只记住其中一套。
+func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds) string {
+	norm := NormalizePolicy(string(p))
+	label := PolicyLabel(norm)
+
+	var stance string
+	switch norm {
+	case PolicyDepth:
+		stance = "本任务选择【深度优先】：找到高价值入口后就往深打穿，广度覆盖只在极端情况下才让位。" +
+			"判定阈值放得很宽，触发了说明已经明显失控（大半个范围没碰）。"
+	case PolicyBreadth:
+		stance = "本任务选择【广度优先】：先把范围内资产铺满基础测试，再回头深挖高价值线索。" +
+			"判定阈值收得很紧，几乎只要还有没测的就该先测完。"
+	default:
+		stance = "本任务选择【均衡】：默认允许深挖，但未覆盖面越过阈值时必须先补测。" +
+			"目标是「既有突破、又不留下成片的漏测」。"
+	}
+
+	return fmt.Sprintf(`【探索策略：%s（任务级配置，本轮生效）】
+
+%s
+
+**硬性仲裁规则（先核对 coverage 与 exploration_balance，再决定本轮第一个意图）**：
+下列任一成立时，本轮**第一个**意图必须是覆盖类（把未测资产补掉），深挖让位到下一轮：
+- untested_surface.total ≥ %d，且占比 ≥ %d%%（分母取 coverage.denominator）
+- sites_without_endpoints_total ≥ %d
+- untested_surface.stale 非空，且其中最大 last_touched_minutes ≥ %d
+- exploration_balance.dry_run_streak ≥ %d
+
+**反例边界（不要滥用）**：untested_surface.total 低于 %d 且占比低于 %d%% 时，即使上面
+某条因其它条件触发，也不需要牺牲正在出成果的链——覆盖是下限、不是配额，
+为凑覆盖率打断一条正在逼近目标的链是错的。`,
+		label, stance,
+		th.UntestedMinCount, th.UntestedPct,
+		th.UntestedMinCount, // 站点阈值与资产数阈值同源，避免多一个无人理解的旋钮
+		th.StaleMinutes,
+		th.DryRunStreak,
+		th.UntestedMinCount, th.UntestedPct,
+	)
+}

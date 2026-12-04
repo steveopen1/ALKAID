@@ -994,6 +994,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/tasks/control/batch", s.controlTasksBatch)
 	// 任务级一次性定时开/关（类似空调的定时）。PUT = 设置/清除，GET = 读当前设定。
 	mux.HandleFunc("PUT /api/tasks/{id}/timer", s.setTaskTimer)
+	// 任务级探索策略：「深度优先」与「广度覆盖」的仲裁档位 + 阈值。
+	mux.HandleFunc("GET /api/tasks/{id}/exploration-policy", s.getExplorationPolicy)
+	mux.HandleFunc("PUT /api/tasks/{id}/exploration-policy", s.setExplorationPolicy)
 	mux.HandleFunc("GET /api/tasks/{id}/timer", s.getTaskTimer)
 	mux.HandleFunc("GET /api/task-archives", s.listTaskArchives)
 	mux.HandleFunc("GET /api/task-archives/{id}", s.getTaskArchive)

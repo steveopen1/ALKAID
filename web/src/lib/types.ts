@@ -549,6 +549,24 @@ export interface TaskTimer {
   remaining_seconds: number;
 }
 
+// 任务级探索策略：决定「深度优先」与「广度覆盖」冲突时谁让位。
+export type ExplorationPolicy = "balanced" | "depth" | "breadth";
+
+export interface PolicyThresholds {
+  untested_min_count: number;
+  untested_pct: number;
+  stale_minutes: number;
+  dry_run_streak: number;
+}
+
+export interface ExplorationPolicyConfig {
+  policy: ExplorationPolicy;
+  /** 已合并档位默认值的实际阈值，直接展示即可。 */
+  effective: PolicyThresholds;
+  /** 任务级覆盖值（0 = 用档位默认）。 */
+  override: PolicyThresholds;
+}
+
 // 目标管理卡片用的目标(后端已把 payload 拆成 text/vulnclass)。
 export interface TaskGoal {
   id: string;

@@ -52,6 +52,8 @@ import type {
   EvidenceBodyPreview,
   ExplorationNodePage,
   ExplorationNodeQuery,
+  ExplorationPolicy,
+  ExplorationPolicyConfig,
   ExplorationTimeline,
   ExploreKind,
   TaskTimer,
@@ -59,6 +61,7 @@ import type {
   FindingAssetTree,
   FindingCaseDetail,
   FindingCasePage,
+  PolicyThresholds,
   FindingCaseReviewRun,
   FindingCaseSuggestion,
   FindingDeepenResponse,
@@ -262,6 +265,12 @@ export const tasksApi = {
   getTaskTimer: (id: string) => get<TaskTimer>(`/tasks/${id}/timer`),
   setTaskTimer: (id: string, input: { action: "pause" | "resume" | ""; after_seconds?: number }) =>
     put<TaskTimer>(`/tasks/${id}/timer`, input),
+  // 探索策略：「深度优先 vs 广度覆盖」的仲裁档位 + 可调阈值。
+  getExplorationPolicy: (id: string) => get<ExplorationPolicyConfig>(`/tasks/${id}/exploration-policy`),
+  setExplorationPolicy: (
+    id: string,
+    input: { policy: ExplorationPolicy; override: PolicyThresholds },
+  ) => put<ExplorationPolicyConfig>(`/tasks/${id}/exploration-policy`, input),
   createTaskCategory: (name: string) => post<TaskCategory>("/task-categories", { name }),
   renameTaskCategory: (
     id: number,

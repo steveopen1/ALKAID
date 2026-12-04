@@ -22,6 +22,7 @@ import {
   Trash2Icon,
   XIcon,
   AlarmClockIcon,
+  CompassIcon,
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/status-badge";
@@ -41,6 +42,7 @@ import type {
 } from "@/lib/types";
 import { cn, fmtTime } from "@/lib/utils";
 
+import { ExplorationPolicySection } from "./task-exploration-policy-panel";
 import { TaskTimerSection } from "./task-timer-panel";
 
 // 测试范围一条的显示值：域名 / 网段 / 公司。
@@ -66,7 +68,7 @@ const SCOPE_SOURCE_LABELS: Record<TaskScopeRow["source"], string> = {
   manual: "手动",
 };
 
-type ConfigSectionKey = "goals" | "constraints" | "assets" | "scope" | "timer";
+type ConfigSectionKey = "goals" | "constraints" | "assets" | "scope" | "policy" | "timer";
 
 const CONFIG_SECTIONS: {
   key: ConfigSectionKey;
@@ -78,6 +80,7 @@ const CONFIG_SECTIONS: {
   { key: "constraints", label: "操作约束", hint: "框定 planner/worker 的探索边界", icon: ShieldAlertIcon },
   { key: "assets", label: "资产拦截 / 允许", hint: "本任务生效的资产黑名单或白名单", icon: ShieldCheckIcon },
   { key: "scope", label: "测试范围", hint: "覆盖度分母与授权边界", icon: TargetIcon },
+  { key: "policy", label: "探索策略", hint: "深挖一条链 vs 先把资产铺满", icon: CompassIcon },
   { key: "timer", label: "定时开关", hint: "到点自动开启或关闭本任务", icon: AlarmClockIcon },
 ];
 
@@ -620,6 +623,7 @@ export function TaskConfigTab({
           </>
         )}
         {section === "assets" && <TaskInterceptRulesCard taskId={taskId} />}
+        {section === "policy" && <ExplorationPolicySection taskId={taskId} />}
         {section === "timer" && (
           <TaskTimerSection taskId={taskId} running={running} terminal={terminal} />
         )}

@@ -178,3 +178,76 @@ func TestUntestedSurfaceTruncatesHugeLabels(t *testing.T) {
 		t.Fatal("短标签不应被改动")
 	}
 }
+
+func TestTaskExplorationPolicyRoundTrip(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	task, err := d.CreateTask("policy roundtrip", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	id := fmt.Sprint(task.ID)
+
+	// 新建任务默认应是 balanced 且四个阈值为 0（= 用档位默认）。
+	policy, th, err := d.TaskExplorationPolicy(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy != "balanced" {
+		t.Fatalf("新任务默认策略应为 balanced，实际 %q", policy)
+	}
+	if th.UntestedMinCount != 0 || th.UntestedPct != 0 || th.StaleMinutes != 0 || th.DryRunStreak != 0 {
+		t.Fatalf("新任务阈值应全为 0，实际 %+v", th)
+	}
+
+	// 写入后读回必须一致。
+	if err := d.SetTaskExplorationPolicy(id, "breadth", TaskPolicyThresholds{
+		UntestedMinCount: 5, UntestedPct: 10, StaleMinutes: 120, DryRunStreak: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	policy, th, err = d.TaskExplorationPolicy(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy != "breadth" {
+		t.Fatalf("策略应为 breadth，实际 %q", policy)
+	}
+	if th.UntestedMinCount != 5 || th.UntestedPct != 10 || th.StaleMinutes != 120 || th.DryRunStreak != 2 {
+		t.Fatalf("阈值读回不一致: %+v", th)
+	}
+
+	// 空 policy 应被规整成 balanced，而不是写入空串。
+	if err := d.SetTaskExplorationPolicy(id, "", TaskPolicyThresholds{}); err != nil {
+		t.Fatal(err)
+	}
+	policy, _, err = d.TaskExplorationPolicy(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy != "balanced" {
+		t.Fatalf("空策略应规整为 balanced，实际 %q", policy)
+	}
+}
+
+func TestTaskExplorationPolicyMissingTaskIsEmpty(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	// 不存在的任务不该报错，返回空策略让调用方回落到默认档位。
+	policy, _, err := d.TaskExplorationPolicy("999999999")
+	if err != nil {
+		t.Fatalf("不存在的任务不应报错: %v", err)
+	}
+	if policy != "" {
+		t.Fatalf("不存在的任务策略应为空，实际 %q", policy)
+	}
+}

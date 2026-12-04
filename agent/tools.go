@@ -165,6 +165,8 @@ type ToolSet struct {
 	// retaining scope/host context; auto-scope is skipped and scope-mutation tools
 	// are filtered out of the agent's tool list.
 	coverageDisabled bool
+	// staleMinutes：判「陈旧资产」的阈值，来自任务级探索策略（0 = 用默认 180）。
+	staleMinutes int
 	// ownerNode is the exploration node that writes attach to: assets this run
 	// touches get anchored to it as lineage/provenance (NOT visibility — the asset
 	// graph is global and shared). Worker = its claimed intent; planner = begin root.
@@ -358,6 +360,9 @@ func (t *ToolSet) SetCoverageEnabled(enabled bool) { t.coverageDisabled = !enabl
 
 // CoverageDisabled reports whether the coverage feature is off for this task.
 func (t *ToolSet) CoverageDisabled() bool { return t.coverageDisabled }
+
+// SetStaleMinutes 设置「陈旧资产」判定阈值（来自任务级探索策略）。
+func (t *ToolSet) SetStaleMinutes(m int) { t.staleMinutes = m }
 
 // coverageOnlyTools are the LLM tools that only make sense when asset coverage is
 // on. When the feature is off they are filtered out of the agent's tool list so
@@ -826,7 +831,11 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			// 没再动。这三件事才是把资源从单条攻击链拉回全局的依据（实测的淹没问题：
 			// 覆盖率 80% 时仍有 47 个资产零事实锚点，但 planner 看不到它们）。
 			if !t.coverageDisabled {
-				if us, err := t.as.UntestedSurfaceWithSources(t.taskID, 180, 8); err == nil && us != nil {
+				stale := t.staleMinutes
+				if stale <= 0 {
+					stale = 180
+				}
+				if us, err := t.as.UntestedSurfaceWithSources(t.taskID, stale, 8); err == nil && us != nil {
 					m["untested_surface"] = us
 				}
 			}
