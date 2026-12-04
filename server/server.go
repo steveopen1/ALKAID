@@ -1602,8 +1602,8 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	if req.Action != "pause" && req.Action != "resume" {
-		writeErr(w, 400, "action 只支持 pause 或 resume")
+	if req.Action != "pause" && req.Action != "resume" && req.Action != "continue" {
+		writeErr(w, 400, "action 只支持 pause、resume 或 continue")
 		return
 	}
 	result, err := s.applyTaskControl(t, req.Action)

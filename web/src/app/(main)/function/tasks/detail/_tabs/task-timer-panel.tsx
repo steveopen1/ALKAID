@@ -91,8 +91,10 @@ export function TaskTimerSection({
 
   const active = Boolean(timer?.scheduled_at && timer.action);
   const willPause = timer?.action === "pause";
-  // 已在跑 → 定时关；已停 → 定时开。终态任务没有这个动作。
-  const nextAction: "pause" | "resume" = running ? "pause" : "resume";
+  // 已在跑 → 定时关；否则 → 定时开。
+  // 终态任务（已完成/失败/超时）只能「定时开启」——到点等价于点一下「继续扫描」
+  // 重新 admit 回运行态；对已完成任务做「定时关闭」毫无意义。
+  const nextAction: "pause" | "resume" = running && !terminal ? "pause" : "resume";
   const verb = nextAction === "pause" ? "关闭" : "开启";
 
   const clear = async () => {
@@ -147,13 +149,14 @@ export function TaskTimerSection({
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
             <AlarmClockIcon className="text-muted-foreground size-4 shrink-0" />
             <p className="text-muted-foreground min-w-0 flex-1 text-sm">
-              {terminal ? "终态任务无法设置定时开关。" : "未设置定时。到点自动开启或关闭本任务。"}
+              {terminal
+                ? "任务已结束。可设「定时开启」，到点自动重新开始扫描（等价于点「继续扫描」）。"
+                : "未设置定时。到点自动开启或关闭本任务。"}
             </p>
             <Button
               size="sm"
               className="h-7 shrink-0"
               onClick={() => setOpen(true)}
-              disabled={terminal}
             >
               设置定时{verb}
             </Button>

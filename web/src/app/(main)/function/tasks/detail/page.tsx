@@ -14,6 +14,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   ChevronDownIcon, ArchiveIcon, ArrowLeftIcon, BrainIcon, CheckIcon, CircleAlertIcon, PauseIcon, PlayIcon, AlarmClockIcon,
+  RotateCwIcon,
+  Loader2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -314,6 +316,7 @@ function TaskDetailInner() {
   const [loaded, setLoaded] = React.useState(false);
   // 任务级定时开关的当前设定。倒计时在摘要行展示，仅设了定时时出现。
   const [taskTimer, setTaskTimer] = React.useState<TaskTimer | null>(null);
+  const [continuing, setContinuing] = React.useState(false);
   const requestedTab = searchParams.get("tab") ?? "";
   const normalizedRequestedTab = requestedTab === "http-history" ? "traffic" : requestedTab;
   // URL 明确指定（且合法）时以 URL 为准；否则先给会话，等任务数据回来再按状态改默认页。
@@ -525,6 +528,26 @@ function TaskDetailInner() {
     }
   }
 
+  // 继续扫描：把已完成/失败/超时的任务重新 admit 回运行态。
+  //
+  // 与「恢复」的区别是后端动作不同（continue vs resume）：resume 要求任务处于
+  // 已暂停态，continue 才接受终态任务。这里走同一条 admitTask 通道，
+  // 因此并发上限与 FIFO 排队照常生效（超限会变成 queued）。
+  async function continueScan() {
+    if (!task || continuing) return;
+    setContinuing(true);
+    try {
+      const r = await api.controlTask(id, "continue");
+      toast.success(r.queued ? "已加入运行队列" : "已继续扫描");
+      // 状态由轮询刷新，不本地硬改 status：admit 可能因并发上限变成 queued。
+      setPaused(false);
+    } catch (e) {
+      toast.error("操作失败：" + (e as Error).message);
+    } finally {
+      setContinuing(false);
+    }
+  }
+
   async function archiveTask() {
     if (!task || archiving) return;
     setArchiving(true);
@@ -654,10 +677,26 @@ function TaskDetailInner() {
               <TooltipContent>{archiveDisabledReason}</TooltipContent>
             </Tooltip>
           )}
-          <Button size="sm" variant={controlVariant} onClick={togglePause} disabled={terminal}>
-            {controlIcon}
-            {controlLabel}
-          </Button>
+          {terminal ? (
+            // 终态任务不再给一个禁用的「已完成」死按钮 —— 那让用户以为任务彻底不能动了。
+            // 改成可点的「继续扫描」：后端 continue 动作会把任务重新 admit 回运行态
+            // （走与新建/重跑同一条 admitTask 通道，并发上限与排队照常生效）。
+            <>
+              <span className="text-muted-foreground hidden items-center gap-1 text-xs sm:inline-flex">
+                <CheckIcon className="size-3.5" />
+                {completed ? "已完成" : "已结束"}
+              </span>
+              <Button size="sm" variant="outline" onClick={continueScan} disabled={continuing}>
+                {continuing ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <RotateCwIcon data-icon="inline-start" />}
+                继续扫描
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant={controlVariant} onClick={togglePause}>
+              {controlIcon}
+              {controlLabel}
+            </Button>
+          )}
         </div>
         <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
         {/* 态势摘要：进页面第一眼回答「在干什么、跑到哪」。

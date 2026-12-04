@@ -192,10 +192,28 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 		}
 		out.Queued = queued
 		out.Status = map[bool]string{true: "queued", false: "running"}[queued]
+	case "continue":
+		// continue = 「接着扫」：把已完成/失败/超时的任务重新 admit 回运行态。
+		//
+		// 与 resume 的唯一区别是 requirePaused=false，因此不要求任务处于「已暂停」，
+		// 也就绕过了 resume 的「终态任务不能执行继续」守卫。
+		//
+		// 为什么单开一个动作而不放宽 resume：resume 的语义是「撤销暂停」，
+		// 对没被暂停过的终态任务做「撤销暂停」讲不通；「继续扫描」是另一个意图——
+		// 用户看任务跑完了但还想接着挖。语义分开，调用方才不会误用。
+		//
+		// 复用同一条 admitTask 通道（其注释写明它是 new/resumed/rerun/follow-up
+		// 的唯一准入口），因此并发上限、FIFO 排队、Engine 屏障全部照常生效。
+		queued, err := s.admitTask(t, "resume")
+		if err != nil {
+			return out, err
+		}
+		out.Queued = queued
+		out.Status = map[bool]string{true: "queued", false: "running"}[queued]
 	default:
-		return out, fmt.Errorf("action 只支持 pause 或 resume")
+		return out, fmt.Errorf("action 只支持 pause、resume 或 continue")
 	}
-	log.Printf("[task] #%s %s", t.ID, map[string]string{"pause": "已暂停", "resume": "已继续"}[action])
+	log.Printf("[task] #%s %s", t.ID, map[string]string{"pause": "已暂停", "resume": "已继续", "continue": "已继续扫描"}[action])
 	return out, nil
 }
 

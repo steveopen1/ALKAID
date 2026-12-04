@@ -86,13 +86,26 @@ func (sc *Scheduler) fireOneTaskTimer(tm db.TaskTimer) {
 		return
 	}
 	if isTerminalStatus(status) {
-		_ = sc.pg.ClearTaskTimer(tm.ID, tm.Action)
-		xlog.Oncef("task-timer-settled-"+tm.ID, 0, xlog.LevelInfo,
-			"[task-timer] 任务 %s 在定时%s前已完成（status=%s），丢弃定时", tm.ID, label, status)
-		return
+		// 终态任务的「定时开启」是合理的：用户想让它在那个时间点自动接着扫。
+		// 等价于到点自动点一下「继续扫描」（走 continue 通道重新 admit）。
+		// 「定时关闭」则毫无意义 —— 任务早结束了，丢弃即可。
+		if tm.Action == "pause" {
+			_ = sc.pg.ClearTaskTimer(tm.ID, tm.Action)
+			xlog.Oncef("task-timer-settled-"+tm.ID, 0, xlog.LevelInfo,
+				"[task-timer] 任务 %s 在定时%s前已完成（status=%s），丢弃定时", tm.ID, label, status)
+			return
+		}
+		// action == "resume" 落到下面继续执行；applyTaskControl 的 continue 分支
+		// 接受终态任务（requirePaused=false）。
 	}
 
-	if _, err := sc.s.applyTaskControl(t, tm.Action); err != nil {
+	// 终态任务的 resume 必须走 continue（它才接受终态任务）；普通任务仍用 resume
+	// （requirePaused=true，语义是「撤销暂停」）。
+	action := tm.Action
+	if action == "resume" && isTerminalStatus(status) {
+		action = "continue"
+	}
+	if _, err := sc.s.applyTaskControl(t, action); err != nil {
 		// 失败分两类，处理完全不同：
 		//
 		//   a) 任务在此刻之后变成终态/正在删除 —— 终止性失败，必须清掉定时器，
@@ -197,11 +210,14 @@ func (s *Server) setTaskTimer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 终态任务不接受定时：已完成/已归档的任务再"定时暂停"没有语义。
-	// 查 DB 而不是内存快照 —— 内存可能滞后，用旧值会让已完成的任务通过校验。
+	// 终态任务**只接受定时开启**：已完成的任务再"定时暂停"没有语义，
+	// 但"定时重新开始扫描"是合理的（等价于到点自动点一下「继续扫描」）。
+	// 查 DB 而不是内存快照 —— 内存可能滞后，用旧值会得出相反结论。
 	if status, ok := s.m.pg.TaskStatus(t.ID); !ok || isTerminalStatus(status) {
-		writeErr(w, 409, "终态任务不能设置定时开关")
-		return
+		if req.Action == "pause" {
+			writeErr(w, 409, "已完成的任务不能定时关闭，只能定时开启（重新扫描）")
+			return
+		}
 	}
 
 	at := time.Now().Add(time.Duration(req.AfterSeconds) * time.Second)

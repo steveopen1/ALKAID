@@ -327,7 +327,9 @@ export const tasksApi = {
       active_llm_profile_id: activeLLMProfileId ?? null,
     }),
   deleteTask: (id: string, options: DeleteTaskOptions) => del<DeleteTaskResult>(`/tasks/${id}`, options),
-  controlTask: (id: string, action: "pause" | "resume") =>
+  // continue = 「继续扫描」：把已完成/失败/超时的任务重新 admit 回运行态。
+  // 与 resume 的区别：resume 只接受已暂停的任务（撤销暂停），continue 面向终态任务。
+  controlTask: (id: string, action: "pause" | "resume" | "continue") =>
     post<{ id: string; paused: boolean; queued: boolean; status: string }>(`/tasks/${id}/control`, { action }),
   controlTasksBatch: (taskIds: string[], action: "pause" | "resume") =>
     post<{ items: BatchControlItem[] }>("/tasks/control/batch", { task_ids: taskIds, action }),
