@@ -633,6 +633,17 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt_since TIMESTAMPTZ;
 -- 突然受到量化仲裁约束。判据：欠账列为 0 且没有 since（说明从未被仲裁过）。
 UPDATE tasks SET exploration_policy='default'
  WHERE exploration_policy='balanced' AND policy_debt=0 AND policy_debt_since IS NULL;
+-- 【ALKAID·漏洞类别受控词表】findings.vulnclass 收归枚举。
+--
+-- 此前 vulnclass 是自由文本，工具描述让它「按系统提示词的词表填写」，但那个词表
+-- 从未存在 —— 真实数据里出现了中文值「获取目标权限」（7 条）。
+-- 词表见 db/finding_vulnclass.go（与 agent 侧提示词渲染共享同一份数据）。
+--
+-- 存量清洗：把已知的脏值映射到词表值。**只处理有明确语义对应的**，
+-- 其余不动（服务端写入侧已归一，历史值原样保留总比错误映射好）。
+UPDATE findings SET vulnclass='privesc' WHERE vulnclass IN ('获取目标权限','获取权限','提权');
+-- 空值会让去重键失效，统一落 other。
+UPDATE findings SET vulnclass='other' WHERE vulnclass IS NULL OR btrim(vulnclass)='';
 -- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;

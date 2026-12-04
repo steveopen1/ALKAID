@@ -709,8 +709,53 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			if n == 0 {
 				return actool.Errorf(fmt.Sprintf("未找到 finding_id=%d 对应的漏洞记录(先用 report_finding 登记)", nodeID)), nil
 			}
-			return actool.Text(fmt.Sprintf("finding %d report updated (%d chars)", nodeID, len(a.Report))), nil
+			// 结构校验：报告是给人读的交付物，缺章节会让它变成一段散乱文字。
+			// **不拒绝写入**（那样会让 worker 卡在报告上、丢掉已确认的漏洞），
+			// 而是在返回里明确告知缺哪几节，让模型有机会补。
+			msg := fmt.Sprintf("finding %d report updated (%d chars)", nodeID, len(a.Report))
+			if missing := missingReportSections(a.Report); len(missing) > 0 {
+				msg += fmt.Sprintf("\n\n⚠️ 报告缺少以下章节，建议补齐后再次调用本工具（整段覆盖）：%s", strings.Join(missing, "、"))
+			}
+			return actool.Text(msg), nil
 		})
+}
+
+// reportSections 是单条漏洞详细报告应包含的章节。
+//
+// 与 reportx 生成交付报告时的章节结构对齐（【来源】【入口点】【前置条件】
+// 【复现步骤】…【修复建议】），但单条 finding 的报告更轻量，取其中最核心的五节。
+var reportSections = []struct {
+	label string
+	// needles 命中任一即视为该节存在（容忍模型用不同的措辞）。
+	needles []string
+}{
+	{"漏洞概述", []string{"漏洞概述", "概述", "漏洞说明", "## 描述", "## 简介"}},
+	{"影响与危害", []string{"影响与危害", "影响", "危害"}},
+	{"复现步骤", []string{"复现步骤", "复现过程", "重现步骤", "复现"}},
+	{"证据/PoC", []string{"证据", "PoC", "POC", "poc", "验证"}},
+	{"修复建议", []string{"修复建议", "修复方案", "加固建议", "整改建议"}},
+}
+
+// missingReportSections 返回报告中缺失的章节名。
+//
+// 为什么用「关键词包含」而不是严格标题匹配：模型的 Markdown 标题层级与措辞
+// 变化很大（## 复现步骤 / ### 复现过程 / **复现**：），严格匹配会大面积误报，
+// 反而让警告失去意义。
+func missingReportSections(report string) []string {
+	var missing []string
+	for _, sec := range reportSections {
+		found := false
+		for _, n := range sec.needles {
+			if strings.Contains(report, n) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, sec.label)
+		}
+	}
+	return missing
 }
 
 // deriveTaskStatus mirrors listTasks' status derivation for the list_tasks tool.
@@ -860,7 +905,11 @@ func (s *Server) migrateReporterWorkflow() {
 // reaches an old DB otherwise. Preserves each tool's agent binding + enabled flag.
 // Bump the flag whenever these tools' schemas/descriptions change in code.
 func (s *Server) refreshBuiltinToolSchemas() {
-	const flag = "tool_schema_refresh_v14_independent_spawn" // v14：spawn_task 使用独立探索链并按 finding_id 选择性复制血缘；v8：finding_case 工具组
+	// v15：report_finding 的 vulnclass 加 enum 约束（受控词表）+ 标题规范化提示。
+	// 这次必须升版本：v14 已置 true，不升的话下面 refreshBuiltin 那段根本不会跑，
+	// 已 seed 的旧 schema（vulnclass 是自由文本）会一直留在库里 —— 实测踩到过：
+	// 代码里加了 enum，DB 里查出来仍是 string 无 enum。
+	const flag = "tool_schema_refresh_v15_vulnclass_enum"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}

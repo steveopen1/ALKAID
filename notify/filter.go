@@ -92,10 +92,16 @@ func Match(f Filter, s Snapshot) bool {
 		return false
 	}
 	// 排除优先：命中任一排除关键词即出局，即便同时命中了包含列表。
-	if len(f.VulnClassExclude) > 0 && containsAnyFold(s.VulnClass, f.VulnClassExclude) {
+	// 同时比对英文枚举与中文标签：用户可能配 "sqli" 也可能配 "SQL 注入"。
+	// 只看一个会让另一种配法静默失效。
+	classHit := func(needles []string) bool {
+		return containsAnyFold(s.VulnClass, needles) ||
+			(s.VulnClassLabel != "" && containsAnyFold(s.VulnClassLabel, needles))
+	}
+	if len(f.VulnClassExclude) > 0 && classHit(f.VulnClassExclude) {
 		return false
 	}
-	if len(f.VulnClassInclude) > 0 && !containsAnyFold(s.VulnClass, f.VulnClassInclude) {
+	if len(f.VulnClassInclude) > 0 && !classHit(f.VulnClassInclude) {
 		return false
 	}
 	return true

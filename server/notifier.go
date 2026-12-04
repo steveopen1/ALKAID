@@ -438,10 +438,16 @@ func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL st
 		// 消息里少一行资产而已。
 		log.Printf("[notify] 解析资产名失败 finding=%d: %v", snap.FindingID, err)
 	}
+	// 渲染优先用中文标签：VulnClass 现在是英文枚举（sqli/xss），
+	// 直接推到 IM 里运维看不懂。Label 为空时退回原值（兼容历史快照）。
+	classText := snap.VulnClassLabel
+	if classText == "" {
+		classText = snap.VulnClass
+	}
 	item := notify.Item{
 		FindingID:  snap.FindingID,
 		Name:       snap.Name,
-		VulnClass:  snap.VulnClass,
+		VulnClass:  classText,
 		Severity:   snap.Severity,
 		Summary:    snap.Summary,
 		Assets:     assets,

@@ -230,8 +230,8 @@ func TestTaskExplorationPolicyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if policy != "balanced" {
-		t.Fatalf("空策略应规整为 balanced，实际 %q", policy)
+	if policy != "default" {
+		t.Fatalf("空策略应规整为 default（原版行为），实际 %q", policy)
 	}
 }
 

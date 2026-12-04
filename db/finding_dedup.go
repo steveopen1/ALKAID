@@ -14,7 +14,9 @@
 //
 // 归一化目标是关键：从 evidence 里抽第一个 URL/主机，剥掉 scheme、端口、
 // query 与末尾斜杠，只留 host+path。这样
-//   http://a.com:80/api/orders?user_id=1  和  https://a.com/api/orders?id=2
+//
+//	http://a.com:80/api/orders?user_id=1  和  https://a.com/api/orders?id=2
+//
 // 会被认定为同一个端点 —— 而越权/注入本来就是"同一个端点的不同参数"。
 //
 // 判定不出目标时返回空串：调用方据此**跳过**去重（不猜）。宁可漏判，
@@ -25,6 +27,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,6 +79,9 @@ func findingDedupKey(vulnClass string, assetIDs []int64, evidence string) string
 // 去重口径与范围校验口径一致 —— 两处不一致会让"同一个目标"在一边被识别、
 // 在另一边被忽略，很难解释。
 func normalizeDedupTarget(evidence string) string {
+	if t := httpMessageTarget(evidence); t != "" {
+		return t
+	}
 	targets := scopetext.Targets(evidence)
 	if len(targets) == 0 {
 		return ""
@@ -86,6 +92,56 @@ func normalizeDedupTarget(evidence string) string {
 		return ""
 	}
 	path := scopetext.PathOfURL(t)
+	path = strings.TrimRight(path, "/")
+	return strings.ToLower(host) + path
+}
+
+// httpMessageTarget 从**原始 HTTP 报文**里提取 host+path。
+//
+// 为什么必须补这条：worker 的 evidence 常常直接贴原始请求报文
+// （`POST /api/auth HTTP/1.1` + `Host: pms.example.com`），而不是干净 URL。
+// scopetext.Targets 不解析 Host 头，于是整条 finding 提取不到 target、
+// 去重键为空、直接被跳过 —— 实测发现重复上报因此漏判。
+//
+// 只认「请求行 + Host 头」同时存在的形态，避免把普通文本里的
+// `Host: xxx` 误当目标。
+func httpMessageTarget(evidence string) string {
+	lines := strings.Split(evidence, "\n")
+	// 请求行：METHOD SP /path SP HTTP/x.y
+	reReqLine := regexp.MustCompile(`(?i)^\s*(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE)\s+(\S+)\s+HTTP/`)
+	path := ""
+	for _, ln := range lines {
+		if m := reReqLine.FindStringSubmatch(ln); m != nil {
+			path = m[2]
+			break
+		}
+	}
+	if path == "" {
+		return ""
+	}
+	// Host 头：可能有多行，取第一条。
+	reHost := regexp.MustCompile(`(?i)^\s*host\s*:\s*(\S+)`)
+	host := ""
+	for _, ln := range lines {
+		if m := reHost.FindStringSubmatch(ln); m != nil {
+			host = strings.TrimSpace(m[1])
+			break
+		}
+	}
+	if host == "" {
+		return ""
+	}
+	// path 可能是绝对 URI（代理形态）：重定向到 URL 解析。
+	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
+		if h := scopetext.HostOfURL(path); h != "" {
+			host = h
+			path = scopetext.PathOfURL(path)
+		}
+	}
+	// 去掉 query 与末尾斜杠：同一端点的不同参数视为同一目标。
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
 	path = strings.TrimRight(path, "/")
 	return strings.ToLower(host) + path
 }

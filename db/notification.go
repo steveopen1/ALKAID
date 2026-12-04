@@ -514,16 +514,17 @@ FROM findings WHERE id=$1 FOR UPDATE`, id).
 	var assets []int64
 	_ = json.Unmarshal(assetIDs, &assets)
 	notified = RecordNotificationEventTx(ctx, tx, notify.EventFindingStatusChanged, id, notify.Snapshot{
-		Kind:       notify.EventFindingStatusChanged,
-		FindingID:  id,
-		TaskID:     taskID.Int64,
-		VulnClass:  vulnclass,
-		Name:       name,
-		Severity:   severity,
-		Summary:    summary,
-		AssetIDs:   assets,
-		FromStatus: from,
-		ToStatus:   status,
+		Kind:           notify.EventFindingStatusChanged,
+		FindingID:      id,
+		TaskID:         taskID.Int64,
+		VulnClass:      vulnclass,
+		VulnClassLabel: VulnClassLabelOf(vulnclass),
+		Name:           name,
+		Severity:       severity,
+		Summary:        summary,
+		AssetIDs:       assets,
+		FromStatus:     from,
+		ToStatus:       status,
 	})
 	return from, true, true, notified, nil
 }

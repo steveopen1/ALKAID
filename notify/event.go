@@ -18,6 +18,12 @@ type Snapshot struct {
 	FindingID int64   `json:"finding_id"`
 	TaskID    int64   `json:"task_id"`
 	VulnClass string  `json:"vulnclass"`
+	// VulnClassLabel 是 vulnclass 的中文可读名（如 "SQL 注入"）。
+	//
+	// 为什么需要两个字段：VulnClass 现在是受控英文枚举（sqli/xss/...），
+	// 用于过滤匹配与统计；直接推到 IM 里运维看不懂。渲染用 Label，
+	// 过滤同时比对两者 —— 用户配 "SQL" 或 "sqli" 都能命中。
+	VulnClassLabel string `json:"vulnclass_label,omitempty"`
 	Name      string  `json:"name"`
 	Severity  string  `json:"severity"`
 	Summary   string  `json:"summary"`

@@ -583,8 +583,13 @@ func TestSetFindingStatusWithNotifyOnlyEmitsOnRealChange(t *testing.T) {
 		t.Fatalf("快照里的状态流转不对: %s → %s", snap.FromStatus, snap.ToStatus)
 	}
 	// 快照要带上渲染所需字段，否则状态变更消息会是空壳。
-	if snap.VulnClass != "SQL注入" || snap.Severity != "high" || snap.Name != "状态变更用例" {
+	// vulnclass 现在受控归一（中文输入 → 英文枚举），快照里是归一后的值；
+	// 渲染用的中文标签放在 VulnClassLabel。
+	if snap.VulnClass != "sqli" || snap.Severity != "high" || snap.Name != "状态变更用例" {
 		t.Fatalf("快照缺少渲染字段: %+v", snap)
+	}
+	if snap.VulnClassLabel != "SQL 注入" {
+		t.Fatalf("快照应带中文标签，实际 %q", snap.VulnClassLabel)
 	}
 	var status string
 	if err := d.QueryRow(`SELECT status FROM findings WHERE id=$1`, f.FindingID).Scan(&status); err != nil {

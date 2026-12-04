@@ -365,7 +365,11 @@ func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride string) string {
 	vars := WorkerVars{ProxyAddr: proxyAddr, WorkerName: workerName, DataDir: dataDir, Now: nowStr()}
 	tail := func(body string) string {
-		return body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + discretionSpec()
+		// vulnclass 词表是**代码拥有的约束**，与模板无关 —— 放在 tail 里保证
+		// 任务级覆盖 / 全局 Agent 覆盖 / 默认模板 / 内置模板四条路径都会带上。
+		// 此前词表只以散文形式零散出现在内置模板里，且含一个不在受控词表中的
+		// 值（「获取目标权限」），模型据此自造值的概率很高（真实数据 7 条）。
+		return body + VulnClassPromptBlock() + FindingTitlePromptBlock + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + discretionSpec()
 	}
 	// ① 任务创建时保存的 Worker 模板/手写提示词快照。
 	if strings.TrimSpace(taskOverride) != "" {

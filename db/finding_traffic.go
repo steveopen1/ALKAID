@@ -354,7 +354,7 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 	// Tool evidence is untrusted bytes; sanitize every text/JSON destination before
 	// starting the multi-table write so PostgreSQL cannot roll back the whole finding.
 	in.VulnClass = utf8Clean(in.VulnClass)
-	in.Name = utf8Clean(in.Name)
+	in.Name = NormalizeFindingTitle(utf8Clean(in.Name))
 	in.Severity = utf8Clean(in.Severity)
 	in.Summary = utf8Clean(in.Summary)
 	in.Evidence = utf8Clean(in.Evidence)
@@ -451,6 +451,10 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULLIF($12,0)) RETURNING id`
 // RecordFinding is the atomic legacy/no-recorder path used by tools and tests.
 func (s *ExplorationStore) RecordFinding(ctx context.Context, in RecordFindingInput) (out *RecordedFinding, err error) {
 	in.ExplorationID = s.expID
+	// vulnclass 兜底归一：工具 schema 已加 enum，但历史调用方、其他写入路径、
+	// 以及模型无视 enum 的情况都需要这里接住。**这是最后一道，不是唯一一道** ——
+	// 归一后一定是词表内的值，去重键与前端筛选才有可靠输入。
+	in.VulnClass = NormalizeVulnClass(in.VulnClass)
 	err = s.db.WithEvidenceTx(ctx, func(tx *sql.Tx) error { var e error; out, e = RecordFindingTx(ctx, tx, in, nil); return e })
 	return
 }

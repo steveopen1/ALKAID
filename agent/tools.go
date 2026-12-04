@@ -1803,7 +1803,15 @@ func (t *ToolSet) goalMet() actool.CoreTool {
 
 func (t *ToolSet) addFinding() actool.CoreTool {
 	return writeTool("report_finding", "记录确认的漏洞，用 evidence 提供命令输出、日志等可验证证据。任务上下文传当前 intent_id。返回的 finding_id 是独立漏洞记录 ID，finding_node_id 是探索节点 ID（第一行保留该节点编号）。", obj(map[string]any{
-		"vulnclass": str("漏洞类别；按系统提示词的 vulnclass 词表填写实际已验证类型（如 getshell/webshell/rce/file_upload/deserialization/sqli 等）。该值供 Planner 判断后续显式派发，本工具不会自动创建子任务。"), "name": str("漏洞名称"), "severity": str("critical|high|medium|low"), "summary": str("发现摘要"),
+		// vulnclass 加 enum 约束：此前只有自由文本描述、且指向一个不存在的
+		// 「系统提示词词表」，导致模型自造值（真实数据出现过中文「获取目标权限」）。
+		// enum 让工具调用层面就无法填错；服务端另有 NormalizeVulnClass 兜底。
+		"vulnclass": map[string]any{
+			"type":        "string",
+			"enum":        VulnClasses,
+			"description": "漏洞类别（受控词表，只能从 enum 里选）。以【已验证的实际利用方式】为准：文件上传若未拿到 WebShell 会话仍是 file_upload；getshell/webshell/reverse_shell 要求有立足点实证。拿不准用 other。",
+		},
+		"name": str("漏洞名称（一句话，写清「哪个目标 + 什么漏洞 + 能导致什么」；不要塞内部编号）"), "severity": str("critical|high|medium|low"), "summary": str("发现摘要"),
 		"intent_id": idp("当前任务的意图 id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "受影响资产 id"},
 		"evidence":         str("证据/PoC 文本"),
 		"evidence_hint_id": idp("可选：本任务中对应此漏洞的提示节点 ID，自动携带其结构化 traffic_refs；不能引用继承提示或其他漏洞的提示"),

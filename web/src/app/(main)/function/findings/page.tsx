@@ -67,6 +67,7 @@ import type {
   Severity,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 import { AssetTree, assetPathOf } from "./_components/asset-tree";
 import {
@@ -1062,9 +1063,11 @@ export default function FindingsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">全部类型</SelectItem>
+                {/* 显示中文标签而不是 sqli/info_leak 这类枚举值；
+                    筛选仍按枚举值传后端。 */}
                 {stats.vulnclasses.map((vc) => (
                   <SelectItem key={vc} value={vc}>
-                    {vc}
+                    {vulnClassLabel(vc)}
                   </SelectItem>
                 ))}
               </SelectContent>
