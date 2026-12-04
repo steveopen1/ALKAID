@@ -1,0 +1,485 @@
+/**
+ * policy-view-tab.tsx：任务「目标 / 约束 / 策略 × 意图」三视图。
+ * 主要函数/类型：
+ *   - PolicyViewTab：容器，负责取数 + 视图切换。
+ *   - BoardView：沙盘视图 —— 目标/约束/策略三栏 + 意图流。
+ *   - FlowView：流向视图 —— 意图 → 产出 → 资产 的联线。
+ *   - LedgerView：台账视图 —— 逐条意图的真实关联与空转标记。
+ *
+ * 设计原则：**只画真实存在的关系**。
+ * 意图与目标/约束之间没有结构化边（意图只有 summary / asset_ids / source_finding_id），
+ * 所以这里不臆造"这条意图推进了哪个目标"——那需要 LLM 判定，会引入成本和不确定性。
+ * 能画的是：意图 ↔ 资产、意图 ↔ 上游、意图 → 产出，以及"空转/越界"这些可计算状态。
+ */
+"use client";
+
+import * as React from "react";
+
+import { AlertTriangleIcon, ArrowRightIcon, BanIcon, CheckCircle2Icon, CircleDotIcon, CompassIcon, CrosshairIcon, TargetIcon } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
+import type { PolicyView } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type ViewMode = "board" | "flow" | "ledger";
+
+const STATE_TONE: Record<string, string> = {
+  open: "text-slate-600 dark:text-slate-300",
+  running: "text-blue-600 dark:text-blue-400",
+  done: "text-emerald-600 dark:text-emerald-400",
+  exhausted: "text-violet-600 dark:text-violet-400",
+  blocked: "text-red-600 dark:text-red-400",
+  stopped: "text-slate-500",
+  deleted: "text-slate-400",
+};
+
+const STATE_LABEL: Record<string, string> = {
+  open: "待领",
+  running: "执行中",
+  done: "已完成",
+  exhausted: "预算耗尽",
+  blocked: "执行出错",
+  stopped: "已停止",
+  deleted: "已删除",
+  proposed: "待审",
+  paused: "已暂停",
+  cancelled: "已取消",
+};
+
+const POLICY_HINT: Record<string, string> = {
+  balanced: "均衡 · 覆盖不足时强制先补测",
+  depth: "深度优先 · 打穿为止，极少让位",
+  breadth: "广度优先 · 先铺满资产再深挖",
+};
+
+export function PolicyViewTab({ taskId }: { taskId: string }) {
+  const [data, setDataRaw] = React.useState<PolicyView | null>(null);
+  // 兜底归一：后端某些字段可能是 null（Go nil slice 序列化成 null），
+  // 前端直接 .length 会崩。这里统一成数组，避免页面白屏。
+  const setData = React.useCallback((d: PolicyView) => {
+    setDataRaw({
+      ...d,
+      goals: d.goals ?? [],
+      constraints: d.constraints ?? [],
+      intents: (d.intents ?? []).map((it) => ({
+        ...it,
+        asset_ids: it.asset_ids ?? [],
+        upstream: it.upstream ?? [],
+        yields: it.yields ?? [],
+      })),
+      assets: d.assets ?? {},
+      status: { ...d.status, reasons: d.status?.reasons ?? [] },
+    });
+  }, []);
+  const [error, setError] = React.useState("");
+  const [view, setView] = React.useState<ViewMode>("board");
+
+  React.useEffect(() => {
+    let alive = true;
+    api
+      .policyView(taskId)
+      .then((d) => {
+        if (alive) setData(d);
+      })
+      .catch((e) => {
+        if (alive) setError(e instanceof Error ? e.message : "加载失败");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [taskId]);
+
+  if (error) {
+    return <div className="text-destructive rounded-lg border border-destructive/30 p-4 text-sm">{error}</div>;
+  }
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* 视图切换 + 状态摘要 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg border p-0.5">
+          {(
+            [
+              { v: "board", label: "沙盘" },
+              { v: "flow", label: "流向" },
+              { v: "ledger", label: "台账" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.v}
+              type="button"
+              onClick={() => setView(t.v)}
+              aria-pressed={view === t.v}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                view === t.v ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-muted-foreground text-xs">
+          {data.intents.length} 条意图 · {Object.keys(data.assets).length} 个关联资产
+        </span>
+      </div>
+
+      <OverdueBanner status={data.status} policy={data.policy} />
+
+      {view === "board" && <BoardView data={data} />}
+      {view === "flow" && <FlowView data={data} />}
+      {view === "ledger" && <LedgerView data={data} />}
+    </div>
+  );
+}
+
+// 越界横幅：把"现在处于策略压力下"说清楚，而不是让用户自己看数字。
+function OverdueBanner({ status, policy }: { status: PolicyView["status"]; policy: PolicyView["policy"] }) {
+  if (!status.overdue) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs">
+        <CheckCircle2Icon className="size-4 text-emerald-600 dark:text-emerald-400" />
+        <span>
+          未触发策略阈值。当前档位「{policy.label}」，调度按深挖优先。
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs">
+      <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="min-w-0 flex-1">
+        <span className="font-medium text-amber-700 dark:text-amber-300">
+          已触发「{policy.label}」的让位条件
+          {status.debt > 0 && `（已连续让位 ${status.debt} 轮）`}
+        </span>
+        <ul className="text-muted-foreground mt-1 flex flex-col gap-0.5">
+          {status.reasons.map((r) => (
+            <li key={r}>· {r}</li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground mt-1">
+          下一轮规划应优先补测未覆盖资产；但目标未达成且无在跑意图时，推进目标的意图优先于本策略。
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── 沙盘视图：三栏（目标 / 约束 / 策略）+ 意图流 ──
+function BoardView({ data }: { data: PolicyView }) {
+  // 「已跑完」才谈得上空转。deleted/cancelled 是人为取消的，没跑完不算空转。
+  const settled = data.intents.filter(isFinishedState);
+  const dry = settled.filter((i) => i.dry_run);
+  const active = data.intents.filter((i) => i.state === "open" || i.state === "running");
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-3">
+      {/* 目标 */}
+      <Column
+        icon={<TargetIcon className="size-4 text-emerald-600 dark:text-emerald-400" />}
+        title="目标"
+        count={data.goals.length}
+        hint="最终可核验的结果，优先级最高"
+      >
+        {data.goals.length === 0 ? (
+          <Empty text="无目标" />
+        ) : (
+          data.goals.map((g) => (
+            <div key={g.id} className="rounded-md border bg-card px-2.5 py-2 text-xs">
+              <div className="mb-1 flex items-center gap-1.5">
+                <Badge variant={g.state === "met" ? "default" : "outline"} className="text-[10px]">
+                  {g.state === "met" ? "已达成" : "未达成"}
+                </Badge>
+                <code className="text-muted-foreground font-mono text-[10px]">#{g.id}</code>
+              </div>
+              <p className="line-clamp-4 leading-relaxed">{g.text || "（无文本）"}</p>
+            </div>
+          ))
+        )}
+      </Column>
+
+      {/* 约束 */}
+      <Column
+        icon={<BanIcon className="size-4 text-red-600 dark:text-red-400" />}
+        title="操作约束"
+        count={data.constraints.length}
+        hint="硬边界，任何意图都不得越界"
+      >
+        {data.constraints.length === 0 ? (
+          <Empty text="无约束" />
+        ) : (
+          data.constraints.map((c) => (
+            <div key={c.id} className="rounded-md border bg-card px-2.5 py-2 text-xs">
+              <div className="mb-1">
+                <Badge variant="outline" className="text-[10px]">
+                  {c.kind === "deny" ? "禁止" : "允许"}
+                </Badge>
+              </div>
+              <p className="line-clamp-3 leading-relaxed">{c.text}</p>
+            </div>
+          ))
+        )}
+      </Column>
+
+      {/* 策略 */}
+      <Column
+        icon={<CompassIcon className="size-4 text-violet-600 dark:text-violet-400" />}
+        title="探索策略"
+        count={null}
+        hint="可让步的调度偏好，优先级最低"
+      >
+        <div className="rounded-md border bg-card px-2.5 py-2 text-xs">
+          <div className="mb-1.5 font-medium">{data.policy.label}</div>
+          <p className="text-muted-foreground mb-2 text-[11px]">{POLICY_HINT[data.policy.policy]}</p>
+          <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+            <dt className="text-muted-foreground">未测数</dt>
+            <dd className="tabular-nums">≥ {data.policy.effective.untested_min_count}</dd>
+            <dt className="text-muted-foreground">占比</dt>
+            <dd className="tabular-nums">≥ {data.policy.effective.untested_pct}%</dd>
+            <dt className="text-muted-foreground">陈旧</dt>
+            <dd className="tabular-nums">≥ {data.policy.effective.stale_minutes}m</dd>
+            <dt className="text-muted-foreground">空转</dt>
+            <dd className="tabular-nums">≥ {data.policy.effective.dry_run_streak}</dd>
+          </dl>
+        </div>
+
+        {/* 实时状态：与阈值对照，让人一眼看出差多少 */}
+        <div className="mt-1 rounded-md border bg-muted/30 px-2.5 py-2 text-[11px]">
+          <div className="text-muted-foreground mb-1">实时状态</div>
+          <StatRow label="未测资产" value={`${data.status.untested} 个 (${data.status.untested_pct}%)`} over={data.status.untested >= data.policy.effective.untested_min_count && data.status.untested_pct >= data.policy.effective.untested_pct} />
+          <StatRow label="零接口站点" value={`${data.status.sites_without_endpoints} 个`} over={data.status.sites_without_endpoints >= data.policy.effective.untested_min_count} />
+          <StatRow label="连续空转" value={`${data.status.dry_run_streak} 条`} over={data.status.dry_run_streak >= data.policy.effective.dry_run_streak} />
+        </div>
+      </Column>
+
+      {/* 意图流：横跨三栏下方 */}
+      <div className="lg:col-span-3">
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-medium">意图 {data.intents.length}</span>
+          <span className="text-muted-foreground">在执行 {active.length}</span>
+          <span className="text-muted-foreground">已结束 {settled.length}</span>
+          {dry.length > 0 && (
+            <span className="text-amber-600 dark:text-amber-400">其中空转 {dry.length}（无任何产出）</span>
+          )}
+        </div>
+        <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+          {data.intents.slice(0, 60).map((it) => (
+            <IntentChip key={it.id} intent={it} />
+          ))}
+        </div>
+        {data.intents.length > 60 && (
+          <p className="text-muted-foreground mt-2 text-[11px]">
+            仅显示最近 60 条；完整台账见「台账」视图。
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Column({
+  icon,
+  title,
+  count,
+  hint,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  count: number | null;
+  hint: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-xl border bg-card/40 p-2.5">
+      <div className="mb-2 flex items-center gap-1.5">
+        {icon}
+        <span className="text-sm font-medium">{title}</span>
+        {count !== null && <span className="text-muted-foreground text-xs tabular-nums">{count}</span>}
+      </div>
+      <p className="text-muted-foreground mb-2 text-[10px]">{hint}</p>
+      <div className="flex flex-col gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <div className="text-muted-foreground/70 rounded-md border border-dashed px-2 py-3 text-center text-[11px]">
+      {text}
+    </div>
+  );
+}
+
+function StatRow({ label, value, over }: { label: string; value: string; over: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-2 py-0.5">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={cn("tabular-nums", over ? "font-medium text-amber-600 dark:text-amber-400" : "")}>
+        {over && "● "}
+        {value}
+      </span>
+    </div>
+  );
+}
+
+// 与后端 isSettledIntent 同口径：只有跑完的意图才谈得上空转。
+function isFinishedState(i: PolicyView["intents"][number]): boolean {
+  return ["done", "exhausted", "blocked", "stopped"].includes(i.state);
+}
+
+function IntentChip({ intent }: { intent: PolicyView["intents"][number] }) {
+  return (
+    <div
+      className={cn(
+        "min-w-0 rounded-md border px-2 py-1.5 text-[11px]",
+        intent.dry_run && "border-amber-500/40 bg-amber-500/5",
+      )}
+    >
+      <div className="flex items-center gap-1.5">
+        <CircleDotIcon className={cn("size-2.5 shrink-0", STATE_TONE[intent.state] ?? "text-slate-400")} />
+        <code className="text-muted-foreground font-mono text-[10px]">#{intent.id}</code>
+        <span className={cn("text-[10px]", STATE_TONE[intent.state] ?? "text-muted-foreground")}>
+          {STATE_LABEL[intent.state] ?? intent.state}
+        </span>
+        {intent.dry_run && (
+          <span className="ml-auto rounded bg-amber-500/20 px-1 text-[9px] text-amber-700 dark:text-amber-300">
+            空转
+          </span>
+        )}
+      </div>
+      <p className="mt-0.5 line-clamp-2 leading-relaxed">{intent.summary || "（无摘要）"}</p>
+      {/* 真实关联：资产 / 上游 / 产出。没有就不显示，不留空占位。 */}
+      {(intent.asset_ids.length > 0 || intent.upstream.length > 0 || intent.yields.length > 0) && (
+        <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px]">
+          {intent.asset_ids.length > 0 && <span>资产 {intent.asset_ids.length}</span>}
+          {intent.upstream.length > 0 && <span>上游 {intent.upstream.length}</span>}
+          {intent.yields.length > 0 && <span>产出 {intent.yields.length}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 流向视图：产出 / 空转两组，直观看"多少在空转" ──
+function FlowView({ data }: { data: PolicyView }) {
+  const settled = data.intents.filter(isFinishedState);
+  const productive = settled.filter((i) => i.yields.length > 0);
+  const dry = settled.filter((i) => i.dry_run);
+  const total = settled.length || 1;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* 产出 vs 空转 的条形对比 —— 比列表更直观 */}
+      <div className="rounded-xl border bg-card p-3">
+        <div className="mb-2 flex items-baseline justify-between text-xs">
+          <span className="font-medium">已结束意图的产出分布</span>
+          <span className="text-muted-foreground tabular-nums">
+            有产出 {productive.length} · 空转 {dry.length} · 合计 {settled.length}
+          </span>
+        </div>
+        <div className="flex h-6 overflow-hidden rounded-md border">
+          <div
+            className="flex items-center justify-center bg-emerald-500/25 text-[10px] text-emerald-800 dark:text-emerald-300"
+            style={{ width: `${(productive.length / total) * 100}%` }}
+          >
+            {productive.length > 0 && productive.length}
+          </div>
+          <div
+            className="flex items-center justify-center bg-amber-500/25 text-[10px] text-amber-800 dark:text-amber-300"
+            style={{ width: `${(dry.length / total) * 100}%` }}
+          >
+            {dry.length > 0 && dry.length}
+          </div>
+        </div>
+        <p className="text-muted-foreground mt-1.5 text-[11px]">
+          空转占比 {Math.round((dry.length / total) * 100)}%
+          {dry.length / total > 0.5 && "——超过一半的意图没有产出，说明当前路线已到瓶颈"}
+        </p>
+      </div>
+
+      {/* 产出流向：意图 → 产出节点 */}
+      <div className="rounded-xl border bg-card p-3">
+        <div className="mb-2 text-xs font-medium">有产出的意图（意图 → 产出）</div>
+        {productive.length === 0 ? (
+          <Empty text="没有产生任何事实或发现的意图" />
+        ) : (
+          <div className="flex flex-col gap-1">
+            {productive.slice(0, 40).map((it) => (
+              <div key={it.id} className="flex items-center gap-2 rounded-md border px-2 py-1 text-[11px]">
+                <code className="text-muted-foreground shrink-0 font-mono text-[10px]">#{it.id}</code>
+                <span className="min-w-0 flex-1 truncate">{it.summary || "（无摘要）"}</span>
+                <ArrowRightIcon className="text-muted-foreground size-3 shrink-0" />
+                <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:text-emerald-300">
+                  {it.yields.length} 个产出
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── 台账视图：逐条意图的完整真实关联 ──
+function LedgerView({ data }: { data: PolicyView }) {
+  const [onlyDry, setOnlyDry] = React.useState(false);
+  const rows = onlyDry ? data.intents.filter((i) => i.dry_run) : data.intents;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <input
+          type="checkbox"
+          checked={onlyDry}
+          onChange={(e) => setOnlyDry(e.target.checked)}
+          className="size-3.5"
+        />
+        只看空转（无任何产出）
+      </label>
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[56rem] text-xs">
+          <thead className="bg-muted/40">
+            <tr className="border-b text-left">
+              <th className="px-2 py-1.5 font-medium">意图</th>
+              <th className="px-2 py-1.5 font-medium">状态</th>
+              <th className="px-2 py-1.5 font-medium">关联资产</th>
+              <th className="px-2 py-1.5 font-medium">上游</th>
+              <th className="px-2 py-1.5 font-medium">产出</th>
+              <th className="px-2 py-1.5 font-medium">摘要</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((it) => (
+              <tr key={it.id} className={cn("border-b last:border-0", it.dry_run && "bg-amber-500/5")}>
+                <td className="px-2 py-1.5 font-mono text-[10px] whitespace-nowrap">#{it.id}</td>
+                <td className={cn("px-2 py-1.5 whitespace-nowrap", STATE_TONE[it.state])}>
+                  {STATE_LABEL[it.state] ?? it.state}
+                  {it.dry_run && <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400">空转</span>}
+                </td>
+                <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{it.asset_ids.length || "—"}</td>
+                <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{it.upstream.length || "—"}</td>
+                <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{it.yields.length || "—"}</td>
+                <td className="max-w-md px-2 py-1.5">
+                  <span className="line-clamp-2 break-words">{it.summary || "（无摘要）"}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

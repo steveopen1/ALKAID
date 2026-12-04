@@ -997,6 +997,8 @@ func (s *Server) Handler() http.Handler {
 	// 任务级探索策略：「深度优先」与「广度覆盖」的仲裁档位 + 阈值。
 	mux.HandleFunc("GET /api/tasks/{id}/exploration-policy", s.getExplorationPolicy)
 	mux.HandleFunc("PUT /api/tasks/{id}/exploration-policy", s.setExplorationPolicy)
+	// 目标 / 约束 / 策略 × 意图 的可视化聚合（只含真实关联 + 可计算状态）。
+	mux.HandleFunc("GET /api/tasks/{id}/policy-view", s.policyView)
 	mux.HandleFunc("GET /api/tasks/{id}/timer", s.getTaskTimer)
 	mux.HandleFunc("GET /api/task-archives", s.listTaskArchives)
 	mux.HandleFunc("GET /api/task-archives/{id}", s.getTaskArchive)

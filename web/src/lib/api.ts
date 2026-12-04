@@ -170,6 +170,7 @@ const API_KEYS = [
   "explorationGraph",
   "explorationNodes",
   "explorationTimeline",
+  "policyView",
   "getExplorationPolicy",
   "setExplorationPolicy",
   "getTaskTimer",

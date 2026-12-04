@@ -567,6 +567,45 @@ export interface ExplorationPolicyConfig {
   override: PolicyThresholds;
 }
 
+// 任务「目标 / 约束 / 策略 × 意图」三视图聚合。
+// 注意：意图与目标/约束之间没有结构化边，这里只有真实关联
+// （asset_ids / upstream / yields）与可计算状态（dry_run / overdue）。
+export interface PolicyViewIntent {
+  id: string;
+  summary: string;
+  state: string;
+  priority: number;
+  origin: string;
+  ts: string;
+  asset_ids: number[];
+  upstream: string[];
+  yields: string[];
+  dry_run: boolean;
+}
+
+export interface PolicyView {
+  goals: { id: string; text: string; state: string }[];
+  constraints: { id: number; kind: string; text: string }[];
+  policy: {
+    policy: ExplorationPolicy;
+    label: string;
+    effective: PolicyThresholds;
+    override: PolicyThresholds;
+    debt: { Deferred: number; Base: number };
+  };
+  status: {
+    untested: number;
+    untested_pct: number;
+    sites_without_endpoints: number;
+    dry_run_streak: number;
+    overdue: boolean;
+    debt: number;
+    reasons: string[];
+  };
+  intents: PolicyViewIntent[];
+  assets: Record<string, string>;
+}
+
 // 目标管理卡片用的目标(后端已把 payload 拆成 text/vulnclass)。
 export interface TaskGoal {
   id: string;

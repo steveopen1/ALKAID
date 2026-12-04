@@ -57,6 +57,7 @@ import { formatRemaining } from "./_tabs/task-timer-panel";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
+import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
@@ -141,6 +142,7 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "overview", label: "总览" },
       { value: "graph", label: "探索链路" },
       { value: "broadcast", label: "播报板" },
+      { value: "policyview", label: "策略视图" },
       { value: "config", label: "任务配置" },
     ],
   },
@@ -875,6 +877,9 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="graph" className="mt-0">
           <GraphTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="policyview" className="mt-0">
+          <PolicyViewTab taskId={id} />
         </TabsContent>
         <TabsContent value="broadcast" className="mt-0">
           <BroadcastTab taskId={id} />

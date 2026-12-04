@@ -62,6 +62,7 @@ import type {
   FindingCaseDetail,
   FindingCasePage,
   PolicyThresholds,
+  PolicyView,
   FindingCaseReviewRun,
   FindingCaseSuggestion,
   FindingDeepenResponse,
@@ -265,6 +266,8 @@ export const tasksApi = {
   getTaskTimer: (id: string) => get<TaskTimer>(`/tasks/${id}/timer`),
   setTaskTimer: (id: string, input: { action: "pause" | "resume" | ""; after_seconds?: number }) =>
     put<TaskTimer>(`/tasks/${id}/timer`, input),
+  // 目标/约束/策略 × 意图 的三视图聚合（只含真实关联 + 可计算状态）。
+  policyView: (id: string) => get<PolicyView>(`/tasks/${id}/policy-view`),
   // 探索策略：「深度优先 vs 广度覆盖」的仲裁档位 + 可调阈值。
   getExplorationPolicy: (id: string) => get<ExplorationPolicyConfig>(`/tasks/${id}/exploration-policy`),
   setExplorationPolicy: (
