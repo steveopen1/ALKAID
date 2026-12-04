@@ -89,6 +89,67 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 	return out
 }
 
+// explorationBalance 量化「探索资源是否压在单条链上」。
+//
+// 三个信号，全部由最近的意图历史算出，模型直接读结论而非自己归纳：
+//   - dry_run_streak：从最近一条往前数，连续没产出任何 fact/finding 的意图数。
+//     这是"反复组合烧 token"最直接的形态 —— 连着几条都在原地打转。
+//   - assets_in_flight：最近意图覆盖到的不同资产数。为 1 说明全押在一个资产上。
+//   - verdict：一句可执行结论，只在确实偏离时出现，避免每轮都刷一句正确废话。
+func (t *ToolSet) explorationBalance(recentDone []*db.Node, yieldsOf map[int64][]int64) map[string]any {
+	out := map[string]any{}
+	if len(recentDone) == 0 {
+		return out
+	}
+
+	// dry_run_streak：recentDone 按时间倒序（见调用处），从新往旧数连续空产出。
+	streak := 0
+	for _, n := range recentDone {
+		if len(yieldsOf[n.ID]) > 0 {
+			break
+		}
+		streak++
+	}
+	out["dry_run_streak"] = streak
+
+	// 最近意图涉及的资产集合：判断是否全押在一个资产上。
+	assets := map[string]struct{}{}
+	scanned := 0
+	for _, n := range recentDone {
+		if scanned >= 10 {
+			break
+		}
+		scanned++
+		var p map[string]any
+		if err := json.Unmarshal(n.Payload, &p); err != nil {
+			continue
+		}
+		raw, ok := p["asset_ids"]
+		if !ok || raw == nil {
+			raw = p["target_ids"]
+		}
+		list, _ := raw.([]any)
+		for _, v := range list {
+			assets[fmt.Sprint(v)] = struct{}{}
+		}
+	}
+	out["assets_in_flight"] = len(assets)
+
+	if streak >= 3 {
+		out["verdict"] = fmt.Sprintf(
+			"最近 %d 条意图均未产出新事实/发现（原地打转）。本轮不要再派同方向的深挖意图；"+
+				"先核对 coverage.untested_surface，把未测资产补掉，或换一条机理不同的路线。", streak)
+	} else if streak == 0 && len(assets) == 1 && scanned >= 4 {
+		// 只在「最近这条刚有产出」时才提示单资产倾斜。
+		// 若 streak > 0（已经在空转），说明问题是产出枯竭而不是资产面窄，
+		// 这时再喊「去横铺」是错的引导 —— 空转的链换个资产多半也还是空转。
+		out["verdict"] = fmt.Sprintf(
+			"最近 %d 条意图全部围绕同一个资产。若 coverage.untested_surface.total 明显大于 0，"+
+				"本轮应先横向铺开到未测资产，再回来深挖。", scanned)
+	}
+	return out
+}
+
 // ToolSet exposes the PG-backed dual graph (asset + exploration) to an LLM agent.
 // One ToolSet is created per planner/worker run; per-run signals live here.
 type ToolSet struct {
@@ -691,6 +752,13 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		recentDone = recentDone[:recentDoneCap]
 	}
 	out["recent_done_intents"] = compactIntents(recentDone, parentsOf, yieldsOf)
+	// exploration_balance：把"是否资源倾斜"算出来，而不是让模型自己从
+	// recent_done 列表里心算。
+	//
+	// 依据：最近的意图里有多少条彻底没产出（无 yields）、有多少条挂在同一批资产上。
+	// 这是"反复组合攻击链烧 token"最直接的量化表征——模型看到 dry_run_streak=5
+	// 比看到 12 条 recent_done 后再自己数要可靠得多。
+	out["exploration_balance"] = t.explorationBalance(recentDone, yieldsOf)
 	// cold-digest §6.1: 折叠冷区的 digest body，按最新成员时间降序取前 N；被截的更旧 digest
 	// 只给裸 id（仍可 expand_digest 展开），避免冷区唯一出口被无限拉长。
 	const coldDigestsCap = 15
@@ -729,7 +797,14 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 					m["denominator"] = cov.Denominator
 					m["tested"] = cov.Tested
 					m["by_type"] = cov.ByType
-					m["note"] = "coverage资产测试覆盖度（包括接口等各种相关资产），粗略估计、仅供参考：包含当前任务与直接关联任务的 scope、事实锚点；关联 scope 只读。容器型资产/大量枚举会让它偏低，勿据此认为已测完；可用 add_task_scope 增补本任务范围、list_untested_assets 看未测资产【通常不调用list_untested_assets，按照任务推进即可】；"
+					// 这句 note 此前写着「通常不调用 list_untested_assets，按照任务推进即可」——
+					// 等于告诉模型别看未测资产。而「哪些资产还没测」恰恰是多资产任务最需要的
+					// 决策依据，也是覆盖率长期停滞的直接原因（广度被单条攻击链吃光）。
+					// 现在改为明确鼓励：目标是多资产时，先看未测面再决定是否继续深挖。
+					m["note"] = "覆盖度是粗略下限、不是探索目标：容器型资产/大量枚举会让它偏低，勿据此认为已测完。" +
+						"它是【验收项】，判断「接下来测哪里」要看 untested_surface（本块相邻字段，已内联未测资产数与样本）。" +
+						"当 untested_surface.total 明显大于 0、且现有意图都集中在同一条链上时，优先派覆盖类意图把这些资产补测掉，" +
+						"而不是继续在同一链上加同义意图。需要完整清单时用 list_untested_assets 分页拉取（按 type 过滤）。"
 					if cov.Denominator == 0 {
 						m["pct"] = nil
 						m["status"] = "范围未锚定"
@@ -743,6 +818,29 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 				// 都重复携带的大量字符串，对规划决策价值有限）；具体主机按需 list_assets 查。
 				m["host_count"] = len(hosts)
 			}
+
+			// untested_surface：未覆盖面的**结构化**视图。
+			//
+			// 覆盖率只给百分数，模型无法据此决定「接着测哪个」。多资产任务里真正
+			// 需要的是：还有多少资产零触碰（+类型分布+样本）、哪些资产测过但很久
+			// 没再动。这三件事才是把资源从单条攻击链拉回全局的依据（实测的淹没问题：
+			// 覆盖率 80% 时仍有 47 个资产零事实锚点，但 planner 看不到它们）。
+			if !t.coverageDisabled {
+				if us, err := t.as.UntestedSurfaceWithSources(t.taskID, 180, 8); err == nil && us != nil {
+					m["untested_surface"] = us
+				}
+			}
+
+			// sites_without_endpoints：有站点资产但零接口的站点。
+			// 提示词此前就引用了这个字段（描述为「无端点的站点=可能待探的方向」），
+			// 但代码从未生成过它 —— 模型每轮都在看一个不存在的键。现在补上真实数据。
+			if !t.coverageDisabled {
+				if sites, total, err := t.as.SitesWithoutEndpoints(t.taskID, 10); err == nil && total > 0 {
+					m["sites_without_endpoints"] = sites
+					m["sites_without_endpoints_total"] = total
+				}
+			}
+
 			if len(m) > 0 {
 				out["coverage"] = m
 			}

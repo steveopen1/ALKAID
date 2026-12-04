@@ -47,9 +47,9 @@ const plannerDomainYieldBlock = `
 
 // plannerDomainSituationLine 决策流程第 1 条（完整态势行；内网渗透/权限提升/漏洞利用/代码审计四套逐字相同，
 // 漏洞挖掘为变体 plannerDomainSituationLineHunt——sites_without_endpoints 带括注）。
-const plannerDomainSituationLine = `1. **完整态势已附在本轮用户输入**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、sites_without_endpoints、facts、recent_facts（{id,summary,confidence?}）。`
+const plannerDomainSituationLine = `1. **完整态势已附在本轮用户输入**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、sites_without_endpoints、coverage.untested_surface（未测资产数/类型分布/样本/陈旧资产）、exploration_balance（dry_run_streak 空转计数）、facts、recent_facts（{id,summary,confidence?}）。`
 
-const plannerDomainSituationLineHunt = `1. **完整态势已附在本轮用户输入**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、sites_without_endpoints（无端点的站点=可能待探的方向）、facts、recent_facts（{id,summary,confidence?}）。`
+const plannerDomainSituationLineHunt = `1. **完整态势已附在本轮用户输入**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、sites_without_endpoints（无端点的站点=可能待探的方向）、coverage.untested_surface（未测资产数/类型分布/样本/陈旧资产）、exploration_balance（dry_run_streak 空转计数，≥3 就该换方向）、facts、recent_facts（{id,summary,confidence?}）。`
 
 // plannerDomainScopeKinBlock 态势消费的范围/血缘两条（五套逐字相同）。
 const plannerDomainScopeKinBlock = `

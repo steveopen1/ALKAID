@@ -51,6 +51,39 @@
   lifecycle，内存滞后期时会走「已经暂停」分支误报成功，把任务留成 done+paused
   的脏状态（实测踩到）。故门禁改为动手前直接查 DB。
 
+#### 调度层：把「未覆盖面」和「资源倾斜」变成可见信号
+
+针对多资产任务后期「反复组合攻击链烧 token、其他资产漏测、主动拓展新面积极性差」的问题。
+根因不是 planner 不够聪明，而是它**看不到该往哪铺**——覆盖率只给一个百分数。
+
+**修复两个明确的缺陷**：
+
+- `sites_without_endpoints` 字段此前只存在于提示词里（描述为「无端点的站点=可能待探的方向」），
+  代码从未生成过它 —— 模型每轮都在读一个不存在的键。现已真实实现。
+- `coverage.note` 里原写「通常不调用 list_untested_assets，按照任务推进即可」，
+  等于劝退模型别查未测资产。改为明确指向 `untested_surface` 并鼓励在覆盖停滞时使用。
+
+**新增结构化信号（都进 `graph_overview`，planner 每轮可见）**：
+
+- `coverage.untested_surface`：`{total, by_type, sample(≤8 条可点名), stale}`。
+  `stale` 是「测过但超过阈值没再动」的资产——这类最容易被单条链饿死：已计入 tested，
+  覆盖率不再提醒，但测试面很可能只做了一半。
+- `coverage.sites_without_endpoints`：有站点资产但零接口枚举的站点（= 大概率没被碰过）。
+- `exploration_balance`：`{dry_run_streak, assets_in_flight, verdict}`。
+  把「是否资源倾斜」算出来而不是让模型自己从列表里数；`dry_run_streak ≥ 3` 时
+  直接给出一句可执行结论（别再派同方向深挖）。
+
+**提示词加了硬性让位条件**（避免「深度优先」无限压过广度）：
+
+`untested_surface.total ≥ 10 且占比 ≥ 25%`、`sites_without_endpoints_total ≥ 5`、
+`stale 最大 last_touched_minutes ≥ 360`、`dry_run_streak ≥ 3` —— 任一成立时本轮第一个
+意图必须是覆盖类。同时给出反例边界（`total < 10` 且已有突破口时应继续深挖），
+防止为凑覆盖率打断正在出成果的链。
+
+**真实数据验证**（任务 19，界面覆盖率 80%）：
+`untested_surface.total=61`（56 endpoint / 4 根域 / 1 app）、`sites_without_endpoints=6`、
+`stale` 最久 45 小时未触碰。这些信息此前完全不在 planner 视野内。
+
 #### 已完成任务可「继续扫描」
 
 此前任务进入终态（完成/失败/超时）后，控制按钮变成禁用的「已完成」，

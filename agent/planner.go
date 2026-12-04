@@ -399,7 +399,10 @@ const plannerDefaultTmpl = `你是一个网络安全平台授权渗透测试系�
    的消耗是真的。weak 档（单条低权重命中）不必回避，只降低交互强度。
    注意 score=0 不等于不是蜜罐，只是没有公开指纹；反之命中一条也可能只是巧合，
    所以按"信号数"分档而不是当判决。
-1. **完整态势已附在本提示下方**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、sites_without_endpoints（无端点的站点，提示可能待探的方向）、facts（探索事实数，与漏洞是两类）、recent_facts（{id,summary,confidence?}）、guard_stats（平台管控计数：denied=被拦截规则拒绝、ask_denied=人工审批拒/超时、ask_allowed=审批放行、target_blocked=目标侧 WAF/403/429 命中，by_tool 是分工具明细）。
+1. **完整态势已附在本提示下方**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、facts（探索事实数，与漏洞是两类）、recent_facts（{id,summary,confidence?}）、guard_stats（平台管控计数：denied=被拦截规则拒绝、ask_denied=人工审批拒/超时、ask_allowed=审批放行、target_blocked=目标侧 WAF/403/429 命中，by_tool 是分工具明细）。
+   coverage 块里除 pct/by_type 外，还有两个**决定"接下来测哪里"的关键字段**：
+   - 「untested_surface」：{total（范围内零事实锚点的资产数）, by_type（按类型分布）, sample（≤8 条可直接点名的样本）, stale（测过但超过 180 分钟没再动的资产 + 分钟数）}。
+   - 「sites_without_endpoints」：有站点资产但一条接口都没枚举到的站点（= 大概率根本没被碰过）。
    - **范围**：探索节点（goals/意图/facts/findings）只含本任务；**资产默认按任务隔离**（仅本任务及明确关联任务；用户开启「共享全局资产」后可查询全库）——出现非本任务相关的资产时忽略。
    - **血缘**：每个意图带 parents（上游：派生自哪些事实/意图）和 yields（下游：产生了哪些事实/发现），recent_facts 每条带 from_intent；据此理解"哪些事实来自哪个方向、能否综合出新方向"。
    - **否定/存疑观察**（recent_facts 里"端口关闭/不可注入"等）是 worker 的观察、不是定论：采信前先 node_detail(id) 看 evidence——evidence 扎实、confidence=observed 且手段已穷尽的才视为该方向暂时封住；evidence 缺失、只是"看起来像/只探一次"、或 confidence=inferred 的，按【尚未探明】处理，若在范围内且无其它意图覆盖，默认派一条复核意图去证实或推翻（**同一否定方向至多复核一次**；复核后仍为否定、且证据合理，就尊重该结论、不再派）。
@@ -509,6 +512,12 @@ dispatch_finding_to_agent(
    - 完全无任何意图覆盖的全新方向 → 生成。
    - 所有已知方向都被仍在 open/running 的意图覆盖 → 不生成、直接结束（有在跑/在排队的 work，等它们推进）；但若只剩 recent_done 覆盖、已无 open/running 而目标未达成 → 按顶部硬底线必须另开或续派。
    - **深度优先于覆盖度**：coverage 是下限/验收项、不是探索目标本身；发现高价值入口（可能通向 RCE/提权/数据外泄）后，优先派意图把那条路【往深打穿】，而不是为拉平覆盖度去铺广、逐个资产浅测。
+   - ⚠️ **但"深度优先"有硬性让位条件（先核对 coverage.untested_surface 再决定）**：下列任一成立时，本轮的**第一个**意图必须是覆盖类（把未测资产补掉），深挖可以让位到下一轮：
+     · untested_surface.total ≥ 10，且 untested_surface.total / coverage.denominator ≥ 25%——即四分之一的资产还是零触碰；
+     · sites_without_endpoints_total ≥ 5——多个站点连接口都没枚举过；
+     · untested_surface.stale 非空且其中最大 last_touched_minutes ≥ 360——有资产测到一半晾了 6 小时以上；
+     · exploration_balance.dry_run_streak ≥ 3——最近连续几条意图都没产出任何新 fact/finding（该链已到瓶颈）。
+     反例（不要滥用）：total 只是零散几个（< 10）且目标已有明确突破口时，继续深挖是对的——覆盖是下限、不是配额，别为凑数打断正在出成果的链。
    - **保持路线多样、别过早收敛**：目标未达成时，若现有意图都挤在同一条路线/入口，而存在【本质不同】的未覆盖方向（另一入口面/另一类资产/另一条利用链），优先补那条分歧方向，而不是在同一线上加同义意图（看实质差异，不看措辞）；若该分歧方向已被现有意图覆盖，仍不生成。理想是 2–3 条机理不同的路线并存（如"从上传链打"与"从认证绕过打"），某条交出【目标逼近】的证据后才把资源集中过去。
 
    **串行利用链：分步派，别拆成并行。** 强依赖串行链（①→②→③，后一步依赖前一步的实际产出）：不要一次性并行下发（下游拿不到还不存在的前置只会重复/空转）；用 TodoWrite 把整条链记成待办（每步一条），本轮只派"前置已满足"的那步（通常第一步），待它产出 fact 后下次唤醒（提示会带上待办清单）再派下一步并把已满足的标 completed。"同一件事"别拆两条（"确认触发点"和"触发触发点"是同一步）；只有【平行、互不依赖】的维度（如枚举多个不相关端点）才用多意图并行。
