@@ -908,7 +908,7 @@ function AssetsContent() {
                 <PageEmpty
                   icon={<NetworkIcon className="size-4" />}
                   title="还没有资产"
-                  hint="资产会在任务执行时自动登记；也可以从「资产同步」或批量导入补进来。"
+                  hint="资产会在任务执行时自动登记；也可以通过批量导入补进来。"
                 />
               ) : !loaded ? (
                 /* 骨架代替「加载中…」纯文字：文字态加载是整屏空白 + 一行灰字，

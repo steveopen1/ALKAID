@@ -1,13 +1,13 @@
 // llm-agents 域：运行期设置、漏洞 IM 推送、报告与 agent 聊天（含上传）、LLM 配置/
 // profile/池/重试、agents、会话、agent 提示词/wrapup/触发器/可见性、工具目录、MCP、
-// ScopeSentry 资产同步、skills 与资源可见性。
+// skills 与资源可见性。
 /**
  * 主要函数/类型：
  *   - llmAgentsApi / LlmAgentsApi：llm-agents 域 API 聚合对象及其类型
  *   - settings/testWebSearch：运行期设置与联网搜索测试
  *   - notify* 系列：漏洞 IM 推送渠道 CRUD、测试与投递记录
  *   - llm·/agent·/conversation· 方法组：LLM 配置/profile/池、agents 与会话聊天
- *   - tools/mcp·/asset-sync/skills/visibility 方法组：工具目录、MCP、资产同步与资源可见性
+ *   - tools/mcp/skills/visibility 方法组：工具目录、MCP、技能与资源可见性
  */
 
 import { arr, authFetch, del, get, http, patch, post, put, tq, uploadForm } from "@/lib/api/http";
@@ -36,8 +36,6 @@ import type {
   Settings,
   SkillCall,
   SkillItem,
-  SSProject,
-  SSTask,
   Tool,
 } from "@/lib/types";
 
@@ -315,34 +313,6 @@ export const llmAgentsApi = {
   mcpTools: (id: number) => get<{ tools: MCPTool[] }>(`/mcp/${id}/tools`).then((r) => arr(r.tools)),
   refreshMcpServer: (id: number) => post<{ tools: MCPTool[] }>(`/mcp/${id}/refresh`, {}).then((r) => arr(r.tools)),
 
-  // ---- 资产同步 (ScopeSentry 数据源) ----
-  ssStatus: () =>
-    get<{ exists: boolean; configured: boolean; enabled: boolean; reachable: boolean; url?: string; tools: string[] }>(
-      "/sync/scopesentry/status",
-    ),
-  ssDatasource: (body: { url?: string; api_key?: string }) =>
-    post<{ id: number; enabled: boolean }>("/sync/scopesentry/datasource", body),
-  ssProjects: (page = 1, size = 50, search = "") =>
-    get<{ projects: SSProject[]; tag: Record<string, number> }>(
-      `/sync/scopesentry/projects?page=${page}&size=${size}${search ? `&search=${encodeURIComponent(search)}` : ""}`,
-    ).then((r) => ({ projects: arr(r.projects), tag: r.tag ?? {} })),
-  ssTasks: (page = 1, size = 50, search = "") =>
-    get<{ tasks: SSTask[] }>(
-      `/sync/scopesentry/tasks?page=${page}&size=${size}${search ? `&search=${encodeURIComponent(search)}` : ""}`,
-    ).then((r) => arr(r.tasks)),
-  ssSync: (body: {
-    dimension: "project" | "task";
-    targets: string[];
-    asset_types: string[];
-    create_company?: boolean;
-    page_size?: number;
-  }) =>
-    post<{
-      synced: Record<string, number>;
-      companies: string[] | null;
-      warnings: string[] | null;
-      errors: string[] | null;
-    }>("/sync/scopesentry/sync", body),
 
   // ---- skills (文件系统) ----
   skills: () => get<{ skills: SkillItem[] }>("/skills").then((r) => arr(r.skills)),

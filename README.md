@@ -263,7 +263,6 @@ CREATE EXTENSION IF NOT EXISTS vector;
 | **扩展** | 32 个内置 Skill（含新增 `api-authz` 越权双身份差分 + CWE→技能索引）；上传/zip 导入；按 agent 可见性；使用账本 | `skills/`、`db/skill_usage.go`、`server/skills_*.go` | 上游 + 二开 |
 | | MCP（Streamable HTTP / 旧版 SSE）、工具发现缓存、按 agent 授权 | `mcphttp/`、`db/mcp_servers.go`、`server/mcpdiscover.go` | 上游 + 二开 |
 | | 自定义工具与工具环境预置；内置工具描述/schema 可由 DB 覆盖 | `db/tool_defaults.go`、`db/tool_env_preps.go`、`agent/toolcatalog.go` | 二开 |
-| | ScopeSentry 资产测绘同步（subdomain/app/service/ip） | `server/sync_scopesentry.go` | 二开 |
 | **运维面** | 页面一键更新：SHA256 校验 → 冒烟 → 原子换装 → 失败自动回滚 | `selfupdate/`、`server/server.go` `/api/update/*` | 二开 |
 | | 配置导出/导入（19 类业务配置，含 MCP 二进制打包与 SHA256 校验） | `start.sh export-config` / `import-config` | 二开 |
 | | 管理员密码重置、Basic Auth、登录限流、首启安装 | `reset-password.sh`、`server/loginlimiter.go`、`server/basic_auth.go` | 二开 |
@@ -462,7 +461,7 @@ flowchart TB
     PG[("PostgreSQL 16<br/>业务数据 + 持久队列<br/>可选 pgvector")]
     LLM["LLM 网关<br/>Anthropic / OpenAI / Responses / Jev"]
     MCP["MCP 服务<br/>Streamable HTTP / SSE"]
-    EXT["外部系统<br/>ScopeSentry / GodzillaSuper / Playwright"]
+    EXT["外部系统<br/>GodzillaSuper / Playwright"]
 
     UI -->|REST + SSE| HTTP
     PROXY --> MITM
@@ -756,7 +755,6 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
 - 授权范围：企业/公司 + 任务 scope，工具与资产写入受 scope 约束。
 - MITM 流量：`:8788` 录制经代理的请求/响应，支持检索、回看、导出与证据快照。
 - 请求重放：类 Burp Repeater，支持历史、过滤、SSRF 防护。
-- ScopeSentry 同步：按项目/任务拉取资产并入库。
 
 ### 7.5 漏洞与报告
 
@@ -957,7 +955,6 @@ artex-ld/
 | --- | --- | --- |
 | [GodzillaSuper](https://github.com/Xaaaa-bip/GodzillaSuper) | webshell 管理 + 立足点实连验证（`shell_list` / `shell_test`），`trace_cleaner` 依赖 | Java 17+，从 Releases 下载 `gsl5.jar`：`java -jar gsl5.jar mcp 9123 127.0.0.1`，SSE `http://127.0.0.1:9123/sse` |
 | [Playwright MCP](https://github.com/microsoft/playwright-mcp) | 浏览器操作、资产探测、截图取证 | `npx @playwright/mcp --headless` |
-| [ScopeSentry](https://github.com/DoubleShark/ScopeSentry) | 资产测绘同步 | 按其 README 部署，HTTP 方式接入，API Key 在 ScopeSentry 侧生成 |
 
 远程 MCP 支持 `http`（Streamable HTTP）与 `sse`（旧版）：旧版 SSE 用 `GET /sse` 建流，
 再通过返回的 `/message?sessionId=...` 收发 JSON-RPC；URL 填 `/sse`，请求头按 `Authorization=Bearer <token>` 配置。

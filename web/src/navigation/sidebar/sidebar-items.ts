@@ -22,7 +22,6 @@ import {
   FileClock,
   FileText,
   FolderOpen,
-  FolderSync,
   LayoutDashboard,
   LibraryBig,
   type LucideIcon,
@@ -150,7 +149,6 @@ export const sidebarItems: NavGroup[] = [
         icon: Network,
         subItems: [
           { id: "assets-list", title: "资产", url: "/function/assets", icon: Network },
-          { id: "sync", title: "资产同步", url: "/function/sync", icon: FolderSync },
         ],
       },
       {

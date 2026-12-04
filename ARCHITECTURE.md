@@ -416,7 +416,6 @@ artex-ld/
 │   ├── skill_upload_test.go  # 验证 `skill_upload` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── skill_usage.go  # 包装 Skill 工具调用并记录成功、失败和参数等使用台账。
 │   ├── skill_zip.go  # 校验 Skill ZIP 的压缩方法、路径和条目安全性。
-│   ├── sync_scopesentry.go  # 通过 MCP 同步 ScopeSentry 数据源、项目、任务和资产。
 │   ├── task_admission_test.go  # 验证 `task_admission` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── task_archive_package.go  # 将任务、图、资产、漏洞、流量和统计打包为可恢复归档。
 │   ├── task_archive_package_test.go  # 验证 `task_archive_package` 对应实现的单元、边界或集成行为；不参与生产运行。
@@ -553,7 +552,6 @@ artex-ld/
 │   │   │   │   │   ├── llm-records/
 │   │   │   │   │   │   └── page.tsx  # LLM 调用记录页，查看请求/响应、时延、模型和 token。
 │   │   │   │   │   ├── sync/
-│   │   │   │   │   │   └── page.tsx  # ScopeSentry 同步页，选择数据源/项目并导入资产。
 │   │   │   │   │   ├── tasks/
 │   │   │   │   │   │   ├── detail/
 │   │   │   │   │   │   │   ├── _tabs/
