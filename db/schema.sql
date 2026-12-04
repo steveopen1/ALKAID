@@ -596,7 +596,9 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scheduled_action TEXT NOT NULL DEFAUL
 -- 但二者优先级相同、冲突时无人裁决，模型天然滑向深挖（即时正反馈更强）。
 --
 -- exploration_policy 取值：
---   balanced    均衡（默认）——未覆盖面超过阈值时强制先补测，否则允许深挖
+--   default     原版行为（默认）——不注入量化仲裁，完全依赖 ARTEX 原版提示词里的
+--               软规则（深度优先 / 路线多样 / 服从操作约束）。不改变老用户既有行为。
+--   balanced    均衡——未覆盖面超过阈值时强制先补测，否则允许深挖
 --   depth       深度优先——几乎不打断正在出成果的链，仅在极端情况（大量零触碰）才转
 --   breadth     广度优先——先把范围内资产铺满基础测试，再回头深挖高价值线索
 --
@@ -604,7 +606,7 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scheduled_action TEXT NOT NULL DEFAUL
 --   - untested_min_count / untested_pct：未测资产数达到多少（且占比多少）算「覆盖不足」
 --   - stale_minutes：资产多久没被触碰算「陈旧」（只影响提示里 stale 的展示与仲裁）
 --   - dry_run_streak：连续多少条意图无产出算「该换方向」
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS exploration_policy TEXT NOT NULL DEFAULT 'balanced';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS exploration_policy TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS untested_min_count INT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS untested_pct INT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stale_minutes INT NOT NULL DEFAULT 0;
@@ -626,6 +628,11 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt_base INT NOT NULL DEFAULT
 -- 唤醒 8 次），按次数计会让"欠账轮数"在几十分钟内暴涨到上限，提示词直接跳到
 -- 强制——但任务其实才刚越过阈值。按时长计才是"这条路线多久没进展"的真实语义。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt_since TIMESTAMPTZ;
+-- 迁移：早期版本把 balanced 当作默认写入。现在默认改为 default（原版行为），
+-- 把那些"从没被主动改过"的 balanced 也归到 default —— 否则老用户会在不知情时
+-- 突然受到量化仲裁约束。判据：欠账列为 0 且没有 since（说明从未被仲裁过）。
+UPDATE tasks SET exploration_policy='default'
+ WHERE exploration_policy='balanced' AND policy_debt=0 AND policy_debt_since IS NULL;
 -- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;

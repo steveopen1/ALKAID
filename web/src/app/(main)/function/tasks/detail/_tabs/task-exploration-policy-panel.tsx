@@ -27,6 +27,12 @@ const POLICIES: {
   detail: string;
 }[] = [
   {
+    value: "default",
+    label: "默认（原版）",
+    hint: "ARTEX 行为",
+    detail: "不注入任何量化仲裁，完全依赖原版提示词的软规则（深度优先 / 路线多样）。不改变既有行为。",
+  },
+  {
     value: "balanced",
     label: "均衡",
     hint: "默认",
@@ -135,7 +141,7 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {/* 档位选择 */}
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {POLICIES.map((p) => {
             const active = policy === p.value;
             return (
@@ -162,6 +168,14 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
           })}
         </div>
 
+        {/* default 档不仲裁，阈值/高级设置全部隐藏 —— 展示无意义的数字只会误导 */}
+        {policy === "default" ? (
+          <div className="rounded-lg border border-dashed bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+            当前为原版行为：不做量化仲裁，也不会因覆盖率停滞而强制转向。
+            若希望「未测资产过多时自动优先补测」，请选择后三档之一。
+          </div>
+        ) : (
+          <>
         {/* 生效阈值总览：直接显示后端算好的 effective，用户不用自己推 */}
         {cfg && (
           <div className="rounded-lg border bg-muted/30 px-3 py-2 text-xs">
@@ -217,6 +231,9 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
             </div>
           )}
         </div>
+
+          </>
+        )}
 
         {err && <p className="text-destructive text-xs">{err}</p>}
 

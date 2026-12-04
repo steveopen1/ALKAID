@@ -673,7 +673,7 @@ type TaskPolicyThresholds struct {
 // 独立成窄查询而不是复用 GetTask：planner 每轮都要读一次，只需要 5 个标量，
 // 不该为此拉整行 + hydrate。任务不存在时返回空结构（调用方用默认档位兜底）。
 func (d *DB) TaskExplorationPolicy(id string) (policy string, th TaskPolicyThresholds, err error) {
-	err = d.QueryRow(`SELECT COALESCE(exploration_policy,'balanced'),
+	err = d.QueryRow(`SELECT COALESCE(exploration_policy,'default'),
        COALESCE(untested_min_count,0), COALESCE(untested_pct,0),
        COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0)
 FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).
@@ -785,7 +785,7 @@ WHERE id::text=$1`, id, currentUntested); err != nil {
 // SetTaskExplorationPolicy 写入策略与阈值。空 policy 视为 balanced。
 func (d *DB) SetTaskExplorationPolicy(id, policy string, th TaskPolicyThresholds) error {
 	if policy == "" {
-		policy = "balanced"
+		policy = "default"
 	}
 	_, err := d.Exec(`UPDATE tasks SET exploration_policy=$2,
        untested_min_count=$3, untested_pct=$4, stale_minutes=$5, dry_run_streak=$6

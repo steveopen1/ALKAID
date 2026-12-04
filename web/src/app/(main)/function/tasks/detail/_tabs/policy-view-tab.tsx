@@ -49,6 +49,7 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 const POLICY_HINT: Record<string, string> = {
+  default: "原版 · 不做量化仲裁，全凭提示词软规则",
   balanced: "均衡 · 覆盖不足时强制先补测",
   depth: "深度优先 · 打穿为止，极少让位",
   breadth: "广度优先 · 先铺满资产再深挖",
@@ -153,6 +154,27 @@ function formatMinutes(m: number): string {
 
 // 越界横幅：把"现在处于策略压力下"说清楚，而不是让用户自己看数字。
 function OverdueBanner({ status, policy }: { status: PolicyView["status"]; policy: PolicyView["policy"] }) {
+  // default 档没有仲裁机制：即使未测数很高也不会强制转向，横幅要说清这点，
+  // 否则用户看到"未测 259 个"会以为系统会自己处理。
+  if (policy.policy === "default") {
+    return (
+      <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+        <CompassIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <span className="font-medium">原版行为（不仲裁）</span>
+          <span className="text-muted-foreground">
+            ：当前未测资产 {status.untested} 个
+            {status.untested_pct > 0 && `（${status.untested_pct}%）`}
+            、零接口站点 {status.sites_without_endpoints} 个，但系统不会因此强制转向——
+            是否去补测完全由模型按原版软规则自行判断。
+          </span>
+          <p className="text-muted-foreground mt-1">
+            需要「未测过多时自动优先补测」，请在任务配置 → 探索策略里选择均衡/深度/广度之一。
+          </p>
+        </div>
+      </div>
+    );
+  }
   if (!status.overdue) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs">

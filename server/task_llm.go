@@ -630,7 +630,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	pl.SetExplorationPolicy(func(taskID int64) (string, agent.PolicyThresholds) {
 		raw, th, err := s.m.pg.TaskExplorationPolicy(strconv.FormatInt(taskID, 10))
 		if err != nil {
-			return string(agent.PolicyBalanced), agent.PolicyThresholds{}
+			return string(agent.PolicyDefault), agent.PolicyThresholds{}
 		}
 		return raw, agent.PolicyThresholds{
 			UntestedMinCount: th.UntestedMinCount,

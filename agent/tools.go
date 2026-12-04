@@ -135,6 +135,10 @@ func (t *ToolSet) explorationBalance(recentDone []*db.Node, yieldsOf map[int64][
 	}
 	out["assets_in_flight"] = len(assets)
 
+	if t.arbitrationOff {
+		// default 档：只给原始计数，不给结论。
+		return out
+	}
 	if streak >= 3 {
 		out["verdict"] = fmt.Sprintf(
 			"最近 %d 条意图均未产出新事实/发现（原地打转）。本轮不要再派同方向的深挖意图；"+
@@ -167,6 +171,9 @@ type ToolSet struct {
 	coverageDisabled bool
 	// staleMinutes：判「陈旧资产」的阈值，来自任务级探索策略（0 = 用默认 180）。
 	staleMinutes int
+	// arbitrationOff 表示任务选了 default 档（原版行为）——不输出 verdict。
+	// untested_surface 仍照常给（那是事实数据，不是仲裁建议），只是不给结论。
+	arbitrationOff bool
 	// ownerNode is the exploration node that writes attach to: assets this run
 	// touches get anchored to it as lineage/provenance (NOT visibility — the asset
 	// graph is global and shared). Worker = its claimed intent; planner = begin root.
@@ -363,6 +370,10 @@ func (t *ToolSet) CoverageDisabled() bool { return t.coverageDisabled }
 
 // SetStaleMinutes 设置「陈旧资产」判定阈值（来自任务级探索策略）。
 func (t *ToolSet) SetStaleMinutes(m int) { t.staleMinutes = m }
+
+// SetArbitrationEnabled 关闭时（default 档）不输出 exploration_balance.verdict。
+// 事实数据照常给，只是不给"该换方向了"的结论 —— 那是仲裁机制的输出。
+func (t *ToolSet) SetArbitrationEnabled(on bool) { t.arbitrationOff = !on }
 
 // coverageOnlyTools are the LLM tools that only make sense when asset coverage is
 // on. When the feature is off they are filtered out of the agent's tool list so

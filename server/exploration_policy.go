@@ -34,8 +34,8 @@ func (s *Server) getExplorationPolicy(w http.ResponseWriter, r *http.Request) {
 func (s *Server) policyDTO(id string) explorationPolicyDTO {
 	raw, th, err := s.m.pg.TaskExplorationPolicy(id)
 	if err != nil {
-		// 读失败不阻断界面：回落到 balanced 默认。
-		raw = string(agent.PolicyBalanced)
+		// 读失败不阻断界面：回落到 default（原版行为）。
+		raw = string(agent.PolicyDefault)
 	}
 	override := agent.PolicyThresholds{
 		UntestedMinCount: th.UntestedMinCount,

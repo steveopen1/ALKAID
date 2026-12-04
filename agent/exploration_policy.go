@@ -21,7 +21,13 @@ import (
 type ExplorationPolicy string
 
 const (
-	// PolicyBalanced 均衡：未覆盖面超过阈值时强制先补测，否则允许深挖。默认值。
+	// PolicyDefault 原版行为：不注入任何量化仲裁，完全依赖 ARTEX 原版提示词里
+	// 的「深度优先于覆盖度」+「保持路线多样 + 服从操作约束」三条软规则。
+	//
+	// 这是**默认值**，理由：不改变老用户既有行为。新用户想要更强的覆盖保障时
+	// 才主动选后三档。
+	PolicyDefault ExplorationPolicy = "default"
+	// PolicyBalanced 均衡：未覆盖面超过阈值时强制先补测，否则允许深挖。
 	PolicyBalanced ExplorationPolicy = "balanced"
 	// PolicyDepth 深度优先：几乎不打断正在出成果的链，只在极端情况才转。
 	PolicyDepth ExplorationPolicy = "depth"
@@ -42,7 +48,7 @@ type PolicyThresholds struct {
 	DryRunStreak int `json:"dry_run_streak"`
 }
 
-// policyDefaults 是各档位的默认阈值。
+// policyDefaults 是各档位的默认阈值。default 档不参与仲裁，故无阈值。
 //
 // 设计依据（不是拍脑袋的数字）：
 //   - balanced 用 10 个 / 25%：10 个以下属于零散尾巴，为它打断深挖不划算；
@@ -52,32 +58,44 @@ type PolicyThresholds struct {
 //   - stale：balanced 6 小时（一个工作时段）、depth 24 小时、breadth 1 小时。
 //   - streak：balanced 3 条（约三轮 planner 唤醒）、depth 6 条、breadth 2 条。
 var policyDefaults = map[ExplorationPolicy]PolicyThresholds{
+	// default 不注入仲裁块，这些值不会被使用；给零值避免 callers 拿到 nil。
+	PolicyDefault:  {UntestedMinCount: 0, UntestedPct: 0, StaleMinutes: 180, DryRunStreak: 0},
 	PolicyBalanced: {UntestedMinCount: 10, UntestedPct: 25, StaleMinutes: 360, DryRunStreak: 3},
 	PolicyDepth:    {UntestedMinCount: 30, UntestedPct: 60, StaleMinutes: 1440, DryRunStreak: 6},
 	PolicyBreadth:  {UntestedMinCount: 1, UntestedPct: 5, StaleMinutes: 60, DryRunStreak: 2},
 }
 
-// NormalizePolicy 把任意输入收敛到合法档位。空值/未知值 → balanced。
+// NormalizePolicy 把任意输入收敛到合法档位。空值/未知值 → default（原版行为）。
 func NormalizePolicy(p string) ExplorationPolicy {
 	switch ExplorationPolicy(strings.TrimSpace(strings.ToLower(p))) {
+	case PolicyBalanced:
+		return PolicyBalanced
 	case PolicyDepth:
 		return PolicyDepth
 	case PolicyBreadth:
 		return PolicyBreadth
 	default:
-		return PolicyBalanced
+		return PolicyDefault
 	}
+}
+
+// ArbitrationEnabled 表示该档位是否启用「量化仲裁 + 欠账」机制。
+// default 档不启用 —— 那是 ARTEX 原版行为。
+func ArbitrationEnabled(p ExplorationPolicy) bool {
+	return NormalizePolicy(string(p)) != PolicyDefault
 }
 
 // PolicyLabel 是给 UI/日志用的中文名。
 func PolicyLabel(p ExplorationPolicy) string {
 	switch p {
+	case PolicyBalanced:
+		return "均衡"
 	case PolicyDepth:
 		return "深度优先"
 	case PolicyBreadth:
 		return "广度优先"
 	default:
-		return "均衡"
+		return "默认（原版）"
 	}
 }
 
@@ -128,6 +146,12 @@ type PolicyDebt struct {
 // 否则模型在档位间切换时要重新理解规则，容易只记住其中一套。
 func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds, debt PolicyDebt) string {
 	norm := NormalizePolicy(string(p))
+	// default 档 = ARTEX 原版行为：**不注入任何策略块**。
+	// 原版的软规则（深度优先 / 路线多样 / 服从操作约束）已经在 plannerDefaultTmpl
+	// 正文里，这里再加一段量化仲裁反而会改变老用户既有行为。
+	if norm == PolicyDefault {
+		return ""
+	}
 	label := PolicyLabel(norm)
 
 	var stance string

@@ -667,6 +667,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	tsx.SetTaskID(taskID)
 	tsx.SetGuardStats(p.guardStatsFn)
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))
+	// default 档不启用仲裁：stale 阈值用中性默认，且不推进欠账。
 	// untested_surface.stale 的判定阈值跟随任务级策略：深度优先的任务里
 	// 6 小时没碰不算"陈旧"，广度优先里 1 小时就算。渲染上下文和提示词里的
 	// 仲裁阈值必须是同一套数字，否则模型会按提示词判定却看到不一样的数据。
@@ -679,6 +680,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	resolvedThresholds := ResolveThresholds(policyForTools, policyOverride)
 	tsx.SetStaleMinutes(resolvedThresholds.StaleMinutes)
+	// default 档不产生 verdict（那条"该换方向了"的结论是仲裁机制的输出）。
+	tsx.SetArbitrationEnabled(ArbitrationEnabled(policyForTools))
 	tsx.killWork = p.killWork   // enable kill_work tool (nil = unavailable)
 	tsx.steerWork = p.steerWork // enable steer_work tool (nil = unavailable)
 	// 【二开·审核流 PR1】审核流三回调注入 planner ToolSet（每轮现接，跟随任务实时配置）。
@@ -721,7 +724,11 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	//
 	// 欠账机制：阈值越界时先给一轮宽限（允许深挖），但要看下一轮未测数有没有下降。
 	// 连续让位到上限后不再宽限 —— 否则"宽限"变成永久豁免，等于策略不存在。
-	policyDebt := p.evaluatePolicyDebt(taskID, as, resolvedThresholds)
+	// default 档不计算欠账：既不读也不写 policy_debt，保持原版行为零副作用。
+	var policyDebt PolicyDebt
+	if ArbitrationEnabled(policyForTools) {
+		policyDebt = p.evaluatePolicyDebt(taskID, as, resolvedThresholds)
+	}
 	if p.wantConstraints() {
 		// 与 worker 对称：任务级操作约束必须进入 planner 的 system prompt，否则
 		// planner 派生意图时看不到 allow/deny 边界（详见 worker.go 同一处注释）。

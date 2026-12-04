@@ -550,7 +550,7 @@ export interface TaskTimer {
 }
 
 // 任务级探索策略：决定「深度优先」与「广度覆盖」冲突时谁让位。
-export type ExplorationPolicy = "balanced" | "depth" | "breadth";
+export type ExplorationPolicy = "default" | "balanced" | "depth" | "breadth";
 
 export interface PolicyThresholds {
   untested_min_count: number;

@@ -10,15 +10,16 @@ import (
 	"testing"
 )
 
-func TestNormalizePolicyFallsBackToBalanced(t *testing.T) {
+func TestNormalizePolicyFallsBackToDefault(t *testing.T) {
 	cases := map[string]ExplorationPolicy{
-		"":         PolicyBalanced,
+		"":         PolicyDefault, // 空/未知 -> 原版行为
+		"default":  PolicyDefault,
 		"balanced": PolicyBalanced,
 		"DEPTH":    PolicyDepth,
 		" depth  ": PolicyDepth,
 		"breadth":  PolicyBreadth,
-		"whatever": PolicyBalanced,
-		"深度优先":     PolicyBalanced, // 中文只用于展示，不作为存储值
+		"whatever": PolicyDefault, // 未知值回落到原版，不是均衡
+		"深度优先":     PolicyDefault, // 中文只用于展示，不作为存储值
 	}
 	for in, want := range cases {
 		if got := NormalizePolicy(in); got != want {
@@ -182,5 +183,37 @@ func TestMaxPolicyDebtMinutesIsReasonable(t *testing.T) {
 	// 120 分钟 ≈ 一个完整的攻击链取证周期。
 	if MaxPolicyDebtMinutes < 30 || MaxPolicyDebtMinutes > 480 {
 		t.Fatalf("宽限时长应在 30–480 分钟之间，实际 %d", MaxPolicyDebtMinutes)
+	}
+}
+
+// ── default 档 = ARTEX 原版行为 ──
+
+func TestDefaultPolicyInjectsNothing(t *testing.T) {
+	// default 档必须注入空串：原版行为不做任何量化仲裁。
+	// 这是「不改变老用户既有行为」的技术保证。
+	block := PolicyPromptBlock(PolicyDefault, PolicyThresholds{}, PolicyDebt{})
+	if block != "" {
+		t.Fatalf("default 档不应注入策略块，实际注入 %d 字节", len(block))
+	}
+}
+
+func TestArbitrationEnabledOnlyForExplicitTiers(t *testing.T) {
+	if ArbitrationEnabled(PolicyDefault) {
+		t.Fatal("default 档不应启用仲裁")
+	}
+	for _, p := range []ExplorationPolicy{PolicyBalanced, PolicyDepth, PolicyBreadth} {
+		if !ArbitrationEnabled(p) {
+			t.Fatalf("%s 档应启用仲裁", p)
+		}
+	}
+	// 未知值归一成 default，因此也不启用仲裁。
+	if ArbitrationEnabled(ExplorationPolicy("bogus")) {
+		t.Fatal("未知档位应归一成 default，不启用仲裁")
+	}
+}
+
+func TestDefaultPolicyLabel(t *testing.T) {
+	if got := PolicyLabel(PolicyDefault); !strings.Contains(got, "默认") {
+		t.Fatalf("default 档标签应含「默认」，实际 %q", got)
 	}
 }
