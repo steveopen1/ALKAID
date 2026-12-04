@@ -243,7 +243,9 @@ export function IntelligencePanel({
                此前用 table-fixed + 百分比宽度，容器不足 min-w 时百分比失效，
                「状态/对话」这类窄列被挤到只剩一个字宽，文字逐字换行（实测）。 */
             <div className="w-full overflow-x-auto">
-            <Table className="w-[80rem]">
+            {/* w-full + min-w：容器比 80rem 宽时铺满，比它窄时横向滚动。
+                此前只写死 w-[80rem]，宽屏右侧空掉约 300px（实测）。 */}
+            <Table className="w-full min-w-[68rem]">
               {/* 列宽按「实际要装什么」分配：内容/来源证据是正文，必须拿到最多的
                   份额；状态与操作是短标签，给固定小份。此前内容列只有 35%，
                   长 URL 在 break-all 下逐字符断行，整列被挤成竖排（实测）。 */}
@@ -271,7 +273,7 @@ export function IntelligencePanel({
                       </div>
                     </TableCell>
                     <TableCell className="align-top whitespace-normal">
-                      <div className="flex min-w-0 flex-col gap-2">
+                      <div className="flex w-full min-w-0 max-w-[64ch] flex-col gap-2">
                         <CredentialContent
                           item={item}
                           enabled={data.credential_agent_enabled}
@@ -294,7 +296,7 @@ export function IntelligencePanel({
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="align-top whitespace-normal [overflow-wrap:anywhere]">
+                    <TableCell className="align-top whitespace-nowrap">
                       <div className="flex flex-col items-start gap-1">
                         <Badge variant="outline">{STATUS[item.kind][item.status] ?? item.status}</Badge>
                         <span className="text-xs text-muted-foreground">
@@ -302,23 +304,25 @@ export function IntelligencePanel({
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="align-top whitespace-normal [overflow-wrap:anywhere]">
+                    <TableCell className="align-top">
                       <div className="flex flex-col gap-1">
-                        <Link href={conversationHref(item)} onClick={navigate} className="underline">
+                        <Link href={conversationHref(item)} onClick={navigate} className="underline whitespace-nowrap">
                           {item.source_session ? "查看对话" : "查看任务对话"}
                         </Link>
-                        <span className="text-xs text-muted-foreground">
-                          任务 #{item.task_id} · {item.worker || "Agent"}
+                        {/* 任务/worker/节点分段显示，允许换行 —— 挤成一行会把整张表撑宽 */}
+                        <span className="text-xs whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">
+                          任务 #{item.task_id}
+                          {item.worker ? ` · ${item.worker}` : ""}
                           {item.node_id ? ` · 节点 #${item.node_id}` : ""}
                         </span>
                         {item.inherited ? <Badge variant="outline">继承 · 只读</Badge> : null}
                       </div>
                     </TableCell>
-                    <TableCell className="align-top whitespace-normal [overflow-wrap:anywhere]">
+                    <TableCell className="align-top whitespace-nowrap">
                       <AssetLinks ids={item.asset_ids} onNavigate={navigate} />
                     </TableCell>
-                    <TableCell className="align-top whitespace-normal text-xs">{time(item.created_at)}</TableCell>
-                    <TableCell className="align-top whitespace-normal [overflow-wrap:anywhere]">
+                    <TableCell className="align-top text-xs whitespace-nowrap">{time(item.created_at)}</TableCell>
+                    <TableCell className="align-top whitespace-nowrap">
                       <Button size="sm" variant="outline" onClick={() => open(item)}>
                         详情
                       </Button>
