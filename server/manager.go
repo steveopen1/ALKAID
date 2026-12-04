@@ -1812,6 +1812,21 @@ func (m *Manager) ApplyTaskPauseOriginReason(id, reason string, scheduled bool) 
 		  AND status NOT IN ('done','failed','timeout')
 		RETURNING COALESCE(queue_mode,''), active_run_seconds, run_segment_started_at`, n, scheduled, reason).Scan(&mode, &activeRunSeconds, &segmentStartedAt)
 	if errors.Is(err, sql.ErrNoRows) {
+		// ErrNoRows 说明「没更新到行」，但有三种完全不同的原因，混成一句话会让
+		// 用户完全不知道怎么处理（实测踩过：DB 是终态、内存还是 running，
+		// 用户点暂停只看到一句 "unavailable for pause"，以为按钮坏了）。
+		// 这里回查一次真实状态，把原因说清楚。
+		var curStatus string
+		var curPaused bool
+		if qerr := m.pg.QueryRow(`SELECT status, paused FROM tasks WHERE id=$1 AND deleted_at IS NULL`, n).
+			Scan(&curStatus, &curPaused); qerr == nil {
+			if pgdb.IsTerminal(curStatus) {
+				return fmt.Errorf("任务已结束（%s），无法暂停；如需继续请用「继续扫描」", curStatus)
+			}
+			if curPaused {
+				return fmt.Errorf("任务已经是暂停状态")
+			}
+		}
 		return fmt.Errorf("task %s is unavailable for pause", id)
 	}
 	if err != nil {

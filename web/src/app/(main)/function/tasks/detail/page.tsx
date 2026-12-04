@@ -891,7 +891,10 @@ function TaskDetailInner() {
         <TabsContent value="assets" className="mt-0">
           <AssetsTab taskId={id} />
         </TabsContent>
-        <TabsContent value="coverage" className="mt-0">
+        {/* 覆盖图是画布组件，内部用 h-full 撑满 —— 父级必须给出确定高度，
+            否则 h-full 会塌成 0，只剩左下角那块叠加图例，中间大片空白（实测）。
+            min-h 给一个可用的下限，vh 让大屏能更高。 */}
+        <TabsContent value="coverage" className="mt-0 flex min-h-[36rem] flex-col h-[calc(100vh-19rem)]">
           {topologyEnabled ? (
             <TopologyTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
           ) : (

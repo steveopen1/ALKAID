@@ -38,7 +38,10 @@ function HighlightedOriginal({ text, accounts }: { text: string; accounts: Crede
     return text.split(re);
   }, [text, accounts]);
   return (
-    <pre className="whitespace-pre-wrap break-all font-mono text-xs">
+    /* 内容可能上千字（实测单条 3~5KB 的 JSON）：限高 + 内部滚动。
+       不限高时这条记录会把整行撑到 900px，表格视觉上被拉成「一根竖线」，
+       相邻列的字被挤成逐字换行。 */
+    <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap break-all font-mono text-xs">
       {parts.map((part, i) =>
         i % 2 ? (
           <mark key={`${i}-${part}`} className="rounded bg-primary/15 px-0.5 text-primary">

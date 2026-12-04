@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { AssetHostRow, Finding, Severity } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const severityText: Record<Severity, string> = { critical: "严重", high: "高危", medium: "中危", low: "低危" };
 const severityClass: Record<Severity, string> = {
@@ -159,10 +160,15 @@ export function HostAssets({
           ) : (
             <div className="divide-y">
               {findings.map((finding) => (
-                <article key={finding.id} className="grid gap-2 px-4 py-3 md:grid-cols-[auto_1fr_auto] md:items-start">
-                  <Badge className={severityClass[finding.severity]}>{severityText[finding.severity]}</Badge>
+                <article key={finding.id} className="grid gap-2 px-4 py-3 md:grid-cols-[minmax(3.5rem,auto)_minmax(0,1fr)_auto] md:items-start">
+                  {/* shrink-0 + whitespace-nowrap：严重度徽章不能被压窄。
+                      此前 grid 的 auto 列在窄容器里会被挤到极窄，徽章内文字
+                      被迫逐字换行，把标题列也带成一行一个字。 */}
+                  <Badge className={cn("shrink-0 self-start whitespace-nowrap", severityClass[finding.severity])}>
+                    {severityText[finding.severity]}
+                  </Badge>
                   <div className="min-w-0">
-                    <div className="font-medium">{finding.name || finding.vulnclass}</div>
+                    <div className="font-medium break-words">{finding.name || finding.vulnclass}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {finding.vulnclass} · {finding.summary || "暂无摘要"}
                     </div>

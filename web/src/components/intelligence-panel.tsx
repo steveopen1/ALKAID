@@ -239,16 +239,17 @@ export function IntelligencePanel({
           {!data && !error ? (
             <Skeleton className="h-40 w-full" />
           ) : data?.items?.length ? (
-            <Table className="min-w-[68rem] table-fixed">
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[35%]" />
-                <col className="w-[8%]" />
-                <col className="w-[12%]" />
-                <col className="w-[6%]" />
-                <col className="w-[12%]" />
-                <col className="w-[7%]" />
-              </colgroup>
+            /* 横向滚动容器：表格固定像素宽度，窄屏时横向滚动而不是把列挤成竖排。
+               此前用 table-fixed + 百分比宽度，容器不足 min-w 时百分比失效，
+               「状态/对话」这类窄列被挤到只剩一个字宽，文字逐字换行（实测）。 */
+            <div className="w-full overflow-x-auto">
+            <Table className="w-[80rem]">
+              {/* 列宽按「实际要装什么」分配：内容/来源证据是正文，必须拿到最多的
+                  份额；状态与操作是短标签，给固定小份。此前内容列只有 35%，
+                  长 URL 在 break-all 下逐字符断行，整列被挤成竖排（实测）。 */}
+              {/* 不用 table-fixed：固定布局下第一列长标题会把后续列宽重新分配，
+                  实测出现过「内容跑到 84px 状态列里」的错位。auto 布局让浏览器
+                  按内容自然分配，再配合外层 overflow-x-auto 兜住窄屏。 */}
               <TableHeader>
                 <TableRow>
                   <TableHead>类别 / 标题</TableHead>
@@ -279,7 +280,12 @@ export function IntelligencePanel({
                         />
                         <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                           <span>来源证据</span>
-                          <p className="whitespace-pre-wrap break-all">{intelligencePreview(item.evidence, 220)}</p>
+                          {/* 证据正文可能上千字：限高 + 内部滚动。
+                              不限高时单条记录会把行撑到几百像素，整张表变成
+                              「一根竖线」，视觉上被挤成竖排（实测）。 */}
+                          <p className="max-h-28 overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                            {intelligencePreview(item.evidence, 220)}
+                          </p>
                           {Array.from(item.evidence).length > 220 ? (
                             <button type="button" className="text-left underline" onClick={() => open(item)}>
                               详情查看完整证据
@@ -321,6 +327,7 @@ export function IntelligencePanel({
                 ))}
               </TableBody>
             </Table>
+            </div>
           ) : data ? (
             <Empty>
               <EmptyHeader>

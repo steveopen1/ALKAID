@@ -625,6 +625,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const [selectedFoldId, setSelectedFoldId] = React.useState<string | null>(null);
   const [activePath, setActivePath] = React.useState<string[]>([]);
   const [loading, setLoading] = React.useState(true);
+  // 图形引擎（@antv/g6 动态 chunk）加载失败时的提示。为空 = 正常。
+  // 没有这个 state 时，加载失败只会在控制台留一行，画布一片空白，
+  // 用户以为「这个任务没有资产」。
+  const [graphError, setGraphError] = React.useState<string>("");
   const [mapping, setMapping] = React.useState(false);
   const [mappingConversationId, setMappingConversationId] = React.useState<number | null>(null);
   const [networkReportAt, setNetworkReportAt] = React.useState<Date | null>(null);
@@ -659,11 +663,18 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   // context 上访问 transform 抛错"），但 syncViewport 这条路径当时漏了。
   // 这里统一用一个"图是否真的可用"的判断，并兜 try/catch：teardown 竞态是
   // 纯卸载期噪声，不该让整个页面崩掉。
+  // 「图是否可用」只判 destroyed。
+  //
+  // ⚠️ 不能把 context.viewport 当作存活条件：G6 v5 的 viewport 是在**首次
+  // render() 时才创建**的。构造完立刻检查必然拿不到 viewport，于是
+  // applyData() 直接 return → 永远不调 render() → viewport 永远不存在。
+  // 这是一个自锁死循环，结果就是画布永久空白、且没有任何报错（实测踩到过：
+  // hasContext 为 true 而 hasViewport 为 false，applyData 被静默短路）。
+  //
+  // 需要取视口的调用方（syncViewport）自己用 try/catch 兜底即可 —— 那里本来
+  // 就处理了 teardown 竞态。
   const isGraphAlive = React.useCallback((g: G6Graph | null | undefined): g is G6Graph => {
-    if (!g || g.destroyed) return false;
-    // context 被清空后 viewport 就没有了，此时任何取视口的调用都会炸。
-    const ctx = (g as unknown as { context?: { viewport?: unknown } }).context;
-    return !!ctx && !!ctx.viewport;
+    return !!g && !g.destroyed;
   }, []);
 
   const syncViewport = React.useCallback(() => {
@@ -861,8 +872,45 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     let destroyed = false;
     let graph: G6Graph | null = null;
     void (async () => {
-      const { Graph } = await import("@antv/g6");
+      // 动态 import 必须显式接住失败：G6 是相当大的 chunk，弱网、被拦截、
+      // 或部署期间 chunk 名变化都可能让它加载失败。此前这里没有 try/catch，
+      // 失败时整个 async IIFE 静默 abort —— 画布一片空白、控制台无任何提示，
+      // 用户完全无从判断是"没数据"还是"渲染挂了"（实测踩过）。
+      let Graph: typeof import("@antv/g6").Graph;
+      try {
+        ({ Graph } = await import("@antv/g6"));
+      } catch (err) {
+        if (!destroyed) {
+          setGraphError(err instanceof Error ? err.message : "图形引擎加载失败");
+        }
+        console.error("[coverage-graph] 加载 @antv/g6 失败:", err);
+        return;
+      }
       if (destroyed || !containerRef.current) return;
+
+      // ⚠️ 必须等容器有真实尺寸再建图。
+      //
+      // React 的 useEffect 在 DOM 提交后、但浏览器完成布局前执行；此时
+      // getBoundingClientRect() 可能还是 0×0。G6 在构造时读一次容器尺寸
+      // 并据此初始化 canvas 和坐标系 —— 读到 0 就永久停在 0×0：
+      // graph.getSize() 返回 [0,0]，节点全部画在不可见区域，画布一片空白，
+      // 且 autoResize 也不会把它救回来（它只在 resize 事件里更新）。
+      //
+      // 实测症状：容器 DOM 是 1288×720，但 G6 内部 size 是 [0,0]、nodeCount 0。
+      // 这是「覆盖图空白」的真正根因，跟资产数据无关。
+      await new Promise<void>((resolve) => {
+        let tries = 0;
+        const tick = () => {
+          if (destroyed) return resolve();
+          const el = containerRef.current;
+          if (el && el.clientWidth > 0 && el.clientHeight > 0) return resolve();
+          if (++tries > 120) return resolve(); // 最多等 ~2 秒，超时也继续（宁可小也不要卡死）
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      if (destroyed || !containerRef.current) return;
+
       graph = new Graph({
         container: containerRef.current,
         autoResize: true,
@@ -935,6 +983,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         if (focused) void focused.then(() => syncViewport());
       });
       graphRef.current = graph;
+      // 注意：不要在构造后立刻调 graph.resize()。
+      // G6 v5 的构造函数是同步的，但内部渲染器是异步初始化的；在就绪前
+      // resize 会打断初始化，画布停在 0×0 且不报错（实测 graph.getSize()
+      // 返回 [0,0]、getNodeData() 空）。尺寸交给 autoResize 与首次 render。
       applyData();
     })();
     return () => {
@@ -1020,6 +1072,21 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         </div>
       )}
       <div ref={containerRef} className="relative z-10 h-full w-full pt-12" />
+      {graphError && (
+        <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center p-6">
+          <div className="max-w-md rounded-lg border border-destructive/40 bg-card/95 p-4 text-center shadow-sm backdrop-blur">
+            <p className="text-sm font-medium text-destructive">图形引擎加载失败</p>
+            <p className="mt-1.5 text-xs break-all text-muted-foreground">{graphError}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              资产数据本身是正常的（见左下角统计）。刷新页面可重试；若持续失败，
+              检查浏览器是否拦截了脚本或网络是否可达。
+            </p>
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => window.location.reload()}>
+              刷新页面
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* 图例 + 统计 + 刷新（叠加层） */}
       <div
