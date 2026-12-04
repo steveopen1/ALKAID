@@ -611,6 +611,9 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
   - 持久化在 `tasks.scheduled_at` / `tasks.scheduled_action`，服务重启后仍生效；
     若重启时已过期，第一轮 tick 立即补执行而不是静默丢弃。
   - 静默丢弃或重复触发都是错的：执行成功后才清空，失败保留待下一轮重试。
+  - **任务在到点前已完成**：定时器直接丢弃、不改任何状态、不重试。
+    判定必须以 DB 真实 status 为准（内存 lifecycle 可能滞后，用它会让
+    `applyTaskControl` 走「已经暂停」分支误报成功，留下 done+paused 的脏状态）。
 
 ### 7.4 资产与流量
 

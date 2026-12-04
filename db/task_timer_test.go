@@ -148,3 +148,37 @@ func TestSetTaskTimerNilClears(t *testing.T) {
 		t.Fatalf("传 nil 应清空定时器：at=%v action=%q", gotAt, gotAction)
 	}
 }
+
+// TestTaskStatusReadsRealStatusNotMemory 定时器失败后的终态复查必须读真实状态。
+// 场景：用户设了「2 小时后关闭」，但任务 30 分钟就跑完了。此时内存快照可能还是
+// running，只有 DB 是 done —— 若据内存判断就会一直重试、永远清不掉定时器。
+func TestTaskStatusReadsRealStatusNotMemory(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+
+	id := newTimerTestTask(t, d, "timer-status")
+
+	if got, ok := d.TaskStatus(id); !ok || got == "" {
+		t.Fatalf("应读到初始状态，实际 ok=%v status=%q", ok, got)
+	}
+
+	// 任务在定时触发前就完成了。
+	if _, err := d.Exec(`UPDATE tasks SET status='done', completed_at=now() WHERE id::text=$1`, id); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	got, ok := d.TaskStatus(id)
+	if !ok {
+		t.Fatal("任务应仍存在")
+	}
+	if !IsTerminal(got) {
+		t.Fatalf("应读到终态 status，实际 %q", got)
+	}
+
+	// 不存在的任务必须报 ok=false，否则调用方会误以为"读到了非终态"而无限重试。
+	if _, ok := d.TaskStatus("999999999"); ok {
+		t.Fatal("不存在的任务应返回 ok=false")
+	}
+}

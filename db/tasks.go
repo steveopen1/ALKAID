@@ -652,6 +652,20 @@ type TaskTimer struct {
 	Action string `json:"action"` // 'pause' | 'resume'
 }
 
+// TaskStatus 只取任务当前的真实 status，绕过内存态。
+//
+// 定时器执行失败后要用它复查：内存快照可能还是旧值（任务刚完成但 manager
+// 尚未同步），据此判断「该不该放弃重试」会得出结论相反的结果。
+// 任务不存在/已删除时 ok=false。
+func (d *DB) TaskStatus(id string) (string, bool) {
+	var status string
+	err := d.QueryRow(`SELECT status FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).Scan(&status)
+	if err != nil {
+		return "", false
+	}
+	return status, true
+}
+
 // TaskTimer 读取任务的当前定时设定。没有定时时返回 (nil, "", nil)。
 func (d *DB) TaskTimer(id string) (*time.Time, string, error) {
 	var at *time.Time

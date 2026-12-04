@@ -11,6 +11,18 @@
 //     不要报错刷屏。
 //  4. 过期补执行：服务停机期间错过的定时器，重启后第一轮 tick 就会执行。
 //     静默丢弃等于用户的意图被吃掉 —— 那比"晚执行"更糟。
+//
+// ⚠️ 最容易被忽略的边界：**任务在定时到点前就完成了**。
+//    典型场景：设了「2 小时后关闭」，但任务 30 分钟就跑完。
+//    此时必须清掉定时器且不做任何状态改动。
+//
+//    这里有个致死陷阱：applyTaskControl 的第一道判断读的是**内存 lifecycle**，
+//    而内存可能滞后于 DB。实测踩过——DB 已 done、内存仍是 paused，于是
+//    applyTaskControl 走「已经暂停」分支直接返回成功，定时器被当成执行成功清掉，
+//    任务被留下 done+paused=true 的脏状态。
+//
+//    所以门禁必须**在动手前直接查 DB**（见 fireOneTaskTimer 的前置检查），
+//    不能依赖内存快照，也不能只在失败后补救。
 package server
 
 import (
@@ -58,16 +70,40 @@ func (sc *Scheduler) fireOneTaskTimer(tm db.TaskTimer) {
 		label = "开启"
 	}
 
-	// 终态任务：清定时器，不执行。终态任务的「暂停/恢复」没有语义。
-	if isTerminalStatus(t.lifecycleSnapshot().Status) {
+	// ── 前置门禁：以 **DB 真实状态** 为准，不看内存快照 ──
+	//
+	// 为什么必须这样：applyTaskControl 的第一个判断用的是内存 lifecycle，
+	// 而内存可能滞后于 DB（任务刚在别处完成、manager 尚未同步）。
+	// 实测踩过这个坑——DB 已 done、内存仍是 paused，于是 applyTaskControl 走
+	// 「已经暂停」分支直接返回成功，定时器被当成"执行成功"清掉，
+	// 任务被标成 done+paused=true 的脏状态。
+	//
+	// 因此定时器在动手前自己查一次 DB：终态就直接丢弃，绝不进入控制链路。
+	status, ok := sc.pg.TaskStatus(tm.ID)
+	if !ok {
+		// 任务已删除：清掉定时器，别让它一直占着队列。
 		_ = sc.pg.ClearTaskTimer(tm.ID, tm.Action)
-		xlog.Oncef("task-timer-terminal-"+tm.ID, 0, xlog.LevelInfo,
-			"[task-timer] 任务 %s 已处于终态，丢弃定时%s", tm.ID, label)
+		return
+	}
+	if isTerminalStatus(status) {
+		_ = sc.pg.ClearTaskTimer(tm.ID, tm.Action)
+		xlog.Oncef("task-timer-settled-"+tm.ID, 0, xlog.LevelInfo,
+			"[task-timer] 任务 %s 在定时%s前已完成（status=%s），丢弃定时", tm.ID, label, status)
 		return
 	}
 
 	if _, err := sc.s.applyTaskControl(t, tm.Action); err != nil {
-		// 动作失败：保留定时器，下一轮重试（例如任务正在删除的短暂冲突）。
+		// 失败分两类，处理完全不同：
+		//
+		//   a) 任务在此刻之后变成终态/正在删除 —— 终止性失败，必须清掉定时器，
+		//      否则每 5 秒重试一次、永远重试。
+		//   b) 其它瞬时冲突（如并发准入的短暂拒绝）—— 保留定时器，下一轮重试。
+		if s2, ok := sc.pg.TaskStatus(tm.ID); !ok || isTerminalStatus(s2) {
+			_ = sc.pg.ClearTaskTimer(tm.ID, tm.Action)
+			xlog.Oncef("task-timer-settled-"+tm.ID, 0, xlog.LevelInfo,
+				"[task-timer] 任务 %s 在定时%s前已结束（status=%s），丢弃定时", tm.ID, label, s2)
+			return
+		}
 		xlog.Oncef("task-timer-fail-"+tm.ID, 30*time.Second, xlog.LevelWarn,
 			"[task-timer] 任务 %s 定时%s失败（将重试）: %v", tm.ID, label, err)
 		return
@@ -162,7 +198,8 @@ func (s *Server) setTaskTimer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 终态任务不接受定时：已完成/已归档的任务再"定时暂停"没有语义。
-	if isTerminalStatus(t.lifecycleSnapshot().Status) {
+	// 查 DB 而不是内存快照 —— 内存可能滞后，用旧值会让已完成的任务通过校验。
+	if status, ok := s.m.pg.TaskStatus(t.ID); !ok || isTerminalStatus(status) {
 		writeErr(w, 409, "终态任务不能设置定时开关")
 		return
 	}
