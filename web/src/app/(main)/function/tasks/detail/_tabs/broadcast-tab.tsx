@@ -10,6 +10,7 @@
 import * as React from "react";
 
 import {
+  CalendarDaysIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowUpToLineIcon,
@@ -40,6 +41,8 @@ import { type Tone, toneClasses, toneDot } from "@/lib/status";
 import { taskAssetTypeLabel } from "@/lib/task-assets";
 import type { Edge, ExploreKind, FindingAsset, NewAssetType, TaskNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+import { BroadcastTimeline } from "./broadcast-timeline";
 
 const PAGE_SIZES = [20, 50, 100];
 const POLL_MS = 8000;
@@ -133,6 +136,82 @@ const STATE_META: Record<string, Record<string, { label: string; tone: Tone }>> 
 };
 
 // 任务根是 state=origin 的 fact,播报里读作「起点」。
+
+/**
+ * 把长文本摘要压成「一句主线 + 若干结构化要点」。
+ *
+ * 播报板的价值是"快速扫读这一路干了什么"。原来的做法是把整段 payload summary
+ * 原样铺开（动辄 300+ 字），扫十行就晕。这里做两件事：
+ *   1. headline —— 取第一句（句号/分号/换行前），作为这条播报的主线
+ *   2. details  —— 从剩余文本里抽出可量化的片段（URL、端口、HTTP 状态码、数量），
+ *                  这些恰恰是安全人员扫读时真正在找的东西
+ * 完整原文永远保留在展开态，不做任何信息丢失。
+ */
+function splitSummary(raw: string): { headline: string; details: string[] } {
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text) return { headline: "", details: [] };
+
+  // 中文播报常见形态：「【标题】说明 (a、b、c) 从 X 做 Y」。据此拆三段：
+  //   headline = 第一个分句（到「，/：/。」为止，最多 60 字）
+  //   details  = 括号里的并列项 / 剩余的含数字或 URL 的分句
+  // 先把「:」/「，」当分句，但 URL 里的 :// 不能算 —— 否则 headline 会断在 "https"。
+  const headMatch = text.match(/^(.{0,60}?)(?:[，,。；;]|:(?!\/\/)|$)/);
+  let headline = (headMatch?.[1] ?? text.slice(0, 60)).trim();
+  // 截断点落在半截括号里时退回到括号前，别显示 "xxx (fact1372" 这种断句。
+  const openParen = headline.lastIndexOf("(");
+  if (openParen > 0 && headline.indexOf(")", openParen) < 0) {
+    headline = headline.slice(0, openParen).trim();
+  }
+  // 标题带【】时保留完整方括号内容，它是这条播报的"名字"。
+  const bracket = text.match(/^【[^】]{1,40}】/);
+  if (bracket) headline = bracket[0];
+
+  const rest = text.slice(headline.length).trim();
+
+  // 括号内的并列项（中英文括号都抓），它们是信息密度最高的部分。
+  const parenItems: string[] = [];
+  for (const m of rest.matchAll(/[（(]([^）)]{8,}?)[）)]/g)) {
+    for (const seg of m[1].split(/[、,，;；]/)) {
+      const v = seg.trim();
+      if (v.length >= 4) parenItems.push(v.replace(/^[:：\s]+/, "").trim());
+    }
+  }
+
+  // 其余分句里，只留带 URL / 端口 / 状态码 / 数量的。
+  const sentenceItems = rest
+    .replace(/[（(][^）)]*[）)]/g, " ")
+    .split(/[，,。；;]/)
+    .map((x) => x.trim().replace(/^[:：\s]+/, ""))
+    .filter((x) => x.length >= 6 && x.length <= 80)
+    .filter((x) => /https?:\/\/|:\d{2,5}\/?|\b[1-5]\d{2}\b|\d+\s*(个|条|项|台|处|%|KB|MB)/.test(x));
+
+  const seen = new Set<string>();
+  const details: string[] = [];
+  for (const v of [...sentenceItems, ...parenItems]) {
+    const k = v.slice(0, 40);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    details.push(v);
+    if (details.length >= 4) break;
+  }
+
+  return { headline, details };
+}
+
+function summaryChips(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (v: string) => {
+    if (v && !seen.has(v) && out.length < 6) {
+      seen.add(v);
+      out.push(v);
+    }
+  };
+  for (const m of raw.matchAll(/\b([1-5]\d{2})\b/g)) add(m[1]);
+  for (const m of raw.matchAll(/(\d+)\s*(个|条|项)/g)) add(`${m[1]} ${m[2]}`);
+  return out;
+}
+
 function viewKind(n: TaskNode): string {
   return n.type === "fact" && n.state === "origin" ? "begin" : n.type;
 }
@@ -254,6 +333,8 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
   const meta = KIND_META[kind] ?? KIND_META.fact;
   const ts = Date.parse(node.ts);
   const summary = summaryOf(node);
+  const parts = React.useMemo(() => splitSummary(summary), [summary]);
+  const chips = React.useMemo(() => summaryChips(summary), [summary]);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -349,6 +430,8 @@ function BroadcastRow({
   const Icon = meta.icon;
   const ts = Date.parse(node.ts);
   const summary = summaryOf(node);
+  const parts = React.useMemo(() => splitSummary(summary), [summary]);
+  const chips = React.useMemo(() => summaryChips(summary), [summary]);
   const upstream = edges.filter((e) => e.dst === node.id).map((e) => ({ rel: e.rel, id: e.src }));
   const downstream = edges.filter((e) => e.src === node.id).map((e) => ({ rel: e.rel, id: e.dst }));
 
@@ -398,7 +481,33 @@ function BroadcastRow({
               )}
               <span className="ml-auto shrink-0 text-xs text-muted-foreground">{node.origin || "system"}</span>
             </div>
-            <p className={cn("mt-1 text-sm", !open && "line-clamp-2")}>{summary || `节点 #${node.id}`}</p>
+            {/* 主线一句 + 结构化要点。展开态显示完整原文，收起态只留可扫读的骨架。 */}
+            {open ? (
+              <p className="mt-1 text-sm whitespace-pre-wrap break-words">{summary || `节点 #${node.id}`}</p>
+            ) : (
+              <>
+                <p className="mt-1 line-clamp-1 text-sm font-medium">{parts.headline || `节点 #${node.id}`}</p>
+                {parts.details.length > 0 && (
+                  <ul className="text-muted-foreground mt-1 flex flex-col gap-0.5 text-xs">
+                    {parts.details.map((d) => (
+                      <li key={d} className="flex min-w-0 gap-1.5">
+                        <span className="text-muted-foreground/40 shrink-0">·</span>
+                        <span className="line-clamp-1 break-all">{d}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {chips.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {chips.map((c) => (
+                      <span key={c} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[10px]">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </button>
 
@@ -439,6 +548,9 @@ function BroadcastRow({
 }
 
 export function BroadcastTab({ taskId }: { taskId: string }) {
+  // 播报板有两种读法：时间轴（看节奏/谁在干活）与播报流（看逐条原文）。
+  // 时间轴是默认视图——它是「一眼看懂」的那个；原文流保留在原位，不是删掉。
+  const [view, setView] = React.useState<"timeline" | "stream">("timeline");
   const [kinds, setKinds] = React.useState<ExploreKind[]>([]);
   const [queryInput, setQueryInput] = React.useState("");
   const [query, setQuery] = React.useState("");
@@ -480,6 +592,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   }, [queryInput]);
 
   React.useEffect(() => {
+    // 时间轴视图有自己的轮询（且是另一个端点），文本流这时不该再拉一遍。
+    // 切回来时 rendered 仍是 false，会立刻重新加载。
+    if (view !== "stream") return;
     let alive = true;
     let rendered = false; // 本次查询是否已经把内容渲染出来过
     // 换任务/筛选/排序 = 换了一条播报流:清掉「新」标记和未读基线。翻页不算换流,
@@ -531,7 +646,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
       alive = false;
       clearInterval(timer);
     };
-  }, [taskId, page, size, kinds, query, order, live, atLive]);
+  }, [taskId, page, size, kinds, query, order, live, atLive, view]);
 
   const toggleKind = (kind: ExploreKind) => {
     setKinds((cur) => (cur.includes(kind) ? cur.filter((k) => k !== kind) : [...cur, kind]));
@@ -573,6 +688,41 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
 
   return (
     <Card className="overflow-hidden py-0">
+      {/* 视图切换：时间轴（默认）/ 播报流（原文）。放在工具条最前，是这一屏的
+          主方向选择，不该混进筛选按钮堆里。 */}
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+        <div className="inline-flex rounded-lg border p-0.5">
+          {(
+            [
+              { value: "timeline", label: "时间轴" },
+              { value: "stream", label: "播报流" },
+            ] as const
+          ).map((v) => (
+            <button
+              key={v.value}
+              type="button"
+              onClick={() => setView(v.value)}
+              aria-pressed={view === v.value}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                view === v.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {view === "timeline" ? "看节奏与执行者分布" : "逐条读原文"}
+        </span>
+      </div>
+
+      {view === "timeline" ? (
+        <CardContent className="px-4 py-3">
+          <BroadcastTimeline taskId={taskId} />
+        </CardContent>
+      ) : (
+        <>
       {/* 工具条 */}
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
         <div className="relative w-full sm:w-64">
@@ -671,7 +821,12 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         ) : (
           groups.map((group) => (
             <div key={group.day}>
-              <div className="py-2 pl-[6.25rem] text-xs font-medium text-muted-foreground">{group.day}</div>
+              <div className="bg-card/95 sticky top-0 z-[1] -mx-4 mb-1 px-4 py-1.5 backdrop-blur">
+                <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium">
+                  <CalendarDaysIcon className="size-3" />
+                  {group.day}
+                </span>
+              </div>
               {group.rows.map((node) => (
                 <BroadcastRow
                   key={node.id}
@@ -736,6 +891,8 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           </Button>
         </div>
       </CardFooter>
+        </>
+      )}
     </Card>
   );
 }

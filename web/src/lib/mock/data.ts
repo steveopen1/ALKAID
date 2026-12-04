@@ -3447,6 +3447,7 @@ export const settings: Settings = {
   agent_traffic_binding: false,
   llm_record: false,
   llm_record_retention_days: 0,
+  intercept_retention_days: 0,
   web_search_enabled: true,
   web_search_backend: "ddgs",
   brave_key_set: false,

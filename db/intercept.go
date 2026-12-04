@@ -494,3 +494,27 @@ ORDER BY 3 DESC, 1 ASC`
 	}
 	return out, rows.Err()
 }
+
+// DeleteDecidedInterceptsOlderThan 清理已决策的审批记录，返回删除行数。
+//
+// 只删「已决策」（allowed/denied/timeout），**pending 永不删** —— 那是待办，
+// 删掉等于把待用户处置的请求静默丢弃。
+//
+// 为什么需要：intercept_pending 每命中一次拦截就落一行（含规则命中历史与模型
+// 兜底放行记录），实测 demo 库 4 千行/22MB，生产长期运行会持续增长。审批的
+// 价值在于「近期回溯」，超期记录极少被翻，但审计页的 count/分页会越来越慢。
+//
+// cutoff 传零值表示「不限时间」，此时不做删除。
+func (d *DB) DeleteDecidedInterceptsOlderThan(cutoff time.Time) (int64, error) {
+	if cutoff.IsZero() {
+		return 0, nil
+	}
+	res, err := d.Exec(
+		`DELETE FROM intercept_pending
+		  WHERE status <> 'pending'
+		    AND created_at < $1`, cutoff.UTC())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

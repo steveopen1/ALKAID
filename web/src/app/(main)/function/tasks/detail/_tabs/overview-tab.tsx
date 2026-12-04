@@ -10,6 +10,8 @@
 import * as React from "react";
 
 import {
+  Settings2Icon,
+  ChevronDownIcon,
   ActivityIcon,
   AlertTriangleIcon,
   BugIcon,
@@ -30,6 +32,7 @@ import {
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -48,7 +51,7 @@ import type {
   TaskNode,
   TaskScopeRow,
 } from "@/lib/types";
-import { fmtTokens } from "@/lib/utils";
+import { cn, fmtTokens } from "@/lib/utils";
 
 // 缓存命中率 = 缓存读 / 输入（InputTokens 已含 cache_read 子集，故比值在 0–100%）。
 function cacheHitRate(cacheRead: number, input: number): string {
@@ -80,6 +83,32 @@ const SCOPE_SOURCE_LABELS: Record<TaskScopeRow["source"], string> = {
   agent: "Agent",
   manual: "手动",
 };
+
+/**
+ * OverviewStat：总览顶部的只读态势格。四项并排、共用 1px 分割线，
+ * 比原来那种"每个指标一张卡"省一半高度。
+ */
+function OverviewStat({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  tone?: string;
+}) {
+  return (
+    <div className="bg-card flex min-w-0 flex-1 basis-40 flex-col gap-0.5 px-4 py-3">
+      <span className="text-muted-foreground text-xs">{label}</span>
+      <span className={cn("text-xl font-semibold tabular-nums", tone)}>{value}</span>
+      <span className="text-muted-foreground/70 truncate text-[11px]" title={hint}>
+        {hint}
+      </span>
+    </div>
+  );
+}
 
 function StatCard({
   label,
@@ -120,33 +149,8 @@ export function OverviewTab({ taskId }: { taskId: string }) {
   } | null>(null);
   // 正在重跑的意图 id（含 "__all__" 表示批量），用于禁用按钮 + 转圈。
   const [rerunning, setRerunning] = React.useState<Set<string>>(new Set());
-  // 测试范围列表 + 新增表单状态。
-  const [scope, setScope] = React.useState<TaskScopeRow[]>([]);
-  const [scopeKind, setScopeKind] = React.useState<TaskScopeRow["kind"]>("root_domain");
-  const [scopeValueInput, setScopeValueInput] = React.useState("");
-  const [scopeBusy, setScopeBusy] = React.useState(false);
-  const [scopeErr, setScopeErr] = React.useState("");
   // 按模型的 token 用量（来自常开的 llm_usage 计量账本，逐次精确）。
   const [modelTokens, setModelTokens] = React.useState<ModelTokenStat[]>([]);
-  // 目标管理：目标列表 + 新增表单 + 行内编辑状态。
-  const [goals, setGoals] = React.useState<TaskGoal[]>([]);
-  const [goalText, setGoalText] = React.useState("");
-  const [goalVuln, setGoalVuln] = React.useState("");
-  const [goalBusy, setGoalBusy] = React.useState(false);
-  const [goalErr, setGoalErr] = React.useState("");
-  const [editingGoalId, setEditingGoalId] = React.useState<string | null>(null);
-  const [editText, setEditText] = React.useState("");
-  const [editVuln, setEditVuln] = React.useState("");
-  // 约束管理：约束列表 + 新增表单 + 行内编辑状态。
-  const [constraints, setConstraints] = React.useState<TaskConstraint[]>([]);
-  const [conText, setConText] = React.useState("");
-  const [conKind, setConKind] = React.useState<TaskConstraint["kind"]>("deny");
-  const [conBusy, setConBusy] = React.useState(false);
-  const [conErr, setConErr] = React.useState("");
-  const [editingConId, setEditingConId] = React.useState<string | null>(null);
-  const [editConText, setEditConText] = React.useState("");
-  const [editConKind, setEditConKind] = React.useState<TaskConstraint["kind"]>("deny");
-
   const loadTokens = React.useCallback(async () => {
     try {
       const resp = await api.tokensByModel(taskId);
@@ -155,165 +159,6 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       // 忽略：无 PG 时接口报错，卡片自然为空
     }
   }, [taskId]);
-
-  const loadScope = React.useCallback(async () => {
-    try {
-      const resp = await api.taskScope(taskId);
-      setScope(resp.scope);
-    } catch {
-      // 忽略：无 asset store 时接口 503，范围卡片自然为空
-    }
-  }, [taskId]);
-
-  const loadGoals = React.useCallback(async () => {
-    try {
-      const resp = await api.taskGoals(taskId);
-      setGoals(resp.goals);
-    } catch {
-      // 忽略：瞬时错误，下次轮询重试
-    }
-  }, [taskId]);
-
-  const addGoal = async () => {
-    const text = goalText.trim();
-    if (!text) return;
-    setGoalBusy(true);
-    setGoalErr("");
-    try {
-      await api.addGoal(taskId, text, goalVuln.trim() || undefined);
-      setGoalText("");
-      setGoalVuln("");
-      await loadGoals();
-    } catch (e) {
-      setGoalErr(e instanceof Error ? e.message : "添加失败");
-    } finally {
-      setGoalBusy(false);
-    }
-  };
-
-  const startEditGoal = (g: TaskGoal) => {
-    setEditingGoalId(g.id);
-    setEditText(g.text);
-    setEditVuln(g.vulnclass ?? "");
-  };
-
-  const cancelEditGoal = () => {
-    setEditingGoalId(null);
-    setEditText("");
-    setEditVuln("");
-  };
-
-  const saveEditGoal = async (g: TaskGoal) => {
-    const text = editText.trim();
-    if (!text) return;
-    setGoalBusy(true);
-    setGoalErr("");
-    try {
-      await api.updateGoal(taskId, g.id, text, editVuln.trim() || undefined);
-      cancelEditGoal();
-      await loadGoals();
-    } catch (e) {
-      setGoalErr(e instanceof Error ? e.message : "保存失败");
-    } finally {
-      setGoalBusy(false);
-    }
-  };
-
-  const removeGoal = async (g: TaskGoal) => {
-    setGoals((prev) => prev.filter((x) => x.id !== g.id));
-    try {
-      await api.deleteGoal(taskId, g.id);
-    } catch {
-      await loadGoals(); // 删除失败：重新拉取还原
-    }
-  };
-
-  const loadConstraints = React.useCallback(async () => {
-    try {
-      const resp = await api.taskConstraints(taskId);
-      setConstraints(resp.constraints);
-    } catch {
-      // 忽略：瞬时错误，下次轮询重试
-    }
-  }, [taskId]);
-
-  const addConstraint = async () => {
-    const text = conText.trim();
-    if (!text) return;
-    setConBusy(true);
-    setConErr("");
-    try {
-      await api.addConstraint(taskId, text, conKind);
-      setConText("");
-      await loadConstraints();
-    } catch (e) {
-      setConErr(e instanceof Error ? e.message : "添加失败");
-    } finally {
-      setConBusy(false);
-    }
-  };
-
-  const startEditConstraint = (c: TaskConstraint) => {
-    setEditingConId(c.id);
-    setEditConText(c.text);
-    setEditConKind(c.kind);
-  };
-
-  const cancelEditConstraint = () => {
-    setEditingConId(null);
-    setEditConText("");
-    setEditConKind("deny");
-  };
-
-  const saveEditConstraint = async (c: TaskConstraint) => {
-    const text = editConText.trim();
-    if (!text) return;
-    setConBusy(true);
-    setConErr("");
-    try {
-      await api.updateConstraint(taskId, c.id, text, editConKind);
-      cancelEditConstraint();
-      await loadConstraints();
-    } catch (e) {
-      setConErr(e instanceof Error ? e.message : "保存失败");
-    } finally {
-      setConBusy(false);
-    }
-  };
-
-  const removeConstraint = async (c: TaskConstraint) => {
-    setConstraints((prev) => prev.filter((x) => x.id !== c.id));
-    try {
-      await api.deleteConstraint(taskId, c.id);
-    } catch {
-      await loadConstraints(); // 删除失败：重新拉取还原
-    }
-  };
-
-  const addScope = async () => {
-    const value = scopeValueInput.trim();
-    if (!value) return;
-    setScopeBusy(true);
-    setScopeErr("");
-    try {
-      await api.addTaskScope(taskId, scopeKind, value);
-      setScopeValueInput("");
-      await loadScope();
-    } catch (e) {
-      setScopeErr(e instanceof Error ? e.message : "添加失败");
-    } finally {
-      setScopeBusy(false);
-    }
-  };
-
-  const removeScope = async (row: TaskScopeRow) => {
-    setScope((prev) => prev.filter((s) => s.id !== row.id));
-    try {
-      await api.deleteTaskScope(taskId, row.id);
-    } catch {
-      await loadScope(); // 删除失败：重新拉取还原
-    }
-  };
 
   const markRerun = (key: string, on: boolean) =>
     setRerunning((prev) => {
@@ -398,21 +243,16 @@ export function OverviewTab({ taskId }: { taskId: string }) {
     };
 
     void load();
-    void loadScope();
     void loadTokens();
-    void loadGoals();
-    void loadConstraints();
     const timer = setInterval(() => {
       void load();
       void loadTokens();
-      void loadGoals();
-      void loadConstraints();
     }, 3000);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [taskId, loadScope, loadTokens, loadGoals, loadConstraints]);
+  }, [taskId, loadTokens]);
 
   const running = intents.filter((i) => i.state === "running");
   const open = intents.filter((i) => i.state === "open");
@@ -422,6 +262,11 @@ export function OverviewTab({ taskId }: { taskId: string }) {
   // "它压根没派过"看起来一样，止损动作无法复盘。
   const stopped = intents.filter((i) => i.state === "stopped");
   const taskFindings = findings.filter((f) => f.task_id === taskId);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  // 意图统计口径：排除已删除/已停止的历史节点，否则「总数」比「进行中+已完成」大，
+  // 读起来像算错了。带 deleted/stopped 状态的行只在播报板里作为历史展示。
+  const activeIntents = intents.filter((i) => i.state !== "deleted" && i.state !== "stopped");
+  const doneIntents = activeIntents.filter((i) => i.state === "done").length;
   const goalsPct = task?.goals_total ? Math.round(((task.goals_met ?? 0) / task.goals_total) * 100) : 0;
   // token 合计（跨全部模型），用于卡片头部总览。
   const tokenTotals = modelTokens.reduce(
@@ -438,6 +283,39 @@ export function OverviewTab({ taskId }: { taskId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* 只读态势条：一眼看清「目标达成 / 覆盖 / 意图 / token」四个数，
+          不必往下翻卡片。编辑类内容统一收进下方可折叠的「任务配置」。 */}
+      <div className="flex flex-wrap items-stretch gap-px overflow-hidden rounded-lg border bg-border">
+        <OverviewStat
+          label="目标达成"
+          value={`${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`}
+          hint={goalsPct > 0 ? `完成 ${goalsPct}%` : "尚未开始"}
+          tone="text-primary"
+        />
+        <OverviewStat
+          label="资产覆盖"
+          value={coverage?.enabled && coverage.pct != null ? `${Math.round(coverage.pct * 100)}%` : "—"}
+          hint={
+            coverage?.enabled && coverage.denominator > 0
+              ? `已测 ${coverage.tested}/${coverage.denominator}`
+              : "未启用"
+          }
+          tone="text-emerald-500"
+        />
+        <OverviewStat
+          label="意图"
+          value={String(activeIntents.length)}
+          hint={`进行中 ${open.length} · 已完成 ${doneIntents} · 已阻塞 ${blocked.length}`}
+          tone="text-blue-500"
+        />
+        <OverviewStat
+          label="Token"
+          value={fmtTokens(tokenTotals.input + tokenTotals.output) || "—"}
+          hint={`${tokenTotals.calls} 次调用`}
+          tone="text-amber-500"
+        />
+      </div>
+
       {/* 原始任务描述与目标(创建时填写的),置顶便于随时回看。 */}
       <Card>
         <CardHeader>
@@ -456,273 +334,6 @@ export function OverviewTab({ taskId }: { taskId: string }) {
           </div>
         </CardContent>
       </Card>
-      {/* 目标管理：查看/新增/修改/删除本任务的探索目标。新增与修改会通知规划者并复活任务，
-          删除仅通知规划者（不复活）。目标 = 最终可交付/可核验的结果，不是攻击步骤或侦察动作。 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ListChecksIcon className="size-4 text-primary" /> 目标管理
-            <span className="text-muted-foreground text-xs font-normal">
-              （最终可核验的目标，共 {goals.length} 条；新增/修改会通知规划者并复活任务）
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {/* 新增表单 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              className="h-7 min-w-56 flex-1 text-sm"
-              placeholder="新增目标，如『拿到管理员账号的越权访问』"
-              value={goalText}
-              onChange={(e) => setGoalText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addGoal();
-              }}
-              disabled={goalBusy}
-            />
-            <Input
-              className="h-7 w-32 text-sm"
-              placeholder="漏洞类(可选)"
-              value={goalVuln}
-              onChange={(e) => setGoalVuln(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addGoal();
-              }}
-              disabled={goalBusy}
-            />
-            <Button size="sm" variant="outline" disabled={goalBusy || !goalText.trim()} onClick={() => void addGoal()}>
-              <PlusIcon className="size-3.5" /> 添加
-            </Button>
-            {goalErr && <span className="text-xs text-red-500">{goalErr}</span>}
-          </div>
-          {/* 目标列表 */}
-          {goals.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {goals.map((g) =>
-                editingGoalId === g.id ? (
-                  <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
-                    <Input
-                      className="h-7 min-w-56 flex-1 text-sm"
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveEditGoal(g);
-                        if (e.key === "Escape") cancelEditGoal();
-                      }}
-                      disabled={goalBusy}
-                      autoFocus
-                    />
-                    <Input
-                      className="h-7 w-32 text-sm"
-                      placeholder="漏洞类(可选)"
-                      value={editVuln}
-                      onChange={(e) => setEditVuln(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveEditGoal(g);
-                        if (e.key === "Escape") cancelEditGoal();
-                      }}
-                      disabled={goalBusy}
-                    />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy || !editText.trim()}
-                      onClick={() => void saveEditGoal(g)}
-                    >
-                      <CheckIcon className="size-3.5 text-emerald-500" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy}
-                      onClick={cancelEditGoal}
-                    >
-                      <XIcon className="size-3.5" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div key={g.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                    <StatusBadge domain="goal" value={g.state} />
-                    <span className="min-w-0 flex-1 break-words">{g.text}</span>
-                    {g.vulnclass && (
-                      <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
-                        {g.vulnclass}
-                      </span>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy}
-                      onClick={() => startEditGoal(g)}
-                    >
-                      <PencilIcon className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy}
-                      onClick={() => void removeGoal(g)}
-                    >
-                      <Trash2Icon className="size-3.5 text-red-500" />
-                    </Button>
-                  </div>
-                ),
-              )}
-            </div>
-          ) : (
-            <Empty className="border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <TargetIcon />
-                </EmptyMedia>
-                <EmptyTitle>暂无目标</EmptyTitle>
-                <EmptyDescription>添加后规划者会据此派发探索意图并判定达成。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
-      {/* 操作约束管理：allow=允许 / deny=禁止。约束会在下一轮规划时注入 planner/worker 的系统
-          提示以框定探索边界（注入范围可在 系统设置 里按 planner/worker 开关）。改动不即时打断，
-          下一轮规划自然读到。 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldAlertIcon className="size-4 text-amber-500" /> 操作约束
-            <span className="text-muted-foreground text-xs font-normal">
-              （框定 planner/worker 的探索边界，共 {constraints.length} 条；改动下一轮规划生效）
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {/* 新增表单 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              size="sm"
-              value={conKind}
-              onChange={(e) => setConKind(e.target.value as TaskConstraint["kind"])}
-            >
-              <NativeSelectOption value="deny">禁止</NativeSelectOption>
-              <NativeSelectOption value="allow">允许</NativeSelectOption>
-            </NativeSelect>
-            <Input
-              className="h-7 min-w-56 flex-1 text-sm"
-              placeholder="一条操作约束，如『仅测当前端口，不扫其他端口』"
-              value={conText}
-              onChange={(e) => setConText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addConstraint();
-              }}
-              disabled={conBusy}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={conBusy || !conText.trim()}
-              onClick={() => void addConstraint()}
-            >
-              <PlusIcon className="size-3.5" /> 添加
-            </Button>
-            {conErr && <span className="text-xs text-red-500">{conErr}</span>}
-          </div>
-          {/* 约束列表 */}
-          {constraints.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {constraints.map((c) =>
-                editingConId === c.id ? (
-                  <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
-                    <NativeSelect
-                      size="sm"
-                      value={editConKind}
-                      onChange={(e) => setEditConKind(e.target.value as TaskConstraint["kind"])}
-                    >
-                      <NativeSelectOption value="deny">禁止</NativeSelectOption>
-                      <NativeSelectOption value="allow">允许</NativeSelectOption>
-                    </NativeSelect>
-                    <Input
-                      className="h-7 min-w-56 flex-1 text-sm"
-                      value={editConText}
-                      onChange={(e) => setEditConText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveEditConstraint(c);
-                        if (e.key === "Escape") cancelEditConstraint();
-                      }}
-                      disabled={conBusy}
-                      autoFocus
-                    />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy || !editConText.trim()}
-                      onClick={() => void saveEditConstraint(c)}
-                    >
-                      <CheckIcon className="size-3.5 text-emerald-500" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy}
-                      onClick={cancelEditConstraint}
-                    >
-                      <XIcon className="size-3.5" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div key={c.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${
-                        c.kind === "allow"
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                          : "bg-red-500/15 text-red-600 dark:text-red-400"
-                      }`}
-                    >
-                      {c.kind === "allow" ? "允许" : "禁止"}
-                    </span>
-                    <span className="min-w-0 flex-1 break-words">{c.text}</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy}
-                      onClick={() => startEditConstraint(c)}
-                    >
-                      <PencilIcon className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy}
-                      onClick={() => void removeConstraint(c)}
-                    >
-                      <Trash2Icon className="size-3.5 text-red-500" />
-                    </Button>
-                  </div>
-                ),
-              )}
-            </div>
-          ) : (
-            <Empty className="border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ShieldAlertIcon />
-                </EmptyMedia>
-                <EmptyTitle>暂无操作约束</EmptyTitle>
-                <EmptyDescription>
-                  建任务时会自动从描述 / 目标抽取；也可在此手动增删改，用来框定「允许 / 禁止做哪些操作」。
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
-      <TaskInterceptRulesCard taskId={taskId} />
       {coverage && coverage.enabled && coverage.scope_rows > 0 && (
         <Card>
           <CardHeader>
@@ -830,100 +441,6 @@ export function OverviewTab({ taskId }: { taskId: string }) {
                 </EmptyMedia>
                 <EmptyTitle>暂无 LLM 用量</EmptyTitle>
                 <EmptyDescription>任务尚未产生调用，或记录仍在写入。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
-      {/* 测试范围：覆盖度分母 + 授权边界，可手动增删。 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheckIcon className="size-4 text-emerald-500" /> 测试范围
-            <span className="text-muted-foreground text-xs font-normal">
-              （覆盖度分母 + 授权边界，共 {scope.length} 条）
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {/* 新增表单 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              size="sm"
-              value={scopeKind}
-              onChange={(e) => setScopeKind(e.target.value as TaskScopeRow["kind"])}
-            >
-              <NativeSelectOption value="root_domain">根域名</NativeSelectOption>
-              <NativeSelectOption value="subdomain">子域名</NativeSelectOption>
-              <NativeSelectOption value="ip">IP</NativeSelectOption>
-              <NativeSelectOption value="cidr">网段</NativeSelectOption>
-              <NativeSelectOption value="icp">ICP</NativeSelectOption>
-              <NativeSelectOption value="keyword">关键词</NativeSelectOption>
-              <NativeSelectOption value="company">公司</NativeSelectOption>
-            </NativeSelect>
-            <Input
-              className="h-7 w-56 text-sm"
-              placeholder={
-                scopeKind === "company"
-                  ? "公司名或 id"
-                  : scopeKind === "ip" || scopeKind === "cidr"
-                    ? "如 10.0.0.1 或 10.0.0.0/24"
-                    : scopeKind === "icp"
-                      ? "如 京ICP备12345678号-1"
-                      : scopeKind === "keyword"
-                        ? "如 企业名称关键词"
-                        : "如 example.com"
-              }
-              value={scopeValueInput}
-              onChange={(e) => setScopeValueInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addScope();
-              }}
-              disabled={scopeBusy}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={scopeBusy || !scopeValueInput.trim()}
-              onClick={() => void addScope()}
-            >
-              <PlusIcon className="size-3.5" /> 添加
-            </Button>
-            {scopeErr && <span className="text-xs text-red-500">{scopeErr}</span>}
-          </div>
-          {/* 范围列表 */}
-          {scope.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {scope.map((row) => (
-                <div key={row.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                  <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
-                    {SCOPE_KIND_LABELS[row.kind]}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{scopeValue(row)}</span>
-                  <span className="text-muted-foreground shrink-0 text-xs">{SCOPE_SOURCE_LABELS[row.source]}</span>
-                  {row.task_id.toString() === taskId ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      onClick={() => void removeScope(row)}
-                    >
-                      <Trash2Icon className="size-3.5 text-red-500" />
-                    </Button>
-                  ) : (
-                    <span className="text-muted-foreground shrink-0 text-xs">继承</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <Empty className="border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ShieldCheckIcon />
-                </EmptyMedia>
-                <EmptyTitle>暂无测试范围</EmptyTitle>
-                <EmptyDescription>添加后可作为资产覆盖度的分母。</EmptyDescription>
               </EmptyHeader>
             </Empty>
           )}

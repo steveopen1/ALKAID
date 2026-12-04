@@ -53,7 +53,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <SidebarMenuButton asChild>
                 <Link prefetch={false} href="/function/tasks">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/logo.png" alt="artex" width={36} height={36} className="shrink-0 rounded-lg" />
+                  <img src="/logo.png" alt="ALKAID" width={36} height={36} className="shrink-0 rounded-lg" />
                   <span className="truncate font-semibold text-base group-data-[collapsible=icon]:hidden">
                     {APP_CONFIG.name}
                   </span>

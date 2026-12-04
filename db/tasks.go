@@ -77,6 +77,15 @@ type Task struct {
 	ReviewAuto bool `json:"review_auto"`
 	// ReviewEnabled 任务级意图审核总开关（m03934/D2c）：false(默认)=runner 跳过/面板 tab 隐藏/审核端点 409。
 	ReviewEnabled bool `json:"review_enabled"`
+	// ModelFallbackApproval 任务级模型兜底审批：开启后命中的拦截动作除人工审批外，
+	// 还会由任务 LLM 再做一次放行判断（无人值守时减少卡死）。默认 false=零行为变化。
+	ModelFallbackApproval bool `json:"model_fallback_approval"`
+	// ScheduledAt 任务级一次性定时器的触发时刻（类似空调「定时开/关」）。
+	// 为空 = 没有定时。与 schedules 表的「日历窗口」不同：那是有起止时刻的周期性排班，
+	// 这是相对当前时间的一次性倒计时，适合「今晚 2 点前把它停了」这类临时意图。
+	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
+	// ScheduledAction 定时到点后执行的动作：'pause' | 'resume'（与 /control 的 action 同义）。
+	ScheduledAction string `json:"scheduled_action,omitempty"`
 	// AssetMode 资产图模式标签（m04039/D12 占位）：pentest/vuln_research/code_audit；建任务从分类快照，展示层后做。
 	AssetMode string `json:"asset_mode"`
 	// 【二开·P-TPL·D2】止
@@ -486,11 +495,11 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 const taskCols = `id, COALESCE(name,''), remark, category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest')` // 【二开·P-TPL·D2】尾部追加两列【二开·P-REVIEW·D2b】再追加 review_auto【二开·P-REVIEW·D2c】再追加 review_enabled【二开·P-REVIEW·D12】再追加 asset_mode
+description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,'')` // 【二开·P-TPL·D2】尾部追加两列【二开·P-REVIEW·D2b】再追加 review_auto【二开·P-REVIEW·D2c】再追加 review_enabled【二开·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
+	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -568,6 +577,8 @@ type TaskPatch struct {
 	ReviewAuto *bool
 	// 【二开·P-REVIEW·D2c】ReviewEnabled 任务级审核总开关（m03934；建任务抽屉勾选，PATCH 可改）。
 	ReviewEnabled *bool
+	// ModelFallbackApproval 模型兜底审批开关（PATCH /api/tasks/{id} 翻它）。
+	ModelFallbackApproval *bool
 }
 
 // UpdateTask applies a partial metadata/visibility mutation and returns the updated row.
@@ -583,9 +594,10 @@ func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	END,
 	review_auto = CASE WHEN $8::boolean THEN $9 ELSE review_auto END,
 	review_enabled = CASE WHEN $10::boolean THEN $11 ELSE review_enabled END,
+	model_fallback_approval = CASE WHEN $12::boolean THEN $13 ELSE model_fallback_approval END,
 	share_global_assets = COALESCE($7::boolean, share_global_assets)
 WHERE id=$1 AND deleted_at IS NULL
-RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled))
+RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -593,6 +605,106 @@ RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Rem
 		return nil, err
 	}
 	return task, nil
+}
+
+// ═══ 任务级一次性定时开关（类似空调的定时开/关）═══
+//
+// 语义：
+//   - 每条任务最多一个待触发的定时器（scheduled_at + scheduled_action）。
+//   - 到点由 Scheduler tick 取出并执行一次，随后清空这两列。
+//   - 与 schedules 表的日历窗口互不干扰：那是周期性排班，这是一次性倒计时。
+
+// DueTaskTimers 返回已经到点、等待执行的任务定时器。
+//
+// 用 now() 而不是在 Go 侧比时间：数据库时钟是唯一真源，避免服务所在机器的
+// 时钟漂移导致「设了 5 分钟后，实际 5 分 3 秒才触发」这类偏差。
+func (d *DB) DueTaskTimers(limit int) ([]TaskTimer, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := d.Query(`
+SELECT id::text, scheduled_action
+  FROM tasks
+ WHERE deleted_at IS NULL
+   AND scheduled_at IS NOT NULL
+   AND scheduled_at <= now()
+   AND scheduled_action IN ('pause','resume')
+ ORDER BY scheduled_at
+ LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TaskTimer{}
+	for rows.Next() {
+		var t TaskTimer
+		if err := rows.Scan(&t.ID, &t.Action); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// TaskTimer 是一条待执行的定时器。
+type TaskTimer struct {
+	ID     string `json:"id"`
+	Action string `json:"action"` // 'pause' | 'resume'
+}
+
+// TaskTimer 读取任务的当前定时设定。没有定时时返回 (nil, "", nil)。
+func (d *DB) TaskTimer(id string) (*time.Time, string, error) {
+	var at *time.Time
+	var action string
+	err := d.QueryRow(`SELECT scheduled_at, COALESCE(scheduled_action,'')
+FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).Scan(&at, &action)
+	if err == sql.ErrNoRows {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return at, action, nil
+}
+
+// SetTaskTimer 设置/清除任务定时器。
+// at 为零值（或 action 为空）表示清除。
+func (d *DB) SetTaskTimer(id string, at *time.Time, action string) error {
+	if action != "" && action != "pause" && action != "resume" {
+		return fmt.Errorf("action 只支持 pause 或 resume")
+	}
+	var atArg any
+	if at == nil || action == "" {
+		atArg = nil
+		action = ""
+	} else {
+		atArg = *at
+	}
+	_, err := d.Exec(`UPDATE tasks SET scheduled_at=$2, scheduled_action=$3 WHERE id::text=$1 AND deleted_at IS NULL`,
+		id, atArg, action)
+	return err
+}
+
+// ClearTaskTimer 在定时器执行完成后清空，避免重复触发。
+// 带 action 条件是为了幂等：如果用户在执行前已改过定时器，不要把新设定的也清掉。
+func (d *DB) ClearTaskTimer(id string, action string) error {
+	_, err := d.Exec(`UPDATE tasks SET scheduled_at=NULL, scheduled_action=''
+WHERE id::text=$1 AND scheduled_action=$2`, id, action)
+	return err
+}
+
+// TaskFallbackApproval 只取「模型兜底审批」开关，供拦截链路在每次工具调用前快速判定。
+// 独立成窄查询而不是 GetTask：拦截在工具调用热路径上，只需要一个 bool，
+// 不该为此拉整行 + hydrate。任务不存在/已删除时返回 false。
+func (d *DB) TaskFallbackApproval(id string) bool {
+	var on bool
+	err := d.QueryRow(
+		`SELECT COALESCE(model_fallback_approval,false) FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id,
+	).Scan(&on)
+	if err != nil {
+		return false
+	}
+	return on
 }
 
 // GetTask returns one alive task (nil if not found/deleted).

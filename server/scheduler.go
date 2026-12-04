@@ -131,6 +131,8 @@ func (sc *Scheduler) step() {
 	sc.retryFindingInvocations(time.Now())
 
 	sc.fireTaskSchedules()
+	// 任务级一次性定时开/关（与日历窗口是两套语义，互不干扰）。
+	sc.fireTaskTimers()
 	triggers, err := sc.pg.ListEnabledTriggers()
 	if err != nil {
 		// 【P-LOG·M1】此前直接 return → 触发器整体失效时完全无痕。去重限流防刷屏。

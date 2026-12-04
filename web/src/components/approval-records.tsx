@@ -19,13 +19,17 @@ import {
   CopyIcon,
   RefreshCwIcon,
   SearchIcon,
+  ArchiveIcon,
   ShieldAlertIcon,
+  ShieldCheckIcon,
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DateSelect } from "@/components/date-select";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import { TablePagination } from "@/components/table-pagination";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -63,6 +67,9 @@ function fmtTime(value?: string) {
 }
 
 function source(row: InterceptApprovalRow) {
+  // 模型兜底审批：命中 ask 规则后由模型判定放行 —— 与普通「模型判定」区分开，
+  // 让人一眼看出这条记录不是规则放行、也不是人工点的。
+  if (row.reason?.startsWith("[模型兜底]")) return "fallback";
   if (row.decision_source) return row.decision_source;
   if (row.rule_id) return "rule";
   return row.reason?.startsWith("[模型]") ? "model" : "unknown";
@@ -146,11 +153,16 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; showReason?: boolean }) {
-  const reason = row.reason?.replace(/^\[模型\]\s*/, "");
+  const reason = row.reason?.replace(/^\[(模型|模型兜底)\]\s*/, "");
   const decisionSource = source(row);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {decisionSource === "model" ? (
+      {decisionSource === "fallback" ? (
+        <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
+          <ShieldCheckIcon />
+          模型兜底放行
+        </Badge>
+      ) : decisionSource === "model" ? (
         <Badge variant="outline">
           <BotIcon />
           模型判定
@@ -809,6 +821,12 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
   const [total, setTotal] = React.useState(0);
   const [filter, setFilter] = React.useState<InterceptApprovalFilter>({});
   const [searchText, setSearchText] = React.useState("");
+  // 任务级「模型兜底审批」：只有任务维度有任务实体可写，全局视图不显示开关。
+  const [fallbackApproval, setFallbackApproval] = React.useState(false);
+  const [togglingFallback, setTogglingFallback] = React.useState(false);
+  // 审批记录保留天数：只影响「已决策」行，pending 永不清理。
+  const [retentionDays, setRetentionDays] = React.useState(0);
+  const [retentionBusy, setRetentionBusy] = React.useState(false);
   const [fromDate, setFromDate] = React.useState("");
   const [toDate, setToDate] = React.useState("");
   const [loading, setLoading] = React.useState(true);
@@ -880,6 +898,68 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
     },
     [taskId, page, pageSize, filter],
   );
+  React.useEffect(() => {
+    if (!taskId) return;
+    let alive = true;
+    api
+      .task(taskId)
+      .then((t) => {
+        if (alive) setFallbackApproval(!!t.model_fallback_approval);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [taskId]);
+
+  React.useEffect(() => {
+    api
+      .settings()
+      .then((st) => setRetentionDays(st.intercept_retention_days ?? 0))
+      .catch(() => {});
+  }, []);
+
+  const changeRetention = React.useCallback(
+    async (days: number) => {
+      setRetentionBusy(true);
+      try {
+        await api.setSettings({ intercept_retention_days: days });
+        setRetentionDays(days);
+        toast.success(
+          days === 0 ? "已设为永久保留审批记录" : `保留 ${days} 天，超期的已决策记录将被自动清理（待审批永不清）`,
+        );
+      } catch (e) {
+        toast.error(`设置保留天数失败：${(e as Error).message}`);
+      } finally {
+        setRetentionBusy(false);
+      }
+    },
+    [],
+  );
+
+  const toggleFallback = React.useCallback(
+    async (v: boolean) => {
+      if (!taskId || togglingFallback) return;
+      setTogglingFallback(true);
+      try {
+        await api.updateTask(taskId, { model_fallback_approval: v });
+        setFallbackApproval(v);
+        if (v) {
+          toast.success("已开启模型兜底审批", {
+            description: "命中拦截的动作在等人工处置的同时，由任务 LLM 再做一次放行判断",
+          });
+        } else {
+          toast.info("已关闭模型兜底审批：命中拦截后只等人工处置");
+        }
+      } catch (e) {
+        toast.error(`更新失败：${(e as Error).message}`);
+      } finally {
+        setTogglingFallback(false);
+      }
+    },
+    [taskId, togglingFallback],
+  );
+
   const latestLoad = React.useRef(load);
   latestLoad.current = load;
 
@@ -996,16 +1076,80 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             展开记录查看工具请求和审批裁决，以及当时的上下文与执行结果。输入 #编号 可精确定位审批。
           </p>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="shrink-0"
-          onClick={() => void load(true)}
-          disabled={loading || refreshing}
-        >
-          <RefreshCwIcon data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
-          刷新
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {taskId ? (
+            <label
+              htmlFor="model-fallback-approval"
+              className={cn(
+                "flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 transition-colors",
+                fallbackApproval
+                  ? "shield-live border-emerald-500/40 bg-emerald-500/[0.08] text-emerald-600 dark:text-emerald-400"
+                  : "border-border text-muted-foreground hover:bg-muted/50",
+              )}
+              title={
+                fallbackApproval
+                  ? "模型兜底审批已开启：命中拦截的动作会额外由任务 LLM 判断是否放行"
+                  : "开启后，命中拦截的动作会额外由任务 LLM 判断是否放行（无人值守时减少卡死）"
+              }
+            >
+              {/* 防护盾：开启后带呼吸光晕，表示"实时防护中" */}
+              <ShieldCheckIcon className={cn("size-4 shrink-0", fallbackApproval && "shield-icon")} />
+              <span className="text-xs font-medium">模型兜底审批</span>
+              <Switch
+                id="model-fallback-approval"
+                checked={fallbackApproval}
+                disabled={togglingFallback}
+                onCheckedChange={toggleFallback}
+                className="scale-90"
+              />
+            </label>
+          ) : null}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="shrink-0" title="审批记录保留策略">
+                <ArchiveIcon data-icon="inline-start" />
+                保留策略
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72">
+              <div className="space-y-2">
+                <p className="text-sm font-medium">审批记录保留期</p>
+                <p className="text-xs text-muted-foreground">
+                  只清理<strong className="text-foreground">已决策</strong>的记录（已允许/已拒绝/超时）。
+                  待审批记录永不自动删除。
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[0, 7, 30, 90, 180, 365].map((d) => (
+                    <Button
+                      key={d}
+                      type="button"
+                      size="sm"
+                      variant={retentionDays === d ? "default" : "outline"}
+                      className="h-7 px-2.5 text-xs"
+                      disabled={retentionBusy}
+                      onClick={() => void changeRetention(d)}
+                    >
+                      {d === 0 ? "永久保留" : `${d} 天`}
+                    </Button>
+                  ))}
+                </div>
+                <p className="pt-1 text-[11px] text-muted-foreground">
+                  当前：{retentionDays === 0 ? "永久保留" : `${retentionDays} 天`}
+                </p>
+              </div>
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            onClick={() => void load(true)}
+            disabled={loading || refreshing}
+          >
+            <RefreshCwIcon data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
+            刷新
+          </Button>
+        </div>
       </div>
       {/* 顶层 tab：与任务详情页的 tab 条同一套样式。
           ⚠️ TabsList/TabsTrigger 必须挂在 <Tabs> 里（它们读 Tabs 的 context），

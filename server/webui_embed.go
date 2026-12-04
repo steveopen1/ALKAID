@@ -35,6 +35,7 @@ func (s *Server) webuiHandler() http.Handler {
 		if p == "" {
 			p = "index.html"
 		}
+		setWebUICacheHeaders(w, p)
 		// 1) exact file (assets: _next/*, favicon.ico, ...)
 		// 2) route dir → <p>/index.html (trailingSlash export)
 		// 3) <p>.html
@@ -46,6 +47,26 @@ func (s *Server) webuiHandler() http.Handler {
 		}
 		http.ServeFileFS(w, r, root, "index.html")
 	})
+}
+
+// setWebUICacheHeaders 明确声明缓存策略。
+//
+// 之前这里完全不设 Cache-Control：embed 出来的文件没有可靠的 Last-Modified，
+// 浏览器就会对 index.html 做启发式缓存。结果每次发版后，用户刷新拿到的仍是
+// 旧 index.html —— 它指向已被替换的旧 chunk，界面维持在变更前的样子，
+// 看起来就是"改了没生效"。HTML 必须每次回源校验，带内容哈希的静态资源才可以长缓存。
+func setWebUICacheHeaders(w http.ResponseWriter, name string) {
+	p := strings.TrimPrefix(path.Clean(name), "/")
+	switch {
+	case strings.HasPrefix(p, "_next/static/"):
+		// 文件名自带内容哈希，内容永不变化。
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	case strings.HasSuffix(p, ".html") || !strings.Contains(path.Base(p), "."):
+		// 页面与 SPA 兜底：每次回源，保证发版后立刻生效。
+		w.Header().Set("Cache-Control", "no-cache, must-revalidate")
+	default:
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 }
 
 // serveFileIfExists serves name from fsys when it exists as a regular file.

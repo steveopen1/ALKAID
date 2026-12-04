@@ -11,6 +11,7 @@ import * as React from "react";
 
 import {
   ArrowUpIcon,
+  Bot,
   BrainIcon,
   ChevronDownIcon,
   CircleCheckIcon,
@@ -1668,18 +1669,24 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
 
   return (
     <TooltipProvider delayDuration={300}>
+      <div className="flex min-h-0 flex-1 flex-col">
       {/* 高度预留：页面头部（标题行 + 目标 + Tabs ≈ 7.5rem）+ 内容内边距。手机端 p-4、
         桌面端 lg:p-6，且桌面还要留出滚动余量，所以两档分别预留 10rem / 13rem —— 手机端
         沿用 13rem 会白白吃掉 3rem 的记录高度。 */}
       <div
         className={cn(
-          "grid h-[calc(100svh-10rem)] min-h-0 grid-cols-1 gap-4",
+          // 高度改为自适应父容器：以前用 calc(100svh-13rem) 硬编码预留头部高度，
+          // 头部新增「意图」行后预留就不准了，composer 被裁到底部看不见。
+          // 父级是 flex 列布局，这里 flex-1 + min-h-0 让它吃满剩余空间。
+          "grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-hidden rounded-lg border bg-card",
           listOpen ? "grid-rows-[minmax(0,40svh)_minmax(0,1fr)]" : "grid-rows-[auto_minmax(0,1fr)]",
-          "lg:h-[calc(100svh-13rem)] lg:grid-cols-[18rem_1fr] lg:grid-rows-[minmax(0,1fr)]",
+          "lg:grid-cols-[18rem_1fr] lg:grid-rows-[minmax(0,1fr)]",
         )}
       >
         {/* Left: session list */}
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
+        {/* 左栏：作为整块卡片的一个区段，不再自带圆角边框（否则与右栏各画一圈，
+            形成"卡片套卡片"的双层边框）。与右栏之间用一条分隔线。 */}
+        <div className="flex min-h-0 flex-col overflow-hidden border-b lg:border-b-0 lg:border-r">
           <div className="border-b px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <button
@@ -1859,12 +1866,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
           }
           placeholder={isMain ? "询问当前任务上下文…" : "询问当前 Worker 上下文…"}
         >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f7fa] dark:bg-background">
             {/* 【二开·P-INTENT·U3】起 —— 审核会话内容区整体由 ReviewPanel 接管（消息流+确认卡+composer 全在面板内） */}
             {isReview ? (
               <ReviewPanel taskId={taskId} />
             ) : (
-              <div className="flex min-h-0 min-w-0 flex-col">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 sm:px-4 sm:py-2.5">
                   {(() => {
                     const isWorker = active.role === "worker";
@@ -2034,14 +2041,22 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         focusedSeq={focusHistory.ready ? approvalFocus.state?.source?.seq : undefined}
                       />
                     ) : (
-                      <div className="pl-9 text-xs text-muted-foreground">
-                        {isMain ? "还没有对话。在下方给主 Agent 发消息，引导探索方向或介入流程。" : "暂无活动记录。"}
+                      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+                        <p className="text-[17px] text-muted-foreground">
+                          {isMain ? "还没有对话" : "暂无活动记录"}
+                        </p>
+                        {isMain && (
+                          <p className="max-w-md text-xs text-muted-foreground/70">
+                            在下方给主 Agent 发消息，引导探索方向或介入流程。
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
                 </ScrollArea>
                 {isMain ? (
-                  <div className="border-t p-3">
+                  // 与对话页一致：composer 是浮起的圆角白卡（22px），发送键 40px 圆形。
+                  <div className="px-4 pb-3">
                     {attachments.length > 0 && (
                       <div className="mb-2 flex flex-wrap gap-1.5">
                         {attachments.map((a) => (
@@ -2072,7 +2087,33 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                       className="hidden"
                       onChange={(e) => void pickFiles(e.target.files)}
                     />
-                    <InputGroup className="min-h-9 has-disabled:opacity-100">
+                    {/* 三段式 composer（参考 CyberStrikeAI）：
+                        上 = 上下文条（浅色底 + 上圆角，放 Agent/模型等选择器）
+                        中 = 输入框（无边框，留白呼吸）
+                        下 = 工具条（附件/旁路/发送右对齐） */}
+                    <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm">
+                    <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
+                      <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        <Bot className="size-3.5" />
+                        {isMain ? "主 Agent" : "Worker"}
+                      </span>
+                      <span className="h-4 w-px bg-border" />
+                      <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        <RadioIcon className="size-3.5" />
+                        {mainBusy ? "运行中" : "可交互"}
+                      </span>
+                    </div>
+                    <InputGroup
+                      className={cn(
+                        // 输入区不要自己画边框/焦点环：整张卡已经是容器，
+                        // 里面再套一圈蓝框就成了"框套框"。焦点提示留给下方的
+                        // 发送键与卡片本身的 hover，不抢视觉。
+                        "min-h-11 border-0 !bg-transparent px-2 shadow-none has-disabled:opacity-100",
+                        "dark:!bg-transparent",
+                        "has-[[data-slot=input-group-control]:focus-visible]:border-0",
+                        "has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+                      )}
+                    >
                       <MentionTextarea
                         inputGroup
                         rows={1}
@@ -2088,7 +2129,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                           e.preventDefault();
                           send();
                         }}
-                        className="max-h-36 min-h-9 overflow-y-auto"
+                        className="max-h-36 min-h-9 overflow-y-auto border-0 !bg-transparent shadow-none !outline-none focus-visible:border-0 focus-visible:!outline-none focus-visible:ring-0 dark:!bg-transparent"
                       />
                       <InputGroupAddon align="block-end">
                         <InputGroupButton
@@ -2108,8 +2149,8 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         )}
                         {mainBusy ? (
                           <InputGroupButton
-                            className="ml-auto"
-                            size="icon-xs"
+                            className="ml-auto size-9 rounded-full"
+                            size="icon-sm"
                             variant="destructive"
                             onClick={stop}
                             disabled={stopping}
@@ -2120,8 +2161,8 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                           </InputGroupButton>
                         ) : (
                           <InputGroupButton
-                            className="ml-auto"
-                            size="icon-xs"
+                            className="ml-auto size-9 rounded-full"
+                            size="icon-sm"
                             variant="default"
                             onClick={send}
                             disabled={(!input.trim() && attachments.length === 0) || sending}
@@ -2133,6 +2174,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         )}
                       </InputGroupAddon>
                     </InputGroup>
+                    </div>
                   </div>
                 ) : active.role === "worker" &&
                   !active.inherited &&
@@ -2156,7 +2198,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         }}
                         disabled={workerMessageSending}
                         aria-invalid={workerMessageCharCount(workerMessage) > MAX_WORKER_MESSAGE_CHARS}
-                        className="max-h-36 min-h-9 overflow-y-auto"
+                        className="max-h-36 min-h-9 overflow-y-auto border-0 !bg-transparent shadow-none !outline-none focus-visible:border-0 focus-visible:!outline-none focus-visible:ring-0 dark:!bg-transparent"
                       />
                       <InputGroupAddon align="block-end">
                         <span
@@ -2334,6 +2376,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      </div>
       </div>
     </TooltipProvider>
   );

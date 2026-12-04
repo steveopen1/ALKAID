@@ -1,8 +1,14 @@
 /**
- * sidebar-items.ts：侧边栏导航的分组与条目定义。
+ * sidebar-items.ts：侧边栏导航的结构定义。
+ *
+ * 形态：整栏是一串**可折叠分栏**（点标题收起/展开），不再用静态分组标题
+ * （"工作台/安全作业"那样的纯文字大类）。分栏本身即一级入口，展开后是模块；
+ * 需要第三层的地方（拦截审批 → 拦截规则 → 工具拦截/资产拦截）也支持嵌套折叠。
+ *
  * 主要函数/类型：
- *   - NavBadge / NavSubItem / NavMainLinkItem / NavMainParentItem / NavMainItem / NavGroup：导航条目类型层级
- *   - sidebarItems：侧边栏导航分组数据
+ *   - NavBadge / NavSubLinkItem / NavSubParentItem / NavSubEntry：二/三级条目
+ *   - NavMainLinkItem / NavMainParentItem / NavMainItem / NavGroup：一级条目与分组容器
+ *   - sidebarItems：导航数据
  */
 import {
   Activity,
@@ -12,6 +18,7 @@ import {
   Brain,
   Bug,
   CalendarClock,
+  ClipboardList,
   FileClock,
   FileText,
   FolderOpen,
@@ -35,7 +42,8 @@ import {
 
 export type NavBadge = "new" | "soon";
 
-export interface NavSubItem {
+/** 二级：可点击的叶子链接。 */
+export interface NavSubLinkItem {
   id: string;
   title: string;
   url: string;
@@ -44,6 +52,17 @@ export interface NavSubItem {
   disabled?: boolean;
   newTab?: boolean;
 }
+
+/** 二级：可再折叠的父项（其子项为三级入口）。 */
+export interface NavSubParentItem {
+  id: string;
+  title: string;
+  icon?: LucideIcon;
+  badge?: NavBadge;
+  subItems: NavSubLinkItem[];
+}
+
+export type NavSubEntry = NavSubLinkItem | NavSubParentItem;
 
 interface NavItemBase {
   id: string;
@@ -60,7 +79,7 @@ export interface NavMainLinkItem extends NavItemBase {
 }
 
 export interface NavMainParentItem extends NavItemBase {
-  subItems: NavSubItem[];
+  subItems: NavSubEntry[];
 }
 
 export type NavMainItem = NavMainLinkItem | NavMainParentItem;
@@ -72,45 +91,66 @@ export interface NavGroup {
 }
 
 /**
- * 导航结构参照 CyberStrikeAI 的侧栏形态：
- *   分组标题（工作台 / 安全作业 / 能力中心 / 系统）
- *   + 可展开父项（资产管理、任务管理、流量分析、拦截规则）
- *   + 缩进子项。
- * 分组按"用户在做什么"切，而不是按代码模块切 —— 这是参考图的信息架构，
- * 好处是同类操作挨在一起（资产/资产同步、任务/计划任务、流量/重发）。
+ * 导航结构：10 个可折叠分栏，覆盖全部模块且每个模块只出现一次。
+ * 顺序按使用频率排（工作台 → 任务 → 交付 → 拦截审批 → 资产 → 流量 →
+ * Agentruntime-review → 能力中心 → 审计 → 系统）。
+ * 分组容器不带 label —— 分栏标题本身就是一级标题，避免多一层"大类"。
  */
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
-    label: "工作台",
-    items: [
-      { id: "dashboard", title: "仪表盘", url: "/dashboard", icon: LayoutDashboard },
-      { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
-    ],
-  },
-  {
-    id: 2,
-    label: "安全作业",
     items: [
       {
-        id: "assets",
-        title: "资产管理",
-        icon: Network,
+        id: "workbench-group",
+        title: "工作台",
+        icon: LayoutDashboard,
         subItems: [
-          { id: "assets-list", title: "资产", url: "/function/assets" },
-          { id: "sync", title: "资产同步", url: "/function/sync" },
+          { id: "dashboard", title: "仪表盘", url: "/dashboard", icon: LayoutDashboard },
+          { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
         ],
       },
-      { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
       {
-        id: "tasks-group",
+        id: "task-group",
         title: "任务管理",
         icon: Target,
         subItems: [
-          { id: "tasks", title: "任务", url: "/function/tasks" },
-          { id: "schedules", title: "计划任务", url: "/function/schedules" },
-          // 审批的对象就是任务的执行动作，挂在任务管理下面
-          { id: "approvals", title: "拦截审批", url: "/function/tasks/approvals" },
+          { id: "tasks", title: "任务", url: "/function/tasks", icon: Target },
+          { id: "schedules", title: "计划任务", url: "/function/schedules", icon: CalendarClock },
+        ],
+      },
+      {
+        id: "delivery-group",
+        title: "交付中心",
+        icon: Bug,
+        subItems: [
+          { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
+          { id: "reports", title: "报告管理", url: "/system/reports", icon: FileText },
+        ],
+      },
+      {
+        id: "approval-group",
+        title: "拦截审批",
+        icon: ClipboardList,
+        subItems: [
+          { id: "approvals", title: "拦截审批", url: "/function/tasks/approvals", icon: ClipboardList },
+          {
+            id: "intercept-group",
+            title: "拦截规则",
+            icon: ShieldAlert,
+            subItems: [
+              { id: "intercept", title: "工具拦截", url: "/system/intercept", icon: ShieldAlert },
+              { id: "asset-intercept", title: "资产拦截", url: "/system/intercept/assets", icon: Ban },
+            ],
+          },
+        ],
+      },
+      {
+        id: "assets-group",
+        title: "资产管理",
+        icon: Network,
+        subItems: [
+          { id: "assets-list", title: "资产", url: "/function/assets", icon: Network },
+          { id: "sync", title: "资产同步", url: "/function/sync", icon: FolderSync },
         ],
       },
       {
@@ -118,47 +158,51 @@ export const sidebarItems: NavGroup[] = [
         title: "流量分析",
         icon: Activity,
         subItems: [
-          { id: "traffic", title: "流量", url: "/function/traffic" },
-          { id: "repeater", title: "请求重发", url: "/function/repeater" },
+          { id: "traffic", title: "流量", url: "/function/traffic", icon: Activity },
+          { id: "repeater", title: "请求重发", url: "/function/repeater", icon: Repeat },
         ],
       },
-      { id: "commands", title: "工具执行", url: "/function/commands", icon: Terminal },
-      { id: "reports", title: "报告管理", url: "/system/reports", icon: FileText },
-      { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
-    ],
-  },
-  {
-    id: 3,
-    label: "能力中心",
-    items: [
-      { id: "agents", title: "Agent", url: "/system/agents", icon: Bot },
-      { id: "llm", title: "LLM", url: "/system/llm", icon: Brain },
-      { id: "skills", title: "技能", url: "/system/skills", icon: Sparkles },
-      { id: "mcp", title: "MCP", url: "/system/mcp", icon: Plug },
-      { id: "knowledge", title: "知识库", url: "/system/knowledge", icon: LibraryBig },
-      { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
-    ],
-  },
-  {
-    id: 4,
-    label: "系统",
-    items: [
       {
-        id: "intercept-group",
-        title: "拦截规则",
-        icon: ShieldAlert,
+        id: "runtime-group",
+        title: "Agentruntime-review",
+        icon: Terminal,
         subItems: [
-          { id: "intercept", title: "工具拦截", url: "/system/intercept" },
-          { id: "asset-intercept", title: "资产拦截", url: "/system/intercept/assets" },
+          { id: "commands", title: "工具执行", url: "/function/commands", icon: Terminal },
+          { id: "llm-records", title: "LLM 录制", url: "/function/llm-records", icon: Radio },
         ],
       },
-      // 审批记录已并入「任务管理 → 审批记录」tab：审批的对象就是任务的执行动作，
-      // 放在任务页里用户处置更快，侧栏不再保留重复入口。
-      { id: "notify", title: "通知推送", url: "/system/notify", icon: BellRing },
-      { id: "llm-records", title: "LLM 录制", url: "/function/llm-records", icon: Radio },
-      { id: "logs", title: "日志", url: "/system/logs", icon: ScrollText },
-      { id: "audit", title: "审计日志", url: "/system/audit", icon: FileClock },
-      { id: "settings", title: "系统配置", url: "/system/settings", icon: Settings2 },
+      {
+        id: "capability-group",
+        title: "能力中心",
+        icon: Bot,
+        subItems: [
+          { id: "agents", title: "Agent", url: "/system/agents", icon: Bot },
+          { id: "llm", title: "LLM", url: "/system/llm", icon: Brain },
+          { id: "skills", title: "技能", url: "/system/skills", icon: Sparkles },
+          { id: "mcp", title: "MCP", url: "/system/mcp", icon: Plug },
+          { id: "knowledge", title: "知识库", url: "/system/knowledge", icon: LibraryBig },
+          { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
+          { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
+        ],
+      },
+      {
+        id: "audit-group",
+        title: "审计日志",
+        icon: FileClock,
+        subItems: [
+          { id: "logs", title: "日志", url: "/system/logs", icon: ScrollText },
+          { id: "audit", title: "审计日志", url: "/system/audit", icon: FileClock },
+        ],
+      },
+      {
+        id: "system-group",
+        title: "系统",
+        icon: Settings2,
+        subItems: [
+          { id: "notify", title: "通知推送", url: "/system/notify", icon: BellRing },
+          { id: "settings", title: "系统配置", url: "/system/settings", icon: Settings2 },
+        ],
+      },
     ],
   },
 ];

@@ -63,23 +63,69 @@ function JudgeStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-// JudgeSparkbars 用纯 div 画近 N 天每日消耗(输入+输出)的迷你柱图,免图表库依赖。
+// JudgeSparkbars：近 N 天每日消耗(输入+输出)的柱图。
+//
+// ⚠️ 这里踩过一个坑：原来每根柱子用 `flex-1` 撑满容器 —— 只有 2 天数据时
+// 每根柱子被拉成半个屏幕宽的**巨大色块**，看起来像渲染坏了（用户截图就是这个）。
+// 柱状图的柱宽应当**固定**、由"天"的数量决定总宽，缺数据时右侧留白而不是拉伸。
+//
+// 修正三件事：
+//   ① 柱宽固定（每天一个固定宽度 + 间距），容器宽度 = 天数 × 步长；
+//   ② 补日期轴（首/中/末三个刻度）与最大值标线 —— 没有轴读者不知道色块代表什么；
+//   ③ 空值给出"该日无调用"的可见形态（1px 基线），而不是凭空消失。
+const BAR_STEP = 14; // 每天占用的像素宽（柱宽 10 + 间距 4）
+
 function JudgeSparkbars({ daily }: { daily: JudgeDayUsage[] }) {
   const max = Math.max(1, ...daily.map((d) => d.input_tokens + d.output_tokens));
+  const maxLabel = fmtTokens(max);
+  // 只取首/中/末三个刻度，避免 30 个日期挤成一团
+  const ticks = daily.length >= 3 ? [0, Math.floor(daily.length / 2), daily.length - 1] : [0];
   return (
-    <div className="flex h-16 items-end gap-0.5">
-      {daily.map((d) => {
-        const total = d.input_tokens + d.output_tokens;
-        const h = Math.max(2, Math.round((total / max) * 100));
-        return (
-          <div
-            key={d.date}
-            title={`${d.date} · ${d.calls} 次 · ${fmtTokens(total)} tokens`}
-            className="min-w-[2px] flex-1 rounded-sm bg-violet-500/60 hover:bg-violet-500"
-            style={{ height: `${h}%` }}
-          />
-        );
-      })}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-end gap-2">
+        {/* 纵轴最大值：给色块一个量纲 */}
+        <span className="text-muted-foreground w-10 shrink-0 text-right text-[10px] tabular-nums">
+          {maxLabel}
+        </span>
+        <div
+          className="relative flex h-16 items-end"
+          style={{ width: daily.length * BAR_STEP, maxWidth: "100%" }}
+          role="img"
+          aria-label={`近 ${daily.length} 天每日 token 消耗，最高 ${maxLabel}`}
+        >
+          {daily.map((d) => {
+            const total = d.input_tokens + d.output_tokens;
+            // 有数据才画柱；无数据画 1px 基线（说明"这天有记录但为 0"）
+            const h = total > 0 ? Math.max(3, Math.round((total / max) * 100)) : 0;
+            return (
+              <div
+                key={d.date}
+                title={`${d.date} · ${d.calls} 次 · ${fmtTokens(total)} tokens`}
+                className="group relative shrink-0"
+                style={{ width: BAR_STEP - 4, marginRight: 4 }}
+              >
+                {h > 0 ? (
+                  <div
+                    className="w-full rounded-sm bg-violet-500/60 transition-colors group-hover:bg-violet-400"
+                    style={{ height: `${(h / 100) * 64}px` }}
+                  />
+                ) : (
+                  <div className="w-full rounded-sm bg-white/10" style={{ height: 1 }} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {/* 日期轴：首/中/末 */}
+      <div className="flex gap-2">
+        <span className="w-10 shrink-0" />
+        <div className="text-muted-foreground flex justify-between text-[10px] tabular-nums" style={{ width: daily.length * BAR_STEP, maxWidth: "100%" }}>
+          {ticks.map((i) => (
+            <span key={daily[i]?.date ?? i}>{daily[i]?.date?.slice(5) ?? ""}</span>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -376,6 +422,23 @@ function JudgeCard() {
                 spellCheck={false}
               />
               <p className="text-right text-[11px] text-muted-foreground">{cfg.prompt.length} 字</p>
+
+              {/* 组织策略：只作用于「模型兜底审批」。常规裁判已可用上方提示词写同样内容，
+                  这条单独拆出来是因为它是"业务约束"而非"技术判据"，改的人往往不同。 */}
+              <div className="mt-2 border-t pt-3">
+                <p className="text-sm font-medium">组织审批策略（可选）</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  用于「模型兜底审批」。这里写业务约束，例如「禁止任何命令执行」「不得触碰 *.gov.cn」。
+                  优先级高于内置判据：命中即要求人工审核，即使动作本身看起来安全。
+                </p>
+                <Textarea
+                  className="mt-2 min-h-24 resize-y font-mono text-xs leading-relaxed"
+                  value={cfg.operator_policy ?? ""}
+                  onChange={(e) => patch({ operator_policy: e.target.value })}
+                  placeholder="留空表示不额外约束，只按内置判据判定"
+                  spellCheck={false}
+                />
+              </div>
             </CardContent>
           </Card>
 

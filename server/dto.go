@@ -233,6 +233,58 @@ func trafficDTOs(ex []traffic.ExchangeMeta) []TrafficExchangeDTO {
 	return out
 }
 
+// ---- 播报板时间轴（泳道视图）----
+//
+// 与 TaskNodeDTO 的区别：这是「画图用的投影」，不含 payload 正文。泳道一次要拿
+// 几百上千个点，带上正文会让每次轮询变成 MB 级传输。正文由 /exploration/nodes
+// 按 id 单独取（点击详情时）。
+
+type TimelinePointDTO struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	State    string `json:"state"`
+	Origin   string `json:"origin"`
+	Priority int    `json:"priority"`
+	Title    string `json:"title"`
+	Severity string `json:"severity,omitempty"`
+	TS       string `json:"ts"`
+}
+
+func timelinePointDTOs(in []db.TimelinePoint) []TimelinePointDTO {
+	out := make([]TimelinePointDTO, 0, len(in))
+	for _, p := range in {
+		out = append(out, TimelinePointDTO{
+			ID:       i64s(p.ID),
+			Type:     p.Kind,
+			State:    p.State,
+			Origin:   p.Origin,
+			Priority: p.Priority,
+			Title:    p.Title,
+			Severity: p.Severity,
+			TS:       rfc3339(p.Created),
+		})
+	}
+	return out
+}
+
+type TimelineBucketDTO struct {
+	Start string         `json:"start"`
+	Total int            `json:"total"`
+	Kinds map[string]int `json:"kinds"`
+}
+
+func timelineBucketDTOs(in []db.TimelineBucket) []TimelineBucketDTO {
+	out := make([]TimelineBucketDTO, 0, len(in))
+	for _, b := range in {
+		out = append(out, TimelineBucketDTO{
+			Start: rfc3339(b.Start),
+			Total: b.Total,
+			Kinds: b.Kinds,
+		})
+	}
+	return out
+}
+
 // ---- TaskNode (frontend "TaskNode") — frontier, intents, exploration graph nodes ----
 
 type TaskNodeDTO struct {

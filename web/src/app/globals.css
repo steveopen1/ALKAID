@@ -307,3 +307,102 @@ html {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   任务详情 · 当前意图（折叠态走马灯 + 运行中呼吸边框）
+   意图文本常是一整段攻击计划，摊开会把头部撑到 6 行。折叠成一行后
+   用走马灯横向滚动，保证"在跑什么"始终可见；运行中给边框呼吸光晕，
+   折叠态也能看出任务还活着。
+   ═══════════════════════════════════════════════════════════════════════ */
+@keyframes intent-marquee {
+  0%,     12% { transform: translateX(0); }
+  88%,   100% { transform: translateX(var(--intent-shift, 0px)); }
+}
+
+@keyframes intent-breathe {
+  0%, 100% {
+    border-color: color-mix(in oklab, var(--primary) 34%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 0%, transparent);
+  }
+  50% {
+    border-color: color-mix(in oklab, var(--primary) 62%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 9%, transparent);
+  }
+}
+
+/* 走马灯：仅在内容真的溢出时才动（由 JS 侧设置 --intent-shift）。
+   动画时长按位移量算，长文本不会滚得太快。 */
+.intent-marquee {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  will-change: transform;
+}
+.intent-live .intent-marquee {
+  animation: intent-marquee var(--intent-dur, 22s) ease-in-out infinite alternate;
+}
+
+/* 运行中的呼吸边框。尊重 prefers-reduced-motion。 */
+.intent-live {
+  animation: intent-breathe 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intent-live,
+  .intent-live .intent-marquee {
+    animation: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   模型兜底审批 · 防护盾（实时防护中的观感）
+   开启后整枚胶囊带绿色呼吸光晕，盾牌图标有微弱的脉冲与一圈外扩波，
+   让人"看得见它在护着"，而不是只有一个小开关。
+   ═══════════════════════════════════════════════════════════════════════ */
+@keyframes shield-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0), inset 0 0 0 1px rgb(16 185 129 / 12%);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 10%), inset 0 0 0 1px rgb(16 185 129 / 28%);
+  }
+}
+
+@keyframes shield-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.12); opacity: 0.82; }
+}
+
+/* 盾牌外扩波：用 ::after 画一圈渐隐的环 */
+@keyframes shield-ring {
+  0%   { transform: scale(0.72); opacity: 0.55; }
+  70%  { transform: scale(1.5);  opacity: 0; }
+  100% { transform: scale(1.5);  opacity: 0; }
+}
+
+.shield-live {
+  animation: shield-breathe 2.6s ease-in-out infinite;
+}
+
+.shield-icon {
+  position: relative;
+  animation: shield-pulse 2.6s ease-in-out infinite;
+}
+
+.shield-icon::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 1px solid rgb(16 185 129 / 45%);
+  animation: shield-ring 2.6s ease-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shield-live,
+  .shield-icon,
+  .shield-icon::after {
+    animation: none;
+  }
+}

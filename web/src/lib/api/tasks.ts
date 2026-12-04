@@ -52,6 +52,9 @@ import type {
   EvidenceBodyPreview,
   ExplorationNodePage,
   ExplorationNodeQuery,
+  ExplorationTimeline,
+  ExploreKind,
+  TaskTimer,
   Finding,
   FindingAssetTree,
   FindingCaseDetail,
@@ -249,10 +252,16 @@ export const tasksApi = {
       share_global_assets?: boolean;
       review_auto?: boolean;
       review_enabled?: boolean;
+      model_fallback_approval?: boolean;
     },
   ) => patch<Task>(`/tasks/${id}`, input),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),
   pinTask: (id: string, pinned: boolean) => patch<Task>(`/tasks/${id}`, { pinned }),
+  // 任务级一次性定时开/关（类似空调的定时）：
+  // 传 action='' 清除；否则按 after_seconds 相对当前时间设定。
+  getTaskTimer: (id: string) => get<TaskTimer>(`/tasks/${id}/timer`),
+  setTaskTimer: (id: string, input: { action: "pause" | "resume" | ""; after_seconds?: number }) =>
+    put<TaskTimer>(`/tasks/${id}/timer`, input),
   createTaskCategory: (name: string) => post<TaskCategory>("/task-categories", { name }),
   renameTaskCategory: (
     id: number,
@@ -746,6 +755,19 @@ export const tasksApi = {
       .then(arr)
       .catch(() => [] as ConvTokenSummary[]),
   explorationGraph: (task?: string) => get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/graph${tq(task)}`),
+  // 播报板泳道:一次性拿整段跨度的轻量事件点(不含 payload 正文)+ 密度桶。
+  // 与 explorationNodes 分开:那边是分页文本流,这边是画图投影,取舍相反。
+  explorationTimeline: (task: string, opts: { kinds?: ExploreKind[] } = {}) => {
+    const q = new URLSearchParams();
+    if (task) q.set("task", task);
+    if (opts.kinds?.length) q.set("kind", opts.kinds.join(","));
+    return get<ExplorationTimeline>(`/exploration/timeline?${q.toString()}`).then((r) => ({
+      points: arr(r.points),
+      buckets: arr(r.buckets),
+      counts: r.counts ?? {},
+      bucket_seconds: r.bucket_seconds ?? 0,
+    }));
+  },
   // 播报板:服务端按创建顺序分页的探索节点(默认最新在前)。
   explorationNodes: (task: string, query: ExplorationNodeQuery = {}) => {
     const q = new URLSearchParams();

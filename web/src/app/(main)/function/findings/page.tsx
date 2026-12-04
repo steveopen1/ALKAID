@@ -935,10 +935,13 @@ export default function FindingsPage() {
           顶部一条进度线 + 轻微降透明度告诉用户「在更新」。 */}
       <RefreshingBar active={flat.loading && flat.loaded} />
       <CardContent className="px-0">
-        {/* `!flat.loaded` 本身就说明"还没拿到过数据" —— 初始态 loading 是 false
-            （避免 SSR 期就有 spinner），只判 loading 会让首帧什么都不显示（空白）。
-            两个条件取或：首屏未加载完、或已在加载中，都走骨架。 */}
-        {!flat.loaded || flat.loading ? (
+        {/* 只有"从没拿到过数据"才用骨架屏。
+            这里不能写成 `!flat.loaded || flat.loading`：loadFlat 在**每一轮后台轮询**
+            都会置 loading=true，那样表格每 5 秒被骨架屏替换一次，页面高度塌缩
+            （实测 1436px → 864px），浏览器随即把滚动条钳回顶部 ——
+            表现就是"下滑一点就被刷新弹回去"。
+            后台刷新的提示交给上面的 RefreshingBar（细进度线，不改变布局）。 */}
+        {!flat.loaded ? (
           /* 表格骨架而不是转圈：骨架的形状贴近真实表格，加载完不会"跳一下"；
              转圈则整块内容区是空的，甲方演示时是最掉价的一秒。 */
           <div className="px-4 py-3">

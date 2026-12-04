@@ -2628,6 +2628,82 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     }
     return { items, total: matched.length, page, size, edges, refs, assets };
   }
+  // 播报板泳道:与后端 /exploration/timeline 同语义 —— 整段跨度的轻量投影
+  // (不含 payload 正文) + 按窗口聚合并补齐空窗的密度桶。
+  if (path === "/exploration/timeline") {
+    const all = D.explorationGraph.nodes;
+    const kinds = new Set((q.get("kind") ?? "").split(",").filter(Boolean));
+    const matched = all.filter((n) => kinds.size === 0 || kinds.has(n.type));
+
+    // 短标题:与后端同样从 payload 里抽 name/summary/text/body 的第一条非空。
+    const titleOf = (n: (typeof all)[number]) => {
+      try {
+        const o = JSON.parse(n.payload ?? "{}") as Record<string, unknown>;
+        for (const k of ["name", "summary", "text", "body"]) {
+          const v = o[k];
+          if (typeof v === "string" && v.trim()) return v.slice(0, 120);
+        }
+      } catch {
+        /* 非 JSON:原样截断 */
+      }
+      return (n.payload ?? "").slice(0, 120);
+    };
+
+    const points = matched
+      .map((n) => {
+        const o = (() => {
+          try {
+            return JSON.parse(n.payload ?? "{}") as Record<string, unknown>;
+          } catch {
+            return {} as Record<string, unknown>;
+          }
+        })();
+        return {
+          id: n.id,
+          type: n.type,
+          state: n.state,
+          origin: n.origin,
+          priority: n.priority,
+          title: titleOf(n),
+          severity: typeof o.severity === "string" ? o.severity : undefined,
+          ts: n.ts,
+        };
+      })
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+
+    // 窗口宽度自适应:与后端一致,目标约 60 格。
+    const times = points.map((p) => Date.parse(p.ts)).filter((t) => !Number.isNaN(t));
+    let bucketSeconds = 0;
+    let buckets: Array<{ start: string; total: number; kinds: Record<string, number> }> = [];
+    if (times.length >= 2) {
+      const spanMs = Math.max(...times) - Math.min(...times);
+      const steps = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400];
+      const raw = spanMs / 60 / 1000;
+      bucketSeconds = steps.find((s) => raw <= s) ?? 86400;
+      const wms = bucketSeconds * 1000;
+      const start = Math.floor(Math.min(...times) / wms) * wms;
+      const end = Math.floor(Math.max(...times) / wms) * wms;
+      const n = Math.min(2000, Math.floor((end - start) / wms) + 1);
+      buckets = Array.from({ length: n }, (_, i) => ({
+        start: new Date(start + i * wms).toISOString(),
+        total: 0,
+        kinds: {} as Record<string, number>,
+      }));
+      for (const p of points) {
+        const t = Date.parse(p.ts);
+        if (Number.isNaN(t)) continue;
+        const idx = Math.floor((t - start) / wms);
+        if (idx < 0 || idx >= n) continue;
+        buckets[idx].total += 1;
+        buckets[idx].kinds[p.type] = (buckets[idx].kinds[p.type] ?? 0) + 1;
+      }
+    }
+
+    const counts: Record<string, number> = {};
+    for (const n of all) counts[n.type] = (counts[n.type] ?? 0) + 1;
+
+    return { points, buckets, counts, bucket_seconds: bucketSeconds };
+  }
   if (path === "/exploration/activity" && seg.length === 2) {
     const since = Number(q.get("since") ?? 0);
     const limit = Math.max(1, Number(q.get("limit") ?? 300));

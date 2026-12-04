@@ -46,20 +46,39 @@ function getSubItemGroup(groupLabel: string | undefined, itemTitle: string) {
 const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   group.items.flatMap((item) => {
     if (item.subItems) {
-      return item.subItems.map((sub) => ({
-        id: sub.id,
-        group: getSubItemGroup(group.label, item.title),
-        label: sub.title,
-        url: sub.url,
-        icon: item.icon,
-        disabled: sub.disabled,
-        newTab: sub.newTab,
-      }));
+      const sectionGroup = getSubItemGroup(group.label, item.title);
+      // 分栏下的模块全部平铺进搜索：三级（拦载规则 → 工具拦截/资产拦截）
+      // 也要能被搜到，所以这里递归展开而不是只取一层。
+      return item.subItems.flatMap((entry): SearchItem[] => {
+        if ("subItems" in entry && Array.isArray(entry.subItems) && entry.subItems.length) {
+          return entry.subItems.map((leaf) => ({
+            id: leaf.id,
+            group: `${sectionGroup} · ${entry.title}`,
+            label: leaf.title,
+            url: leaf.url,
+            icon: leaf.icon ?? entry.icon ?? item.icon,
+            disabled: leaf.disabled,
+            newTab: leaf.newTab,
+          }));
+        }
+        const leaf = entry as Extract<typeof entry, { url: string }>;
+        return [
+          {
+            id: leaf.id,
+            group: sectionGroup,
+            label: leaf.title,
+            url: leaf.url,
+            icon: leaf.icon ?? item.icon,
+            disabled: leaf.disabled,
+            newTab: leaf.newTab,
+          },
+        ];
+      });
     }
     return [
       {
         id: item.id,
-        group: group.label ?? "Other",
+        group: group.label ?? "其它",
         label: item.title,
         url: item.url,
         icon: item.icon,

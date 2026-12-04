@@ -75,6 +75,7 @@ export interface Task {
   worker_prompt_override?: string; // Worker 提示词任务级快照；创建后不受模板修改影响
   review_auto?: boolean; // 自动审核开关（审核聊天窗 Switch；true=预审轮自动处置）
   review_enabled?: boolean; // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934：默认关；开=审核 tab+runner+端点启用，LLM 随任务）
+  model_fallback_approval?: boolean; // 任务级模型兜底审批：命中拦截后由任务 LLM 再做一次放行判断
   asset_mode?: string; // 【二开·P-REVIEW·D12】资产图模式标签（m04039：pentest/vuln_research/code_audit）
   // 【二开·P-INTENT·U5】止
 }
@@ -512,6 +513,40 @@ export interface ExplorationNodeQuery {
   states?: string[];
   q?: string;
   order?: "asc" | "desc";
+}
+
+// 播报板泳道视图的轻量投影:不含 payload 正文,只够画点。
+// 单独一套类型而不是复用 TaskNode —— 复用会让调用方误以为 payload 可用。
+export interface TimelinePoint {
+  id: string;
+  type: ExploreKind;
+  state: string;
+  origin: string;
+  priority: number;
+  title: string;
+  severity?: string;
+  ts: string;
+}
+
+export interface TimelineBucket {
+  start: string;
+  total: number;
+  kinds: Record<string, number>;
+}
+
+export interface ExplorationTimeline {
+  points: TimelinePoint[];
+  buckets: TimelineBucket[];
+  counts: Record<string, number>;
+  bucket_seconds: number;
+}
+
+// 任务级一次性定时开/关。remaining_seconds 由服务端算好 —— 客户端时钟可能不准，
+// 「还剩多久」必须以服务端为准。
+export interface TaskTimer {
+  scheduled_at?: string;
+  action?: "pause" | "resume" | "";
+  remaining_seconds: number;
 }
 
 // 目标管理卡片用的目标(后端已把 payload 拆成 text/vulnclass)。
@@ -1069,6 +1104,7 @@ export interface Settings {
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
   llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
   llm_record_retention_days: number; // LLM 录制保留天数；0 = 永久保留（不自动清理）
+  intercept_retention_days?: number; // 审批记录保留天数；0 = 永久保留。只清已决策行，pending 永不删
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;
@@ -1569,6 +1605,7 @@ export interface JudgeConfig {
   ask_timeout_action: "allow" | "deny"; // 审批超时后的默认动作
   incomplete_script_action: "ask" | "model"; // 脚本快照不完整时：人工审查或继续模型审查
   confidence_threshold: number; // Jev 置信度低于此值时转人工
+  operator_policy?: string; // 组织审批策略（自然语言）。只作用于模型兜底审批，空=不额外约束
 }
 
 // JudgeUsage: 模型兜底审批(judge 通道)的累计 token 用量 + 近 N 天每日序列。

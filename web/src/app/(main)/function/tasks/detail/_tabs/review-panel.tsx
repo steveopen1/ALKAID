@@ -198,6 +198,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
   // 自动处置开关；后端 ReviewRunner 在下一轮审核时读取最新设置。
   const [reviewAuto, setReviewAuto] = useState(false);
   const [autoToggling, setAutoToggling] = useState(false);
+  const [togglingEnabled, setTogglingEnabled] = useState(false);
   // 人工全审：任务未开启审核时面板显示空态（tab 常驻，不再按开关隐藏）。
   const [taskReviewEnabled, setTaskReviewEnabled] = useState<boolean | null>(null);
   // 中途开启审核的提交态（空态里的按钮用）。
@@ -211,6 +212,25 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
       })
       .catch(() => {});
   }, [taskId]);
+  // 意图审核总开关。此前只有"开启"入口（空态里的按钮），开启后没有任何关闭途径 ——
+  // 用户关掉「自动处置」仍会看到审核轮在跑，看起来像关不掉。
+  const toggleReviewEnabled = async (v: boolean) => {
+    if (togglingEnabled) return;
+    setTogglingEnabled(true);
+    try {
+      await api.updateTask(taskId, { review_enabled: v });
+      setTaskReviewEnabled(v);
+      // 会签：SessionsTab 依赖它决定要不要继续轮询待审计数。
+      broadcastReviewEnabledChange();
+      if (v) toast.success("已开启意图审核：后续新意图将进入待审队列");
+      else toast.info("已关闭意图审核：不再产生新的待审意图，审核轮停止");
+    } catch (e) {
+      toast.error(`更新意图审核失败：${(e as Error).message}`);
+    } finally {
+      setTogglingEnabled(false);
+    }
+  };
+
   const toggleAuto = async (v: boolean) => {
     if (autoToggling) return;
     setAutoToggling(true);
@@ -358,11 +378,33 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
             </Badge>
           )}
         </div>
-        <div className="flex flex-none items-center gap-2">
-          <label htmlFor="review-auto" className="cursor-pointer text-xs font-medium text-muted-foreground">
-            自动处置
-          </label>
-          <Switch checked={reviewAuto} disabled={autoToggling} onCheckedChange={toggleAuto} id="review-auto" />
+        <div className="flex flex-none items-center gap-3">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="review-enabled"
+              className="cursor-pointer text-xs font-medium text-muted-foreground"
+              title="关闭后不再产生新的待审意图，审核轮停止"
+            >
+              意图审核
+            </label>
+            <Switch
+              checked={!!taskReviewEnabled}
+              disabled={togglingEnabled || taskReviewEnabled === null}
+              onCheckedChange={toggleReviewEnabled}
+              id="review-enabled"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="review-auto" className="cursor-pointer text-xs font-medium text-muted-foreground">
+              自动处置
+            </label>
+            <Switch
+              checked={reviewAuto}
+              disabled={autoToggling || !taskReviewEnabled}
+              onCheckedChange={toggleAuto}
+              id="review-auto"
+            />
+          </div>
         </div>
       </div>
 

@@ -574,6 +574,21 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_auto BOOLEAN NOT NULL DEFAULT 
 -- 【二开·P-REVIEW·D2c】任务级意图审核总开关（m03934）：false(默认)=该任务不启用 review——
 -- ReviewRunner 跳过、审核面板 tab 隐藏、审核五端点 409；true=review agent 用任务 LLM 配置预审/会话。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_enabled BOOLEAN NOT NULL DEFAULT false;
+-- 【ALKAID·模型兜底审批】任务级：开启后，命中拦截规则的动作在人工审批之外，
+-- 额外由任务绑定的 LLM 做一次"是否可放行"的兜底判断（无人值守时减少卡死）。
+-- false(默认)=零行为变化：命中即等人工处置。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS model_fallback_approval BOOLEAN NOT NULL DEFAULT false;
+-- 【ALKAID·任务定时开关】任务级一次性定时器（类似空调的"定时开/关"）：
+-- 用户在任务配置里选「N 小时 M 分钟后 关闭/开启」，到点由 Scheduler tick 执行一次。
+--
+-- 与 schedules 表的区别：schedules 是「日历窗口」（按周/按日重复、有起止时刻），
+-- 适合周期性排班；这里是一次性相对倒计时，适合「今晚 2 点前把它停了」这种临时意图。
+--
+-- scheduled_at 为空 = 没有定时（默认，零行为变化）。
+-- scheduled_action 只取 'pause' | 'resume'，与 /api/tasks/{id}/control 的 action 同义。
+-- 执行成功后两列清空；服务重启时若 scheduled_at 已过期，立即补执行一次（不静默丢弃）。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scheduled_action TEXT NOT NULL DEFAULT '';
 -- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;

@@ -160,6 +160,8 @@ artex-ld/
 │   ├── exploration_sources.go  # 在直接来源任务的探索数据上做继承标记、统一查询、分页和 Activity 搜索。
 │   ├── exploration_sources_test.go  # 验证 `exploration_sources` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── exploration_test.go  # 验证 `exploration` 对应实现的单元、边界或集成行为；不参与生产运行。
+│   ├── exploration_timeline.go  # 播报板泳道的轻量投影查询与密度分桶。只取画图必需字段（不含 payload 正文），分桶补齐空窗以免把「没人干活」画成连续柱子。
+│   ├── exploration_timeline_test.go  # 验证分桶的空窗补齐、按类型计数、升序与零值边界；不参与生产运行。
 │   ├── exploration_tokens_test.go  # 验证 `exploration_tokens` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── finding_assets.go  # 将漏洞命中聚合到公司/域名/IP/服务资产树，补充父节点和覆盖统计。
 │   ├── finding_assets_test.go  # 验证 `finding_assets` 对应实现的单元、边界或集成行为；不参与生产运行。
@@ -184,6 +186,7 @@ artex-ld/
 │   ├── intercept_detail_test.go  # 验证 `intercept_detail` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── intercept_execution.go  # 根据审批 ID 唯一定位原始 run/toolUse/任务会话，供批准后重放工具。
 │   ├── intercept_execution_test.go  # 验证 `intercept_execution` 对应实现的单元、边界或集成行为；不参与生产运行。
+│   ├── intercept_retention.go  # 审批记录保留期清理的后台循环。硬约束：只删已决策行（allowed/denied/timeout），pending 永不删——清掉 pending 等于静默丢弃待办。
 │   ├── intercept_filter_test.go  # 验证 `intercept_filter` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── intercept_seed_test.go  # 验证 `intercept_seed` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── jsonb_clean_test.go  # 验证 `jsonb_clean` 对应实现的单元、边界或集成行为；不参与生产运行。
@@ -428,6 +431,7 @@ artex-ld/
 │   ├── task_intercept.go  # 提供任务级资产准入规则 API。
 │   ├── task_llm.go  # 提供任务 LLM 绑定、切换、profile 路由和配额状态 API。
 │   ├── task_llm_test.go  # 验证 `task_llm` 对应实现的单元、边界或集成行为；不参与生产运行。
+│   ├── task_timer.go  # 任务级一次性定时开关的执行器与 HTTP 接口。每 5 秒 tick 取出到点定时器执行一次，成功后才清空（失败保留重试）；终态任务丢弃定时器不报错。
 │   ├── task_metadata.go  # 提供任务名称、分类、描述、来源和公司等元数据 API。
 │   ├── task_metadata_test.go  # 验证 `task_metadata` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── task_resolution.go  # 解析请求中的任务 ID、运行态和关联数据库对象。
@@ -445,7 +449,7 @@ artex-ld/
 │   ├── update_test.go  # 验证 `update` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── vuln_dispatcher_foothold_test.go  # 验证 `vuln_dispatcher_foothold` 对应实现的单元、边界或集成行为；不参与生产运行。
 │   ├── vuln_dispatcher_nkey_test.go  # 验证 `vuln_dispatcher_nkey` 对应实现的单元、边界或集成行为；不参与生产运行。
-│   ├── webui_embed.go  # 在 embedui 构建中嵌入并托管 `web/out` 静态控制台。
+│   ├── webui_embed.go  # 在 embedui 构建中嵌入并托管 `web/out` 静态控制台。`setWebUICacheHeaders`：HTML 走 no-cache、`_next/static/*` 走内容哈希 + immutable，避免用户长期看到旧前端。
 │   ├── webui_stub.go  # 非 embedui 构建的空 Web UI 实现，避免引入静态资源。
 │   ├── worker_delivery_migration.go  # 迁移旧 Worker 交付/完成语义和内置提示。
 │   ├── worker_delivery_migration_test.go  # 验证 `worker_delivery_migration` 对应实现的单元、边界或集成行为；不参与生产运行。
@@ -564,7 +568,8 @@ artex-ld/
 │   │   │   │   │   │   │   │   │   ├── topology-node-drawer.tsx  # 查看/编辑拓扑节点属性、资产引用和描述。
 │   │   │   │   │   │   │   │   │   └── topology-toolbar.tsx  # 拓扑编辑工具栏，提供新增、布局、导入和导出操作。
 │   │   │   │   │   │   │   │   ├── assets-tab.tsx  # 任务资产页签，管理范围、资产关联和资产清单。
-│   │   │   │   │   │   │   │   ├── broadcast-tab.tsx  # 任务动态页签，展示 Activity 流、Agent 消息和运行事件。
+│   │   │   │   │   │   │   │   ├── broadcast-tab.tsx  # 任务播报页签。顶部切换「时间轴 / 播报流」；时间轴渲染泳道，播报流保留逐条原文与上下游血缘。
+│   │   │   │   │   │   │   │   ├── broadcast-timeline.tsx  # 播报板泳道视图：执行者×时间矩阵、密度自适应（圆点↔竖条）、同像素列聚类、选中详情与类型分布。
 │   │   │   │   │   │   │   │   ├── coverage-graph-tab.tsx  # 任务覆盖图页签，展示已测/未测资产关系。
 │   │   │   │   │   │   │   │   ├── findings-tab.tsx  # 任务漏洞页签，筛选并操作当前任务的漏洞。
 │   │   │   │   │   │   │   │   ├── graph-tab.tsx  # 探索图页签，可视化 fact/intent/goal/finding 等节点与边。
@@ -574,6 +579,8 @@ artex-ld/
 │   │   │   │   │   │   │   │   ├── retests-tab.tsx  # 漏洞复测页签，启动复测并查看结果和关联会话。
 │   │   │   │   │   │   │   │   ├── review-panel.tsx  # 任务审核面板，展示审核对话、结论和审核操作。
 │   │   │   │   │   │   │   │   ├── sessions-tab.tsx  # 任务会话页签，按 Agent/Worker 查看消息轨迹和 token。
+│   │   │   │   │   │   │   │   ├── task-config-tab.tsx  # 任务配置页签：左侧导航分目标管理/操作约束/任务级资产（拦截·允许）/测试范围/定时开关五节，与只读态势分离。
+│   │   │   │   │   │   │   │   ├── task-timer-panel.tsx  # 定时开关一节 + 空调式选时长弹窗（−/+ 小时分钟、快捷预设、预告触发时刻）。
 │   │   │   │   │   │   │   │   └── topology-tab.tsx  # 任务拓扑页签，加载图数据并挂载编辑器。
 │   │   │   │   │   │   │   └── page.tsx  # 任务详情总容器，加载任务、组织页签、实时事件和任务操作。
 │   │   │   │   │   │   └── page.tsx  # 任务列表/创建页，管理分类、模板、状态和任务入口。

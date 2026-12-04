@@ -426,7 +426,7 @@ export function TopologyToolbar({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => void handleExportJSON()}>JSON（artex 格式，可再导入）</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void handleExportJSON()}>JSON（ALKAID 格式，可再导入）</DropdownMenuItem>
           <DropdownMenuItem onSelect={handleExportGraphML}>GraphML（yEd / Gephi / draw.io）</DropdownMenuItem>
           <DropdownMenuItem onSelect={handleExportDrawIO}>draw.io（diagrams.net）</DropdownMenuItem>
         </DropdownMenuContent>

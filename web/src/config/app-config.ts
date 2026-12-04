@@ -8,11 +8,11 @@ import packageJson from "../../package.json";
 const currentYear = new Date().getFullYear();
 
 export const APP_CONFIG = {
-  name: "artex",
+  name: "ALKAID",
   version: packageJson.version,
-  copyright: `© ${currentYear}, artex.`,
+  copyright: `© ${currentYear}, ALKAID.`,
   meta: {
-    title: "artex — 自主渗透测试控制台",
+    title: "ALKAID — 自主渗透测试控制台",
     description: "LLM 驱动的自主渗透测试系统控制台",
   },
 };

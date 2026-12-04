@@ -354,6 +354,9 @@ const (
 	settingJudgeEnabled          = "llm_judge_enabled"
 	settingJudgeProfileID        = "llm_judge_profile_id"
 	settingJudgePrompt           = "llm_judge_prompt"
+	// settingOperatorPolicy 组织审批策略（自然语言）。非空时追加进裁判/兜底提示词，
+	// 优先级高于内置规则：策略明令禁止的动作直接 HOLD，不再看其他判据。
+	settingOperatorPolicy = "llm_judge_operator_policy"
 	settingJudgeTimeoutSecs      = "llm_judge_timeout_seconds"
 	settingJudgeRetryCount       = "llm_judge_retry_count"
 	settingJudgeRetryIntervalMS  = "llm_judge_retry_interval_ms"
@@ -382,6 +385,9 @@ type JudgeConfig struct {
 	Enabled                bool    `json:"enabled"`
 	ProfileID              int64   `json:"profile_id"` // 0 = follow active/default
 	Prompt                 string  `json:"prompt"`
+	// OperatorPolicy 组织审批策略（自然语言）。只作用于「模型兜底审批」——
+	// 常规裁判已有自定义提示词（Prompt）可写同样内容，不重复注入。
+	OperatorPolicy string `json:"operator_policy"`
 	TimeoutSeconds         int     `json:"timeout_seconds"` // per attempt
 	RetryCount             int     `json:"retry_count"`     // additional attempts; 0 = disabled
 	RetryIntervalMS        int     `json:"retry_interval_ms"`
@@ -413,6 +419,9 @@ func (i *Interceptor) judgeConfig() JudgeConfig {
 		c.Prompt = v
 	} else {
 		c.Prompt = DefaultJudgePrompt
+	}
+	if v, ok, _ := i.db.GetSetting(settingOperatorPolicy); ok {
+		c.OperatorPolicy = v
 	}
 	if c.TimeoutSeconds <= 0 {
 		c.TimeoutSeconds = defaultJudgeTimeoutSecs
@@ -490,6 +499,9 @@ func (i *Interceptor) SetJudgeConfig(c JudgeConfig) error {
 		promptToStore = c.Prompt
 	}
 	if err := i.db.SetSetting(settingJudgePrompt, promptToStore); err != nil {
+		return err
+	}
+	if err := i.db.SetSetting(settingOperatorPolicy, strings.TrimSpace(c.OperatorPolicy)); err != nil {
 		return err
 	}
 	if err := i.db.SetSetting(settingJudgeTimeoutSecs, strconv.Itoa(c.TimeoutSeconds)); err != nil {
@@ -706,10 +718,87 @@ func (i *Interceptor) Log(ctx context.Context, convID int64, dec Decision, toolN
 // pending record is still created (conversation_id = NULL) so the approvals
 // page shows it and the sidebar badge lights up. The worker thread blocks just
 // like in a chat session — the user must visit the approvals page to unblock it.
+// fallbackApprovalTimeout 兜底判定的硬超时。比人工等待短得多：
+// 兜底的意义是"能快就快"，慢就等于没有，直接回落到人工队列。
+const fallbackApprovalTimeout = 20 * time.Second
+
+// fallbackApprovalAllowed 是「模型兜底审批」：任务开了该开关时，命中 ask 规则
+// 的动作除了排队等人工，还会先让模型判一次 —— 模型明确 allow 就直接执行，
+// 免去无人值守时全部卡死的局面；模型给 ask/deny 或判定失败，仍按原流程转人工。
+//
+// 只做「放宽」不做「收紧」：模型永远不会把本该放行的动作变阻塞，也不会
+// 把 deny 规则变放行（deny 根本不会走到这里）。
+func (i *Interceptor) fallbackApprovalAllowed(ctx context.Context, taskID, toolName string, input []byte) (bool, string) {
+	if taskID == "" {
+		return false, "" // 非任务上下文（如聊天）不适用任务级开关。
+	}
+	if i.db == nil {
+		return false, "" // 未接库（如单测/降级启动）：不放宽任何动作。
+	}
+	if !i.db.TaskFallbackApproval(taskID) {
+		return false, ""
+	}
+	return i.fallbackAllowedByModel(ctx, toolName, input)
+}
+
+// fallbackAllowedByModel 只负责「问模型并解释答案」，不含任务开关判断
+// （开关在调用方查库）。独立出来是为了单测能直接覆盖判定语义。
+//
+// 走的是兜底专用提示词（FallbackApprovalPrompt），而不是常规裁判提示词：
+// 常规裁判在"信息不足"时给 ASK 转人工，但兜底的前提恰恰是"没人看着"，
+// 必须换成"无法判明 → 交回人工 / 明确安全 → 放行"的口径。
+func (i *Interceptor) fallbackAllowedByModel(ctx context.Context, toolName string, input []byte) (bool, string) {
+	if i.db == nil {
+		return false, "" // 未接库：judgeConfig 会读 settings，直接拒绝更安全。
+	}
+	cfg := i.judgeConfig()
+	i.mu.RLock()
+	rv := i.reviewer
+	i.mu.RUnlock()
+	if !cfg.Enabled || rv == nil {
+		return false, "" // 模型判定未启用/未接线 —— 不放宽，交回人工。
+	}
+	// 组织策略优先：读设置后注入提示词。空值 = 只用内置判据。
+	policy, _, _ := i.db.GetSetting(settingOperatorPolicy)
+	cfg.Prompt = EffectiveFallbackPrompt(policy)
+
+	// 兜底是"热路径上的额外一次 LLM 往返"，必须给硬上限：
+	// 模型慢/挂起时不能让工具调用一起卡住，超时就当作"没放行"回落到人工。
+	fctx, cancel := context.WithTimeout(ctx, fallbackApprovalTimeout)
+	defer cancel()
+
+	reviewIn, err := BuildReviewInput(fctx, toolName, json.RawMessage(input))
+	if err != nil {
+		return false, "" // 上下文不完整：交回人工，不脑补。
+	}
+	out, err := reviewWithRetry(fctx, cfg, rv, reviewIn)
+	if err != nil {
+		return false, "" // 模型失败/超时：交回人工。
+	}
+	if out.Action == "allow" {
+		return true, strings.TrimPrefix(out.Message, "[模型] ")
+	}
+	return false, ""
+}
+
 func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision, toolName string, input []byte) bool {
 	ruleID := dec.RuleID
 	taskID, agentName := taskInfoFromCtx(ctx)
 	taskEmit := taskEmitFromCtx(ctx)
+
+	// 【模型兜底审批】任务开启时，先让模型判一次；明确放行则跳过人工队列直接执行。
+	if ok, reason := i.fallbackApprovalAllowed(ctx, taskID, toolName, input); ok {
+		// 落一条「模型兜底放行」的可追溯记录（status=allowed），
+		// 让审批历史里能看出这次放行不是人工点的，而是兜底判定的。
+		detail := "[模型兜底] 命中询问规则后由模型判定放行"
+		if reason != "" {
+			detail += "：" + reason
+		} else {
+			detail += "：" + dec.Message
+		}
+		i.Log(ctx, convID, Decision{RuleID: ruleID, Action: "allow", Message: detail}, toolName, input, "allowed")
+		return true
+	}
 
 	audit := auditFor(ctx, dec, input, "pending")
 	pendingID, err := i.db.CreateInterceptPending(ruleID, convID, taskID, agentName, toolName, input, dec.Message, audit)

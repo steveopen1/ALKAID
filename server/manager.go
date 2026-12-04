@@ -83,6 +83,7 @@ type Task struct {
 	WorkerCount           int    `json:"worker_count"`                      // 任务级 worker 池：0=跟随全局，上限 db.MaxTaskWorkerCount
 	ReviewAuto            bool   `json:"review_auto"`                       // 【二开·P-REVIEW·D2b】自动审核开关（审核聊天窗 Switch）
 	ReviewEnabled         bool   `json:"review_enabled"`                    // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934）
+	ModelFallbackApproval bool   `json:"model_fallback_approval"`           // 任务级模型兜底审批：命中拦截后由任务 LLM 再做一次放行判断
 	AssetMode             string `json:"asset_mode"`                        // 【二开·P-REVIEW·D12】资产图模式标签（m04039）
 	// 【二开·P-INTENT·D7】止
 	FirstRunAt          int64                  `json:"first_run_at,omitempty"`
@@ -376,6 +377,10 @@ const (
 	// 任务跑一天涨 400–700MB —— 不设上限的话表会一直涨到撑爆磁盘。
 	// 保留最近 N 天足够覆盖「排查刚才那次调用」的场景。
 	settingLLMRecordRetentionDays = "llm_record_retention_days"
+	// 审批记录的保留天数。0 = 不自动清理。只清「已决策」的行，pending 永不删。
+	// intercept_pending 每命中一次拦截落一行（含规则命中历史与模型兜底放行），
+	// 长期运行会持续增长，拖慢审计页的 count 与分页。
+	settingInterceptRetentionDays = "intercept_retention_days"
 	// 可信代理网段（CIDR 列表，逗号分隔）。只有请求来自这些网段时才采信
 	// X-Forwarded-For / X-Real-IP；否则用连接的真实来源地址。
 	// 不配就一律不采信转发头 —— 服务默认监听 :8787（所有网卡），直连的客户端
@@ -785,6 +790,17 @@ func (m *Manager) SetLLMRecordEnabled(on bool) error {
 
 // LLMRecordRetentionDays reports how many days of LLM call records to keep.
 // 0 = keep everything (no automatic cleanup).
+func (m *Manager) InterceptRetentionDays() int {
+	return m.pg.GetIntSetting(settingInterceptRetentionDays)
+}
+
+func (m *Manager) SetInterceptRetentionDays(days int) error {
+	if days < 0 {
+		days = 0
+	}
+	return m.pg.SetSetting(settingInterceptRetentionDays, strconv.Itoa(days))
+}
+
 func (m *Manager) LLMRecordRetentionDays() int {
 	return m.pg.GetIntSetting(settingLLMRecordRetentionDays)
 }
@@ -1266,6 +1282,7 @@ func taskFromPG(m *Manager, pt *pgdb.Task, store *pgdb.ExplorationStore, ic *int
 		WorkerPromptOverride:  pt.WorkerPromptOverride,
 		ReviewAuto:            pt.ReviewAuto,
 		ReviewEnabled:         pt.ReviewEnabled,
+		ModelFallbackApproval: pt.ModelFallbackApproval,
 		AssetMode:             pt.AssetMode,
 		FirstRunAt:            unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
 		ActiveRunSeconds: pt.ActiveRunSeconds, RunSegmentStartedAt: unixOrZero(pt.RunSegmentStartedAt),
@@ -1353,6 +1370,9 @@ func (m *Manager) UpdateTaskMetadata(taskID string, patch pgdb.TaskPatch) (*Task
 	}
 	if patch.ReviewEnabled != nil {
 		task.ReviewEnabled = updated.ReviewEnabled
+	}
+	if patch.ModelFallbackApproval != nil {
+		task.ModelFallbackApproval = updated.ModelFallbackApproval
 	}
 	return task, nil
 }

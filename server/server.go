@@ -366,6 +366,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// 独立循环而非挂在 Scheduler 上 —— 清理是低频动作（每小时一次），
 		// 不该跟 5 秒 tick 的触发器调度挤在一起。
 		go s.runLLMRecordRetention(s.ctx)
+		// 审批记录的保留策略：只清已决策的超期行，pending 永不动。
+		go s.runInterceptRetention(s.ctx)
 		// Fill the tool cache for any enabled MCP that has none yet (notably the
 		// seeded browser MCP on first run). Async so it never blocks startup.
 		go s.discoverEmptyMCPsOnStartup()
@@ -990,6 +992,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/tasks/{id}/intercept-rules/{rid}", s.taskInterceptDeleteRule)
 	mux.HandleFunc("POST /api/tasks/{id}/intercept-rules/{rid}/toggle", s.taskInterceptToggleRule)
 	mux.HandleFunc("POST /api/tasks/control/batch", s.controlTasksBatch)
+	// 任务级一次性定时开/关（类似空调的定时）。PUT = 设置/清除，GET = 读当前设定。
+	mux.HandleFunc("PUT /api/tasks/{id}/timer", s.setTaskTimer)
+	mux.HandleFunc("GET /api/tasks/{id}/timer", s.getTaskTimer)
 	mux.HandleFunc("GET /api/task-archives", s.listTaskArchives)
 	mux.HandleFunc("GET /api/task-archives/{id}", s.getTaskArchive)
 	mux.HandleFunc("POST /api/tasks/{id}/archive", s.queueTaskArchive)
@@ -1136,6 +1141,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/intents", s.intents)
 	mux.HandleFunc("GET /api/exploration/graph", s.explorationGraph)
 	mux.HandleFunc("GET /api/exploration/nodes", s.explorationNodes)
+	mux.HandleFunc("GET /api/exploration/timeline", s.explorationTimeline)
 	mux.HandleFunc("GET /api/exploration/activity", s.activity)
 	mux.HandleFunc("GET /api/exploration/activity/history", s.activityHistory)
 	mux.HandleFunc("GET /api/exploration/main-sessions", s.mainSessions)
@@ -3364,6 +3370,86 @@ func (s *Server) explorationNodes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// explorationTimeline serves the 播报板 swimlane view: every node in one shot as a
+// lightweight projection (no payload bodies), plus a density histogram.
+//
+// 为什么单开一个端点而不是给 /exploration/nodes 加参数：后者是分页文本流，
+// 泳道要的是「整段跨度」；两条查询的取舍完全相反（一个要 payload 全量，一个
+// 不能要），混在一起会让两边都变差。
+func (s *Server) explorationTimeline(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	t := s.m.ResolveTask(q.Get("task"))
+	if t == nil {
+		writeJSON(w, 200, map[string]any{
+			"points": []any{}, "buckets": []any{}, "counts": map[string]int{},
+			"bucket_seconds": 0,
+		})
+		return
+	}
+	limit := atoiDefault(q.Get("limit"), db.TimelineLimit)
+	kinds := csvValues(q.Get("kind"))
+
+	points, err := t.Store.Timeline(kinds, limit)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	// 类型分布按「整个任务」算，不跟着 kind 过滤走 —— 否则点掉某一类时，
+	// 分布卡会自己缩水，看起来像数据丢了。
+	counts, err := t.Store.TimelineCounts()
+	if err != nil {
+		log.Printf("[timeline] counts: %v", err)
+		counts = map[string]int{}
+	}
+
+	// 窗口宽度随跨度自适应：一小时内看 5 分钟，一天看 15 分钟，一周看 2 小时。
+	// 目标是让密度条维持在 40–120 格这个「一眼能看出起伏」的区间。
+	width := timelineBucketWidth(points)
+	var buckets []db.TimelineBucket
+	if width > 0 {
+		buckets = db.BucketTimeline(points, width)
+	}
+
+	writeJSON(w, 200, map[string]any{
+		"points":         timelinePointDTOs(points),
+		"buckets":        timelineBucketDTOs(buckets),
+		"counts":         counts,
+		"bucket_seconds": int(width / time.Second),
+	})
+}
+
+// timelineBucketWidth picks a histogram window so the density strip stays legible
+// regardless of whether the task ran for twenty minutes or three weeks.
+func timelineBucketWidth(points []db.TimelinePoint) time.Duration {
+	if len(points) < 2 {
+		return 0
+	}
+	minT, maxT := points[0].Created, points[0].Created
+	for _, p := range points[1:] {
+		if p.Created.Before(minT) {
+			minT = p.Created
+		}
+		if p.Created.After(maxT) {
+			maxT = p.Created
+		}
+	}
+	span := maxT.Sub(minT)
+	// 目标格子数取 60；向上贴合到「整分/整刻/整时」这些人类可读的单位。
+	const target = 60
+	raw := span / target
+	candidates := []time.Duration{
+		time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute,
+		15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour,
+		6 * time.Hour, 12 * time.Hour, 24 * time.Hour,
+	}
+	for _, c := range candidates {
+		if raw <= c {
+			return c
+		}
+	}
+	return 24 * time.Hour
+}
+
 // nodeAnchoredAssets resolves the exploration_anchors of the given nodes into
 // display-ready asset labels, keyed by node id. Anchors are provenance decoration
 // for the 播报板 — a failure here must not cost the caller its page, so errors are
@@ -4180,6 +4266,7 @@ func (s *Server) settingsPayload() map[string]any {
 		db.SettingCredentialTraffic:            s.m.pg.GetBool(db.SettingCredentialAgent, false) && s.m.pg.GetBool(db.SettingCredentialTraffic, false),
 		"llm_record":                           s.m.LLMRecordEnabled(),
 		"llm_record_retention_days":            s.m.LLMRecordRetentionDays(),
+		"intercept_retention_days":             s.m.InterceptRetentionDays(),
 		"web_search_enabled":                   on,
 		"web_search_backend":                   backend,
 		"brave_key_set":                        strings.TrimSpace(braveKey) != "",
@@ -4290,6 +4377,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// LLM 录制保留天数。0 = 永久保留（不自动清理）；>0 = 定期清理超期记录。
 		LLMRecordRetentionDays *int `json:"llm_record_retention_days"`
+		// 审批记录保留天数。0 = 永久保留；>0 = 定期清理超期的「已决策」记录（pending 永不删）。
+		InterceptRetentionDays *int `json:"intercept_retention_days"`
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear.
 		WebSearchEnabled       *bool         `json:"web_search_enabled"`
@@ -4530,6 +4619,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.LLMRecordRetentionDays != nil {
 		if err := s.m.SetLLMRecordRetentionDays(*req.LLMRecordRetentionDays); err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+	}
+	if req.InterceptRetentionDays != nil {
+		if err := s.m.SetInterceptRetentionDays(*req.InterceptRetentionDays); err != nil {
 			writeErrRedacted(w, 500, err.Error())
 			return
 		}

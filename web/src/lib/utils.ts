@@ -145,6 +145,18 @@ export function fmtDuration(sec: number): string {
   return `${s}s`;
 }
 
+// fmtRelative 把毫秒时间戳渲染成「刚刚 / N 分钟前 / N 小时前 / N 天前」。
+// 播报板内部曾有一份私有实现（relTime），任务详情摘要行也需要，
+// 所以提到这里；两处语义不同（那边传秒级 now），故各自保留调用方式。
+export function fmtRelative(tsMs: number, nowMs = Date.now()): string {
+  if (!tsMs) return "—";
+  const sec = Math.max(0, (nowMs - tsMs) / 1000);
+  if (sec < 60) return "刚刚";
+  if (sec < 3600) return `${Math.floor(sec / 60)} 分钟前`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} 小时前`;
+  return `${Math.floor(sec / 86400)} 天前`;
+}
+
 // fmtTime 把后端时间戳格式化为 zh-CN 的 月/日 时:分:秒（列表与详情共用）。
 export function fmtTime(ts: string) {
   return new Date(ts).toLocaleString("zh-CN", {

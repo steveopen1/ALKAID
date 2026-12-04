@@ -347,6 +347,8 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   const [removeTarget, setRemoveTarget] = React.useState<Asset | null>(null);
   const [removing, setRemoving] = React.useState(false);
   const assetsRequestRef = React.useRef(0);
+  // 上一次后台轮询的数据签名：与上次一致就跳过 setState。
+  const lastSigRef = React.useRef("");
   const dslMode = query.trim() !== "";
 
   React.useEffect(() => {
@@ -372,8 +374,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
     let active = true;
     const dsl = query.trim();
     const request = ++assetsRequestRef.current;
-    const load = async () => {
-      setLoading(true);
+    // silent：后台轮询用。不点亮「搜索中…」、结果没变不 setState，
+    // 否则每 10 秒搜索框下面的计数文案会闪一下、整张表重渲染一次。
+    const load = async (silent = false) => {
+      if (!silent) setLoading(true);
       try {
         // The search always stays within this task's assets: taskAssets and
         // searchTaskAssets both pin task_id server-side.
@@ -384,6 +388,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           api.assetCounts(taskId),
         ]);
         if (!active || assetsRequestRef.current !== request) return;
+        // 后台轮询：整页数据与上次一致就不 setState（否则整表重渲染一次）。
+        const sig = JSON.stringify([current.assets, current.total, nextCounts ?? {}]);
+        if (silent && sig === lastSigRef.current) return;
+        lastSigRef.current = sig;
         setRows(current.assets);
         setTotal(current.total);
         setCounts(nextCounts ?? {});
@@ -405,9 +413,12 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         }
       }
     };
-    // Debounce DSL keystrokes; plain (re)loads and polling run immediately.
-    const debounce = setTimeout(() => void load(), dsl ? 400 : 0);
-    const timer = setInterval(() => void load(), 10_000);
+    // 用户驱动的加载（筛选/翻页/手动刷新）：DSL 输入防抖 400ms，其余立即。
+    const debounce = setTimeout(() => void load(false), dsl ? 400 : 0);
+    // 后台轮询：静默刷新，且页面不可见时跳过。
+    const timer = setInterval(() => {
+      if (!document.hidden) void load(true);
+    }, 10_000);
     return () => {
       active = false;
       clearTimeout(debounce);

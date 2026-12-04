@@ -143,6 +143,7 @@ function Composer({
   onRemoveAttachment,
   uploading,
   allowBtw,
+  footerSlot,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -159,6 +160,8 @@ function Composer({
   onRemoveAttachment?: (path: string) => void;
   uploading?: boolean;
   allowBtw?: boolean;
+  // 卡片底部行（参考站把模型选择放在输入卡右下角）
+  footerSlot?: React.ReactNode;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const atts = attachments ?? [];
@@ -170,9 +173,12 @@ function Composer({
     onSend();
   }
   return (
-    <div className="border-t p-3">
+    // 参考 CyberStrikeAI：composer 是一张浮起的圆角白卡（radius 22px），
+    // 工具条在输入框上方、发送键 40px 圆形。不再用"顶部一条 border-t"的旧样式。
+    <div className="px-4 pb-2">
+      <div className="mx-auto w-full max-w-4xl rounded-[22px] border border-border/60 bg-card shadow-sm">
       {atts.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 px-4 pt-3">
           {atts.map((a) => (
             <div
               key={a.path}
@@ -196,8 +202,8 @@ function Composer({
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {leftSlot ? <div className="w-full sm:w-auto">{leftSlot}</div> : null}
+      {leftSlot ? <div className="flex flex-wrap items-center gap-1 px-3 pt-2.5">{leftSlot}</div> : null}
+      <div className="flex items-end gap-1.5 px-2.5 pb-2.5 pt-1">
         {onPickFiles && (
           <>
             <input
@@ -216,6 +222,7 @@ function Composer({
             <Button
               size="icon"
               variant="ghost"
+              className="size-9 shrink-0 rounded-full"
               onClick={() => fileInputRef.current?.click()}
               disabled={disabled || uploading}
               title="上传文件"
@@ -226,7 +233,7 @@ function Composer({
           </>
         )}
         <MentionTextarea
-          className="max-h-40 min-h-10 min-w-0 flex-1 resize-none"
+          className="max-h-40 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[15px] shadow-none focus-visible:ring-0"
           rows={1}
           placeholder={placeholder}
           value={value}
@@ -242,12 +249,20 @@ function Composer({
         {running ? (
           // while a run is in flight the send button becomes a stop button —
           // aborts just this session (the trigger queue keeps going).
-          <Button size="icon" variant="destructive" onClick={onStop} disabled={stopDisabled} title="停止本次运行">
+          <Button
+            size="icon"
+            variant="destructive"
+            className="size-10 shrink-0 rounded-full"
+            onClick={onStop}
+            disabled={stopDisabled}
+            title="停止本次运行"
+          >
             <Square className="size-3.5 fill-current" />
           </Button>
         ) : (
           <Button
             size="icon"
+            className="size-10 shrink-0 rounded-full"
             onClick={onSend}
             disabled={disabled || (!value.trim() && atts.length === 0)}
             title="发送消息"
@@ -256,6 +271,12 @@ function Composer({
             <ArrowUpIcon />
           </Button>
         )}
+      </div>
+      {footerSlot ? (
+        <div className="flex items-center justify-end border-t border-border/50 px-3 py-1 text-[11px]">
+          {footerSlot}
+        </div>
+      ) : null}
       </div>
     </div>
   );
@@ -405,9 +426,14 @@ function DraftChat({
     }
   }
 
+  // 工具条上的 Agent 选择：紧凑内联（与参考站的「单代理 ▾」一致），不再占满整行。
   const agentPicker = (
     <Select value={agentKey} onValueChange={setAgentKey}>
-      <SelectTrigger className="w-full sm:w-40">
+      <SelectTrigger
+        size="sm"
+        className="h-7 w-auto gap-1 border-0 bg-transparent px-2 text-xs shadow-none hover:bg-muted/60"
+      >
+        <Bot className="size-3.5" />
         <SelectValue placeholder="选择 Agent…" />
       </SelectTrigger>
       <SelectContent>
@@ -432,13 +458,16 @@ function DraftChat({
 
   return (
     <>
-      {/* empty / landing state fills the panel */}
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
-        <div className="bg-primary/10 flex size-12 items-center justify-center rounded-full">
-          <Bot className="text-primary size-6" />
-        </div>
-        <div className="text-sm font-medium">开始和「{agent?.name ?? "Agent"}」对话</div>
-        {agent?.description && <p className="text-muted-foreground max-w-md text-xs">{agent.description}</p>}
+      {/* 空态：参考 CyberStrikeAI 的落地形态 —— 48px 常规字重大标题 + 一行说明。
+          比原来"圆图标 + 小标题"更像一个可以开始写东西的工作台。 */}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <h2 className="text-[40px] font-normal leading-tight tracking-tight sm:text-[48px]">要测试什么？</h2>
+        <p className="text-muted-foreground max-w-xl text-[15px] sm:text-[17px]">
+          写下测试目标或要查的问题，系统会自动执行相应的安全测试。
+        </p>
+        {agent?.description && (
+          <p className="text-muted-foreground/70 max-w-md text-xs">当前 Agent：{agent.name}</p>
+        )}
       </div>
 
       <Composer
@@ -446,16 +475,18 @@ function DraftChat({
         onChange={setInput}
         onSend={send}
         disabled={sending || uploading || !agentKey}
-        placeholder="输入消息，@ 引用记录，Enter 发送"
+        placeholder="输入测试目标或命令…"
         leftSlot={agentPicker}
         onPickFiles={pickFiles}
         uploading={uploading}
-      />
-      <LLMProfileRow
-        profiles={profiles}
-        selected={llmProfileId}
-        onChange={setLlmProfileId}
-        disabled={sending || uploading}
+        footerSlot={
+          <LLMProfileRow
+            profiles={profiles}
+            selected={llmProfileId}
+            onChange={setLlmProfileId}
+            disabled={sending || uploading}
+          />
+        }
       />
     </>
   );
@@ -1375,7 +1406,7 @@ export default function ChatPage() {
       <h1 className="sr-only">对话</h1>
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(10rem,15rem)_minmax(0,1fr)] gap-3 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-4">
         {/* left: conversation list */}
-        <div className="bg-card flex flex-col overflow-hidden rounded-lg border">
+        <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
           <div className="flex flex-col gap-2 border-b p-2">
             <Button size="sm" className="w-full" onClick={() => selectConversation(null)}>
               <PlusIcon /> 新建对话
@@ -1526,8 +1557,8 @@ export default function ChatPage() {
           </ScrollArea>
         </div>
 
-        {/* right: chat view */}
-        <div className="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border">
+        {/* right: chat view —— 参考站主区是浅灰底，输入白卡浮在上面 */}
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-[#f5f7fa] dark:bg-background">
           {selected ? (
             <ChatView
               key={selected.id}

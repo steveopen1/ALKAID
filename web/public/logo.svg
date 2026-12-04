@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">ARTEX</title>
-  <desc id="desc">ARTEX 标识：深空底上的断口圆环，缺口处一支朝外箭头表示找到破口</desc>
+  <title id="title">ALKAID</title>
+  <desc id="desc">ALKAID 标识：深空底上的断口圆环，缺口处一支朝外箭头表示找到破口</desc>
   <defs>
     <linearGradient id="plate" x1="64" y1="40" x2="448" y2="472" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#1C2331"/>
