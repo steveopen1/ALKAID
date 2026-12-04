@@ -173,10 +173,14 @@ function Composer({
     onSend();
   }
   return (
-    // 参考 CyberStrikeAI：composer 是一张浮起的圆角白卡（radius 22px），
-    // 工具条在输入框上方、发送键 40px 圆形。不再用"顶部一条 border-t"的旧样式。
+    // 三段式 composer（与任务会话面一致）：
+    //   上 = 上下文条（浅色底 + 分隔线，放 Agent/附件等选择器）
+    //   中 = 输入区（无边框，留白呼吸）
+    //   下 = 工具条（模型选择 + 发送键右对齐）
+    // 之前的形态是"边框卡里再套一个横条 + 输入框"，视觉上框套框、且底部模型行
+    // 被一条 border-t 切开显得零碎。
     <div className="px-4 pb-2">
-      <div className="mx-auto w-full max-w-4xl rounded-[22px] border border-border/60 bg-card shadow-sm">
+      <div className="mx-auto w-full max-w-4xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm">
       {atts.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-4 pt-3">
           {atts.map((a) => (
@@ -202,8 +206,13 @@ function Composer({
           ))}
         </div>
       )}
-      {leftSlot ? <div className="flex flex-wrap items-center gap-1 px-3 pt-2.5">{leftSlot}</div> : null}
-      <div className="flex items-end gap-1.5 px-2.5 pb-2.5 pt-1">
+      {/* 上下文条：与任务会话面同款浅色底 + 上圆角（由外层 overflow-hidden 实现）。 */}
+      {leftSlot ? (
+        <div className="flex flex-wrap items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2 py-1.5 dark:border-border/40 dark:bg-white/[0.055]">
+          {leftSlot}
+        </div>
+      ) : null}
+      <div className="flex items-end gap-1.5 px-2.5 pb-2 pt-1">
         {onPickFiles && (
           <>
             <input
@@ -273,7 +282,7 @@ function Composer({
         )}
       </div>
       {footerSlot ? (
-        <div className="flex items-center justify-end border-t border-border/50 px-3 py-1 text-[11px]">
+        <div className="flex items-center justify-end px-3 pb-1.5 text-[11px]">
           {footerSlot}
         </div>
       ) : null}
@@ -427,13 +436,16 @@ function DraftChat({
   }
 
   // 工具条上的 Agent 选择：紧凑内联（与参考站的「单代理 ▾」一致），不再占满整行。
+  // 双图标根因：SelectTrigger 里放了一个 <Bot>，SelectItem 里又放了一个，
+  // 而 SelectValue 会把**选中项的整段内容**（含图标）渲染到 Trigger 里 —— 于是
+  // 触发区出现两个 Bot。修法：图标只由 Trigger 提供，Item 内不再放图标。
   const agentPicker = (
     <Select value={agentKey} onValueChange={setAgentKey}>
       <SelectTrigger
         size="sm"
-        className="h-7 w-auto gap-1 border-0 bg-transparent px-2 text-xs shadow-none hover:bg-muted/60"
+        className="h-6 w-auto gap-1.5 rounded-md border-0 bg-background/60 px-1.5 text-xs shadow-none hover:bg-background dark:bg-white/[0.1] dark:hover:bg-white/[0.16]"
       >
-        <Bot className="size-3.5" />
+        <Bot className="size-3.5 shrink-0" />
         <SelectValue placeholder="选择 Agent…" />
       </SelectTrigger>
       <SelectContent>
@@ -441,7 +453,6 @@ function DraftChat({
           {agents.map((a) => (
             <SelectItem key={a.key} value={a.key}>
               <span className="flex items-center gap-2">
-                <Bot className="size-3.5" />
                 {a.name}
                 {!a.builtin && (
                   <Badge variant="outline" className="px-1 py-0 text-[9px]">
