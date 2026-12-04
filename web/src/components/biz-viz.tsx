@@ -236,16 +236,19 @@ export function MiniTrend({
         </div>
       ) : (
         <>
-          <div className="flex items-end gap-[2px]" style={{ height }}>
+          <div className="grid items-end gap-[2px]" style={{ height, gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
             {points.map((p) => (
-              <div key={p.label} className="flex min-w-[2px] flex-1 flex-col justify-end">
+              <div key={p.label} className="flex h-full min-w-[2px] flex-1 flex-col justify-end">
                 {/* 0 值给一条可见的浅色底座：只画有值的天会让趋势图看起来
                     「只有三天有产出」，而事实是那些天确实没发现 —— 这个信息
                     本身（探索停滞）恰恰是要传达的。 */}
                 <div
                   className={cn("w-full rounded-sm", p.value > 0 ? VIZ_TONE[tone].bar : "bg-muted")}
                   style={{
-                    height: `${Math.max((p.value / max) * 100, p.value > 0 ? 8 : 4)}%`,
+                    // 非零值给 12% 保底高度：真实数据里常有「某天 3800 条、其余天几十条」
+                    // 的极端分布，纯线性比例会把小值压成一条看不见的线，图就失去
+                    // 分辨力。保底让「有 vs 没有」始终可辨，具体数值靠 tooltip。
+                    height: `${p.value > 0 ? Math.max((p.value / max) * 100, 12) : 4}%`,
                     opacity: p.value > 0 ? 0.9 : 1,
                   }}
                   title={`${p.label}：${p.value}${valueSuffix}`}

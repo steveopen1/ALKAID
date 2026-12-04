@@ -447,7 +447,7 @@ func buildInterceptConditions(taskID string, filter InterceptApprovalFilter) ([]
 // 之前只有逐条审批记录（带 rule_id/rule_name 但没有聚合），要看"哪条规则在挡"
 // 只能翻页数，规则治理无从下手。
 type InterceptRuleStat struct {
-	RuleID   int64     `json:"rule_id"` // 0 = 规则已删除，或人工直决（无规则）
+	RuleID   int64     `json:"rule_id"`   // 0 = 规则已删除，或人工直决（无规则）
 	RuleName string    `json:"rule_name"` // 规则删除后为空串
 	Total    int       `json:"total"`     // 命中总数
 	Denied   int       `json:"denied"`    // 其中被拒
@@ -517,4 +517,135 @@ func (d *DB) DeleteDecidedInterceptsOlderThan(cutoff time.Time) (int64, error) {
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// ── 审批记录的可视化聚合 ──
+//
+// 为什么单独三个方法而不是塞进 InterceptCountsByRule：那个按「规则」分组，
+// 回答的是"哪条规则命中最多"；而审批页要看的另外三件事是「哪些工具最常被拦」
+// 「处置结果如何分布」「拦截量随时间怎么变」。一次 GROUP BY 只能按一个维度分，
+// 硬塞会变成嵌套 map，前端反而难用。
+
+// InterceptToolStat 是按工具聚合的拦截计数。
+type InterceptToolStat struct {
+	ToolName string `json:"tool_name"`
+	Total    int    `json:"total"`
+	Denied   int    `json:"denied"`
+	Allowed  int    `json:"allowed"`
+	Pending  int    `json:"pending"`
+}
+
+// InterceptStatusStat 是按处置状态聚合的计数。
+type InterceptStatusStat struct {
+	Status string `json:"status"`
+	Count  int    `json:"count"`
+}
+
+// InterceptDailyStat 是某一天的拦截量。
+type InterceptDailyStat struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
+}
+
+// InterceptCountsByTool 按工具分组。工具名缺失时归到 "(未知)"。
+func (d *DB) InterceptCountsByTool(filter InterceptApprovalFilter) ([]InterceptToolStat, error) {
+	conditions, args, err := buildInterceptConditions("", filter)
+	if err != nil {
+		return nil, err
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = " WHERE " + strings.Join(conditions, " AND ")
+	}
+	rows, err := d.Query(`SELECT COALESCE(NULLIF(ip.tool_name,''),'(未知)') AS tool,
+       COUNT(*),
+       COUNT(*) FILTER (WHERE ip.status='denied'),
+       COUNT(*) FILTER (WHERE ip.status='allowed'),
+       COUNT(*) FILTER (WHERE ip.status='pending')
+FROM intercept_pending ip`+where+`
+GROUP BY 1 ORDER BY 2 DESC`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []InterceptToolStat{}
+	for rows.Next() {
+		var t InterceptToolStat
+		if err := rows.Scan(&t.ToolName, &t.Total, &t.Denied, &t.Allowed, &t.Pending); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// InterceptCountsByStatus 按处置状态分组。
+func (d *DB) InterceptCountsByStatus(filter InterceptApprovalFilter) ([]InterceptStatusStat, error) {
+	conditions, args, err := buildInterceptConditions("", filter)
+	if err != nil {
+		return nil, err
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = " WHERE " + strings.Join(conditions, " AND ")
+	}
+	rows, err := d.Query(`SELECT COALESCE(NULLIF(ip.status,''),'(未知)') AS st, COUNT(*)
+FROM intercept_pending ip`+where+`
+GROUP BY 1 ORDER BY 2 DESC`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []InterceptStatusStat{}
+	for rows.Next() {
+		var s InterceptStatusStat
+		if err := rows.Scan(&s.Status, &s.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// InterceptDailyCounts 返回近 N 天的每日拦截量，**补齐空缺日** ——
+// 缺日不补会让趋势图把「某几天零拦截」画成连续下降。
+func (d *DB) InterceptDailyCounts(filter InterceptApprovalFilter, days int) ([]InterceptDailyStat, error) {
+	if days <= 0 {
+		days = 14
+	}
+	conditions, args, err := buildInterceptConditions("", filter)
+	if err != nil {
+		return nil, err
+	}
+	spread := fmt.Sprintf("ip.created_at >= (now() AT TIME ZONE 'Asia/Shanghai')::date - interval '%d days'", days-1)
+	conditions = append(conditions, spread)
+	where := " WHERE " + strings.Join(conditions, " AND ")
+
+	rows, err := d.Query(`SELECT to_char(ip.created_at AT TIME ZONE 'Asia/Shanghai','MM/DD') AS day, COUNT(*)
+FROM intercept_pending ip`+where+`
+GROUP BY 1 ORDER BY 1`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byDay := map[string]int{}
+	for rows.Next() {
+		var day string
+		var n int
+		if err := rows.Scan(&day, &n); err != nil {
+			return nil, err
+		}
+		byDay[day] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	loc, _ := time.LoadLocation("Asia/Shanghai")
+	now := time.Now().In(loc)
+	out := make([]InterceptDailyStat, 0, days)
+	for i := days - 1; i >= 0; i-- {
+		day := now.AddDate(0, 0, -i).Format("01/02")
+		out = append(out, InterceptDailyStat{Day: day, Count: byDay[day]})
+	}
+	return out, nil
 }

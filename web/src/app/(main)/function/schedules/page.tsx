@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { DateSelect } from "@/components/date-select";
+import { DistributionBar, RankBars, type VizTone } from "@/components/biz-viz";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { RemarkEditor, ScheduleNameEditor } from "@/components/remark-editor";
@@ -724,6 +725,57 @@ export default function SchedulesPage() {
             </div>
           </div>
         ) : null}
+        {/* 计划任务画像：状态构成 + 各计划累计运行次数。
+            列表回答「每个计划配成什么样」，这两块回答「整体调度是否健康」
+            —— 大量 error 说明模板/目标有问题，run_count 差异大说明负载不均。 */}
+        {items.length > 0 && (
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Card className="py-3">
+              <CardContent className="px-4">
+                <DistributionBar
+                  segments={(() => {
+                    const LABEL: Record<string, string> = {
+                      waiting: "等待中",
+                      running: "运行中",
+                      outside: "窗口外",
+                      completed: "已完成",
+                      error: "出错",
+                      paused: "已暂停",
+                    };
+                    const TONE: Record<string, VizTone> = {
+                      waiting: "blue",
+                      running: "emerald",
+                      outside: "slate",
+                      completed: "teal",
+                      error: "red",
+                      paused: "amber",
+                    };
+                    const counts: Record<string, number> = {};
+                    for (const it of items) counts[it.status] = (counts[it.status] ?? 0) + 1;
+                    // 固定顺序输出，保证同一批数据每次渲染的色条段序一致。
+                    return ["running", "waiting", "outside", "completed", "paused", "error"]
+                      .filter((k) => (counts[k] ?? 0) > 0)
+                      .map((k) => ({ label: LABEL[k] ?? k, value: counts[k], tone: TONE[k] ?? "slate" }));
+                  })()}
+                  title="计划任务状态"
+                />
+              </CardContent>
+            </Card>
+            <Card className="py-3">
+              <CardContent className="px-4">
+                <RankBars
+                  rows={items
+                    .filter((it) => (it.run_count ?? 0) > 0)
+                    .map((it) => ({ label: it.name || `#${it.id}`, value: it.run_count ?? 0, tone: "blue" as VizTone }))}
+                  title="累计运行次数 Top 6"
+                  limit={6}
+                  valueSuffix=" 次"
+                />
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
         {filteredItems.length === 0 ? (
           <Card>
             <CardContent className="p-0">

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,5 +36,19 @@ func (s *Server) auditLogs(w http.ResponseWriter, r *http.Request) {
 	if logs == nil {
 		logs = []db.AuditLog{}
 	}
-	writeJSON(w, 200, map[string]any{"logs": logs, "total": total})
+	// 可视化聚合：按动作 / 按天。与列表同筛选口径。
+	byAction, err := pg.AuditCountsByAction(category, actor, action, result, search, 12)
+	if err != nil {
+		log.Printf("[audit] by action: %v", err)
+		byAction = []db.AuditActionStat{}
+	}
+	daily, err := pg.AuditDailyCounts(category, actor, action, result, search, 14)
+	if err != nil {
+		log.Printf("[audit] daily: %v", err)
+		daily = []db.AuditDailyStat{}
+	}
+	writeJSON(w, 200, map[string]any{
+		"logs": logs, "total": total,
+		"by_action": byAction, "daily": daily,
+	})
 }

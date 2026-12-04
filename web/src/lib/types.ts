@@ -1098,6 +1098,13 @@ export interface Audit {
 }
 
 /** One audit row (login / platform operation trail). */
+export interface AuditLogPage {
+  logs: AuditLog[];
+  total: number;
+  by_action?: { action: string; count: number; failed: number }[];
+  daily?: { day: string; count: number }[];
+}
+
 export interface AuditLog {
   id: string;
   created_at: string;

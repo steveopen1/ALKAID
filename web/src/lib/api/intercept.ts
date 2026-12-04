@@ -58,10 +58,20 @@ export const interceptApi = {
   interceptHistory: () => get<{ items: InterceptApprovalRow[] }>("/intercept/history").then((r) => arr(r.items)),
   // 按规则聚合的命中数：与列表共用同一套筛选（q/from/to/status/decision_source），
   // 保证"筛完看到的条目"与"统计出来的数"口径一致。
+  // 返回完整统计对象（含按工具/状态/天的三个额外维度）。保留 rules 字段的
+  // 旧形状，同时把三块新维度一起带出来 —— 调用方按需取。
   interceptHistoryStats: (filter: InterceptApprovalFilter = {}) =>
-    get<{ rules: InterceptRuleStat[] }>(`/intercept/history/stats?${interceptPageQuery(1, 1, filter)}`).then(
-      (r) => arr(r.rules),
-    ),
+    get<{
+      rules?: InterceptRuleStat[];
+      by_tool?: { tool_name: string; total: number; denied: number; allowed: number; pending: number }[];
+      by_status?: { status: string; count: number }[];
+      daily?: { day: string; count: number }[];
+    }>(`/intercept/history/stats?${interceptPageQuery(1, 1, filter)}`).then((r) => ({
+      rules: arr(r.rules),
+      byTool: arr(r.by_tool),
+      byStatus: arr(r.by_status),
+      daily: arr(r.daily),
+    })),
   interceptHistoryPage: (page = 1, size = 20, filter: InterceptApprovalFilter = {}) =>
     get<{ items: InterceptApprovalRow[]; total?: number }>(
       `/intercept/history?${interceptPageQuery(page, size, filter)}`,

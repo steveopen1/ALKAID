@@ -2,6 +2,7 @@ package db
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -96,4 +97,111 @@ func (d *DB) ListAuditLogsSearch(category, actor, action, result, search string,
 		out = append(out, l)
 	}
 	return out, total, rows.Err()
+}
+
+// ── 审计日志的可视化聚合 ──
+
+// AuditActionStat 是按动作类型聚合的计数。
+type AuditActionStat struct {
+	Action string `json:"action"`
+	Count  int    `json:"count"`
+	Failed int    `json:"failed"`
+}
+
+// AuditDailyStat 是某一天的审计量。
+type AuditDailyStat struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
+}
+
+// auditConditions 复用列表的筛选条件，保证「筛完看到的条目」与「统计出来的数」
+// 口径一致 —— 两处不一致会让用户觉得数字对不上。
+func auditConditions(category, actor, action, result, search string) ([]string, []any) {
+	var conds []string
+	var args []any
+	add := func(col, val string) {
+		if val == "" {
+			return
+		}
+		args = append(args, val)
+		conds = append(conds, col+"=$"+strconv.Itoa(len(args)))
+	}
+	add("category", category)
+	add("actor", actor)
+	add("action", action)
+	add("result", result)
+	if search != "" {
+		args = append(args, "%"+search+"%")
+		mark := "$" + strconv.Itoa(len(args))
+		conds = append(conds, "(message ILIKE "+mark+" OR ip ILIKE "+mark+")")
+	}
+	return conds, args
+}
+
+// AuditCountsByAction 按动作类型分组，并统计失败数。
+func (d *DB) AuditCountsByAction(category, actor, action, result, search string, limit int) ([]AuditActionStat, error) {
+	if limit <= 0 {
+		limit = 12
+	}
+	conds, args := auditConditions(category, actor, action, result, search)
+	where := ""
+	if len(conds) > 0 {
+		where = " WHERE " + strings.Join(conds, " AND ")
+	}
+	args = append(args, limit)
+	rows, err := d.Query(`SELECT COALESCE(NULLIF(action,''),'(未标注)') AS act,
+       COUNT(*),
+       COUNT(*) FILTER (WHERE result <> 'success')
+FROM audit_logs`+where+`
+GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(args)), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AuditActionStat{}
+	for rows.Next() {
+		var s AuditActionStat
+		if err := rows.Scan(&s.Action, &s.Count, &s.Failed); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// AuditDailyCounts 返回近 N 天每日审计量，补齐空缺日。
+func (d *DB) AuditDailyCounts(category, actor, action, result, search string, days int) ([]AuditDailyStat, error) {
+	if days <= 0 {
+		days = 14
+	}
+	conds, args := auditConditions(category, actor, action, result, search)
+	conds = append(conds, fmt.Sprintf(
+		"created_at >= (now() AT TIME ZONE 'Asia/Shanghai')::date - interval '%d days'", days-1))
+	rows, err := d.Query(`SELECT to_char(created_at AT TIME ZONE 'Asia/Shanghai','MM/DD') AS day, COUNT(*)
+FROM audit_logs WHERE `+strings.Join(conds, " AND ")+`
+GROUP BY 1 ORDER BY 1`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byDay := map[string]int{}
+	for rows.Next() {
+		var day string
+		var n int
+		if err := rows.Scan(&day, &n); err != nil {
+			return nil, err
+		}
+		byDay[day] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	loc, _ := time.LoadLocation("Asia/Shanghai")
+	now := time.Now().In(loc)
+	out := make([]AuditDailyStat, 0, days)
+	for i := days - 1; i >= 0; i-- {
+		day := now.AddDate(0, 0, -i).Format("01/02")
+		out = append(out, AuditDailyStat{Day: day, Count: byDay[day]})
+	}
+	return out, nil
 }

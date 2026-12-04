@@ -14,6 +14,7 @@ import { Loader2Icon, RefreshCwIcon, ScrollTextIcon, SearchIcon } from "lucide-r
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { TablePagination } from "@/components/table-pagination";
+import { MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,11 @@ function resultBadge(result: string) {
 
 export function AuditRecords() {
   const [logs, setLogs] = React.useState<AuditLog[]>([]);
+  // 可视化聚合：按动作 / 按天。与列表同筛选口径（后端一起返回）。
+  const [viz, setViz] = React.useState<{
+    byAction: { action: string; count: number; failed: number }[];
+    daily: { day: string; count: number }[];
+  }>({ byAction: [], daily: [] });
   const [total, setTotal] = React.useState(0);
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(false);
@@ -77,6 +83,7 @@ export function AuditRecords() {
       .then((r) => {
         if (!alive) return;
         setLogs(r.logs ?? []);
+        setViz({ byAction: r.by_action ?? [], daily: r.daily ?? [] });
         setTotal(r.total ?? 0);
         setError("");
       })
@@ -198,6 +205,39 @@ export function AuditRecords() {
               <AlertDescription>审计日志加载失败：{error}。请点击刷新重试。</AlertDescription>
             </Alert>
           ) : null}
+
+          {/* 审计画像：动作类型分布 + 审计量趋势。
+              列表回答「谁在什么时候做了什么」，这两块回答「主要是哪类操作」
+              和「审计量有没有异常波动」（比如某天登录暴增 = 可能在爆破）。 */}
+          {(viz.byAction.length > 0 || viz.daily.length > 0) && (
+            <div className="grid gap-3 lg:grid-cols-2">
+              <Card className="py-3">
+                <CardContent className="px-4">
+                  <RankBars
+                    rows={viz.byAction.map((a) => ({
+                      label: a.action,
+                      value: a.count,
+                      tone: a.failed > 0 ? ("red" as VizTone) : ("blue" as VizTone),
+                    }))}
+                    title="操作类型 Top 8"
+                    limit={8}
+                    valueSuffix=" 次"
+                  />
+                </CardContent>
+              </Card>
+              <Card className="py-3">
+                <CardContent className="px-4">
+                  <MiniTrend
+                    points={viz.daily.map((d) => ({ label: d.day, value: d.count }))}
+                    title="近 14 天审计量"
+                    tone="violet"
+                    height={44}
+                    valueSuffix=" 条"
+                  />
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
           <div className="rounded-md border">
             <Table>

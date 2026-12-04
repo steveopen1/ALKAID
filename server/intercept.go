@@ -445,7 +445,29 @@ func (s *Server) interceptHistoryStats(w http.ResponseWriter, r *http.Request) {
 	if stats == nil {
 		stats = []db.InterceptRuleStat{}
 	}
-	writeJSON(w, 200, map[string]any{"rules": stats})
+	// 三个额外维度供审批页的画图用：按工具 / 按状态 / 按天。
+	// 每个都失败不该让整页统计失败 —— 缺哪个前端就不画哪块图。
+	byTool, err := pg.InterceptCountsByTool(filter)
+	if err != nil {
+		log.Printf("[intercept-stats] by tool: %v", err)
+		byTool = []db.InterceptToolStat{}
+	}
+	byStatus, err := pg.InterceptCountsByStatus(filter)
+	if err != nil {
+		log.Printf("[intercept-stats] by status: %v", err)
+		byStatus = []db.InterceptStatusStat{}
+	}
+	daily, err := pg.InterceptDailyCounts(filter, 14)
+	if err != nil {
+		log.Printf("[intercept-stats] daily: %v", err)
+		daily = []db.InterceptDailyStat{}
+	}
+	writeJSON(w, 200, map[string]any{
+		"rules":     stats,
+		"by_tool":   byTool,
+		"by_status": byStatus,
+		"daily":     daily,
+	})
 }
 
 func interceptFilterParams(q url.Values) (db.InterceptApprovalFilter, error) {

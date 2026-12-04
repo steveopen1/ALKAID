@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { bucketByDay, MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -537,6 +538,37 @@ export default function ReportsPage() {
           </Button>
         </CardHeader>
         <CardContent className="px-0 pb-0">
+          {/* 报告产出画像：近 14 天出具趋势 + 按客户分布。
+              列表回答「有哪些报告」，这两块回答「什么时候在交付」「主要交付给谁」
+              —— 后者对判断项目节奏与客户覆盖很直接。 */}
+          {reports.length > 0 && (
+            <div className="grid gap-3 border-b px-4 py-3 lg:grid-cols-2">
+              <MiniTrend
+                points={bucketByDay(reports.map((r) => ({ ts: r.created_at })))}
+                title="近 14 天报告产出"
+                tone="teal"
+                height={44}
+                valueSuffix=" 份"
+              />
+              <RankBars
+                rows={(() => {
+                  const byCompany: Record<string, number> = {};
+                  for (const r of reports) {
+                    const k = r.company?.trim() || "未标注客户";
+                    byCompany[k] = (byCompany[k] ?? 0) + 1;
+                  }
+                  return Object.entries(byCompany).map(([label, value]) => ({
+                    label,
+                    value,
+                    tone: "teal" as VizTone,
+                  }));
+                })()}
+                title="按客户分布 Top 6"
+                limit={6}
+                valueSuffix=" 份"
+              />
+            </div>
+          )}
           <Table>
             <TableHeader>
               <TableRow>

@@ -35,6 +35,7 @@ import type {
   AssetInterceptRuleInput,
   Audit,
   AuditLog,
+  AuditLogPage,
   BatchCategoryItem,
   BatchControlItem,
   Company,
@@ -135,6 +136,11 @@ function schedulePayload(input: ScheduleInput) {
     start_immediately: input.start_immediately ?? false,
     task_ids: input.task_ids,
   };
+}
+
+// normAll 把前端的「全部」哨兵值（"all"）转成空串 —— 后端用空串表示不过滤。
+function normAll(v: string | undefined): string {
+  return !v || v === "all" ? "" : v;
 }
 
 export const tasksApi = {
@@ -860,10 +866,13 @@ export const tasksApi = {
   auditLogs: (
     opts: { category?: string; action?: string; result?: string; q?: string; page?: number; limit?: number } = {},
   ) =>
-    get<{ logs: AuditLog[]; total: number }>(
-      `/audit/logs?category=${encodeURIComponent(opts.category ?? "")}` +
-        `&action=${encodeURIComponent(opts.action ?? "")}` +
-        `&result=${encodeURIComponent(opts.result ?? "")}` +
+    get<AuditLogPage>(
+      // 「all」是前端表示「不筛选」的哨兵值，后端把它当真实值查会永远为空
+      // （audit_logs.category 里没有值为 'all' 的行）。这里统一退回空串。
+      // 实测踩到：审计页一直显示「暂无数据 0 条」，而库里其实有 177 条。
+      `/audit/logs?category=${encodeURIComponent(normAll(opts.category))}` +
+        `&action=${encodeURIComponent(normAll(opts.action))}` +
+        `&result=${encodeURIComponent(normAll(opts.result))}` +
         `&q=${encodeURIComponent(opts.q ?? "")}` +
         `&limit=${opts.limit ?? 50}` +
         `&offset=${((opts.page ?? 1) - 1) * (opts.limit ?? 50)}`,

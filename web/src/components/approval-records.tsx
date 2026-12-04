@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { DistributionBar, MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { DateSelect } from "@/components/date-select";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -34,6 +35,7 @@ import { TablePagination } from "@/components/table-pagination";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -214,6 +216,22 @@ const contextLabels: Record<string, string> = {
 };
 
 const actionLabels: Record<string, string> = { allow: "允许", ask: "转人工审批", deny: "拒绝" };
+// 处置状态的展示名与语义色。与 StatusBadge 里的 labels 一致，
+// 避免「表格里写允许、图例里写已放行」这种同一状态两种叫法。
+const STATUS_LABEL: Record<string, string> = {
+  pending: "待审",
+  allowed: "允许",
+  denied: "拒绝",
+  timeout: "超时",
+};
+
+const STATUS_TONE: Record<string, VizTone> = {
+  pending: "amber",
+  allowed: "emerald",
+  denied: "red",
+  timeout: "slate",
+};
+
 const executionLabels: Record<InterceptAudit["execution_status"], string> = {
   not_started: "尚未执行",
   not_executed: "未执行",
@@ -836,6 +854,12 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
   // 按规则聚合的命中数。单独置空即可：拿不到统计不该让整个审批页报错，
   // 只是这一块不显示（estimate: 统计是辅助信息，不是主流程）。
   const [ruleStats, setRuleStats] = React.useState<InterceptRuleStat[]>([]);
+  // 三个额外维度：按工具 / 按状态 / 按天。缺哪个就不画哪块图。
+  const [viz, setViz] = React.useState<{
+    byTool: { tool_name: string; total: number; denied: number; allowed: number; pending: number }[];
+    byStatus: { status: string; count: number }[];
+    daily: { day: string; count: number }[];
+  }>({ byTool: [], byStatus: [], daily: [] });
   // 顶层 tab：命中汇总 / 待处理 / 全部记录。
   // 之前三块是纵向堆叠的，页面很长、要一直往下滚才能到"待处理"；改成顶部 tab
   // 与任务详情页的 tab 条一致，一屏只呈现一件事。
@@ -885,7 +909,13 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           setPendingError((pending.reason as Error).message || "加载失败");
         }
         // 统计失败静默降级为空（不弹错误）—— 它是辅助视图，缺失不应遮住主表格。
-        setRuleStats(stats.status === "fulfilled" ? stats.value : []);
+        if (stats.status === "fulfilled") {
+          setRuleStats(stats.value.rules);
+          setViz({ byTool: stats.value.byTool, byStatus: stats.value.byStatus, daily: stats.value.daily });
+        } else {
+          setRuleStats([]);
+          setViz({ byTool: [], byStatus: [], daily: [] });
+        }
         if (manual) setRevision((v) => v + 1);
       } catch (e) {
         if (id === request.current) setError((e as Error).message || "加载失败");
@@ -1174,6 +1204,48 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       {topTab === "summary" ? (
       <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-xs">按最近命中时间与命中次数排序：判断哪条规则实际在挡，哪条已经形同虚设。</p>
+
+      {/* 拦截画像：状态构成 + 哪些工具最常被拦 + 拦截量随时间。
+          这三块回答的是「规则在拦什么」，规则命中表回答的是「哪条规则在挡」，
+          两者互补 —— 前者是业务视角，后者是配置视角。 */}
+      {(viz.byStatus.length > 0 || viz.byTool.length > 0 || viz.daily.length > 0) && (
+        <div className="grid gap-3 lg:grid-cols-3">
+          <Card className="py-3">
+            <CardContent className="px-4">
+              <DistributionBar
+                segments={viz.byStatus.map((x) => ({
+                  label: STATUS_LABEL[x.status] ?? x.status,
+                  value: x.count,
+                  tone: STATUS_TONE[x.status] ?? "slate",
+                }))}
+                title="处置状态"
+              />
+            </CardContent>
+          </Card>
+          <Card className="py-3">
+            <CardContent className="px-4">
+              <RankBars
+                rows={viz.byTool.map((x) => ({ label: x.tool_name, value: x.total, tone: "amber" as VizTone }))}
+                title="最常被拦的工具 Top 6"
+                limit={6}
+                valueSuffix=" 次"
+              />
+            </CardContent>
+          </Card>
+          <Card className="py-3">
+            <CardContent className="px-4">
+              <MiniTrend
+                points={viz.daily.map((d) => ({ label: d.day, value: d.count }))}
+                title="近 14 天拦截量"
+                tone="amber"
+                height={44}
+                valueSuffix=" 次"
+              />
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
