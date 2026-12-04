@@ -609,6 +609,17 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS untested_min_count INT NOT NULL DEFAU
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS untested_pct INT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stale_minutes INT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS dry_run_streak INT NOT NULL DEFAULT 0;
+-- 策略欠账：阈值越界后允许模型「先深挖一轮」，但必须记账。
+--
+-- 判定依据是**可测量的结果**而不是对意图分类：每轮记录当时的未测资产数
+-- (policy_debt_base)。下一轮若未测数下降了说明确实在补测 → 清零欠账；
+-- 没下降说明策略被无视 → 欠账 +1。连续欠 N 轮后，提示词从「建议」升级为
+-- 「强制」，不再给宽限。
+--
+-- 为什么不用「模型是否派了覆盖类意图」判定：代码无法可靠区分一条意图是
+-- 覆盖还是深挖（模型可以换个措辞），而"未测数有没有下降"是客观事实。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt INT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt_base INT NOT NULL DEFAULT 0;
 -- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;

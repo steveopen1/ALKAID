@@ -684,6 +684,67 @@ FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).
 	return policy, th, err
 }
 
+// PolicyDebtState 是策略欠账的持久化状态。
+type PolicyDebtState struct {
+	// Deferred 是连续「阈值越界但仍深挖」的轮数。
+	Deferred int
+	// Base 是上次判定的未测资产数基线。
+	Base int
+}
+
+// TaskPolicyDebt 读取欠账状态。
+func (d *DB) TaskPolicyDebt(id string) (PolicyDebtState, error) {
+	var st PolicyDebtState
+	err := d.QueryRow(`SELECT COALESCE(policy_debt,0), COALESCE(policy_debt_base,0)
+FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).Scan(&st.Deferred, &st.Base)
+	if err == sql.ErrNoRows {
+		return st, nil
+	}
+	return st, err
+}
+
+// AdvancePolicyDebt 推进欠账状态并返回新值。
+//
+// 判定依据是**未测资产数的变化**，而不是对意图分类（代码无法可靠区分一条意图
+// 是覆盖还是深挖，模型换个措辞就绕过了）。语义：
+//   - 未测数比上次基线下降 → 确实在补测，欠账清零
+//   - 未测数没下降（甚至上升）→ 策略被无视，欠账 +1
+//   - 首次（base=0）→ 只记录基线，不累加
+func (d *DB) AdvancePolicyDebt(id string, currentUntested int) (PolicyDebtState, error) {
+	st, err := d.TaskPolicyDebt(id)
+	if err != nil {
+		return st, err
+	}
+	if st.Base == 0 {
+		// 首次：记基线，不算欠账。
+		st.Base = currentUntested
+		if _, err := d.Exec(`UPDATE tasks SET policy_debt_base=$2 WHERE id::text=$1`, id, st.Base); err != nil {
+			return st, err
+		}
+		return st, nil
+	}
+	// 只有「明显下降」才算真的在补测。阈值取 max(3, 基线的 10%)：
+	// 微小波动（比如 50→48，可能只是两个资产被同一条深挖链顺带锚定）不足以
+	// 抵掉一轮欠账，否则模型只要在深挖时顺手碰两个资产就能无限让位。
+	drop := st.Base - currentUntested
+	needDrop := st.Base / 10
+	if needDrop < 3 {
+		needDrop = 3
+	}
+	if drop >= needDrop {
+		st.Deferred = 0
+		st.Base = currentUntested
+		_, err := d.Exec(`UPDATE tasks SET policy_debt=0, policy_debt_base=$2 WHERE id::text=$1`, id, st.Base)
+		return st, err
+	}
+	// 没下降：欠账 +1（上限内自增，避免溢出）。
+	st.Deferred++
+	st.Base = currentUntested
+	_, err = d.Exec(`UPDATE tasks SET policy_debt=$2, policy_debt_base=$3 WHERE id::text=$1`,
+		id, st.Deferred, st.Base)
+	return st, err
+}
+
 // SetTaskExplorationPolicy 写入策略与阈值。空 policy 视为 balanced。
 func (d *DB) SetTaskExplorationPolicy(id, policy string, th TaskPolicyThresholds) error {
 	if policy == "" {

@@ -251,3 +251,119 @@ func TestTaskExplorationPolicyMissingTaskIsEmpty(t *testing.T) {
 		t.Fatalf("不存在的任务策略应为空，实际 %q", policy)
 	}
 }
+
+// ── 策略欠账：用「未测数是否下降」判定，而非意图分类 ──
+
+func TestAdvancePolicyDebtLifecycle(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	task, err := d.CreateTask("debt lifecycle", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	id := fmt.Sprint(task.ID)
+
+	// 首次：只记基线，不算欠账。
+	st, err := d.AdvancePolicyDebt(id, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 0 || st.Base != 50 {
+		t.Fatalf("首次应只记基线 b=50 d=0，实际 %+v", st)
+	}
+
+	// 未测数没下降 → 欠账 +1。
+	st, err = d.AdvancePolicyDebt(id, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 1 {
+		t.Fatalf("未下降应欠账 1，实际 %d", st.Deferred)
+	}
+
+	// 再次没下降 → 欠账 2。
+	st, err = d.AdvancePolicyDebt(id, 48)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 2 {
+		t.Fatalf("继续未达标应累计到 2，实际 %d", st.Deferred)
+	}
+
+	// 明显下降 → 欠账清零，基线跟到新低点。
+	st, err = d.AdvancePolicyDebt(id, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 0 {
+		t.Fatalf("未测数下降应清零欠账，实际 %d", st.Deferred)
+	}
+	if st.Base != 30 {
+		t.Fatalf("基线应跟到 30，实际 %d", st.Base)
+	}
+}
+
+func TestAdvancePolicyDebtZeroBaselineIsFirstRun(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	task, err := d.CreateTask("debt zero base", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+
+	// 未测数为 0 的首次调用：base 仍是 0，但不应被当成"已初始化后再次调用"而累加欠账。
+	st, err := d.AdvancePolicyDebt(fmt.Sprint(task.ID), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 0 {
+		t.Fatalf("未测数为 0 的首次调用不应累加欠账，实际 %d", st.Deferred)
+	}
+}
+
+// 微小下降不能抵掉欠账：否则模型只要在深挖时顺手锚定两三个资产，
+// 就能每轮都"证明自己在补测"，策略形同虚设。
+func TestAdvancePolicyDebtIgnoresTinyDrop(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	task, err := d.CreateTask("debt tiny drop", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	id := fmt.Sprint(task.ID)
+
+	if _, err := d.AdvancePolicyDebt(id, 100); err != nil { // 首次记基线 100
+		t.Fatal(err)
+	}
+	// 100 → 98：只降 2，低于 min(3, 10%) 的 10，应继续累加欠账。
+	st, err := d.AdvancePolicyDebt(id, 98)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 1 {
+		t.Fatalf("降 2 个不应抵掉欠账，实际 deferred=%d", st.Deferred)
+	}
+	// 100 → 85（相对新基线 98 降 13 ≥ 10）：算真补测，清零。
+	st, err = d.AdvancePolicyDebt(id, 85)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Deferred != 0 {
+		t.Fatalf("降 13 应清零欠账，实际 %d", st.Deferred)
+	}
+}

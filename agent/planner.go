@@ -60,6 +60,9 @@ type Planner struct {
 	// explorationPolicyFn 任务级探索策略即时解析（每轮现读，跟随任务实时配置）。
 	// nil = 用默认档位 balanced + 该档默认阈值。
 	explorationPolicyFn func(taskID int64) (string, PolicyThresholds)
+	// debtFn 推进策略欠账（读基线 → 比对未测数 → 写回），返回新状态。
+	// nil = 不做欠账跟踪（始终无宽限，按越界即强制处理）。
+	debtFn func(taskID int64, currentUntested int) (db.PolicyDebtState, error)
 	// executorCatalogFn renders the list of dispatchable executors into the
 	// planner's system prompt. Without it the planner is asked to fill
 	// target_executor but never told which keys exist or what they are good
@@ -161,6 +164,51 @@ func (p *Planner) taskPromptOverride() string {
 	return p.taskPromptFn()
 }
 
+// evaluatePolicyDebt 判断本轮策略阈值是否越界，并推进欠账计数。
+//
+// 为什么要跨轮记欠账而不是每轮独立判断：策略越界是"建议先补测"，但如果目标正在
+// 逼近，硬转会打断正在出成果的链。给一轮宽限是对的，但必须记账 —— 否则模型
+// 可以每轮都以"正在逼近目标"为由无限让位，策略等于不存在。
+//
+// 判定用**未测资产数的变化**而非意图分类：代码无法可靠区分一条意图是覆盖还是
+// 深挖（换个措辞就绕过了），而未测数有没有下降是客观事实。
+func (p *Planner) evaluatePolicyDebt(taskID int64, as *db.AssetStore, th PolicyThresholds) PolicyDebt {
+	// 拿不到资产库（聊天/无任务上下文）就当作没越界，不干扰。
+	if as == nil || taskID <= 0 {
+		return PolicyDebt{}
+	}
+	surface, err := as.UntestedSurfaceWithSources(taskID, th.StaleMinutes, 1)
+	if err != nil || surface == nil {
+		return PolicyDebt{}
+	}
+	// 覆盖度分母：越界判定需要占比。
+	cov, err := as.TaskCoverageWithSources(taskID)
+	if err != nil || cov == nil {
+		return PolicyDebt{}
+	}
+
+	overdue := surface.Total >= th.UntestedMinCount
+	if cov.Denominator > 0 {
+		pct := surface.Total * 100 / cov.Denominator
+		// 两个条件必须同时成立才算越界（与提示词里的表述一致）。
+		overdue = overdue && pct >= th.UntestedPct
+	} else {
+		// 分母为 0（范围未锚定）：只看绝对数。
+		overdue = surface.Total >= th.UntestedMinCount
+	}
+
+	// 未接线（测试/其他入口）：不做欠账跟踪，越界即按"无宽限"处理。
+	// 这是保守方向 —— 宁可多补测，也不要因为缺少记账而让策略失效。
+	if p.debtFn == nil {
+		return PolicyDebt{Deferred: MaxPolicyDebt, Overdue: overdue}
+	}
+	st, err := p.debtFn(taskID, surface.Total)
+	if err != nil {
+		return PolicyDebt{Overdue: overdue}
+	}
+	return PolicyDebt{Deferred: st.Deferred, Overdue: overdue}
+}
+
 // wantConstraints reports whether constraint injection is enabled (default yes).
 func (p *Planner) wantConstraints() bool { return p.injectConstraints == nil || p.injectConstraints() }
 
@@ -196,6 +244,11 @@ func (p *Planner) SetReviewEnabled(fn func(taskID int64) bool) { p.reviewEnabled
 // SetExplorationPolicy 注入任务级探索策略解析器（每轮现读 tasks.exploration_policy）。
 func (p *Planner) SetExplorationPolicy(fn func(taskID int64) (string, PolicyThresholds)) {
 	p.explorationPolicyFn = fn
+}
+
+// SetPolicyDebt 注入欠账推进函数（读写 tasks.policy_debt / policy_debt_base）。
+func (p *Planner) SetPolicyDebt(fn func(taskID int64, currentUntested int) (db.PolicyDebtState, error)) {
+	p.debtFn = fn
 }
 
 // SetExecutorCatalog wires the renderer that tells the planner which
@@ -665,12 +718,19 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	// 探索策略：把「深度优先 vs 广度覆盖」的仲裁从软提示升级为任务级可配的硬规则。
 	// 每轮现读，用户在任务配置里改档位后下一轮就生效。
-	sysBody += "\n\n" + PolicyPromptBlock(policyForTools, resolvedThresholds)
+	//
+	// 欠账机制：阈值越界时先给一轮宽限（允许深挖），但要看下一轮未测数有没有下降。
+	// 连续让位到上限后不再宽限 —— 否则"宽限"变成永久豁免，等于策略不存在。
+	policyDebt := p.evaluatePolicyDebt(taskID, as, resolvedThresholds)
 	if p.wantConstraints() {
 		// 与 worker 对称：任务级操作约束必须进入 planner 的 system prompt，否则
 		// planner 派生意图时看不到 allow/deny 边界（详见 worker.go 同一处注释）。
 		sysBody += constraintBlock(ts)
 	}
+	// 策略块放在约束块【之后】：约束的正文声明「凌驾于下方一切探索/拓面启发式」，
+	// 策略正属于这类启发式。顺序放对，再配合策略块自身的优先级声明，双层保证
+	// 模型不会把调度偏好当成硬约束。
+	sysBody += "\n\n" + PolicyPromptBlock(policyForTools, resolvedThresholds, policyDebt)
 	// 可用执行器清单：planner 被要求填 target_executor，就必须告诉它有哪些
 	// 可填、每个擅长什么，否则只能凭空猜 key。
 	if p.executorCatalogFn != nil {

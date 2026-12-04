@@ -105,11 +105,25 @@ func ResolveThresholds(p ExplorationPolicy, override PolicyThresholds) PolicyThr
 	return base
 }
 
+// MaxPolicyDebt 是「策略让位」的宽限上限。超过后不再给宽限，强制先补测。
+//
+// 取 2 而不是 1 是为了给模型一次完整的"验证/收尾"机会（一条攻击链的证据
+// 收集通常要两轮），又不至于让宽限变成永久豁免。
+const MaxPolicyDebt = 2
+
+// PolicyDebt 是策略欠账的当前状态。
+type PolicyDebt struct {
+	// Deferred 是「阈值越界但仍被允许深挖」的连续轮数。
+	Deferred int
+	// Overdue 表示本轮阈值确实越界了（需要模型决策是否让位）。
+	Overdue bool
+}
+
 // PolicyPromptBlock 渲染成 planner 提示词里的一段。
 //
 // 关键设计：三档共用**同一套仲裁判定**，只是阈值不同。不写三套流程，
 // 否则模型在档位间切换时要重新理解规则，容易只记住其中一套。
-func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds) string {
+func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds, debt PolicyDebt) string {
 	norm := NormalizePolicy(string(p))
 	label := PolicyLabel(norm)
 
@@ -126,9 +140,43 @@ func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds) string {
 			"目标是「既有突破、又不留下成片的漏测」。"
 	}
 
-	return fmt.Sprintf(`【探索策略：%s（任务级配置，本轮生效）】
+	// 优先级声明必须放在最前面：这一段是"调度偏好"，而目标与操作约束是硬约束。
+	// 不写明层级的话，模型面对冲突只能自由心证——实测会退化成"哪条看着更强制就听哪条"。
+	const priority = `
+**优先级（冲突时按此裁决，不得颠倒）**：
+1. **任务目标与操作约束最高**。操作约束越界的意图一律不得派；目标未达成且没有任何
+   open/running 意图时，即使策略阈值越界也必须派推进目标的意图（否则任务停摆）。
+   本策略只是最后一级、可以让步的调度偏好。
+2. 本策略只在**目标已被现有意图覆盖、需要决定"下一个方向选哪个"**时起作用，
+   它不能否决目标、也不能否决约束。
+3. **目标形态优先于档位**：若目标本身是"打穿某一台主机/拿到某个权限"这类
+   **单一成果**（而非"覆盖 N 个资产/挖够 M 个漏洞"这类量化广度目标），
+   则本策略的覆盖阈值**不适用**——把资源集中在那条链上是对的，此时
+   untested_surface 再大也不构成让位理由。反之，目标是量化广度类时，
+   本策略正是为它服务的，阈值必须遵守。`
 
+	// 宽限与欠账：允许模型先深挖一轮，但必须在下一轮补上。
+	// 连续欠账达到上限后不再给宽限 —— 否则"宽限"会变成永久豁免。
+	var debtBlock string
+	switch {
+	case debt.Overdue && debt.Deferred >= MaxPolicyDebt:
+		debtBlock = fmt.Sprintf(`
+
+**⚠️ 欠账已超限（连续 %d 轮让位但未测资产数未下降）**：本轮**不再给宽限**。
+第一个意图必须是覆盖类，且必须点名 coverage.untested_surface.sample 里的具体资产。
+深挖推迟到补测之后。`, debt.Deferred)
+	case debt.Overdue:
+		debtBlock = fmt.Sprintf(`
+
+**本轮可宽限一轮（当前欠账 %d 轮，上限 %d）**：若确有正在逼近目标的线索，可以本轮
+先深挖；但**下一轮必须补测**，否则欠账 +1，累计到 %d 轮后强制转。`,
+			debt.Deferred, MaxPolicyDebt, MaxPolicyDebt)
+	}
+
+	return fmt.Sprintf(`【探索策略：%s（任务级配置，本轮生效）】
 %s
+
+%s%s
 
 **硬性仲裁规则（先核对 coverage 与 exploration_balance，再决定本轮第一个意图）**：
 下列任一成立时，本轮**第一个**意图必须是覆盖类（把未测资产补掉），深挖让位到下一轮：
@@ -140,7 +188,7 @@ func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds) string {
 **反例边界（不要滥用）**：untested_surface.total 低于 %d 且占比低于 %d%% 时，即使上面
 某条因其它条件触发，也不需要牺牲正在出成果的链——覆盖是下限、不是配额，
 为凑覆盖率打断一条正在逼近目标的链是错的。`,
-		label, stance,
+		label, priority, stance, debtBlock,
 		th.UntestedMinCount, th.UntestedPct,
 		th.UntestedMinCount, // 站点阈值与资产数阈值同源，避免多一个无人理解的旋钮
 		th.StaleMinutes,

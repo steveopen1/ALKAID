@@ -639,6 +639,11 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 			DryRunStreak:     th.DryRunStreak,
 		}
 	})
+	// 策略欠账：每轮读基线、比对未测数、写回。让"宽限一轮"有记账，
+	// 避免模型每轮以「正在逼近目标」为由无限让位。
+	pl.SetPolicyDebt(func(taskID int64, currentUntested int) (db.PolicyDebtState, error) {
+		return s.m.pg.AdvancePolicyDebt(strconv.FormatInt(taskID, 10), currentUntested)
+	})
 	pl.SetExecutorChecker(s.checkExecutorKey)
 	pl.SetExecutorCatalog(s.executorCatalog)
 	pl.SetProxy(proxy, s.m.ProxyCACert())

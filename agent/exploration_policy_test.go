@@ -79,7 +79,7 @@ func TestResolveThresholdsAllFieldsOverridable(t *testing.T) {
 
 func TestPolicyPromptBlockCarriesThresholdsAndWarning(t *testing.T) {
 	th := ResolveThresholds(PolicyDepth, PolicyThresholds{})
-	block := PolicyPromptBlock(PolicyDepth, th)
+	block := PolicyPromptBlock(PolicyDepth, th, PolicyDebt{})
 
 	// 必须带上档位名，否则模型不知道当前是哪种倾向。
 	if !strings.Contains(block, "深度优先") {
@@ -97,8 +97,8 @@ func TestPolicyPromptBlockCarriesThresholdsAndWarning(t *testing.T) {
 
 func TestPolicyPromptBlockDiffersAcrossPolicies(t *testing.T) {
 	// 三档生成的提示词必须不同，否则档位形同虚设。
-	a := PolicyPromptBlock(PolicyBalanced, ResolveThresholds(PolicyBalanced, PolicyThresholds{}))
-	b := PolicyPromptBlock(PolicyBreadth, ResolveThresholds(PolicyBreadth, PolicyThresholds{}))
+	a := PolicyPromptBlock(PolicyBalanced, ResolveThresholds(PolicyBalanced, PolicyThresholds{}), PolicyDebt{})
+	b := PolicyPromptBlock(PolicyBreadth, ResolveThresholds(PolicyBreadth, PolicyThresholds{}), PolicyDebt{})
 	if a == b {
 		t.Fatal("不同档位生成的提示词不应完全相同")
 	}
@@ -113,5 +113,73 @@ func TestPolicyLabelCoverage(t *testing.T) {
 	// 未知档位不能让 UI 显示空字符串。
 	if PolicyLabel(ExplorationPolicy("bogus")) == "" {
 		t.Fatal("未知档位也应有兜底名称")
+	}
+}
+
+// ── 冲突裁决：目标 > 约束 > 策略 ──
+
+func TestPolicyPromptDeclaresPriorityOrder(t *testing.T) {
+	block := PolicyPromptBlock(PolicyBalanced, ResolveThresholds(PolicyBalanced, PolicyThresholds{}), PolicyDebt{})
+
+	// 优先级声明是这套机制成立的前提：不写明层级，模型面对冲突只能自由心证。
+	// 历史上策略块没有任何优先级声明，且插在约束块之前 —— 等于隐含地跟
+	// 「操作约束最高优先级」抢位置。
+	if !strings.Contains(block, "优先级") {
+		t.Fatal("策略块必须声明优先级")
+	}
+	if !strings.Contains(block, "操作约束") {
+		t.Fatal("必须说明操作约束高于策略")
+	}
+	if !strings.Contains(block, "任务目标") {
+		t.Fatal("必须说明任务目标高于策略")
+	}
+	// 必须明确「可以让步」，否则模型会把它当成硬约束去否决目标。
+	if !strings.Contains(block, "让步") {
+		t.Fatal("必须说明策略可以让步")
+	}
+}
+
+func TestPolicyPromptGoalShapeOverride(t *testing.T) {
+	block := PolicyPromptBlock(PolicyBalanced, ResolveThresholds(PolicyBalanced, PolicyThresholds{}), PolicyDebt{})
+
+	// 单一成果类目标（打穿某主机）应让覆盖阈值失效 —— 否则一个 getshell 任务
+	// 会被"还有 50 个资产没测"反复打断。
+	if !strings.Contains(block, "单一成果") {
+		t.Fatal("缺少「单一成果类目标时策略不适用」的规则")
+	}
+}
+
+func TestPolicyPromptDebtGraceOnlyWhenOverdue(t *testing.T) {
+	th := ResolveThresholds(PolicyBalanced, PolicyThresholds{})
+
+	// 未越界：不该出现任何欠账/宽限文案（避免每轮刷无意义的提示）。
+	notOverdue := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: false})
+	if strings.Contains(notOverdue, "宽限") {
+		t.Fatal("未越界时不该提宽限")
+	}
+
+	// 越界且在宽限内：给出"下一轮必须补测"的约束。
+	grace := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: true, Deferred: 1})
+	if !strings.Contains(grace, "宽限") {
+		t.Fatal("越界时应给宽限说明")
+	}
+	if !strings.Contains(grace, "下一轮必须补测") {
+		t.Fatal("宽限必须带条件，不能是免费豁免")
+	}
+
+	// 欠账达上限：必须升级为强制，不再给宽限。
+	maxed := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: true, Deferred: MaxPolicyDebt})
+	if !strings.Contains(maxed, "不再给宽限") {
+		t.Fatal("欠账超限后必须强制转，不能继续宽限")
+	}
+	if strings.Contains(maxed, "可以本轮先深挖") {
+		t.Fatal("欠账超限后不应再允许先深挖")
+	}
+}
+
+func TestMaxPolicyDebtIsFinite(t *testing.T) {
+	// 宽限必须有限，否则等于没有策略。
+	if MaxPolicyDebt <= 0 || MaxPolicyDebt > 5 {
+		t.Fatalf("宽限上限应是一个小的有限值，实际 %d", MaxPolicyDebt)
 	}
 }
