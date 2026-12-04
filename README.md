@@ -9,6 +9,10 @@
 
 当前版本 **0.2.3** · Git Tag **v0.2.3**
 
+> **本分支重点二开**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
+> 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关。
+> 详见 [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测)。
+
 [![Release](https://img.shields.io/github/v/release/steveopen1/artex-ld?display_name=tag&sort=semver)](https://github.com/steveopen1/artex-ld/releases)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.26.10%2B-00ADD8?logo=go)](go.mod)
@@ -30,6 +34,10 @@
 - [2. 快速开始](#2-快速开始)
 - [3. 能力总览](#3-能力总览)
 - [4. 二开增强点](#4-二开增强点)
+  - [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测)
+  - [4.2.2 策略视图](#422-策略视图三视图看清调度)
+  - [4.2.3 漏洞上报规范化](#423-漏洞上报规范化)
+  - [4.2.4 任务执行控制](#424-任务执行控制)
 - [5. 架构](#5-架构)
 - [6. 核心流程](#6-核心流程)
 - [7. 功能地图](#7-功能地图)
@@ -68,27 +76,46 @@
 - **上游 ARTEX**：能自主挖，状态在双图里，人在环路上。
 - **本仓库**：在"能自主挖"之上，把**任务怎么配、意图能不能执行、由谁执行、漏洞之后做什么**四个环节做成了可配置、可审批、可编排的产品能力；并把"报告"升级为**可追溯证据链交付**。
 
-### 界面速览
+### 界面速览（暗色 Abyss 预设）
 
-### 暗色模式（Abyss 预设）
-
-<p align="center">
-  <img src="screenshots/dashboard-dark.png" alt="仪表盘（暗色）" width="49%">
-  <img src="screenshots/findings-dark.png" alt="发现页（暗色）" width="49%">
-</p>
-<p align="center">
-  <img src="screenshots/tasks-dark.png" alt="任务列表（暗色）" width="49%">
-  <img src="screenshots/assets-dark.png" alt="资产页（暗色）" width="49%">
-</p>
-<p align="center">
-  <img src="screenshots/llm-dark.png" alt="LLM 配置（暗色）" width="49%">
-  <img src="screenshots/intercept-dark.png" alt="拦截规则（暗色）" width="49%">
-</p>
+**仪表盘 / 任务列表 / 资产**
 
 <p align="center">
-  <img src="screenshots/dashboard.png" alt="仪表盘：任务、发现、资产、流量、Token 消耗" width="32%">
-  <img src="screenshots/graph.png" alt="探索图：目标 / 意图 / 事实 / 漏洞 / 提示与血缘边" width="32%">
-  <img src="screenshots/findings.png" alt="发现：跨任务漏洞汇总" width="32%">
+  <img src="screenshots/dashboard-dark.png" alt="仪表盘：任务、发现、资产、流量、Token 消耗" width="49%">
+  <img src="screenshots/tasks-dark.png" alt="任务列表" width="49%">
+</p>
+<p align="center">
+  <img src="screenshots/assets-dark.png" alt="资产管理" width="49%">
+  <img src="screenshots/findings-vulnclass-dark.png" alt="发现：按漏洞类型筛选（受控枚举）" width="49%">
+</p>
+
+**二开核心：深度优先 vs 广度覆盖的仲裁**
+
+<p align="center">
+  <img src="screenshots/policy-view-board-dark.png" alt="策略视图-沙盘：目标/约束/策略三栏 + 意图流水" width="49%">
+  <img src="screenshots/policy-view-flow-dark.png" alt="策略视图-流向：有产出 vs 空转对比" width="49%">
+</p>
+<p align="center">
+  <img src="screenshots/policy-4tier-dark.png" alt="探索策略四档：默认/均衡/深度优先/广度优先" width="49%">
+  <img src="screenshots/policy-view-ledger-dark.png" alt="策略视图-台账：逐条意图的真实关联与空转标记" width="49%">
+</p>
+
+**探索过程可视化**
+
+<p align="center">
+  <img src="screenshots/broadcast-timeline-dark.png" alt="播报板泳道：执行者 × 时间，一眼看出谁在干活" width="49%">
+  <img src="screenshots/task-config-dark.png" alt="任务配置：目标/约束/资产/范围/策略/定时 左侧导航" width="49%">
+</p>
+<p align="center">
+  <img src="screenshots/task-timer-dark.png" alt="任务级定时开关：类似空调的定时开/关" width="49%">
+  <img src="screenshots/task-findings-export-dark.png" alt="任务内发现：筛选/排序/导出" width="49%">
+</p>
+
+**其余页面**
+
+<p align="center">
+  <img src="screenshots/llm-dark.png" alt="LLM 配置" width="49%">
+  <img src="screenshots/intercept-dark.png" alt="拦截规则（工具拦截/资产拦截）" width="49%">
 </p>
 
 > 截图为演示数据（`screenshots/` 目录），不代表真实目标。
@@ -301,6 +328,90 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 `agent_triggers` 支持 `interval` / `finding` / `goal` / `tool_call` / `task_timeout` / `task_create`
 六类触发。finding 可派生子任务（带血缘子图复制）、交给报告 agent、发起复测；
 `finding_agent_invocations` 保证重复触发幂等（10 分钟原子补发、返回首次会话 ID）。
+
+### 4.2.1 探索调度：解决「单点突破后其他资产漏测」
+
+**问题**：ARTEX 原版在找到高价值入口后会持续深挖同一条攻击链（反复组合武器化烧 token），
+其他测了一半的资产被晾着。原版提示词里有「深度优先于覆盖度」和「保持路线多样」两条软规则，
+但二者优先级相同、冲突时无人裁决 —— 模型天然滑向深挖（即时正反馈更强）。
+
+**做法**：把「该往哪铺」变成 planner 每轮可见的**结构化数据**，并给出可配的量化仲裁。
+
+`graph_overview` 新增三个字段：
+
+| 字段 | 内容 |
+|---|---|
+| `coverage.untested_surface` | `{total, by_type, sample(≤8条可点名), stale}` —— `stale` 是「测过但超过阈值没再动」的资产，最容易被单条链饿死 |
+| `coverage.sites_without_endpoints` | 有站点资产但零接口枚举的站点（= 大概率没被碰过） |
+| `exploration_balance` | `{dry_run_streak, assets_in_flight, verdict}` —— 把「是否资源倾斜」算出来，`streak ≥ 3` 直接给可执行结论 |
+
+**四档探索策略**（任务配置 → 探索策略）：
+
+| 档位 | 行为 | 未测数 | 占比 | 陈旧 | 空转 |
+|---|---|---|---|---|---|
+| **默认（原版）** | 不做量化仲裁，等同 ARTEX 原版 | — | — | — | — |
+| 均衡 | 越界时强制先补测 | 10 | 25% | 360m | 3 |
+| 深度优先 | 只在明显失控时让位 | 30 | 60% | 1440m | 6 |
+| 广度优先 | 先把资产铺满 | 1 | 5% | 60m | 2 |
+
+阈值可逐项覆盖（填 0 = 用档位默认）。改动下一轮规划生效（planner 每轮现读 DB）。
+
+**冲突裁决：目标 > 操作约束 > 策略。** 策略只是可让步的调度偏好：
+- 操作约束越界的意图一律不得派；
+- 目标未达成且无 open/running 意图时，必须派推进目标的意图（否则任务停摆）；
+- 目标是「打穿某主机」这类单一成果时，覆盖阈值不适用。
+
+**宽限 + 欠账**：越界时允许先深挖，但按「未测数是否真降」记账
+（需降 `max(3, 基线10%)` 才算真补测），连续 120 分钟没改善才升级为强制。
+
+### 4.2.2 策略视图：三视图看清调度
+
+任务详情 → **策略视图**，只画数据里真实存在的关系：
+
+- **沙盘**：目标 / 操作约束 / 探索策略三栏并列，各标优先级；策略栏带实时状态对照（超阈值亮黄点）
+- **流向**：已跑完意图的「有产出 vs 空转」条形对比 + 意图→产出明细
+- **台账**：逐条意图的真实关联（资产数/上游数/产出数）+ 空转标记 + 只看空转过滤
+
+> **不臆造「这条意图推进了哪个目标」** —— 意图与目标/约束之间没有结构化边
+> （payload 只有 `summary` / `asset_ids` / `source_finding_id`），那需要 LLM 判定。
+> 能画的是：意图↔资产、意图↔上游（`derived_from`）、意图→产出（`yields`），
+> 以及「空转 / 越界」这些可计算状态。
+
+### 4.2.3 漏洞上报规范化
+
+**vulnclass 受控词表**（17 类）：此前 `report_finding` 的 schema 是自由 string，
+描述让模型「按系统提示词的词表填写」，但那个词表**从未存在** —— 真实数据里出现了
+中文值「获取目标权限」。现在三层保障：
+
+1. `report_finding` schema 加 `enum`（工具调用层面就填不错）
+2. 提示词补上完整词表 + 选值纪律（worker 四条模板路径都注入）
+3. 服务端 `NormalizeVulnClass` 兜底（别名 + 包含匹配 + **永不返回空**，
+   因为空值会让去重键失效）
+
+**标题规范化**：剥掉内部溯源标记（`（来源链完整版，取代 finding #224）` 这类）
+并按标点截断；三段式 `{系统}-存在{漏洞}-可导致{后果}` 由提示词指导，服务端不做模板拼装
+（没有影响面时强行留空段会很别扭）。
+
+**去重**：键为 `sha256(vulnclass | 排序 asset_ids | 归一化目标)`。
+修复了一个真实缺口 —— worker 的 evidence 常是**原始 HTTP 报文**（多行含 `Host:` 头），
+而 target 提取不解析 Host 头，导致去重键为空、整条 finding 跳过判重。现已支持从
+「请求行 + Host 头」提取，实测原始报文与干净 URL 生成同一去重键。
+
+**报告结构校验**：`update_finding_report` 写入后校验五节（概述/影响/复现/证据/修复），
+缺失时**返回警告但不拒绝写入** —— 拒绝会让 worker 卡在报告上丢掉已确认的漏洞。
+
+### 4.2.4 任务执行控制
+
+**任务级定时开关**（类似空调）：选「N 小时 M 分钟后开启/关闭」，到点由调度器执行一次。
+动作按任务当前状态自动切换（在跑 → 定时关闭；停着 → 定时开启）。
+存 `tasks.scheduled_at` / `scheduled_action`，重启后仍生效，过期则补执行。
+
+**已完成任务可「继续扫描」**：终态任务不再是一个禁用的死按钮，可点「继续扫描」
+重新 admit 回运行态（走与新建/重跑同一条 `admitTask` 通道，并发上限与排队照常生效）。
+
+**播报板双视图**：`时间轴`（执行者 × 时间泳道，密处自动转竖条 + 同像素列聚类）
+与 `播报流`（逐条原文）。时间轴用轻量投影端点 `GET /api/exploration/timeline`，
+不含 payload 正文（819 节点的任务正文均值 1.2KB，带正文每轮轮询即 1MB）。
 
 ### 4.3 证据驱动交付（AntiFox 合并能力）
 

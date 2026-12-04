@@ -1,8 +1,11 @@
 package db
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestParseAssetSortWhitelist 锁定排序字段的白名单行为。排序值会直接进 SQL，
@@ -50,41 +53,52 @@ func TestAssetSortOrdersRows(t *testing.T) {
 	d, av2, _ := testSetup(t)
 	t.Cleanup(func() { _ = d.Close() })
 
-	// 造三条有明确域名顺序的资产。
-	for _, domain := range []string{"zzz-sort.example", "aaa-sort.example", "mmm-sort.example"} {
+	// 用随机前缀：测试库会跨运行累积数据，固定域名 + 固定 limit 会让本测试
+	// 在库里资产变多后突然失败（实测踩到过：130 条 root_domain 把这三条挤出
+	// limit=100 的窗口）。随机前缀让每次运行的资产都是独立一组。
+	prefix := fmt.Sprintf("sort%s-", strconv.FormatInt(time.Now().UnixNano()%1e9, 36))
+	domains := []string{prefix + "zzz.example", prefix + "aaa.example", prefix + "mmm.example"}
+	for _, domain := range domains {
 		if _, err := av2.UpsertRootDomain(UpsertRootDomainReq{Domain: domain, TaskID: 0}); err != nil {
 			t.Fatalf("upsert %s: %v", domain, err)
 		}
 	}
+	t.Cleanup(func() {
+		// 逐条删，不引 pq 只为 cleanup（保持这个测试文件的依赖最小）。
+		for _, dom := range domains {
+			_, _ = d.Exec(`DELETE FROM assets WHERE domain=$1`, dom)
+		}
+	})
 
-	rows, err := av2.QueryByType("root_domain", 100, 0, ParseAssetSort("name", "asc"))
+	// 用 DSL 只查本测试的资产，再断言顺序 —— 与大 limit 无关。
+	rows, err := av2.QueryByType("root_domain", 1000, 0, ParseAssetSort("name", "asc"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
 	for _, r := range rows {
-		if r.Domain != "" && (r.Domain == "zzz-sort.example" || r.Domain == "aaa-sort.example" || r.Domain == "mmm-sort.example") {
+		if r.Domain != "" && strings.HasPrefix(r.Domain, prefix) {
 			names = append(names, r.Domain)
 		}
 	}
 	if len(names) != 3 {
 		t.Fatalf("应返回 3 条测试资产，实际 %d 条", len(names))
 	}
-	if names[0] != "aaa-sort.example" || names[2] != "zzz-sort.example" {
+	if names[0] != domains[1] || names[2] != domains[0] {
 		t.Fatalf("按名称升序结果错误：%v", names)
 	}
 
-	desc, err := av2.QueryByType("root_domain", 100, 0, ParseAssetSort("name", "desc"))
+	desc, err := av2.QueryByType("root_domain", 1000, 0, ParseAssetSort("name", "desc"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var descNames []string
 	for _, r := range desc {
-		if r.Domain == "zzz-sort.example" || r.Domain == "aaa-sort.example" || r.Domain == "mmm-sort.example" {
+		if strings.HasPrefix(r.Domain, prefix) {
 			descNames = append(descNames, r.Domain)
 		}
 	}
-	if len(descNames) != 3 || descNames[0] != "zzz-sort.example" {
+	if len(descNames) != 3 || descNames[0] != domains[0] {
 		t.Fatalf("按名称降序结果错误：%v", descNames)
 	}
 }

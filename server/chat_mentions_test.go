@@ -18,6 +18,15 @@ import (
 	"norma/llm"
 )
 
+// testIPv4 生成一个随机测试 IP。
+//
+// 为什么不能硬编码：assets.ip 上有唯一约束 uq_av2_ip，测试库跨运行累积数据后，
+// 固定 IP 第二次插入就会撞约束（实测踩到过）。随机 IP 让每次运行互不干扰。
+func testIPv4() string {
+	n := time.Now().UnixNano()
+	return fmt.Sprintf("198.51.%d.%d", (n/250)%250, n%250+1)
+}
+
 func TestChatMentionParsing(t *testing.T) {
 	refs, err := parseChatMentions("分析@[漏洞#12 同名] 与 @[接口#34 GET /api] @[漏洞#12 重复] user@example.com @漏洞")
 	if err != nil || len(refs) != 2 || refs[0].Kind != "finding" || refs[1].ID != 34 {
@@ -238,8 +247,8 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 	for _, kind := range []string{"root_domain", "subdomain", "ip", "app", "service", "endpoint"} {
 		var id int64
 		if err := pg.QueryRow(`INSERT INTO assets(type,company_id,domain,ip,app_name,url,method,extra)
-          VALUES($1,$2,$3,'192.0.2.81','引用测试应用',$4,'GET','{"note":"参数和扩展信息"}') RETURNING id`,
-			kind, cid, kind+".mention.example", "https://"+kind+".mention.example/path").Scan(&id); err != nil {
+          VALUES($1,$2,$3,$5,'引用测试应用',$4,'GET','{"note":"参数和扩展信息"}') RETURNING id`,
+			kind, cid, kind+".mention.example", "https://"+kind+".mention.example/path", testIPv4()).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM assets WHERE id=$1`, id) })
