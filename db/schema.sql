@@ -620,6 +620,12 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS dry_run_streak INT NOT NULL DEFAULT 0
 -- 覆盖还是深挖（模型可以换个措辞），而"未测数有没有下降"是客观事实。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt INT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt_base INT NOT NULL DEFAULT 0;
+-- 欠账的**起点时刻**：策略越界且未测数未改善时置位，改善则清空。
+--
+-- 为什么按时间而不是按调用次数：planner 会被 edge 触发频繁唤醒（实测 22 分钟
+-- 唤醒 8 次），按次数计会让"欠账轮数"在几十分钟内暴涨到上限，提示词直接跳到
+-- 强制——但任务其实才刚越过阈值。按时长计才是"这条路线多久没进展"的真实语义。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS policy_debt_since TIMESTAMPTZ;
 -- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;

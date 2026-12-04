@@ -200,13 +200,13 @@ func (p *Planner) evaluatePolicyDebt(taskID int64, as *db.AssetStore, th PolicyT
 	// 未接线（测试/其他入口）：不做欠账跟踪，越界即按"无宽限"处理。
 	// 这是保守方向 —— 宁可多补测，也不要因为缺少记账而让策略失效。
 	if p.debtFn == nil {
-		return PolicyDebt{Deferred: MaxPolicyDebt, Overdue: overdue}
+		return PolicyDebt{DeferredMinutes: MaxPolicyDebtMinutes, Overdue: overdue}
 	}
 	st, err := p.debtFn(taskID, surface.Total)
 	if err != nil {
 		return PolicyDebt{Overdue: overdue}
 	}
-	return PolicyDebt{Deferred: st.Deferred, Overdue: overdue}
+	return PolicyDebt{DeferredMinutes: st.DeferredMinutes, Overdue: overdue}
 }
 
 // wantConstraints reports whether constraint injection is enabled (default yes).

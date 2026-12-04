@@ -591,7 +591,7 @@ export interface PolicyView {
     label: string;
     effective: PolicyThresholds;
     override: PolicyThresholds;
-    debt: { Deferred: number; Base: number };
+    debt: { DeferredMinutes: number; Base: number };
   };
   status: {
     untested: number;
@@ -599,7 +599,7 @@ export interface PolicyView {
     sites_without_endpoints: number;
     dry_run_streak: number;
     overdue: boolean;
-    debt: number;
+    debt_minutes: number;
     reasons: string[];
   };
   intents: PolicyViewIntent[];

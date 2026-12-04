@@ -158,28 +158,29 @@ func TestPolicyPromptDebtGraceOnlyWhenOverdue(t *testing.T) {
 		t.Fatal("未越界时不该提宽限")
 	}
 
-	// 越界且在宽限内：给出"下一轮必须补测"的约束。
-	grace := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: true, Deferred: 1})
+	// 越界且在宽限内：给出"应该安排补测"的约束。
+	grace := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: true, DeferredMinutes: 30})
 	if !strings.Contains(grace, "宽限") {
 		t.Fatal("越界时应给宽限说明")
 	}
-	if !strings.Contains(grace, "下一轮必须补测") {
+	if !strings.Contains(grace, "安排补测") {
 		t.Fatal("宽限必须带条件，不能是免费豁免")
 	}
 
 	// 欠账达上限：必须升级为强制，不再给宽限。
-	maxed := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: true, Deferred: MaxPolicyDebt})
+	maxed := PolicyPromptBlock(PolicyBalanced, th, PolicyDebt{Overdue: true, DeferredMinutes: MaxPolicyDebtMinutes})
 	if !strings.Contains(maxed, "不再给宽限") {
 		t.Fatal("欠账超限后必须强制转，不能继续宽限")
 	}
-	if strings.Contains(maxed, "可以本轮先深挖") {
+	if strings.Contains(maxed, "可以先深挖") {
 		t.Fatal("欠账超限后不应再允许先深挖")
 	}
 }
 
-func TestMaxPolicyDebtIsFinite(t *testing.T) {
-	// 宽限必须有限，否则等于没有策略。
-	if MaxPolicyDebt <= 0 || MaxPolicyDebt > 5 {
-		t.Fatalf("宽限上限应是一个小的有限值，实际 %d", MaxPolicyDebt)
+func TestMaxPolicyDebtMinutesIsReasonable(t *testing.T) {
+	// 宽限必须有限，否则等于没有策略；也不能太短，否则刚越界就强制。
+	// 120 分钟 ≈ 一个完整的攻击链取证周期。
+	if MaxPolicyDebtMinutes < 30 || MaxPolicyDebtMinutes > 480 {
+		t.Fatalf("宽限时长应在 30–480 分钟之间，实际 %d", MaxPolicyDebtMinutes)
 	}
 }

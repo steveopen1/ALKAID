@@ -105,16 +105,19 @@ func ResolveThresholds(p ExplorationPolicy, override PolicyThresholds) PolicyThr
 	return base
 }
 
-// MaxPolicyDebt 是「策略让位」的宽限上限。超过后不再给宽限，强制先补测。
+// MaxPolicyDebtMinutes 是「策略让位」的宽限时长上限（分钟）。
 //
-// 取 2 而不是 1 是为了给模型一次完整的"验证/收尾"机会（一条攻击链的证据
-// 收集通常要两轮），又不至于让宽限变成永久豁免。
-const MaxPolicyDebt = 2
+// **按时间而不是按轮次**：planner 会被 edge 触发频繁唤醒（实测 22 分钟唤醒 8 次），
+// 按轮次计会让欠账在几十分钟内暴涨到上限——任务才刚越过阈值就被判"欠账超限"。
+// 按时间计才是"这条路线多久没进展"的真实语义。
+//
+// 取 120 分钟：够一条攻击链完成取证与验证，又不至于让宽限变成永久豁免。
+const MaxPolicyDebtMinutes = 120
 
 // PolicyDebt 是策略欠账的当前状态。
 type PolicyDebt struct {
-	// Deferred 是「阈值越界但仍被允许深挖」的连续轮数。
-	Deferred int
+	// DeferredMinutes 是「阈值越界且未测数未改善」已持续的分钟数。
+	DeferredMinutes int
 	// Overdue 表示本轮阈值确实越界了（需要模型决策是否让位）。
 	Overdue bool
 }
@@ -159,18 +162,18 @@ func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds, debt PolicyDebt
 	// 连续欠账达到上限后不再给宽限 —— 否则"宽限"会变成永久豁免。
 	var debtBlock string
 	switch {
-	case debt.Overdue && debt.Deferred >= MaxPolicyDebt:
+	case debt.Overdue && debt.DeferredMinutes >= MaxPolicyDebtMinutes:
 		debtBlock = fmt.Sprintf(`
 
-**⚠️ 欠账已超限（连续 %d 轮让位但未测资产数未下降）**：本轮**不再给宽限**。
+**⚠️ 欠账已超限（已连续 %d 分钟未测资产数未下降，上限 %d 分钟）**：本轮**不再给宽限**。
 第一个意图必须是覆盖类，且必须点名 coverage.untested_surface.sample 里的具体资产。
-深挖推迟到补测之后。`, debt.Deferred)
+深挖推迟到补测之后。`, debt.DeferredMinutes, MaxPolicyDebtMinutes)
 	case debt.Overdue:
 		debtBlock = fmt.Sprintf(`
 
-**本轮可宽限一轮（当前欠账 %d 轮，上限 %d）**：若确有正在逼近目标的线索，可以本轮
-先深挖；但**下一轮必须补测**，否则欠账 +1，累计到 %d 轮后强制转。`,
-			debt.Deferred, MaxPolicyDebt, MaxPolicyDebt)
+**本轮可宽限（已连续 %d 分钟未补测，上限 %d 分钟）**：若确有正在逼近目标的线索，
+可以先深挖；但应在下次唤醒前安排补测，累计到 %d 分钟后强制转。`,
+			debt.DeferredMinutes, MaxPolicyDebtMinutes, MaxPolicyDebtMinutes)
 	}
 
 	return fmt.Sprintf(`【探索策略：%s（任务级配置，本轮生效）】

@@ -77,8 +77,8 @@ type policyViewStatus struct {
 	DryRunStreak int `json:"dry_run_streak"`
 	// Overdue 表示当前是否已越过策略阈值（应与 planner 的判定一致）。
 	Overdue bool `json:"overdue"`
-	// Debt 是已累计的让位轮数。
-	Debt int `json:"debt"`
+	// DebtMinutes 是已连续让位的分钟数。
+	DebtMinutes int `json:"debt_minutes"`
 	// Reasons 是越界的具体原因（人能读懂的一句话列表）。
 	Reasons []string `json:"reasons"`
 }
@@ -311,7 +311,7 @@ func (s *Server) computePolicyStatus(t *Task, th agent.PolicyThresholds, intents
 	}
 
 	debt, _ := s.m.pg.TaskPolicyDebt(t.ID)
-	st.Debt = debt.Deferred
+	st.DebtMinutes = debt.DeferredMinutes
 	sort.Strings(st.Reasons)
 	return st
 }

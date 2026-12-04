@@ -686,63 +686,100 @@ FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).
 
 // PolicyDebtState 是策略欠账的持久化状态。
 type PolicyDebtState struct {
-	// Deferred 是连续「阈值越界但仍深挖」的轮数。
-	Deferred int
-	// Base 是上次判定的未测资产数基线。
+	// DeferredMinutes 是「策略越界且未测数未改善」已持续的分钟数。
+	DeferredMinutes int
+	// Base 是上次判定时的未测资产数基线。
 	Base int
 }
 
-// TaskPolicyDebt 读取欠账状态。
+// TaskPolicyDebt 读取欠账状态（含已经持续的分钟数）。
 func (d *DB) TaskPolicyDebt(id string) (PolicyDebtState, error) {
 	var st PolicyDebtState
-	err := d.QueryRow(`SELECT COALESCE(policy_debt,0), COALESCE(policy_debt_base,0)
-FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).Scan(&st.Deferred, &st.Base)
+	var since sql.NullTime
+	err := d.QueryRow(`SELECT COALESCE(policy_debt,0), COALESCE(policy_debt_base,0), policy_debt_since
+FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).Scan(&st.DeferredMinutes, &st.Base, &since)
 	if err == sql.ErrNoRows {
 		return st, nil
 	}
-	return st, err
+	if err != nil {
+		return st, err
+	}
+	// 以起点时刻为准重算分钟数 —— 调用间隔不均匀（高频/低频唤醒）都不会失真。
+	// since 为空表示「当前没有欠账在计时」，此时必须返回 0：
+	// policy_debt 列可能残留旧逻辑写入的值，不能拿它当真相。
+	if !since.Valid {
+		st.DeferredMinutes = 0
+		return st, nil
+	}
+	st.DeferredMinutes = int(time.Since(since.Time).Minutes())
+	if st.DeferredMinutes < 0 {
+		st.DeferredMinutes = 0
+	}
+	return st, nil
 }
 
 // AdvancePolicyDebt 推进欠账状态并返回新值。
 //
-// 判定依据是**未测资产数的变化**，而不是对意图分类（代码无法可靠区分一条意图
-// 是覆盖还是深挖，模型换个措辞就绕过了）。语义：
-//   - 未测数比上次基线下降 → 确实在补测，欠账清零
-//   - 未测数没下降（甚至上升）→ 策略被无视，欠账 +1
-//   - 首次（base=0）→ 只记录基线，不累加
+// **按持续时长计，不按调用次数计。** 这是关键设计：
+// planner 会被 edge 触发频繁唤醒（实测任务 17 在 22 分钟内唤醒 8 次），
+// 若按「每次调用 +1」计，欠账会在几十分钟内暴涨到上限、提示词直接跳到强制，
+// 而任务其实才刚越过阈值。按时间计才是"这条路线多久没进展"的真实语义。
+//
+// 语义：
+//   - 未测数明显下降 → 确实在补测，清空起点（欠账归零）
+//   - 未测数没下降 → 若起点为空则置为现在；若已置位则保持（时长自然增长）
+//   - 首次（base=0）→ 只记基线，不算欠账
 func (d *DB) AdvancePolicyDebt(id string, currentUntested int) (PolicyDebtState, error) {
-	st, err := d.TaskPolicyDebt(id)
+	var base int
+	var since sql.NullTime
+	err := d.QueryRow(`SELECT COALESCE(policy_debt_base,0), policy_debt_since
+FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).Scan(&base, &since)
+	if err == sql.ErrNoRows {
+		return PolicyDebtState{}, nil
+	}
 	if err != nil {
-		return st, err
+		return PolicyDebtState{}, err
 	}
-	if st.Base == 0 {
-		// 首次：记基线，不算欠账。
-		st.Base = currentUntested
-		if _, err := d.Exec(`UPDATE tasks SET policy_debt_base=$2 WHERE id::text=$1`, id, st.Base); err != nil {
-			return st, err
+
+	if base == 0 {
+		// 首次：只记基线。
+		if _, err := d.Exec(`UPDATE tasks SET policy_debt_base=$2 WHERE id::text=$1`, id, currentUntested); err != nil {
+			return PolicyDebtState{}, err
 		}
-		return st, nil
+		return PolicyDebtState{Base: currentUntested}, nil
 	}
-	// 只有「明显下降」才算真的在补测。阈值取 max(3, 基线的 10%)：
-	// 微小波动（比如 50→48，可能只是两个资产被同一条深挖链顺带锚定）不足以
-	// 抵掉一轮欠账，否则模型只要在深挖时顺手碰两个资产就能无限让位。
-	drop := st.Base - currentUntested
-	needDrop := st.Base / 10
+
+	// 最低下降幅度：max(3, 基线的 10%)。微小波动（深挖时顺手锚定两三个资产）
+	// 不足以抵掉欠账，否则模型可以永远"证明自己在补测"。
+	needDrop := base / 10
 	if needDrop < 3 {
 		needDrop = 3
 	}
-	if drop >= needDrop {
-		st.Deferred = 0
-		st.Base = currentUntested
-		_, err := d.Exec(`UPDATE tasks SET policy_debt=0, policy_debt_base=$2 WHERE id::text=$1`, id, st.Base)
-		return st, err
+	if base-currentUntested >= needDrop {
+		// 真的在补测：清空起点，基线跟到新低点。
+		if _, err := d.Exec(`UPDATE tasks SET policy_debt=0, policy_debt_base=$2, policy_debt_since=NULL
+WHERE id::text=$1`, id, currentUntested); err != nil {
+			return PolicyDebtState{}, err
+		}
+		return PolicyDebtState{Base: currentUntested}, nil
 	}
-	// 没下降：欠账 +1（上限内自增，避免溢出）。
-	st.Deferred++
-	st.Base = currentUntested
+
+	// 没改善：起点为空则置位（欠账开始计时），已置位则保持。
+	if !since.Valid {
+		if _, err := d.Exec(`UPDATE tasks SET policy_debt_since=now(), policy_debt_base=$2
+WHERE id::text=$1`, id, currentUntested); err != nil {
+			return PolicyDebtState{}, err
+		}
+		return PolicyDebtState{DeferredMinutes: 0, Base: currentUntested}, nil
+	}
+	// 已在计时：把当前分钟数落到 policy_debt 便于外部只读查询，起点不动。
+	minutes := int(time.Since(since.Time).Minutes())
+	if minutes < 0 {
+		minutes = 0
+	}
 	_, err = d.Exec(`UPDATE tasks SET policy_debt=$2, policy_debt_base=$3 WHERE id::text=$1`,
-		id, st.Deferred, st.Base)
-	return st, err
+		id, minutes, currentUntested)
+	return PolicyDebtState{DeferredMinutes: minutes, Base: currentUntested}, err
 }
 
 // SetTaskExplorationPolicy 写入策略与阈值。空 policy 视为 balanced。

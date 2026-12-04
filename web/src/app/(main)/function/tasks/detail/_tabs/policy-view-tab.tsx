@@ -143,6 +143,14 @@ export function PolicyViewTab({ taskId }: { taskId: string }) {
   );
 }
 
+// 分钟数说成人话：不足 1 小时用分钟，超过用小时+分钟。
+function formatMinutes(m: number): string {
+  if (m < 60) return `${m} 分钟`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest > 0 ? `${h} 小时 ${rest} 分钟` : `${h} 小时`;
+}
+
 // 越界横幅：把"现在处于策略压力下"说清楚，而不是让用户自己看数字。
 function OverdueBanner({ status, policy }: { status: PolicyView["status"]; policy: PolicyView["policy"] }) {
   if (!status.overdue) {
@@ -161,7 +169,7 @@ function OverdueBanner({ status, policy }: { status: PolicyView["status"]; polic
       <div className="min-w-0 flex-1">
         <span className="font-medium text-amber-700 dark:text-amber-300">
           已触发「{policy.label}」的让位条件
-          {status.debt > 0 && `（已连续让位 ${status.debt} 轮）`}
+          {status.debt_minutes > 0 && `（已连续 ${formatMinutes(status.debt_minutes)} 未补测）`}
         </span>
         <ul className="text-muted-foreground mt-1 flex flex-col gap-0.5">
           {status.reasons.map((r) => (
