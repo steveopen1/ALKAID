@@ -600,6 +600,25 @@ type FindingStats struct {
 	Low         int                 `json:"low"`
 	VulnClasses []string            `json:"vulnclasses"`
 	Tasks       []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
+
+	// ByVulnClass 是「类型 → 条数」，供发现页的类型分布图。
+	// 与 VulnClasses 的区别：那个只是去重后的类型清单（给筛选下拉），没有计数。
+	ByVulnClass []VulnClassCount `json:"by_vulnclass"`
+	// Daily 是最近 N 天的每日新增，供趋势图。按天聚合在后端做，
+	// 因为前端只有当前页数据（分页），聚合出来的是局部而不是全量趋势。
+	Daily []DailyCount `json:"daily"`
+}
+
+// VulnClassCount 是一种漏洞类型的条数。
+type VulnClassCount struct {
+	VulnClass string `json:"vulnclass"`
+	Count     int    `json:"count"`
+}
+
+// DailyCount 是某一天的新增条数。Day 形如 "12/01"。
+type DailyCount struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
 }
 
 // FindingTaskOption is one entry in the 发现 page's 任务 filter: a task that has at
@@ -642,6 +661,61 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+
+	// 类型分布：一条 GROUP BY 拿到全部计数（供发现页的类型分布图）。
+	// 归一到 other 的空值也算一类，否则「其他」在图上会凭空消失。
+	vrows, err := d.Query(`SELECT COALESCE(NULLIF(btrim(vulnclass),''),'other') AS vc, COUNT(*)
+		FROM findings GROUP BY 1 ORDER BY 2 DESC`)
+	if err != nil {
+		return nil, err
+	}
+	for vrows.Next() {
+		var c VulnClassCount
+		if err := vrows.Scan(&c.VulnClass, &c.Count); err != nil {
+			vrows.Close()
+			return nil, err
+		}
+		st.ByVulnClass = append(st.ByVulnClass, c)
+	}
+	if err := vrows.Err(); err != nil {
+		vrows.Close()
+		return nil, err
+	}
+	vrows.Close()
+
+	// 近 14 天每日新增。按天聚合放在后端：前端只有当前页数据，分页聚合出来
+	// 是局部趋势，会误导（看着像「今天只发现 3 个」，其实是这一页只有 3 个）。
+	drows, err := d.Query(`SELECT to_char(created_at AT TIME ZONE 'Asia/Shanghai','MM/DD') AS day,
+		COUNT(*)
+		FROM findings
+		WHERE created_at >= (now() AT TIME ZONE 'Asia/Shanghai')::date - interval '13 days'
+		GROUP BY 1 ORDER BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	dayCount := map[string]int{}
+	for drows.Next() {
+		var day string
+		var n int
+		if err := drows.Scan(&day, &n); err != nil {
+			drows.Close()
+			return nil, err
+		}
+		dayCount[day] = n
+	}
+	if err := drows.Err(); err != nil {
+		drows.Close()
+		return nil, err
+	}
+	drows.Close()
+	// 补齐空缺日：没有发现的那些天必须在图上占位（0 值），
+	// 否则趋势图会把「隔了 3 天没发现」画成连续增长。
+	loc, _ := time.LoadLocation("Asia/Shanghai")
+	now := time.Now().In(loc)
+	for i := 13; i >= 0; i-- {
+		day := now.AddDate(0, 0, -i).Format("01/02")
+		st.Daily = append(st.Daily, DailyCount{Day: day, Count: dayCount[day]})
 	}
 
 	// 任务下拉:有漏洞的任务,带描述(任务删除后为空,前端回退 id)和条数,最新有漏洞的排前。

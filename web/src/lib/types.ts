@@ -739,6 +739,10 @@ export interface FindingStats {
   low: number;
   vulnclasses: string[];
   tasks: FindingTaskOption[];
+  // 类型分布（类型 → 条数），供发现页的类型分布图。
+  by_vulnclass?: { vulnclass: string; count: number }[];
+  // 近 14 天每日新增（后端按天补齐空缺日），供趋势图。
+  daily?: { day: string; count: number }[];
 }
 
 // FindingTaskOption 是发现页「按任务」筛选下拉的一项:有漏洞的任务(描述为空表示任务已删除,

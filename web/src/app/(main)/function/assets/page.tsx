@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { DistributionBar, type VizTone } from "@/components/biz-viz";
 import { AssetDslSearch } from "@/components/asset-dsl-search";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { IntelligencePanel } from "@/components/intelligence-panel";
@@ -48,7 +49,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -409,6 +410,31 @@ function AssetsContent() {
   const tabCounts: Record<string, number> = { ...counts, company: companies.length };
   const totalAssets = Object.values(counts).reduce((a, b) => a + b, 0);
 
+  // 资产类型分布的图段。类型键是后端枚举（root_domain/ip/...），这里映射成
+  // 中文标签 + 语义色；按数量降序，让「最大的测试面」排在最前。
+  const assetSegments = React.useMemo(() => {
+    const LABEL: Record<string, string> = {
+      root_domain: "根域名",
+      subdomain: "子域名",
+      ip: "IP",
+      service: "服务",
+      app: "应用",
+      endpoint: "接口",
+    };
+    const TONE: Record<string, VizTone> = {
+      root_domain: "blue",
+      subdomain: "blue",
+      ip: "teal",
+      service: "violet",
+      app: "amber",
+      endpoint: "slate",
+    };
+    return Object.entries(counts)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, n]) => ({ label: LABEL[k] ?? k, value: n, tone: TONE[k] ?? "slate" }));
+  }, [counts]);
+
   // rows are already the current server-side page.
   const tabData = (type: string): Asset[] => (rowsTab === type ? rows : []);
   const currentRows = tabData(tab);
@@ -530,6 +556,17 @@ function AssetsContent() {
             ))}
           </TabsList>
         </div>
+
+        {/* 资产类型分布：放在 Tabs 之外，所有类型页共享。
+            此前只有页头一行「共 N 项资产」，看不出构成 —— 850 个接口与 12 个应用
+            是完全不同的测试面，混在一个总数里没有决策价值。 */}
+        {assetSegments.length > 0 && (
+          <Card className="shrink-0 py-3">
+            <CardContent className="px-4">
+              <DistributionBar segments={assetSegments} title="资产类型分布" />
+            </CardContent>
+          </Card>
+        )}
 
         {/* 企业 */}
         <TabsContent value="company" className="mt-0 flex min-h-0 flex-1 flex-col">

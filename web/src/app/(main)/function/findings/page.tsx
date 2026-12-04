@@ -32,6 +32,7 @@ import { PageSkeleton } from "@/components/page-state";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { usePoll } from "@/hooks/use-poll";
 import { SelectAllToolbarButton } from "@/components/select-all-control";
+import { DistributionBar, MiniTrend, type VizTone } from "@/components/biz-viz";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
@@ -146,6 +147,83 @@ const EMPTY_STATS: FindingStats = {
   vulnclasses: [],
   tasks: [],
 };
+
+// FindingsViz 是发现页顶部的两块图：类型分布（横向堆叠）+ 近 14 天趋势。
+//
+// 数据来自 stats（后端一次 GROUP BY），不是前端拿当前页聚合 —— 分页数据
+// 聚合出来是局部趋势，会让人把「这一页只有 3 个」误读成「今天只发现 3 个」。
+function FindingsViz({ stats }: { stats: FindingStats }) {
+  const classSegments = React.useMemo(() => {
+    const rows = stats.by_vulnclass ?? [];
+    // 类型 → 语义色。info_leak 这类中性信息给 slate，注入类给暖色，
+    // 立足点类给 violet —— 让「最该先修的那几类」在色条上更扎眼。
+    const toneOf = (vc: string): VizTone => {
+      switch (vc) {
+        case "sqli":
+        case "rce":
+        case "deserialization":
+          return "rose";
+        case "xss":
+        case "ssrf":
+        case "xxe":
+        case "path_traversal":
+          return "red";
+        case "file_upload":
+        case "logic_flaw":
+        case "unauthorized_api":
+          return "amber";
+        case "getshell":
+        case "webshell":
+        case "reverse_shell":
+        case "privesc":
+          return "violet";
+        case "weak_credential":
+          return "yellow";
+        case "info_leak":
+          return "blue";
+        default:
+          return "slate";
+      }
+    };
+    // 只画前 8 类，其余归并成「其他」—— 色条超过 8 段就分不清了。
+    const sorted = [...rows].sort((a, b) => b.count - a.count);
+    const head = sorted.slice(0, 8);
+    const restCount = sorted.slice(8).reduce((sum, r) => sum + r.count, 0);
+    const segs = head.map((r) => ({
+      label: vulnClassLabel(r.vulnclass),
+      value: r.count,
+      tone: toneOf(r.vulnclass),
+    }));
+    if (restCount > 0) segs.push({ label: "其他", value: restCount, tone: "slate" });
+    return segs;
+  }, [stats.by_vulnclass]);
+
+  const hasTypeData = (stats.by_vulnclass ?? []).length > 0;
+  const daily = stats.daily ?? [];
+  const hasTrend = daily.some((d) => d.count > 0);
+
+  if (!hasTypeData && !hasTrend) return null;
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card className="py-3">
+        <CardContent className="px-4">
+          <DistributionBar segments={classSegments} title="漏洞类型分布" />
+        </CardContent>
+      </Card>
+      <Card className="py-3">
+        <CardContent className="px-4">
+          <MiniTrend
+            points={daily.map((d) => ({ label: d.day, value: d.count }))}
+            title="近 14 天新增"
+            tone="blue"
+            height={44}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export default function FindingsPage() {
   const [view, setView] = React.useState<FindingView>("cases");
@@ -1007,6 +1085,12 @@ export default function FindingsPage() {
             );
           })}
         </div>
+
+        {/* 业务可视化：类型分布 + 发现趋势。
+            上面 6 格 KPI 只回答了「有多少」，这两块回答「都是什么类型」
+            和「什么时候在产出」—— 后者是判断任务节奏的关键（比如最近 5 天
+            没有新发现，说明探索停滞，而不是「已经挖完了」）。 */}
+        <FindingsViz stats={stats} />
 
         {/* 工具栏分两段：左侧筛选器自己横向滚动，右侧操作区（导出/整理/全选）
             固定在视口内。

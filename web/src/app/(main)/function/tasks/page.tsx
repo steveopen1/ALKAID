@@ -57,6 +57,7 @@ import {
 import { toast } from "sonner";
 
 import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-editor";
+import { DistributionBar, RankBars, type VizTone } from "@/components/biz-viz";
 import { DateSelect } from "@/components/date-select";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { RefreshingBar } from "@/components/loading-indicator";
@@ -175,6 +176,61 @@ const UPLOAD_MARKER = "【上传文件（绝对路径）】";
 // appendUploads folds newly-uploaded files' ABSOLUTE paths into the description as a
 // Read/Bash-friendly manifest — the worker opens them by path. Keeps one marked block:
 // first upload adds the header, later uploads append bullets under it.
+// TasksViz 是任务列表顶部两块图：状态分布 + 漏洞产出 Top N。
+//
+// 为什么选这两个：
+//   - 状态分布回答「平台当下负载如何」（多少在跑、多少暂停/完成/出错）
+//   - 产出对比回答「哪些任务真的挖到了东西」—— 这是判断是否需要止损/换方向的
+//     直接依据，比看每行的小字数字直观得多。
+function TasksViz({ tasks }: { tasks: Task[] }) {
+  const statusSegments = React.useMemo(() => {
+    const count = (pred: (t: Task) => boolean) => tasks.filter(pred).length;
+    const done = count((t) => t.status === "done");
+    const failed = count((t) => t.status === "failed" || t.status === "timeout");
+    const running = count((t) => t.status === "running" && t.paused !== true && t.queued !== true);
+    const paused = count((t) => t.paused === true || t.status === "paused");
+    const queued = count((t) => t.queued === true);
+    const other = tasks.length - done - failed - running - paused - queued;
+    return [
+      { label: "运行中", value: running, tone: "blue" as VizTone },
+      { label: "暂停", value: paused, tone: "amber" as VizTone },
+      { label: "排队", value: queued, tone: "violet" as VizTone },
+      { label: "已完成", value: done, tone: "emerald" as VizTone },
+      { label: "失败/超时", value: failed, tone: "red" as VizTone },
+      { label: "其他", value: Math.max(0, other), tone: "slate" as VizTone },
+    ];
+  }, [tasks]);
+
+  const findingsRank = React.useMemo(
+    () =>
+      tasks
+        .map((t) => ({
+          label: (t.name || t.description || `#${t.id}`).slice(0, 24),
+          value: (t.findings?.critical ?? 0) + (t.findings?.high ?? 0) + (t.findings?.medium ?? 0) + (t.findings?.low ?? 0),
+        }))
+        .filter((r) => r.value > 0)
+        .sort((a, b) => b.value - a.value),
+    [tasks],
+  );
+
+  if (tasks.length === 0) return null;
+
+  return (
+    <div className="mx-4 mt-3 grid gap-3 lg:mx-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card className="py-3">
+        <CardContent className="px-4">
+          <DistributionBar segments={statusSegments} title="任务状态分布" />
+        </CardContent>
+      </Card>
+      <Card className="py-3">
+        <CardContent className="px-4">
+          <RankBars rows={findingsRank} title="漏洞产出 Top 6" limit={6} valueSuffix=" 个" />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function appendUploads(desc: string, atts: ChatAttachment[]): string {
   const bullets = atts.map((a) => `- ${a.abs ?? a.path}（${fmtBytes(a.size)}）`).join("\n");
   if (desc.includes(UPLOAD_MARKER)) {
@@ -1089,6 +1145,11 @@ export default function TasksPage() {
                 />
               </div>
             ) : (
+              <>
+              {/* 业务可视化：状态分布 + 各任务漏洞产出对比。
+                  表格回答「每个任务长什么样」，这两块回答「整体在什么状态」
+                  和「哪些任务真的挖到了东西」—— 后者是判断投入是否值得的依据。 */}
+              <TasksViz tasks={tasks} />
               <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
                 <TableHeader className="[&_tr]:border-t">
                   <TableRow>
@@ -1190,6 +1251,7 @@ export default function TasksPage() {
                   ))}
                 </TableBody>
               </Table>
+              </>
             )}
             <TablePagination
               page={page}
