@@ -468,7 +468,7 @@ export default function ReportsPage() {
 
       {/* ── report templates ── */}
       <Card className="py-0">
-        <CardHeader className="flex-row items-center justify-between px-6 pt-6">
+        <CardHeader className="flex flex-row items-center justify-between px-6 pt-6">
           <div>
             <CardTitle className="text-base">{t("reports.templatesTitle")}</CardTitle>
             <CardDescription>{t("reports.templatesHint")}</CardDescription>
@@ -527,7 +527,7 @@ export default function ReportsPage() {
 
       {/* ── generated reports ── */}
       <Card className="py-0">
-        <CardHeader className="flex-row items-center justify-between px-6 pt-6">
+        <CardHeader className="flex flex-row items-center justify-between px-6 pt-6">
           <div>
             <CardTitle className="text-base">{t("reports.listTitle")}</CardTitle>
             <CardDescription>{t("reports.listHint")}</CardDescription>

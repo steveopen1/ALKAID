@@ -563,7 +563,23 @@ function AssetsContent() {
         {assetSegments.length > 0 && (
           <Card className="shrink-0 py-3">
             <CardContent className="px-4">
-              <DistributionBar segments={assetSegments} title="资产类型分布" />
+              <DistributionBar
+                segments={assetSegments}
+                title="资产类型分布"
+                // 下钻：点类型 → 切到对应 Tab（该类型就是主视图，不另做筛选）。
+                onSelect={(label) => {
+                  const byLabel: Record<string, string> = {
+                    根域名: "root_domain",
+                    子域名: "subdomain",
+                    IP: "ip",
+                    服务: "service",
+                    应用: "app",
+                    接口: "endpoint",
+                  };
+                  const key = byLabel[label];
+                  if (key) setTab(key);
+                }}
+              />
             </CardContent>
           </Card>
         )}

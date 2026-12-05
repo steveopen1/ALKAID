@@ -60,11 +60,23 @@ function MainContentInner({ children }: { children: ReactNode }) {
   }, []);
 
   if (isFullBleed(pathname)) {
-    return <>{children}</>;
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 outline-none">
+        {children}
+      </main>
+    );
   }
 
   return (
     <>
+      {/* 跳过导航：键盘/读屏用户按 Tab 第一下就能直达主内容，不用逐个穿过
+          顶栏与侧栏的全部控件。视觉上只在获得焦点时出现。 */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:bg-primary focus:text-primary-foreground focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:px-3 focus:py-1.5 focus:text-sm"
+      >
+        跳到主内容
+      </a>
       <header
         className={cn(
           "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
@@ -95,9 +107,13 @@ function MainContentInner({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 outline-none has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0"
+      >
         {children}
-      </div>
+      </main>
     </>
   );
 }

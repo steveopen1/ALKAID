@@ -10,6 +10,7 @@
 
 import * as React from "react";
 
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { openSSE } from "@/lib/api";
@@ -187,10 +188,7 @@ export default function LogsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div>
-        <h1 className="font-semibold tracking-tight text-xl">系统日志</h1>
-        <p className="text-muted-foreground text-sm">后端实时日志流(planner / worker / 数据库 / 流量 …)</p>
-      </div>
+      <PageHeader title="系统日志" description="后端实时日志流（planner / worker / 数据库 / 流量 …）" />
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Input

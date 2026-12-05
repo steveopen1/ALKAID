@@ -46,13 +46,22 @@ func (s *Server) auditLogs(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[audit] by action: %v", err)
 		byAction = []db.AuditActionStat{}
 	}
-	daily, err := pg.AuditDailyCounts(category, actor, action, result, search, 14)
+	// 取 28 天再拆成「本期 14 天 + 上期 14 天」：趋势图要能对比上期，
+	// 单给 14 天在界面上看不出「这周比上周多还是少」。
+	daily28, err := pg.AuditDailyCounts(category, actor, action, result, search, 28)
 	if err != nil {
 		log.Printf("[audit] daily: %v", err)
-		daily = []db.AuditDailyStat{}
+		daily28 = []db.AuditDailyStat{}
+	}
+	daily := daily28
+	prev := []db.AuditDailyStat{}
+	if len(daily28) > 14 {
+		cut := len(daily28) - 14
+		prev = daily28[:cut]
+		daily = daily28[cut:]
 	}
 	writeJSON(w, 200, map[string]any{
 		"logs": logs, "total": total,
-		"by_action": byAction, "daily": daily,
+		"by_action": byAction, "daily": daily, "prev_daily": prev,
 	})
 }

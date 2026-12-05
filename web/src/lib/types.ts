@@ -1103,6 +1103,8 @@ export interface AuditLogPage {
   total: number;
   by_action?: { action: string; count: number; failed: number }[];
   daily?: { day: string; count: number }[];
+  /** 上一个 14 天周期，与 daily 等长，用于趋势图对比。 */
+  prev_daily?: { day: string; count: number }[];
 }
 
 export interface AuditLog {

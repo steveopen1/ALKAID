@@ -281,7 +281,7 @@ function FindingDetailInner() {
                       onChanged={load}
                     />
                     <Card>
-                      <CardHeader className="flex-row items-center justify-between">
+                      <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle className="text-sm">详细报告</CardTitle>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           {finding.report && <CopyButton text={finding.report} successMessage="已复制详细报告" />}

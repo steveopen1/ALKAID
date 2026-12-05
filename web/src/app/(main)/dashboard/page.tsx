@@ -30,6 +30,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { IntentLauncher } from "@/app/(main)/dashboard/_components/intent-launcher";
 import { AnimatedNumber } from "@/components/animated-number";
+import { OnboardingChecklist } from "@/components/onboarding-checklist";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -567,6 +568,9 @@ export default function DashboardPage() {
           <SystemResourceStatus metrics={systemMetrics} />
         </div>
       </div>
+
+      {/* ── 首次使用引导：三步到第一份报告。全部完成后自动消失 ── */}
+      <OnboardingChecklist profiles={llmProfiles} taskCount={tasks.length} findingCount={findings.length} />
 
       {/* ── 意图入口：一句话开跑，排在状态看板之前 ──
           顺序是刻意的。落地页原本第一屏是 token 用量与任务统计 —— 那是"系统过得怎么样"，

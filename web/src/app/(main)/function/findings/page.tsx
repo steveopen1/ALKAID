@@ -68,7 +68,7 @@ import type {
   Severity,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { vulnClassLabel } from "@/lib/vulnclass";
+import { VULN_CLASS_LABELS, vulnClassLabel } from "@/lib/vulnclass";
 
 import { AssetTree, assetPathOf } from "./_components/asset-tree";
 import {
@@ -152,7 +152,7 @@ const EMPTY_STATS: FindingStats = {
 //
 // 数据来自 stats（后端一次 GROUP BY），不是前端拿当前页聚合 —— 分页数据
 // 聚合出来是局部趋势，会让人把「这一页只有 3 个」误读成「今天只发现 3 个」。
-function FindingsViz({ stats }: { stats: FindingStats }) {
+function FindingsViz({ stats, onSelectClass }: { stats: FindingStats; onSelectClass?: (label: string) => void }) {
   const classSegments = React.useMemo(() => {
     const rows = stats.by_vulnclass ?? [];
     // 类型 → 语义色。info_leak 这类中性信息给 slate，注入类给暖色，
@@ -208,7 +208,7 @@ function FindingsViz({ stats }: { stats: FindingStats }) {
     <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Card className="py-3">
         <CardContent className="px-4">
-          <DistributionBar segments={classSegments} title="漏洞类型分布" />
+          <DistributionBar segments={classSegments} title="漏洞类型分布" onSelect={onSelectClass} />
         </CardContent>
       </Card>
       <Card className="py-3">
@@ -1090,7 +1090,17 @@ export default function FindingsPage() {
             上面 6 格 KPI 只回答了「有多少」，这两块回答「都是什么类型」
             和「什么时候在产出」—— 后者是判断任务节奏的关键（比如最近 5 天
             没有新发现，说明探索停滞，而不是「已经挖完了」）。 */}
-        <FindingsViz stats={stats} />
+        <FindingsViz
+          stats={stats}
+          // 下钻：点类型色条/图例 → 列表按该类型过滤。标签反查词表得到后端
+          // 使用的 vulnclass 值；「其他」是后八类的聚合，没有单一对应值，忽略。
+          onSelectClass={(label) => {
+            const key = Object.entries(VULN_CLASS_LABELS).find(([, v]) => v === label)?.[0];
+            if (!key) return;
+            setVulnclass(key);
+            setView("flat");
+          }}
+        />
 
         {/* 工具栏分两段：左侧筛选器自己横向滚动，右侧操作区（导出/整理/全选）
             固定在视口内。

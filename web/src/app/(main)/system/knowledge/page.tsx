@@ -344,7 +344,7 @@ export default function KnowledgePage() {
 
       {/* documents */}
       <Card className="py-0">
-        <CardHeader className="flex-row items-center justify-between px-6 pt-6">
+        <CardHeader className="flex flex-row items-center justify-between px-6 pt-6">
           <div>
             <CardTitle className="text-base">{t("knowledge.docsTitle")}</CardTitle>
             <CardDescription>{t("knowledge.docsHint")}</CardDescription>

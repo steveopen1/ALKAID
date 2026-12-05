@@ -86,6 +86,7 @@ export function DistributionBar({
   title,
   showLegend = true,
   compact = false,
+  onSelect,
 }: {
   segments: Segment[];
   total?: number;
@@ -93,6 +94,8 @@ export function DistributionBar({
   showLegend?: boolean;
   /** compact 时不显示每段的数字标注，只剩色条 + 图例（用于空间紧张的卡内）。 */
   compact?: boolean;
+  /** 传入后图例可点：点击某个标签进入对应明细（下钻）。 */
+  onSelect?: (label: string) => void;
 }) {
   const sum = total ?? segments.reduce((s, x) => s + x.value, 0);
   const visible = segments.filter((s) => s.value > 0);
@@ -132,18 +135,36 @@ export function DistributionBar({
           </div>
           {showLegend && (
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px]">
-              {segments.map((s) => (
-                <span key={s.label} className="inline-flex items-center gap-1">
-                  <span className={cn("size-1.5 rounded-sm", VIZ_TONE[s.tone].bar)} />
-                  <span className="text-muted-foreground">{s.label}</span>
-                  <span className="tabular-nums">{s.value}</span>
-                  {sum > 0 && (
-                    <span className="text-muted-foreground/60 tabular-nums">
-                      {Math.round((s.value / sum) * 100)}%
-                    </span>
-                  )}
-                </span>
-              ))}
+              {segments.map((s) => {
+                const content = (
+                  <>
+                    <span className={cn("size-1.5 rounded-sm", VIZ_TONE[s.tone].bar)} />
+                    <span className={cn("text-muted-foreground", onSelect && "group-hover/seg:text-foreground")}>{s.label}</span>
+                    <span className="tabular-nums">{s.value}</span>
+                    {sum > 0 && (
+                      <span className="text-muted-foreground/60 tabular-nums">
+                        {Math.round((s.value / sum) * 100)}%
+                      </span>
+                    )}
+                  </>
+                );
+                // 有 onSelect 时图例变成按钮：可视化不只是「看」，要能点进明细。
+                return onSelect ? (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => onSelect(s.label)}
+                    className="group/seg hover:bg-muted/60 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    title={`查看「${s.label}」明细`}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <span key={s.label} className="inline-flex items-center gap-1">
+                    {content}
+                  </span>
+                );
+              })}
             </div>
           )}
         </>
@@ -159,11 +180,14 @@ export function RankBars({
   title,
   limit = 6,
   valueSuffix = "",
+  onSelect,
 }: {
   rows: { label: string; value: number; tone?: VizTone }[];
   title?: string;
   limit?: number;
   valueSuffix?: string;
+  /** 传入后每行可点：点击进入该条目的明细（下钻）。 */
+  onSelect?: (label: string) => void;
 }) {
   const sorted = [...rows].sort((a, b) => b.value - a.value).slice(0, limit);
   const max = Math.max(1, ...sorted.map((r) => r.value));
@@ -176,23 +200,41 @@ export function RankBars({
           暂无数据
         </div>
       ) : (
-        sorted.map((r) => (
-          <div key={r.label} className="flex items-center gap-2 text-[11px]">
-            <span className="text-muted-foreground w-20 shrink-0 truncate" title={r.label}>
-              {r.label}
-            </span>
-            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted">
-              <span
-                className={cn("block h-full rounded-sm", VIZ_TONE[r.tone ?? "slate"].bar)}
-                style={{ width: `${Math.max((r.value / max) * 100, r.value > 0 ? 2 : 0)}%` }}
-              />
-            </span>
-            <span className="w-10 shrink-0 text-right tabular-nums">
-              {r.value}
-              {valueSuffix}
-            </span>
-          </div>
-        ))
+        sorted.map((r) => {
+          const row = (
+            <>
+              <span className="text-muted-foreground w-20 shrink-0 truncate" title={r.label}>
+                {r.label}
+              </span>
+              <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted">
+                <span
+                  className={cn("block h-full rounded-sm", VIZ_TONE[r.tone ?? "slate"].bar)}
+                  style={{ width: `${Math.max((r.value / max) * 100, r.value > 0 ? 2 : 0)}%` }}
+                />
+              </span>
+              <span className="w-10 shrink-0 text-right tabular-nums">
+                {r.value}
+                {valueSuffix}
+              </span>
+            </>
+          );
+          // 可下钻时整行是按钮：图表点一下就能看到「这些是谁」。
+          return onSelect ? (
+            <button
+              key={r.label}
+              type="button"
+              onClick={() => onSelect(r.label)}
+              className="hover:bg-muted/60 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded px-1 py-0.5 text-left text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              title={`查看「${r.label}」明细`}
+            >
+              {row}
+            </button>
+          ) : (
+            <div key={r.label} className="flex items-center gap-2 text-[11px]">
+              {row}
+            </div>
+          );
+        })
       )}
     </div>
   );
@@ -209,15 +251,27 @@ export function MiniTrend({
   tone = "blue",
   height = 40,
   valueSuffix = "",
+  compare,
+  compareLabel = "上期",
 }: {
   points: { label: string; value: number }[];
   title?: string;
   tone?: VizTone;
   height?: number;
   valueSuffix?: string;
+  /**
+   * 对比序列（通常是与本期等长的上一周期，按索引对齐）。
+   * 给了它就渲染成双柱：浅灰=上期，彩色=本期 —— 「比上期多了还是少了」
+   * 比单看绝对值更能驱动决策。
+   */
+  compare?: { label: string; value: number }[];
+  compareLabel?: string;
 }) {
-  const max = Math.max(1, ...points.map((p) => p.value));
+  const max = Math.max(1, ...points.map((p) => p.value), ...(compare ?? []).map((p) => p.value));
   const total = points.reduce((s, p) => s + p.value, 0);
+  const compareTotal = (compare ?? []).reduce((s, p) => s + p.value, 0);
+  const delta = compare ? total - compareTotal : 0;
+  const pct = (v: number) => (v > 0 ? Math.max((v / max) * 100, 12) : 4);
 
   return (
     <div className="flex flex-col gap-1">
@@ -227,6 +281,18 @@ export function MiniTrend({
           <span className="text-muted-foreground tabular-nums">
             {total}
             {valueSuffix}
+            {compare ? (
+              <span
+                className={cn(
+                  "ml-1.5 text-[10px]",
+                  delta > 0 ? "text-emerald-500" : delta < 0 ? "text-rose-400" : "text-muted-foreground/70",
+                )}
+                title={`${compareLabel} ${compareTotal}${valueSuffix}`}
+              >
+                {delta > 0 ? "+" : ""}
+                {delta}
+              </span>
+            ) : null}
           </span>
         </div>
       )}
@@ -237,27 +303,55 @@ export function MiniTrend({
       ) : (
         <>
           <div className="grid items-end gap-[2px]" style={{ height, gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
-            {points.map((p) => (
-              <div key={p.label} className="flex h-full min-w-[2px] flex-1 flex-col justify-end">
-                {/* 0 值给一条可见的浅色底座：只画有值的天会让趋势图看起来
-                    「只有三天有产出」，而事实是那些天确实没发现 —— 这个信息
-                    本身（探索停滞）恰恰是要传达的。 */}
-                <div
-                  className={cn("w-full rounded-sm", p.value > 0 ? VIZ_TONE[tone].bar : "bg-muted")}
-                  style={{
-                    // 非零值给 12% 保底高度：真实数据里常有「某天 3800 条、其余天几十条」
-                    // 的极端分布，纯线性比例会把小值压成一条看不见的线，图就失去
-                    // 分辨力。保底让「有 vs 没有」始终可辨，具体数值靠 tooltip。
-                    height: `${p.value > 0 ? Math.max((p.value / max) * 100, 12) : 4}%`,
-                    opacity: p.value > 0 ? 0.9 : 1,
-                  }}
-                  title={`${p.label}：${p.value}${valueSuffix}`}
-                />
-              </div>
-            ))}
+            {points.map((p, i) => {
+              const prev = compare?.[i]?.value;
+              return (
+                <div key={p.label} className="flex h-full min-w-[2px] flex-1 flex-col justify-end">
+                  {/* 有对比序列时渲染双柱：左灰=上期，右彩=本期。 */}
+                  {compare ? (
+                    <div className="flex h-full w-full items-end gap-[1px]">
+                      <div
+                        className="min-w-[1px] flex-1 rounded-sm bg-muted-foreground/25"
+                        style={{ height: `${pct(prev ?? 0)}%` }}
+                        title={`${compareLabel} ${compare[i]?.label ?? p.label}：${prev ?? 0}${valueSuffix}`}
+                      />
+                      <div
+                        className={cn("min-w-[1px] flex-1 rounded-sm", p.value > 0 ? VIZ_TONE[tone].bar : "bg-muted")}
+                        style={{ height: `${pct(p.value)}%`, opacity: p.value > 0 ? 0.9 : 1 }}
+                        title={`本期 ${p.label}：${p.value}${valueSuffix}`}
+                      />
+                    </div>
+                  ) : (
+                    /* 0 值给一条可见的浅色底座：只画有值的天会让趋势图看起来
+                       「只有三天有产出」，而事实是那些天确实没发现 —— 这个信息
+                       本身（探索停滞）恰恰是要传达的。 */
+                    <div
+                      className={cn("w-full rounded-sm", p.value > 0 ? VIZ_TONE[tone].bar : "bg-muted")}
+                      style={{
+                        // 非零值给 12% 保底高度：真实数据里常有「某天 3800 条、其余天几十条」
+                        // 的极端分布，纯线性比例会把小值压成一条看不见的线，图就失去
+                        // 分辨力。保底让「有 vs 没有」始终可辨，具体数值靠 tooltip。
+                        height: `${pct(p.value)}%`,
+                        opacity: p.value > 0 ? 0.9 : 1,
+                      }}
+                      title={`${p.label}：${p.value}${valueSuffix}`}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
           <div className="text-muted-foreground/70 flex justify-between text-[9px] tabular-nums">
-            <span>{points[0]?.label}</span>
+            <span className="inline-flex items-center gap-2">
+              {points[0]?.label}
+              {compare ? (
+                <span className="inline-flex items-center gap-1">
+                  <span className={cn("size-1.5 rounded-sm", VIZ_TONE[tone].bar)} />本期
+                  <span className="bg-muted-foreground/25 size-1.5 rounded-sm" />
+                  {compareLabel}
+                </span>
+              ) : null}
+            </span>
             <span>{points[points.length - 1]?.label}</span>
           </div>
         </>

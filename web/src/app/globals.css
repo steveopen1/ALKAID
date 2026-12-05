@@ -153,6 +153,14 @@ These serve as the fallback; there is no separate default.css file. */
   html {
     @apply font-sans;
   }
+
+  /* 键盘可达性兜底：自定义的可交互元素（可点击的行、图例、div 按钮）如果不带
+     Tailwind 的 focus-visible 工具类，键盘用户看不到焦点在哪。:where() 零特异性，
+     组件自己的 outline-none/ring 始终优先，不会出现双环。 */
+  :where(a, button, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--ring) 65%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 @layer utilities {

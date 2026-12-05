@@ -185,6 +185,11 @@ export default function CommandsPage() {
                 title="调用量 Top 8"
                 limit={8}
                 valueSuffix=" 次"
+                // 下钻：点工具 → 列表按该工具过滤（搜索框同步），从「谁最多」直接到「具体哪几次」。
+                onSelect={(label) => {
+                  setQuery(label);
+                  setPage(0);
+                }}
               />
             </CardContent>
           </Card>
@@ -201,6 +206,10 @@ export default function CommandsPage() {
                 title="错误率 Top 6（%）"
                 limit={6}
                 valueSuffix="%"
+                onSelect={(label) => {
+                  setQuery(label);
+                  setPage(0);
+                }}
               />
               <p className="text-muted-foreground mt-2 text-[10px]">
                 总计 {statsTotal} 次调用，其中 {statsErrors} 次出错

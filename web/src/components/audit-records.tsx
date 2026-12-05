@@ -13,12 +13,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2Icon, RefreshCwIcon, ScrollTextIcon, SearchIcon } from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
+import { DensityToggle, SavedViews, useTableDensity } from "@/components/table-views";
 import { TablePagination } from "@/components/table-pagination";
 import { MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -26,6 +27,16 @@ import { api } from "@/lib/api";
 import type { AuditLog } from "@/lib/types";
 
 const PAGE_SIZE = 50;
+
+// 已知动作的中文名。图表下钻可能带出不在固定下拉里的动作，统一用这里兜底展示。
+const ACTION_LABELS: Record<string, string> = {
+  login: "登录",
+  login_failed: "登录失败",
+  login_locked: "锁定",
+  init: "初始化密码",
+  change_password: "修改密码",
+};
+const BASE_ACTIONS = Object.keys(ACTION_LABELS);
 
 function fmtTime(value: string) {
   if (!value) return "—";
@@ -56,7 +67,10 @@ export function AuditRecords() {
   const [viz, setViz] = React.useState<{
     byAction: { action: string; count: number; failed: number }[];
     daily: { day: string; count: number }[];
-  }>({ byAction: [], daily: [] });
+    prevDaily: { day: string; count: number }[];
+  }>({ byAction: [], daily: [], prevDaily: [] });
+  // 动作下拉的选项：固定基础动作 + 图表里出现过的动作（累积，不因筛选而丢选项）。
+  const [actionCatalog, setActionCatalog] = React.useState<string[]>(BASE_ACTIONS);
   const [total, setTotal] = React.useState(0);
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(false);
@@ -69,6 +83,7 @@ export function AuditRecords() {
   const [q, setQ] = React.useState("");
   const [qApplied, setQApplied] = React.useState("");
   const [reloadTick, setReloadTick] = React.useState(0);
+  const [dense, toggleDense, rowClass] = useTableDensity();
 
   React.useEffect(() => {
     const t = setTimeout(() => setQApplied(q.trim()), 300);
@@ -83,7 +98,20 @@ export function AuditRecords() {
       .then((r) => {
         if (!alive) return;
         setLogs(r.logs ?? []);
-        setViz({ byAction: r.by_action ?? [], daily: r.daily ?? [] });
+        setViz({ byAction: r.by_action ?? [], daily: r.daily ?? [], prevDaily: r.prev_daily ?? [] });
+        // 图表里出现但固定下拉里没有的动作，补进选项；否则点图例下钻后
+        // Select 找不到匹配项会显示空白，用户不知道当前筛了什么。
+        setActionCatalog((prev) => {
+          const seen = new Set(prev);
+          const next = [...prev];
+          for (const a of r.by_action ?? []) {
+            if (a.action && !seen.has(a.action)) {
+              seen.add(a.action);
+              next.push(a.action);
+            }
+          }
+          return next.length === prev.length ? prev : next;
+        });
         setTotal(r.total ?? 0);
         setError("");
       })
@@ -150,15 +178,17 @@ export function AuditRecords() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4">
       <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="pb-0">
           <CardTitle className="flex items-center gap-2 text-base">
             <ScrollTextIcon className="size-4" />
             审计日志
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => setReloadTick((n) => n + 1)} disabled={loading}>
-            {loading ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
-            刷新
-          </Button>
+          <CardAction>
+            <Button variant="ghost" size="sm" onClick={() => setReloadTick((n) => n + 1)} disabled={loading}>
+              {loading ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
+              刷新
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -177,11 +207,11 @@ export function AuditRecords() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">全部动作</SelectItem>
-                <SelectItem value="login">登录</SelectItem>
-                <SelectItem value="login_failed">登录失败</SelectItem>
-                <SelectItem value="login_locked">锁定</SelectItem>
-                <SelectItem value="init">初始化密码</SelectItem>
-                <SelectItem value="change_password">修改密码</SelectItem>
+                {actionCatalog.map((a) => (
+                  <SelectItem key={a} value={a}>
+                    {ACTION_LABELS[a] ?? a}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={result} onValueChange={setResult}>
@@ -198,6 +228,19 @@ export function AuditRecords() {
               <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索消息或 IP" className="pl-8" />
             </div>
+            {/* 常用筛选存成视图：安全团队每天看的是同一组条件，不必每次重配。 */}
+            <SavedViews
+              storageKey="artex_audit_views"
+              current={{ category, action, result, q: qApplied }}
+              onApply={(v) => {
+                setCategory(v.category || "all");
+                setAction(v.action || "all");
+                setResult(v.result || "all");
+                setQ(v.q ?? "");
+                setQApplied(v.q ?? "");
+              }}
+            />
+            <DensityToggle dense={dense} onToggle={toggleDense} />
           </div>
 
           {error ? (
@@ -222,6 +265,11 @@ export function AuditRecords() {
                     title="操作类型 Top 8"
                     limit={8}
                     valueSuffix=" 次"
+                    // 下钻：点某个动作 → 列表只剩该动作，且下拉同步选中。
+                    onSelect={(label) => {
+                      setAction(label);
+                      setPage(1);
+                    }}
                   />
                 </CardContent>
               </Card>
@@ -229,6 +277,8 @@ export function AuditRecords() {
                 <CardContent className="px-4">
                   <MiniTrend
                     points={viz.daily.map((d) => ({ label: d.day, value: d.count }))}
+                    compare={viz.prevDaily.length > 0 ? viz.prevDaily.map((d) => ({ label: d.day, value: d.count })) : undefined}
+                    compareLabel="上期"
                     title="近 14 天审计量"
                     tone="violet"
                     height={44}
@@ -253,7 +303,7 @@ export function AuditRecords() {
               </TableHeader>
               <TableBody>
                 {logs.map((l) => (
-                  <TableRow key={l.id}>
+                  <TableRow key={l.id} className={rowClass}>
                     <TableCell className="text-xs text-muted-foreground tabular-nums">
                       {fmtTime(l.created_at)}
                     </TableCell>
