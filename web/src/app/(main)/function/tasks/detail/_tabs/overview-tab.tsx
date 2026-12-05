@@ -7,6 +7,7 @@
  */
 "use client";
 
+import { WorkforceStrip } from "./workforce-strip";
 import * as React from "react";
 
 import {
@@ -315,6 +316,9 @@ export function OverviewTab({ taskId }: { taskId: string }) {
           tone="text-amber-500"
         />
       </div>
+
+      {/* 执行成员：谁在干活、最近做了什么。点开看该成员的工具调用与动态。 */}
+      <WorkforceStrip taskId={taskId} taskStatus={task?.status} />
 
       {/* 原始任务描述与目标(创建时填写的),置顶便于随时回看。 */}
       <Card>
