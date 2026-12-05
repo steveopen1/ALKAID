@@ -33,8 +33,7 @@ export function CopyButton({
   size = "sm",
   variant = "outline",
   className,
-}: CopyButtonProps) {
-  const [copied, setCopied] = React.useState(false);
+}: CopyButtonProps) {  const [copied, setCopied] = React.useState(false);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
@@ -61,5 +60,67 @@ export function CopyButton({
       {copied ? <CheckIcon /> : <CopyIcon />}
       {label}
     </Button>
+  );
+}
+
+/**
+ * InlineCopy：表格行内的一键复制图标（悬停显现）。
+ *
+ * 与 CopyButton 的区别：不要文字、不弹 toast（密集表格里每条复制都弹一次会
+ * 很吵），复制成功只在本位置显示 1.5s 对勾。默认阻止事件冒泡 —— 行本身通常
+ * 可点击打开详情，复制不能顺手把详情也打开。
+ */
+export function InlineCopy({
+  text,
+  label = "复制",
+  stopPropagation = true,
+  className,
+}: {
+  text: string | null | undefined;
+  label?: string;
+  stopPropagation?: boolean;
+  className?: string;
+}) {
+  const [copied, setCopied] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  async function handleCopy(e: React.MouseEvent) {
+    if (stopPropagation) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!text) return;
+    const ok = await copyText(text);
+    if (!ok) return;
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={copied ? "已复制" : label}
+      title={copied ? "已复制" : label}
+      disabled={!text}
+      onClick={handleCopy}
+      className={cn(
+        "inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors",
+        "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+        // 触屏没有 hover：始终显示，否则这个功能在平板上等于不存在。
+        "[@media(hover:none)]:opacity-60",
+        "hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-0",
+        copied && "text-emerald-500 opacity-100",
+        className,
+      )}
+    >
+      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+    </button>
   );
 }

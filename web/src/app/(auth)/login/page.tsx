@@ -46,6 +46,19 @@ export default function LoginPage() {
     if (el && el.scrollHeight <= el.clientHeight + 8) setReadToEnd(true);
   }, [termsOpen]);
 
+
+  // 会话过期（任意接口 401 后跳转过来）时给一句明确解释：否则用户只会看到
+  // 一个空登录框，误以为是被踢下线或系统故障。
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("expired") !== "1") return;
+    setError("登录状态已过期，请重新输入密码。");
+    params.delete("expired");
+    const q = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${q ? `?${q}` : ""}`);
+  }, []);
+
   useEffect(() => {
     // 已登录直接进主界面（静态导出下无 middleware 代劳这层跳转）。
     const token = auth.getToken();

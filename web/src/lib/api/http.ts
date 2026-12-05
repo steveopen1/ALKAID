@@ -44,7 +44,7 @@ export async function authFetch(input: string, init?: RequestInit): Promise<Resp
       localStorage.removeItem("artex_token");
       document.cookie = "alkaid_token=; path=/; max-age=0";
       document.cookie = "artex_token=; path=/; max-age=0";
-      window.location.href = "/login";
+      window.location.href = "/login?expired=1";
     }
     throw new Error("未授权");
   }
@@ -106,7 +106,7 @@ export async function uploadForm<T>(input: string, fd: FormData, method = "POST"
       localStorage.removeItem("artex_token");
       document.cookie = "alkaid_token=; path=/; max-age=0";
       document.cookie = "artex_token=; path=/; max-age=0";
-      window.location.href = "/login";
+      window.location.href = "/login?expired=1";
     }
     throw new Error("未授权");
   }
@@ -151,7 +151,7 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
       localStorage.removeItem("artex_token");
       document.cookie = "alkaid_token=; path=/; max-age=0";
       document.cookie = "artex_token=; path=/; max-age=0";
-      window.location.href = "/login";
+      window.location.href = "/login?expired=1";
     }
     throw new Error("未授权");
   }

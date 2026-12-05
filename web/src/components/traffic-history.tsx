@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/page-header";
 import { requestFromTraffic } from "@/components/repeater/repeater-http";
 import { seedFromEvidence } from "@/components/repeater/repeater-store";
 import { SelectAllControl } from "@/components/select-all-control";
+import { InlineCopy } from "@/components/copy-button";
 import { ColumnPicker, ResizeHandle, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import {
   AlertDialog,
@@ -921,8 +922,11 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                       )}
                       {!cols.hidden.has("url") && (
                         <TableCell className="overflow-hidden">
-                          <span className="block truncate font-mono text-xs" title={e.url}>
-                            {e.url}
+                          <span className="group flex min-w-0 items-center gap-1">
+                            <span className="truncate font-mono text-xs" title={e.url}>
+                              {e.url}
+                            </span>
+                            <InlineCopy text={e.url} label="复制 URL" />
                           </span>
                         </TableCell>
                       )}

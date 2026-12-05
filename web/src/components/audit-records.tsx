@@ -14,6 +14,7 @@ import { Loader2Icon, RefreshCwIcon, SearchIcon } from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { DensityToggle, SavedViews, useTableDensity } from "@/components/table-views";
+import { InlineCopy } from "@/components/copy-button";
 import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import { TablePagination } from "@/components/table-pagination";
 import { MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
@@ -333,7 +334,10 @@ export function AuditRecords() {
                     {!cols.hidden.has("result") && <TableCell>{resultBadge(l.result)}</TableCell>}
                     {!cols.hidden.has("ip") && (
                       <TableCell className="text-muted-foreground overflow-hidden font-mono text-xs">
-                        {l.ip || "—"}
+                        <span className="group flex items-center gap-1">
+                          <span className="truncate">{l.ip || "—"}</span>
+                          <InlineCopy text={l.ip} label="复制来源 IP" />
+                        </span>
                       </TableCell>
                     )}
                     {!cols.hidden.has("message") && (

@@ -15,6 +15,8 @@ import {
   Bot,
   ChevronDownIcon,
   ChevronRightIcon,
+  EyeIcon,
+  EyeOffIcon,
   ListChecksIcon,
   Loader2Icon,
   MoreHorizontalIcon,
@@ -74,6 +76,10 @@ import { cn, fmtBytes, fmtTokens } from "@/lib/utils";
 // then one more page each time the user scrolls to the top. Kept modest so a long
 // thread stays snappy (only ~a page of rows is in the DOM until you scroll up).
 const HISTORY_PAGE = 200;
+function isAutoConversation(c: { title: string }): boolean {
+  return /^(自动会话|工具触发)\s*·/.test((c.title || "").trim());
+}
+
 const CONVERSATION_LIST_PAGE = 100;
 
 // Which agent groups the user has collapsed in the left rail. Persisted so the
@@ -528,6 +534,29 @@ function ChatView({
   const [messages, setMessages] = React.useState<Activity[]>([]);
   const [running, setRunning] = React.useState(false);
   const [input, setInput] = React.useState(initial?.input ?? "");
+  // 草稿保留：切换对话时没发出去的文字不应该丢。按会话 id 存本地，
+  // 发空后自动删除；draft 创建会话时由 initial.input 优先。
+  const draftKey = `alkaid_chat_draft_${conv.id}`;
+  React.useEffect(() => {
+    if (initial?.input) return;
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (saved) setInput(saved);
+    } catch {
+      // ignore
+    }
+  }, [draftKey, initial?.input]);
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        if (input.trim()) localStorage.setItem(draftKey, input);
+        else localStorage.removeItem(draftKey);
+      } catch {
+        // 隐私模式下写不了：本次会话内仍保留在 state 里。
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [input, draftKey]);
   const [sending, setSending] = React.useState(false);
   const [stopping, setStopping] = React.useState(false);
   // 方式1 文件上传:已上传的附件(落到 sessions/conv-<id>/uploads/),随下条消息一起发。
@@ -1098,6 +1127,9 @@ export default function ChatPage() {
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [convs, setConvs] = React.useState<Conversation[]>([]);
   const [agentFilter, setAgentFilter] = React.useState<string | null>(null);
+  // 自动会话（工具触发/自动上报）默认收起：一个任务能产生几十条同名会话，
+  // 混在手动对话里会把真正要找的那条淹掉。偏好持久化。
+  const [hideAuto, setHideAuto] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
   const [sourceRequested, setSourceRequested] = React.useState(false);
   const [convsLoaded, setConvsLoaded] = React.useState(false);
@@ -1232,10 +1264,11 @@ export default function ChatPage() {
 
   const selected = React.useMemo(() => convs.find((c) => c.id === selectedId) ?? null, [convs, selectedId]);
   const agentByKey = React.useMemo(() => new Map(agents.map((agent) => [agent.key, agent])), [agents]);
-  const filteredConversations = React.useMemo(
-    () => (agentFilter === null ? convs : convs.filter((conversation) => conversation.agent_key === agentFilter)),
-    [convs, agentFilter],
-  );
+  const filteredConversations = React.useMemo(() => {
+    let list = agentFilter === null ? convs : convs.filter((conversation) => conversation.agent_key === agentFilter);
+    if (hideAuto) list = list.filter((conversation) => !isAutoConversation(conversation));
+    return list;
+  }, [convs, agentFilter, hideAuto]);
   const visibleConversations = React.useMemo(
     () => filteredConversations.slice(0, visibleConversationCount),
     [filteredConversations, visibleConversationCount],
@@ -1271,7 +1304,33 @@ export default function ChatPage() {
       .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   }, [convs, chatAgents, agentByKey, agentFilter]);
   const conversationCountLabel =
-    agentFilter === null ? `共 ${convs.length} 个` : `${filteredConversations.length} / ${convs.length} 个`;
+    hideAuto && filteredConversations.length !== convs.length
+      ? `显示 ${filteredConversations.length} / 共 ${convs.length} 个`
+      : agentFilter === null
+        ? `共 ${convs.length} 个`
+        : `${filteredConversations.length} / ${convs.length} 个`;
+
+  // 读取/保存「收起自动会话」偏好。首帧用默认值，避免静态导出时的 localStorage 访问。
+  React.useEffect(() => {
+    try {
+      setHideAuto(localStorage.getItem("alkaid_chat_hide_auto") !== "0");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleHideAuto = React.useCallback(() => {
+    setHideAuto((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("alkaid_chat_hide_auto", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    setVisibleConversationCount(CONVERSATION_LIST_PAGE);
+  }, []);
 
   function changeAgentFilter(key: string | null) {
     setAgentFilter(key);
@@ -1475,6 +1534,16 @@ export default function ChatPage() {
                   <span className="text-muted-foreground min-w-0 flex-1 text-xs tabular-nums">
                     {conversationCountLabel}
                   </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-muted-foreground"
+                    onClick={toggleHideAuto}
+                    title={hideAuto ? "自动会话已收起，点击显示" : "自动会话由工具调用产生，可收起"}
+                  >
+                    {hideAuto ? <EyeOffIcon data-icon="inline-start" /> : <EyeIcon data-icon="inline-start" />}
+                    自动
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"

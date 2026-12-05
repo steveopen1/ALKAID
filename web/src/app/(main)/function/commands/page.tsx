@@ -21,6 +21,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { InlineCopy } from "@/components/copy-button";
 import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
@@ -309,9 +310,12 @@ export default function CommandsPage() {
                       )}
                       {!cols.hidden.has("input") && (
                         <TableCell className="overflow-hidden">
-                          <code className="block truncate font-mono text-xs">
-                            {truncate(toolInput(cmd.command), CMD_MAX_LEN)}
-                          </code>
+                          <span className="group flex min-w-0 items-center gap-1">
+                            <code className="truncate font-mono text-xs">
+                              {truncate(toolInput(cmd.command), CMD_MAX_LEN)}
+                            </code>
+                            <InlineCopy text={toolInput(cmd.command)} label="复制工具输入" />
+                          </span>
                         </TableCell>
                       )}
                       {!cols.hidden.has("status") && (

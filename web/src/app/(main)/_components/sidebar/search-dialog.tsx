@@ -1,5 +1,5 @@
 /**
- * search-dialog.tsx：顶栏搜索按钮与命令面板，支持快捷键 ⌘J 打开、按分组检索导航项。
+ * search-dialog.tsx：顶栏搜索按钮与命令面板，支持快捷键 ⌘K / ⌘J 打开、按分组检索导航项。
  * 主要函数/类型：
  *   - SearchDialog：搜索弹窗组件，处理快捷键、查询过滤与页面跳转。
  *   - searchItems / recommendations：由导航配置展开、过滤得到的搜索项与推荐项。
@@ -110,7 +110,8 @@ export function SearchDialog() {
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "j" && (e.metaKey || e.ctrlKey)) {
+      // ⌘K 是搜索的通用习惯；保留 ⌘J 兼容老用户。
+      if ((e.key === "k" || e.key === "j") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -166,7 +167,7 @@ export function SearchDialog() {
         <Search data-icon="inline-start" />
         搜索
         <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1 text-[10px] font-medium">
-          <span className="text-xs">⌘</span>J
+          <span className="text-xs">⌘</span>K
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>

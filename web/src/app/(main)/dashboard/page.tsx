@@ -217,6 +217,9 @@ export default function DashboardPage() {
   React.useEffect(() => {
     let alive = true;
     const load = async () => {
+      // 标签页不可见时不轮询：工作台 5s 一次、15s 一次地打接口，
+      // 挂在后台一整天会白耗 CPU 和 DB 连接；切回来时下一轮自然会更新。
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const next = await api.systemMetrics();
         if (alive) setSystemMetrics(next);
@@ -239,6 +242,7 @@ export default function DashboardPage() {
     let loading = false;
     let signature = "";
     const load = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       if (loading) return;
       loading = true;
       try {
@@ -268,6 +272,7 @@ export default function DashboardPage() {
     let alive = true;
     let loading = false;
     const load = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       if (loading) return;
       loading = true;
       try {
@@ -304,6 +309,9 @@ export default function DashboardPage() {
   React.useEffect(() => {
     let alive = true;
     const load = async () => {
+      // 标签页不可见时不轮询：工作台 5s 一次、15s 一次地打接口，
+      // 挂在后台一整天会白耗 CPU 和 DB 连接；切回来时下一轮自然会更新。
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const [traf, counts, profileList, usage] = await Promise.all([
           api.traffic(0, 50),
