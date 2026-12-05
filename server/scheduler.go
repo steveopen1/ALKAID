@@ -394,7 +394,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 			if !containsFold(tr.ToolNames, e.Tool) {
 				continue
 			}
-			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("工具触发 · %s · task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.s.StartTriggeredRun(tr.AgentKey, triggeredConversationTitle(e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 	_ = sc.pg.SetSchedState(schedKeyLastToolCall, strconv.FormatInt(maxID, 10))
@@ -448,4 +448,22 @@ func (sc *Scheduler) saveFiredGoalSet(set map[int64]bool) {
 	if err := sc.pg.SetSchedState(schedKeyFiredGoals, string(b)); err != nil {
 		log.Printf("[scheduler] save fired goals failed: %v", err)
 	}
+}
+
+// triggeredConversationTitle 生成「工具触发」自动会话的标题。
+// 原标题是「工具触发 · report_finding · task#17」——工具键与 task# 是内部写法，
+// 出现在对话列表里像调试信息。这里换成产品语言；未知工具至少把下划线去掉。
+func triggeredConversationTitle(tool string, taskID int64) string {
+	labels := map[string]string{
+		"report_finding":    "漏洞上报",
+		"record_fact":       "事实记录",
+		"update_goal":       "目标更新",
+		"spawn_task":        "子任务",
+		"send_planner_hint": "策略提示",
+	}
+	label := labels[tool]
+	if label == "" {
+		label = strings.ReplaceAll(tool, "_", " ")
+	}
+	return fmt.Sprintf("自动会话 · %s · 任务 #%d", label, taskID)
 }
