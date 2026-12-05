@@ -285,11 +285,10 @@ export default function ScreenPage() {
               />
             ))}
 
-            <Planet cx={800} cy={470} r={120} />
 
             {bundles.map((b, i) => {
               const angle = (i / Math.max(1, bundles.length)) * Math.PI * 2 - Math.PI / 2;
-              const radius = 420 + (i % 2) * 80;
+              const radius = 330 + (i % 2) * 90;
               const gx = 800 + Math.cos(angle) * radius;
               const gy = 470 + Math.sin(angle) * radius * 0.62;
               const running = b.task.status === "running";
@@ -480,109 +479,6 @@ export default function ScreenPage() {
           </div>
         </div>
       </footer>    </div>
-  );
-}
-
-/** 写实星球：海洋、大陆、云层、大气、晨昏线、夜面城市灯。 */
-function Planet({ cx, cy, r }: { cx: number; cy: number; r: number }) {
-  const id = React.useId().replace(/:/g, "");
-  const lights = React.useMemo(() => {
-    let seed = 77;
-    const rand = () => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed / 2147483648;
-    };
-    return Array.from({ length: 28 }, () => {
-      const a = rand() * Math.PI * 2;
-      const rr = Math.sqrt(rand()) * (r - 14);
-      return { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr, s: 0.5 + rand() * 1.1 };
-    });
-  }, [cx, cy, r]);
-  return (
-    <g>
-      <defs>
-        <radialGradient id={`atmo-${id}`} cx="50%" cy="50%" r="50%">
-          <stop offset="62%" stopColor="#38bdf8" stopOpacity="0" />
-          <stop offset="88%" stopColor="#38bdf8" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={`ocean-${id}`} cx="34%" cy="28%" r="78%">
-          <stop offset="0%" stopColor="#57b6ff" />
-          <stop offset="34%" stopColor="#1f6fd6" />
-          <stop offset="68%" stopColor="#0c3f96" />
-          <stop offset="100%" stopColor="#03102a" />
-        </radialGradient>
-        <radialGradient id={`term-${id}`} cx="34%" cy="28%" r="78%">
-          <stop offset="50%" stopColor="#000" stopOpacity="0" />
-          <stop offset="80%" stopColor="#000" stopOpacity="0.3" />
-          <stop offset="100%" stopColor="#000" stopOpacity="0.78" />
-        </radialGradient>
-        <radialGradient id={`spec-${id}`} cx="30%" cy="24%" r="26%">
-          <stop offset="0%" stopColor="#fff" stopOpacity="0.32" />
-          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`land-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#5f9e63" />
-          <stop offset="45%" stopColor="#3d7a4a" />
-          <stop offset="80%" stopColor="#2b5b3a" />
-          <stop offset="100%" stopColor="#6d6344" />
-        </linearGradient>
-        <clipPath id={`clip-${id}`}>
-          <circle cx={cx} cy={cy} r={r} />
-        </clipPath>
-        <filter id={`cloud-${id}`} x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.011 0.02" numOctaves="4" seed="7" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.78  0 0 0 0 0.9  0 0 0 0 1  0.75 0.35 0.15 -0.34 0" />
-        </filter>
-      </defs>
-      <circle cx={cx} cy={cy} r={r * 1.35} fill={`url(#atmo-${id})`} />
-      <circle cx={cx} cy={cy} r={r} fill={`url(#ocean-${id})`} />
-      <g clipPath={`url(#clip-${id})`}>
-        <g opacity={0.95}>
-          <animateTransform attributeName="transform" type="rotate" from={`0 ${cx} ${cy}`} to={`360 ${cx} ${cy}`} dur="300s" repeatCount="indefinite" />
-          <path
-            d={`M ${cx - r * 0.9} ${cy - r * 0.06} C ${cx - r * 0.72} ${cy - r * 0.45}, ${cx - r * 0.28} ${cy - r * 0.5}, ${cx - r * 0.12} ${cy - r * 0.28}
-                C ${cx + r * 0.04} ${cy - r * 0.06}, ${cx - r * 0.12} ${cy + r * 0.2}, ${cx - r * 0.44} ${cy + r * 0.3}
-                C ${cx - r * 0.68} ${cy + r * 0.36}, ${cx - r * 0.94} ${cy + r * 0.18}, ${cx - r * 0.9} ${cy - r * 0.06} Z`}
-            fill={`url(#land-${id})`}
-          />
-          <path
-            d={`M ${cx - r * 0.12} ${cy - r * 0.82} C ${cx + r * 0.18} ${cy - r * 0.95}, ${cx + r * 0.54} ${cy - r * 0.72}, ${cx + r * 0.56} ${cy - r * 0.44}
-                C ${cx + r * 0.58} ${cy - r * 0.2}, ${cx + r * 0.3} ${cy - r * 0.08}, ${cx + r * 0.14} ${cy - r * 0.24}
-                C ${cx - r * 0.02} ${cy - r * 0.4}, ${cx - r * 0.2} ${cy - r * 0.64}, ${cx - r * 0.12} ${cy - r * 0.82} Z`}
-            fill={`url(#land-${id})`}
-          />
-          <path
-            d={`M ${cx + r * 0.26} ${cy + r * 0.08} C ${cx + r * 0.54} ${cy - r * 0.02}, ${cx + r * 0.88} ${cy + r * 0.18}, ${cx + r * 0.82} ${cy + r * 0.48}
-                C ${cx + r * 0.76} ${cy + r * 0.76}, ${cx + r * 0.36} ${cy + r * 0.8}, ${cx + r * 0.2} ${cy + r * 0.58}
-                C ${cx + r * 0.08} ${cy + r * 0.4}, ${cx + r * 0.12} ${cy + r * 0.2}, ${cx + r * 0.26} ${cy + r * 0.08} Z`}
-            fill={`url(#land-${id})`}
-            stroke="#123a24"
-            strokeOpacity={0.35}
-            strokeWidth={0.8}
-          />
-          {/* 极冠 */}
-          <ellipse cx={cx} cy={cy - r * 0.9} rx={r * 0.4} ry={r * 0.09} fill="#eaf5ff" opacity={0.5} />
-          <ellipse cx={cx} cy={cy + r * 0.92} rx={r * 0.36} ry={r * 0.08} fill="#eaf5ff" opacity={0.45} />
-        </g>
-        <rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} filter={`url(#cloud-${id})`} opacity={0.46}>
-          <animateTransform attributeName="transform" type="rotate" from={`0 ${cx} ${cy}`} to={`360 ${cx} ${cy}`} dur="180s" repeatCount="indefinite" />
-        </rect>
-        <g opacity={0.7}>
-          {lights.map((p, i) => (
-            <circle key={i} cx={p.x + r * 0.35} cy={p.y + r * 0.3} r={p.s} fill="#fbbf24" opacity={0.7}>
-              <animate attributeName="opacity" values="0.15;0.8;0.15" dur={`${3 + (i % 3)}s`} repeatCount="indefinite" />
-            </circle>
-          ))}
-        </g>
-        <circle cx={cx} cy={cy} r={r} fill={`url(#term-${id})`} />
-        <circle cx={cx} cy={cy} r={r} fill={`url(#spec-${id})`} />
-      </g>
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(125,211,252,0.28)" strokeWidth={0.8} />
-      <text x={cx} y={cy + r + 26} textAnchor="middle" fill="rgba(186,230,253,0.7)" fontSize={10} letterSpacing={3}>
-        ALKAID CORE
-      </text>
-    </g>
   );
 }
 
