@@ -204,7 +204,7 @@ export default function ScreenPage() {
   if (!ready) return null;
 
   return (
-    <div className="bg-background text-foreground fixed inset-0 flex flex-col overflow-hidden">
+    <div className="text-foreground fixed inset-0 flex flex-col overflow-hidden">
       {/* 背景：极淡网格 + 两团柔光，避免纯黑显得廉价 */}
       <div
         aria-hidden

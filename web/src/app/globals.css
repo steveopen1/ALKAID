@@ -164,6 +164,14 @@ These serve as the fallback; there is no separate default.css file. */
 }
 
 @layer utilities {
+  /* 大屏星图/流向图的虚线流动 */
+  @keyframes dash {
+    to {
+      stroke-dashoffset: -120;
+    }
+  }
+
+
   /* 后台刷新时顶部扫过的进度线（配合 components/loading-indicator.tsx）。
      不用骨架屏替换内容 —— 那样会造成内容闪烁；进度线 + 降透明度更稳。 */
   @keyframes loading-bar {
