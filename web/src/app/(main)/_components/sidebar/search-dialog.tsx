@@ -113,6 +113,7 @@ export function SearchDialog() {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [entities, setEntities] = React.useState<SearchItem[]>([]);
+  const [assetMatches, setAssetMatches] = React.useState<SearchItem[]>([]);
   const entitiesLoaded = React.useRef(false);
   const router = useRouter();
 
@@ -121,8 +122,8 @@ export function SearchDialog() {
   React.useEffect(() => {
     if (!open || entitiesLoaded.current) return;
     let alive = true;
-    Promise.all([api.tasks(), api.findings(), api.assets("", 500, 0), api.conversations()])
-      .then(([tasksRes, findings, assetsRes, conversations]) => {
+    Promise.all([api.tasks(), api.findings(), api.conversations()])
+      .then(([tasksRes, findings, conversations]) => {
         if (!alive) return;
         const taskItems: SearchItem[] = tasksRes.tasks.map((t) => {
           const label = t.name?.trim() || t.description?.trim() || `任务 #${t.id}`;
@@ -150,17 +151,6 @@ export function SearchDialog() {
             keywords: `${f.summary ?? ""} ${f.task_description ?? ""} ${f.vulnclass ?? ""}`,
           };
         });
-        const assetItems: SearchItem[] = assetsRes.assets.map((a) => {
-          const label = a.domain || a.url || a.ip || a.app_name || a.bundle_id || `资产 #${a.id}`;
-          return {
-            id: `asset-${a.id}`,
-            group: "资产",
-            label,
-            url: `/function/assets/?asset=${a.id}`,
-            icon: Network,
-            keywords: `${a.type ?? ""} ${a.root_domain ?? ""} ${a.url ?? ""} ${a.ip ?? ""} ${a.app_description ?? ""}`,
-          };
-        });
         const conversationItems: SearchItem[] = conversations.map((c) => ({
           id: `conv-${c.id}`,
           group: "对话",
@@ -170,7 +160,7 @@ export function SearchDialog() {
           keywords: c.agent_key ?? "",
         }));
         entitiesLoaded.current = true;
-        setEntities([...taskItems, ...findingItems, ...assetItems, ...conversationItems]);
+        setEntities([...taskItems, ...findingItems, ...conversationItems]);
       })
       .catch(() => {
         // 后端不可达时保持仅导航搜索，下次打开重试。
@@ -207,6 +197,45 @@ export function SearchDialog() {
       router.push(item.url);
     }
   };
+
+  // 资产走服务端关键字搜索：资产有一千多条且分类型，预加载 200 条会漏；
+  // 输入 2 字以上防抖 250ms 查一次，每组最多 8 条。
+  React.useEffect(() => {
+    if (!open) {
+      setAssetMatches([]);
+      return;
+    }
+    const q = query.trim();
+    if (q.length < 2) {
+      setAssetMatches([]);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      api
+        .searchAssetText(q, 8)
+        .then((r) => {
+          if (!alive) return;
+          setAssetMatches(
+            r.assets.map((a) => ({
+              id: `asset-${a.id}`,
+              group: "资产",
+              label: a.domain || a.url || a.ip || a.app_name || a.bundle_id || `资产 #${a.id}`,
+              url: `/function/assets/?asset=${a.id}`,
+              icon: Network,
+              keywords: `${a.type ?? ""} ${a.root_domain ?? ""} ${a.url ?? ""} ${a.ip ?? ""}`,
+            })),
+          );
+        })
+        .catch(() => {
+          if (alive) setAssetMatches([]);
+        });
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [open, query]);
 
   // 实体结果在前端按查询过滤并截断（每组 8 条），不把上千条塞进 cmdk 的
   // 内部过滤 —— 否则打开面板就要渲染一千多个 CommandItem，明显卡顿。
@@ -285,7 +314,7 @@ export function SearchDialog() {
             {query ? (
               <>
                 {renderGroups(searchItems)}
-                {renderEntityGroups(entityMatches)}
+                {renderEntityGroups([...entityMatches, ...assetMatches])}
               </>
             ) : (
               renderGroups(recommendations)

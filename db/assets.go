@@ -1396,6 +1396,43 @@ func pageClause(args *[]any, limit, offset int, sort AssetSort) string {
 }
 
 // QueryByTask returns assets rows that have a given task_id in task_ids.
+// assetSearchWhere 是自由文本搜索的匹配条件：域名 / IP / URL / 应用名 /
+// bundle id / 服务名 / 页面标题 / 记录类型。用 ILIKE 做子串匹配，配合前端
+// 250ms 防抖；资产量在千级，不需要全文索引。
+const assetSearchWhere = `(domain ILIKE $1 OR ip ILIKE $1 OR url ILIKE $1 OR
+  app_name ILIKE $1 OR bundle_id ILIKE $1 OR service_name ILIKE $1 OR
+  page_title ILIKE $1 OR record_type ILIKE $1)`
+
+// QuerySearch 跨类型按关键字搜索资产，按最近出现排序（或调用方指定排序）。
+func (s *AssetStore) QuerySearch(keyword string, limit, offset int, sort AssetSort) ([]*Asset, error) {
+	q := `SELECT id, type, company_id, array_to_json(task_ids)::text,
+       COALESCE(domain,''), COALESCE(root_domain,''), COALESCE(ip,''),
+       COALESCE(c_segment::text,''), port,
+       COALESCE(icp,''), array_to_json(bound_domains)::text, array_to_json(open_ports)::text, COALESCE(record_type,''),
+       array_to_json(record_value)::text, COALESCE(bundle_id,''), COALESCE(app_name,''),
+       COALESCE(category,''), COALESCE(app_description,''), COALESCE(app_icp,''),
+       COALESCE(url,''), COALESCE(service_type,''), COALESCE(service_name,''),
+       COALESCE(favicon_mmh3,''), status_code, content_length,
+       COALESCE(page_title,''), array_to_json(technologies)::text, array_to_json(auth)::text,
+       COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text
+FROM assets WHERE ` + assetSearchWhere
+	args := []any{"%" + keyword + "%"}
+	q += pageClause(&args, limit, offset, sort)
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanAssets(rows)
+}
+
+// CountSearch 返回关键字命中的资产总数（用于分页/空态判断）。
+func (s *AssetStore) CountSearch(keyword string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT count(*) FROM assets WHERE `+assetSearchWhere, "%"+keyword+"%").Scan(&n)
+	return n, err
+}
+
 func (s *AssetStore) QueryByTask(taskID int64, typ string, limit, offset int, sort AssetSort) ([]*Asset, error) {
 	q := `SELECT id, type, company_id, array_to_json(task_ids)::text,
        COALESCE(domain,''), COALESCE(root_domain,''), COALESCE(ip,''),
@@ -1813,10 +1850,10 @@ LIMIT $2`, taskID, limit)
 
 // HoneypotAsset 是透出给 planner 的最小蜜罐资产视图。
 type HoneypotAsset struct {
-	ID       int64   `json:"id"`
-	URL      string  `json:"url,omitempty"`
-	Domain   string  `json:"domain,omitempty"`
-	PageTitle string `json:"page_title,omitempty"`
-	Score    float64 `json:"score"`
-	Evidence string  `json:"evidence,omitempty"`
+	ID        int64   `json:"id"`
+	URL       string  `json:"url,omitempty"`
+	Domain    string  `json:"domain,omitempty"`
+	PageTitle string  `json:"page_title,omitempty"`
+	Score     float64 `json:"score"`
+	Evidence  string  `json:"evidence,omitempty"`
 }

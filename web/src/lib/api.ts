@@ -124,6 +124,7 @@ const API_KEYS = [
   "workspaceDownload",
   "assets",
   "hostAssets",
+  "searchAssetText",
   "searchAssets",
   "assetCounts",
   "assetIds",

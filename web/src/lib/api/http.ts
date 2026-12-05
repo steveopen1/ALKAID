@@ -12,6 +12,17 @@
 
 import type { FindingQuery, InterceptApprovalFilter } from "@/lib/types";
 
+
+// 后端可达性事件：只在「断开↔恢复」切换时各发一次，避免每个请求都刷事件。
+// UI 层（backend-status-banner）据此显示一条细提示，而不是让页面悄悄失败。
+let backendDownFlag = false;
+function reportBackend(ok: boolean) {
+  if (typeof window === "undefined") return;
+  if (ok === !backendDownFlag) return; // 状态没变化
+  backendDownFlag = !ok;
+  window.dispatchEvent(new Event(ok ? "alkaid:backend-up" : "alkaid:backend-down"));
+}
+
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("alkaid_token") ?? localStorage.getItem("artex_token");
@@ -30,14 +41,21 @@ export async function authFetch(input: string, init?: RequestInit): Promise<Resp
   // 只有 body 是字符串（JSON）时才设 Content-Type。FormData / Blob / URLSearchParams
   // 必须让浏览器自己设 —— 手设成 application/json 会让服务端解析失败。
   const isJsonBody = typeof init?.body === "string";
-  const r = await fetch(input, {
+  let r: Response;
+  try {
+    r = await fetch(input, {
     ...init,
     headers: {
       ...(isJsonBody ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     },
-  });
+    });
+    reportBackend(true);
+  } catch (e) {
+    reportBackend(false);
+    throw e;
+  }
   if (r.status === 401) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("alkaid_token");
@@ -95,11 +113,18 @@ export async function downloadBlob(input: string, fallbackName: string, init?: R
  */
 export async function uploadForm<T>(input: string, fd: FormData, method = "POST"): Promise<T> {
   const token = getToken();
-  const r = await fetch(input, {
-    method,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: fd,
-  });
+  let r: Response;
+  try {
+    r = await fetch(input, {
+      method,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: fd,
+    });
+    reportBackend(true);
+  } catch (e) {
+    reportBackend(false);
+    throw e;
+  }
   if (r.status === 401) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("alkaid_token");
@@ -137,14 +162,21 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   if (process.env.NEXT_PUBLIC_MOCK === "1")
     return (await import("@/lib/mock/handler")).mockHandle<T>(init?.method ?? "GET", path, init?.body ?? null);
   const token = getToken();
-  const r = await fetch(`/api${path}`, {
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
     ...init,
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     },
-  });
+    });
+    reportBackend(true);
+  } catch (e) {
+    reportBackend(false);
+    throw e;
+  }
   if (r.status === 401) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("alkaid_token");

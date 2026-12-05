@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
+import { BackendStatusBanner } from "@/components/backend-status-banner";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -62,14 +63,18 @@ function MainContentInner({ children }: { children: ReactNode }) {
 
   if (isFullBleed(pathname)) {
     return (
-      <main id="main-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 outline-none">
-        {children}
-      </main>
+      <>
+        <BackendStatusBanner />
+        <main id="main-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 outline-none">
+          {children}
+        </main>
+      </>
     );
   }
 
   return (
     <>
+      <BackendStatusBanner />
       {/* 跳过导航：键盘/读屏用户按 Tab 第一下就能直达主内容，不用逐个穿过
           顶栏与侧栏的全部控件。视觉上只在获得焦点时出现。 */}
       <a
