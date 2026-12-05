@@ -11,7 +11,6 @@
 import * as React from "react";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import {
   ActivityIcon,
@@ -28,7 +27,6 @@ import {
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-import { IntentLauncher } from "@/app/(main)/dashboard/_components/intent-launcher";
 import { AnimatedNumber } from "@/components/animated-number";
 import { OnboardingChecklist } from "@/components/onboarding-checklist";
 import { StatusBadge } from "@/components/status-badge";
@@ -177,7 +175,6 @@ function SectionTitle({
 // ── page ─────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
-  const router = useRouter();
   // data state
   const [tasks, setTasks] = React.useState<Task[]>([]);
   // 单位发现成本：全实例 token 总消耗 ÷ 独立漏洞总数。
@@ -571,11 +568,6 @@ export default function DashboardPage() {
 
       {/* ── 首次使用引导：三步到第一份报告。全部完成后自动消失 ── */}
       <OnboardingChecklist profiles={llmProfiles} taskCount={tasks.length} findingCount={findings.length} />
-
-      {/* ── 意图入口：一句话开跑，排在状态看板之前 ──
-          顺序是刻意的。落地页原本第一屏是 token 用量与任务统计 —— 那是"系统过得怎么样"，
-          对第一次来的人毫无用处。用户真正要的是"我现在要干一件事"。所以先给入口，再给状态。 */}
-      <IntentLauncher onAdvanced={() => router.push("/function/tasks")} />
 
       {/* ── Row 1: 5 stat cards ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
