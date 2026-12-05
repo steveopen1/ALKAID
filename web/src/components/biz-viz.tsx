@@ -385,3 +385,140 @@ export function bucketByDay(
   }
   return [...buckets.entries()].map(([label, value]) => ({ label, value }));
 }
+
+
+// ── 商业可视化：光环进度 + 渐变面板 ──
+
+/**
+ * ProgressRing：带渐变与柔光的环形进度。
+ * 用于目标达成率、资产覆盖率这类「一个百分比决定判断」的指标 ——
+ * 数字比条形更直观，光环负责提供商业大屏的质感。
+ */
+export function ProgressRing({
+  value,
+  label,
+  sublabel,
+  tone = "blue",
+  size = 96,
+  stroke = 8,
+}: {
+  value: number | null | undefined;
+  label: string;
+  sublabel?: React.ReactNode;
+  tone?: VizTone;
+  size?: number;
+  stroke?: number;
+}) {
+  const id = React.useId();
+  const pct = Math.max(0, Math.min(100, Number(value) || 0));
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const color = VIZ_TONE[tone].fill;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="block">
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.55} />
+              <stop offset="100%" stopColor={color} stopOpacity={1} />
+            </linearGradient>
+          </defs>
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={stroke}
+            className="text-muted/40"
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={`url(#${id})`}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - pct / 100)}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            style={{ filter: `drop-shadow(0 0 6px ${color}66)`, transition: "stroke-dashoffset .6s ease" }}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xl font-semibold tabular-nums">{Math.round(pct)}%</span>
+          <span className="text-muted-foreground text-[10px]">{label}</span>
+        </div>
+      </div>
+      {sublabel ? <div className="text-muted-foreground text-[10px]">{sublabel}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * GlowPanel：带柔光渐变的容器。用于任务态势/策略摘要这类「大屏感」区块。
+ * 光斑用绝对定位 + blur，pointer-events-none，不影响内容交互。
+ */
+export function GlowPanel({
+  children,
+  className,
+  tone = "blue",
+}: {
+  children: React.ReactNode;
+  className?: string;
+  tone?: VizTone;
+}) {
+  const color = VIZ_TONE[tone].fill;
+  return (
+    <div className={cn("relative overflow-hidden rounded-xl border bg-card p-4", className)}>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-20 -right-16 size-52 rounded-full opacity-20 blur-3xl"
+        style={{ background: color }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-24 -left-16 size-48 rounded-full opacity-10 blur-3xl"
+        style={{ background: color }}
+      />
+      <div className="relative">{children}</div>
+    </div>
+  );
+}
+
+/** GradientStat：带色调渐变底的小指标格，比纯边框卡片更有「仪表」感。 */
+export function GradientStat({
+  label,
+  value,
+  hint,
+  tone = "blue",
+  icon,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  tone?: VizTone;
+  icon?: React.ReactNode;
+}) {
+  const color = VIZ_TONE[tone].fill;
+  return (
+    <div
+      className="rounded-lg border px-3 py-2.5"
+      style={{
+        background: `linear-gradient(135deg, ${color}22, transparent 70%)`,
+        borderColor: `${color}33`,
+      }}
+    >
+      <div className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+        {icon}
+        <span className="truncate">{label}</span>
+      </div>
+      <div className="mt-0.5 text-xl font-semibold tabular-nums" style={{ color }}>
+        {value}
+      </div>
+      {hint ? <div className="text-muted-foreground/80 mt-0.5 truncate text-[10px]">{hint}</div> : null}
+    </div>
+  );
+}

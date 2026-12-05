@@ -13,9 +13,11 @@ import * as React from "react";
 
 import { ChevronRightIcon, MessageSquareIcon } from "lucide-react";
 
+import { GlowPanel, GradientStat } from "@/components/biz-viz";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import type { Task } from "@/lib/types";
 import type { Activity } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -90,6 +92,33 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
   // 右栏宽度可拖拽，记住用户偏好。
   const [rightW, setRightW] = React.useState(420);
   const dragRef = React.useRef(false);
+  const [task, setTask] = React.useState<Task | null>(null);
+  const [coverage, setCoverage] = React.useState<{ enabled: boolean; pct: number | null; tested: number; denominator: number } | null>(null);
+  const [runningIntents, setRunningIntents] = React.useState(0);
+  const [openIntents, setOpenIntents] = React.useState(0);
+
+  React.useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const [t, c, intents] = await Promise.all([
+        api.task(taskId).catch(() => null),
+        api.taskCoverage(taskId).catch(() => null),
+        api.intents(taskId).catch(() => []),
+      ]);
+      if (!alive) return;
+      if (t) setTask(t);
+      if (c) setCoverage(c);
+      setRunningIntents(intents.filter((i) => i.state === "running").length);
+      setOpenIntents(intents.filter((i) => i.state === "open").length);
+    };
+    void load();
+    const timer = setInterval(load, 15000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [taskId]);
 
   React.useEffect(() => {
     try {
@@ -126,10 +155,43 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
     document.addEventListener("pointerup", up);
   };
 
+  const running = task?.status === "running";
+  const goalsPct =
+    task && (task.goals_total ?? 0) > 0 ? Math.round(((task.goals_met ?? 0) / (task.goals_total ?? 1)) * 100) : 0;
+  const coveragePct =
+    coverage?.enabled && coverage.pct != null ? Math.round(coverage.pct * 100) : null;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <GlowPanel tone={running ? "emerald" : "blue"} className="shrink-0 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "size-2 rounded-full",
+                running ? "animate-pulse bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]" : "bg-muted-foreground/40",
+              )}
+            />
+            <span className="text-sm font-medium">{running ? "执行中" : "实时态势"}</span>
+            <span className="text-muted-foreground text-[10px]">15s 刷新</span>
+          </div>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <GradientStat label="目标达成" value={`${goalsPct}%`} hint={`${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`} tone="emerald" />
+            <GradientStat
+              label="资产覆盖"
+              value={coveragePct != null ? `${coveragePct}%` : "—"}
+              hint={coverage?.enabled ? `已测 ${coverage.tested}/${coverage.denominator}` : "未启用"}
+              tone="blue"
+            />
+            <GradientStat label="运行中意图" value={runningIntents} hint={`待领 ${openIntents}`} tone="violet" />
+            <GradientStat label="任务状态" value={running ? "运行" : task?.status === "paused" ? "暂停" : "结束"} hint={`#${taskId}`} tone="amber" />
+          </div>
+        </div>
+      </GlowPanel>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
       {/* 路径画布 */}
-      <div className="min-h-[60vh] min-w-0 flex-1">
+      <div className="min-h-[60vh] min-w-0 flex-1 overflow-hidden rounded-xl shadow-[0_0_45px_-18px_rgba(99,102,241,0.5)]">
         <GraphTab taskId={taskId} />
       </div>
 
@@ -158,6 +220,7 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
             <LiveFeed taskId={taskId} />
           </CardContent>
         </Card>
+      </div>
       </div>
     </div>
   );

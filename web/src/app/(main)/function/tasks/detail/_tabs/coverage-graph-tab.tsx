@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
@@ -1135,6 +1134,22 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           ) : (
             <span className="text-muted-foreground">{loading ? "加载中…" : "暂无范围内资产（先锚定任务范围）"}</span>
           )}
+          {coverageEnabled && inScope > 0 ? (
+            <div className="hidden w-40 shrink-0 sm:block">
+              <div className="mb-1 flex items-center justify-between text-[10px]">
+                <span className="text-muted-foreground">覆盖率</span>
+                <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {Math.round((tested / inScope) * 100)}%
+                </span>
+              </div>
+              <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_rgba(16,185,129,0.55)] transition-[width] duration-500"
+                  style={{ width: `${Math.max(2, Math.round((tested / inScope) * 100))}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
           {!panelCollapsed && (
             <div className="flex shrink-0 items-center gap-1">
               <Button
@@ -1332,12 +1347,14 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
 
 export function CoverageGraphTab({ taskId, coverageEnabled = true }: { taskId: string; coverageEnabled?: boolean }) {
   return (
-    <Card>
-      <CardContent className="p-0">
-        <div className="h-[72vh] w-full overflow-hidden rounded-xl">
-          <GraphInner taskId={taskId} coverageEnabled={coverageEnabled} />
-        </div>
-      </CardContent>
-    </Card>
+    <div className="relative overflow-hidden rounded-xl border bg-card shadow-[0_0_50px_-16px_rgba(139,92,246,0.45)]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-violet-500/10 via-transparent to-transparent"
+      />
+      <div className="relative h-[72vh] w-full overflow-hidden">
+        <GraphInner taskId={taskId} coverageEnabled={coverageEnabled} />
+      </div>
+    </div>
   );
 }

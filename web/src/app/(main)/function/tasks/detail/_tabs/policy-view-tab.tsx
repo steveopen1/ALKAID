@@ -15,6 +15,8 @@
 
 import * as React from "react";
 
+import { GlowPanel, GradientStat, ProgressRing } from "@/components/biz-viz";
+
 import { AlertTriangleIcon, ArrowRightIcon, BanIcon, CheckCircle2Icon, CircleDotIcon, CompassIcon, CrosshairIcon, TargetIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -104,8 +106,34 @@ export function PolicyViewTab({ taskId }: { taskId: string }) {
     );
   }
 
+  const goalsMet = data.goals.filter((g) => g.state === "met").length;
+  const goalsTotal = data.goals.length;
+  const settledIntents = data.intents.filter(isFinishedState);
+  const dryIntents = settledIntents.filter((i) => i.dry_run).length;
+  const activeIntents = data.intents.filter((i) => i.state === "open" || i.state === "running").length;
+  const dryPct = settledIntents.length > 0 ? Math.round((dryIntents / settledIntents.length) * 100) : 0;
+
   return (
     <div className="flex flex-col gap-3">
+      {/* 策略态势：把「目标达成 / 约束 / 活跃意图 / 空转」先放在一屏顶部，
+          让沙盘/流向/台账切换之前就有全局判断。 */}
+      <GlowPanel tone="violet">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
+          <ProgressRing
+            value={goalsTotal > 0 ? (goalsMet / goalsTotal) * 100 : 0}
+            label="目标达成"
+            sublabel={`${goalsMet}/${goalsTotal}`}
+            tone="emerald"
+          />
+          <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <GradientStat label="操作约束" value={data.constraints.length} hint="硬边界，不得越界" tone="rose" />
+            <GradientStat label="活跃意图" value={activeIntents} hint={`共 ${data.intents.length} 条`} tone="violet" />
+            <GradientStat label="已结束意图" value={settledIntents.length} hint="已完成/失败/停止" tone="blue" />
+            <GradientStat label="空转占比" value={`${dryPct}%`} hint={`${dryIntents} 条无产出`} tone="amber" />
+          </div>
+        </div>
+      </GlowPanel>
+
       {/* 视图切换 + 状态摘要 */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border p-0.5">

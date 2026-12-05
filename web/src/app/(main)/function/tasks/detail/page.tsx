@@ -141,9 +141,9 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
   {
     label: "过程",
     tabs: [
+      { value: "overview", label: "总览" },
       { value: "workbench", label: "工作台" },
       { value: "sessions", label: "会话" },
-      { value: "overview", label: "总览" },
       { value: "broadcast", label: "播报板" },
       { value: "policyview", label: "策略视图" },
     ],
