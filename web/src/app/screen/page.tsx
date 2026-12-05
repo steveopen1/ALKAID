@@ -499,12 +499,20 @@ export default function ScreenPage() {
 }
 
 /** AttackGraph：任务核心 → 目标/意图 → 事实/漏洞 的攻击链路图。
- *  用真实边连接；120 秒内有更新的节点带脉冲光环，边缓慢流动。 */
+ *  核心用程序化星球（海洋/云层/大气/晨昏线）；支持 hover 摘要、点击意图聚焦、
+ *  近期节点的克制光束。全部由真实节点与边驱动。 */
 function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; now: number }) {
   const W = 1000;
   const H = 620;
   const cx = W / 2;
   const cy = H / 2;
+  const [hovered, setHovered] = React.useState<TaskNode | null>(null);
+  const [focused, setFocused] = React.useState<string | null>(null);
+  const reduceMotion = React.useMemo(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+
   const pick = (t: string, n: number) =>
     nodes
       .filter((x) => x.type === t)
@@ -516,29 +524,44 @@ function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; 
   const findings = pick("finding", 8);
   const hints = pick("hint", 5);
   const digests = pick("digest", 4);
+  const outer = [...findings, ...facts, ...hints, ...digests];
+  const all = [...goals, ...intents, ...outer];
 
   const pos = new Map<string, { x: number; y: number }>();
   pos.set("__core", { x: cx, y: cy });
   goals.forEach((n, i) => {
     const a = -Math.PI / 2 + (i - (goals.length - 1) / 2) * 0.35;
-    pos.set(n.id, { x: cx + Math.cos(a) * 78, y: cy + Math.sin(a) * 60 });
+    pos.set(n.id, { x: cx + Math.cos(a) * 86, y: cy + Math.sin(a) * 64 });
   });
   intents.forEach((n, i) => {
     const a = (i / Math.max(1, intents.length)) * Math.PI * 2 - Math.PI / 2;
-    pos.set(n.id, { x: cx + Math.cos(a) * 168, y: cy + Math.sin(a) * 128 });
+    pos.set(n.id, { x: cx + Math.cos(a) * 178, y: cy + Math.sin(a) * 134 });
   });
-  const outer = [...findings, ...facts, ...hints, ...digests];
   outer.forEach((n, i) => {
     const a = (i / Math.max(1, outer.length)) * Math.PI * 2 - Math.PI / 2 + 0.12;
-    pos.set(n.id, { x: cx + Math.cos(a) * 300, y: cy + Math.sin(a) * 220 });
+    pos.set(n.id, { x: cx + Math.cos(a) * 320, y: cy + Math.sin(a) * 232 });
   });
 
   const realEdges = edges.filter((e) => pos.has(e.src) && pos.has(e.dst));
   const linked = new Set(realEdges.flatMap((e) => [e.src, e.dst]));
   const synthetic: { src: string; dst: string; rel: string }[] = [];
-  for (const n of [...goals, ...intents, ...outer]) {
-    if (!linked.has(n.id)) synthetic.push({ src: "__core", dst: n.id, rel: "derived" });
-  }
+  for (const n of all) if (!linked.has(n.id)) synthetic.push({ src: "__core", dst: n.id, rel: "derived" });
+  const litEdges = [...realEdges, ...synthetic];
+
+  // 聚焦：意图 + 直接相连的节点。
+  const focusSet = React.useMemo(() => {
+    if (!focused) return null;
+    const set = new Set<string>([focused]);
+    for (const e of litEdges) {
+      if (e.src === focused) set.add(e.dst);
+      if (e.dst === focused) set.add(e.src);
+    }
+    set.add("__core");
+    return set;
+  }, [focused, litEdges]);
+
+  const visible = (id: string) => !focusSet || focusSet.has(id);
+  const fresh = (n: TaskNode) => now - tsOf(n.ts) < 120_000;
 
   const color = (k: string) => {
     switch (k) {
@@ -551,16 +574,68 @@ function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; 
       default: return "#94a3b8";
     }
   };
-  const fresh = (n: TaskNode) => now - tsOf(n.ts) < 120_000;
+
+  // 克制光束：只给 120s 内有活动的边，最多 6 条。
+  const beamEdges = React.useMemo(() => {
+    if (reduceMotion) return [];
+    return litEdges
+      .filter((e) => {
+        const dst = all.find((n) => n.id === e.dst);
+        const src = all.find((n) => n.id === e.src);
+        return (dst && fresh(dst)) || (src && fresh(src));
+      })
+      .slice(0, 6);
+  }, [litEdges, now, reduceMotion]);
 
   return (
     <div className="relative h-full w-full">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full">
         <defs>
-          <radialGradient id="coreGlow">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.55" />
+          <radialGradient id="atmo" cx="50%" cy="50%" r="50%">
+            <stop offset="60%" stopColor="#38bdf8" stopOpacity="0" />
+            <stop offset="88%" stopColor="#38bdf8" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
           </radialGradient>
+          <radialGradient id="ocean" cx="34%" cy="28%" r="78%">
+            <stop offset="0%" stopColor="#57b6ff" />
+            <stop offset="34%" stopColor="#1f6fd6" />
+            <stop offset="68%" stopColor="#0c3f96" />
+            <stop offset="100%" stopColor="#03102a" />
+          </radialGradient>
+          <radialGradient id="terminator" cx="34%" cy="28%" r="78%">
+            <stop offset="52%" stopColor="#000" stopOpacity="0" />
+            <stop offset="82%" stopColor="#000" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#000" stopOpacity="0.72" />
+          </radialGradient>
+          <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#5f9e63" />
+            <stop offset="45%" stopColor="#3d7a4a" />
+            <stop offset="80%" stopColor="#2b5b3a" />
+            <stop offset="100%" stopColor="#6d6344" />
+          </linearGradient>
+          <radialGradient id="spec" cx="30%" cy="24%" r="26%">
+            <stop offset="0%" stopColor="#fff" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
+          <clipPath id="planetClip">
+            <circle cx={cx} cy={cy} r="66" />
+          </clipPath>
+          <filter id="clouds" x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.011 0.02" numOctaves="4" seed="7" result="n" />
+            <feColorMatrix
+              in="n"
+              type="matrix"
+              values="0 0 0 0 0.78  0 0 0 0 0.9  0 0 0 0 1  0.75 0.35 0.15 -0.32 0"
+            />
+          </filter>
+          <filter id="lands" x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.006 0.009" numOctaves="5" seed="21" result="n" />
+            <feColorMatrix
+              in="n"
+              type="matrix"
+              values="0 0 0 0 0.19  0 0 0 0 0.48  0 0 0 0 0.31  0.95 0.35 0.12 -0.34 0"
+            />
+          </filter>
           <filter id="nodeGlow" x="-80%" y="-80%" width="260%" height="260%">
             <feGaussianBlur stdDeviation="4" result="b" />
             <feMerge>
@@ -569,13 +644,15 @@ function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; 
             </feMerge>
           </filter>
         </defs>
-        {[110, 190, 300].map((r) => (
-          <ellipse key={r} cx={cx} cy={cy} rx={r} ry={r * 0.73} fill="none" stroke="rgba(148,163,184,0.08)" />
+
+        {[120, 200, 320].map((r) => (
+          <ellipse key={r} cx={cx} cy={cy} rx={r} ry={r * 0.72} fill="none" stroke="rgba(148,163,184,0.08)" />
         ))}
-        <circle cx={cx} cy={cy} r={120} fill="url(#coreGlow)" />
-        {[...realEdges, ...synthetic].map((e, i) => {
+
+        {litEdges.map((e, i) => {
           const a = pos.get(e.src) ?? pos.get("__core")!;
           const b = pos.get(e.dst)!;
+          if (!visible(e.src) || !visible(e.dst)) return null;
           return (
             <line
               key={i}
@@ -590,14 +667,99 @@ function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; 
             />
           );
         })}
-        <g>
-          <circle cx={cx} cy={cy} r={22} fill="rgba(56,189,248,0.12)" stroke="rgba(56,189,248,0.55)" strokeWidth={1.2} filter="url(#nodeGlow)" />
-          <circle cx={cx} cy={cy} r={34} fill="none" stroke="rgba(56,189,248,0.18)" className="animate-ping motion-reduce:animate-none" />
-          <text x={cx} y={cy + 38} textAnchor="middle" fill="rgba(186,230,253,0.9)" fontSize={10} letterSpacing={2}>
-            ATTACK CORE
-          </text>
+
+        {/* 光束：短亮段沿边运动，只在近期活动边上出现 */}
+        {beamEdges.map((e, i) => {
+          const a = pos.get(e.src) ?? pos.get("__core")!;
+          const b = pos.get(e.dst)!;
+          if (!visible(e.src) || !visible(e.dst)) return null;
+          return (
+            <circle key={`beam-${i}`} r={2.2} fill="#7dd3fc" opacity={0.9} filter="url(#nodeGlow)">
+              <animateMotion
+                dur={`${2.4 + (i % 3) * 0.6}s`}
+                repeatCount="indefinite"
+                path={`M ${a.x} ${a.y} L ${b.x} ${b.y}`}
+              />
+            </circle>
+          );
+        })}
+
+        {/* 程序化星球 */}
+        <circle cx={cx} cy={cy} r={96} fill="url(#atmo)" />
+        <circle cx={cx} cy={cy} r={66} fill="url(#ocean)" />
+        <g clipPath="url(#planetClip)">
+          {/* 程序化大陆：几块不规则陆块随球体缓慢自转，叠加噪声做海岸线细节 */}
+          <g opacity={0.92}>
+            {!reduceMotion ? (
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from={`0 ${cx} ${cy}`}
+                to={`360 ${cx} ${cy}`}
+                dur="260s"
+                repeatCount="indefinite"
+              />
+            ) : null}
+            <path
+              d={`M ${cx - 58} ${cy - 6} C ${cx - 50} ${cy - 30}, ${cx - 26} ${cy - 34}, ${cx - 16} ${cy - 20}
+                  C ${cx - 4} ${cy - 6}, ${cx - 14} ${cy + 12}, ${cx - 32} ${cy + 18}
+                  C ${cx - 46} ${cy + 22}, ${cx - 60} ${cy + 10}, ${cx - 58} ${cy - 6} Z`}
+              fill="url(#land)"
+            />
+            <path
+              d={`M ${cx - 8} ${cy - 54} C ${cx + 12} ${cy - 62}, ${cx + 34} ${cy - 48}, ${cx + 36} ${cy - 30}
+                  C ${cx + 38} ${cy - 14}, ${cx + 22} ${cy - 6}, ${cx + 10} ${cy - 16}
+                  C ${cx - 2} ${cy - 26}, ${cx - 12} ${cy - 42}, ${cx - 8} ${cy - 54} Z`}
+              fill="url(#land)"
+            />
+            <path
+              d={`M ${cx + 18} ${cy + 6} C ${cx + 36} ${cy - 2}, ${cx + 56} ${cy + 12}, ${cx + 52} ${cy + 32}
+                  C ${cx + 48} ${cy + 50}, ${cx + 24} ${cy + 52}, ${cx + 14} ${cy + 38}
+                  C ${cx + 6} ${cy + 26}, ${cx + 8} ${cy + 14}, ${cx + 18} ${cy + 6} Z`}
+              fill="url(#land)"
+            />
+            <path
+              d={`M ${cx - 34} ${cy + 34} C ${cx - 18} ${cy + 30}, ${cx - 4} ${cy + 44}, ${cx - 8} ${cy + 56}
+                  C ${cx - 16} ${cy + 64}, ${cx - 32} ${cy + 58}, ${cx - 38} ${cy + 46}
+                  C ${cx - 40} ${cy + 40}, ${cx - 38} ${cy + 36}, ${cx - 34} ${cy + 34} Z`}
+              fill="url(#land)"
+              opacity={0.85}
+            />
+          </g>
+          <rect x={cx - 70} y={cy - 70} width={140} height={140} filter="url(#lands)" opacity={0.34}>
+            {!reduceMotion ? (
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from={`0 ${cx} ${cy}`}
+                to={`-360 ${cx} ${cy}`}
+                dur="240s"
+                repeatCount="indefinite"
+              />
+            ) : null}
+          </rect>
+          <rect x={cx - 70} y={cy - 70} width={140} height={140} filter="url(#clouds)" opacity={0.36}>
+            {!reduceMotion ? (
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from={`0 ${cx} ${cy}`}
+                to={`360 ${cx} ${cy}`}
+                dur="160s"
+                repeatCount="indefinite"
+              />
+            ) : null}
+          </rect>
+          <circle cx={cx} cy={cy} r={66} fill="url(#terminator)" />
+          <circle cx={cx} cy={cy} r={66} fill="url(#spec)" />
         </g>
-        {[...goals, ...intents, ...outer].map((n) => {
+        <circle cx={cx} cy={cy} r={66} fill="none" stroke="rgba(125,211,252,0.3)" strokeWidth={0.8} />
+        <text x={cx} y={cy + 86} textAnchor="middle" fill="rgba(186,230,253,0.85)" fontSize={10} letterSpacing={2}>
+          ATTACK CORE
+        </text>
+
+        {all.map((n) => {
+          if (!visible(n.id)) return null;
           const p = pos.get(n.id);
           if (!p) return null;
           const c = color(n.type);
@@ -605,13 +767,22 @@ function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; 
           const full = nodeSummary(n);
           const label = full.length > 16 ? `${full.slice(0, 16)}…` : full;
           const showLabel = n.type === "intent" || n.type === "goal";
+          const isFocus = focused === n.id;
           return (
-            <g key={n.id}>
+            <g
+              key={n.id}
+              className={n.type === "intent" || n.type === "finding" ? "cursor-pointer" : "cursor-help"}
+              onMouseEnter={() => setHovered(n)}
+              onMouseLeave={() => setHovered((h) => (h?.id === n.id ? null : h))}
+              onClick={() => {
+                if (n.type === "intent") setFocused((f) => (f === n.id ? null : n.id));
+              }}
+            >
               {fresh(n) && (
                 <circle cx={p.x} cy={p.y} r={r + 7} fill="none" stroke={c} strokeOpacity={0.5} className="animate-ping motion-reduce:animate-none" />
               )}
-              <circle cx={p.x} cy={p.y} r={r + 6} fill={c} opacity={0.12} />
-              <circle cx={p.x} cy={p.y} r={r} fill={c} filter={fresh(n) ? "url(#nodeGlow)" : undefined} />
+              <circle cx={p.x} cy={p.y} r={r + 6} fill={c} opacity={isFocus ? 0.3 : 0.12} />
+              <circle cx={p.x} cy={p.y} r={r} fill={c} filter={fresh(n) || isFocus ? "url(#nodeGlow)" : undefined} />
               {showLabel && (
                 <text x={p.x} y={p.y + r + 13} textAnchor="middle" fill="rgba(226,232,240,0.85)" fontSize={9}>
                   {label || KIND_META[n.type]?.label}
@@ -621,15 +792,45 @@ function AttackGraph({ nodes, edges, now }: { nodes: TaskNode[]; edges: Edge[]; 
           );
         })}
       </svg>
-      <div className="text-muted-foreground/70 absolute bottom-2 left-3 flex items-center gap-3 font-mono text-[9px]">
+
+      <div className="text-muted-foreground/70 absolute bottom-2 left-3 flex flex-wrap items-center gap-3 font-mono text-[9px]">
         <span>目标 {goals.length}</span>
         <span>意图 {intents.length}</span>
         <span>事实 {facts.length}</span>
         <span>漏洞 {findings.length}</span>
-        <span className="ml-2 inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-1">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-400" /> 120s 内更新
         </span>
+        <span className="text-muted-foreground/50">点击意图聚焦 · hover 看摘要</span>
       </div>
+
+      {focused && (
+        <button
+          type="button"
+          onClick={() => setFocused(null)}
+          className="absolute top-2 left-3 rounded-md border border-sky-400/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200 backdrop-blur"
+        >
+          聚焦意图 #{focused} · 返回全景
+        </button>
+      )}
+
+      {hovered ? (
+        <div className="bg-card/90 pointer-events-none absolute right-3 bottom-3 max-w-[340px] rounded-lg border border-white/10 px-3 py-2 text-[11px] shadow-lg backdrop-blur">
+          <div className="flex items-center gap-1.5">
+            <span className={cn("rounded border px-1 py-0.5 text-[9px]", KIND_META[hovered.type]?.chip ?? "border-white/10")}>
+              {KIND_META[hovered.type]?.label ?? hovered.type}
+            </span>
+            <span className="text-muted-foreground">{STATE_LABEL[hovered.state] ?? hovered.state}</span>
+            <span className="text-muted-foreground/60 ml-auto text-[9px] tabular-nums">
+              {fmtRel(tsOf(hovered.ts), now)}
+            </span>
+          </div>
+          <p className="mt-1 line-clamp-3 leading-relaxed">{nodeSummary(hovered) || "（无摘要）"}</p>
+          {hovered.type === "intent" && (
+            <p className="text-muted-foreground/60 mt-1 text-[9px]">点击节点聚焦该意图的关联子图</p>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
