@@ -85,7 +85,7 @@ export function ErrorState({
         </div>
 
         {error.message ? (
-          <pre className="bg-muted/50 text-muted-foreground mt-4 max-h-32 overflow-auto rounded-md border px-3 py-2 text-[11px] whitespace-pre-wrap break-all">
+          <pre className="bg-muted/50 text-muted-foreground mt-4 max-h-32 overflow-auto rounded-md border px-3 py-2 text-xs whitespace-pre-wrap break-all">
             {error.message}
           </pre>
         ) : null}

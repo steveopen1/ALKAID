@@ -103,7 +103,7 @@ function OverviewStat({
     <div className="bg-card flex min-w-0 flex-1 basis-40 flex-col gap-0.5 px-4 py-3">
       <span className="text-muted-foreground text-xs">{label}</span>
       <span className={cn("text-xl font-semibold tabular-nums", tone)}>{value}</span>
-      <span className="text-muted-foreground/70 truncate text-[11px]" title={hint}>
+      <span className="text-muted-foreground/70 truncate text-xs" title={hint}>
         {hint}
       </span>
     </div>

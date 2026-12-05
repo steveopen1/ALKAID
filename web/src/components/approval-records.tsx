@@ -1163,7 +1163,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
                     </Button>
                   ))}
                 </div>
-                <p className="pt-1 text-[11px] text-muted-foreground">
+                <p className="pt-1 text-xs text-muted-foreground">
                   当前：{retentionDays === 0 ? "永久保留" : `${retentionDays} 天`}
                 </p>
               </div>

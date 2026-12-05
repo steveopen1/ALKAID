@@ -119,7 +119,7 @@ function TrafficList({
                 <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-primary" />
               </span>
               <span className="block w-full truncate font-mono text-xs">{path}</span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {ref.side === "request" ? "请求中使用" : "响应中发现"}
               </span>
             </button>

@@ -819,12 +819,12 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 />
                 <span className="font-mono text-xs">{t.key}</span>
                 {isTraffic && (
-                  <Badge variant="secondary" className="px-1 py-0 text-[9px]">
+                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
                     流量
                   </Badge>
                 )}
                 {!t.enabled && (
-                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">
+                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[10px]">
                     已停用
                   </Badge>
                 )}
@@ -1370,7 +1370,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium">{condLabel(t)}</span>
                 {!t.enabled && (
-                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">
+                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[10px]">
                     已停用
                   </Badge>
                 )}

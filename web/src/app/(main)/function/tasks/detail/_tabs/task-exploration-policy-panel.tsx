@@ -162,7 +162,7 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
                   <span className="text-muted-foreground rounded bg-muted px-1 text-[10px]">{p.hint}</span>
                   {active && <span className="ml-auto text-[10px] font-medium text-primary">当前</span>}
                 </span>
-                <span className="text-muted-foreground text-[11px] leading-relaxed">{p.detail}</span>
+                <span className="text-muted-foreground text-xs leading-relaxed">{p.detail}</span>
               </button>
             );
           })}
@@ -218,7 +218,7 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
                       placeholder="默认"
                       onChange={(e) => setField(f.key, e.target.value)}
                     />
-                    <span className="text-muted-foreground text-[11px]">{f.hint}</span>
+                    <span className="text-muted-foreground text-xs">{f.hint}</span>
                   </span>
                 </label>
               ))}
@@ -246,7 +246,7 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
           {saved && <span className="text-xs text-emerald-600 dark:text-emerald-400">已保存，下一轮规划生效</span>}
         </div>
 
-        <p className="text-muted-foreground text-[11px] leading-relaxed">
+        <p className="text-muted-foreground text-xs leading-relaxed">
           改动在下一轮规划时生效（planner 每轮现读）。策略只影响「先深挖还是先铺开」的取舍，
           不改变授权范围与拦截规则。
         </p>

@@ -94,7 +94,7 @@ export function SavedViews({
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel className="text-xs">保存的筛选视图</DropdownMenuLabel>
         {views.length === 0 ? (
-          <div className="text-muted-foreground px-2 py-1.5 text-[11px]">还没有保存的视图。</div>
+          <div className="text-muted-foreground px-2 py-1.5 text-xs">还没有保存的视图。</div>
         ) : (
           views.map((v) => (
             <DropdownMenuItem key={v.name} onSelect={() => onApply(v.value)} className="justify-between gap-2">

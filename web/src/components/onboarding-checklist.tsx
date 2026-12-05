@@ -189,15 +189,15 @@ export function OnboardingChecklist({
                 {i + 1}. {s.title}
               </span>
             </div>
-            <p className="text-muted-foreground mt-1 min-h-8 text-[11px] leading-relaxed">{s.desc}</p>
+            <p className="text-muted-foreground mt-1 min-h-8 text-xs leading-relaxed">{s.desc}</p>
             {s.done ? (
-              <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-500">
+              <span className="mt-1 inline-flex items-center gap-1 text-xs text-emerald-500">
                 <CheckCircle2Icon className="size-3" /> 已完成
               </span>
             ) : (
               <Link
                 href={s.href}
-                className="text-primary mt-1 inline-flex items-center gap-0.5 text-[11px] hover:underline"
+                className="text-primary mt-1 inline-flex items-center gap-0.5 text-xs hover:underline"
               >
                 {s.cta}
                 <ArrowRightIcon className="size-3" />

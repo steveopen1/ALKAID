@@ -585,7 +585,7 @@ function ReproductionSection({
                   )}
                   {st.response?.trim() && (
                     <>
-                      <div className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                      <div className="mt-1.5 text-xs font-medium text-muted-foreground">
                         {t("findings.reproResponse")}
                       </div>
                       <pre className="mt-0.5 max-w-full min-w-0 overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
@@ -805,7 +805,7 @@ function EvidenceStrip({
           <input
             defaultValue={it.evidence.caption || suggestedCaption || ""}
             placeholder={t("findings.shotCaption")}
-            className="w-full border-t bg-transparent px-2 py-1 text-[11px] outline-none placeholder:text-muted-foreground/60 focus:bg-muted/40"
+            className="w-full border-t bg-transparent px-2 py-1 text-xs outline-none placeholder:text-muted-foreground/60 focus:bg-muted/40"
             onBlur={(e) => saveCaption(it, e.target.value.trim())}
             onKeyDown={(e) => {
               if (e.key === "Enter") (e.target as HTMLInputElement).blur();
@@ -825,7 +825,7 @@ function EvidenceStrip({
         aria-disabled={uploading}
       >
         {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
-        <span className="px-1 text-center text-[11px] leading-tight">
+        <span className="px-1 text-center text-xs leading-tight">
           {uploading ? t("findings.uploadingShot") : t("findings.pasteOrDrop")}
         </span>
         <button

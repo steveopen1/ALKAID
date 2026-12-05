@@ -151,7 +151,7 @@ function TopoCard({ data, selected }: NodeProps<TopoCardNode>) {
           </span>
         ) : null}
       </div>
-      <span className="truncate font-mono text-[11px] text-slate-500 dark:text-neutral-400">{data.subtitle}</span>
+      <span className="truncate font-mono text-xs text-slate-500 dark:text-neutral-400">{data.subtitle}</span>
       {data.description ? (
         <span
           className="max-w-full truncate text-[10px] leading-tight text-slate-400 dark:text-neutral-500"

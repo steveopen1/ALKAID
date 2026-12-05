@@ -430,7 +430,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
         <div className="min-w-0 rounded-xl border bg-card">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-xs font-medium">执行者 × 时间</span>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               圆点 = 事件（数字 = 并列条数）· 密处改为竖条 · 点击看详情
             </span>
           </div>
@@ -469,7 +469,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
                     key={lane.origin}
                     className="group flex items-center border-t border-border/40 first:border-t-0"
                   >
-                    <div className="flex w-[5.5rem] shrink-0 items-center gap-1 py-2 pl-0.5 text-[11px]">
+                    <div className="flex w-[5.5rem] shrink-0 items-center gap-1 py-2 pl-0.5 text-xs">
                       <span className="truncate font-medium">{name}</span>
                       {hint && <span className="shrink-0 text-[10px] text-muted-foreground">{hint}</span>}
                     </div>
@@ -591,7 +591,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
                 const n = counts[k] ?? 0;
                 const pct = totalCount > 0 ? (n / totalCount) * 100 : 0;
                 return (
-                  <div key={k} className="flex items-center gap-2 text-[11px]">
+                  <div key={k} className="flex items-center gap-2 text-xs">
                     <span className="w-8 shrink-0 text-muted-foreground">{KIND_LABEL[k]}</span>
                     <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
                       <span
@@ -606,7 +606,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
             </div>
           </div>
 
-          <div className="rounded-xl border bg-muted/30 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="rounded-xl border bg-muted/30 p-2.5 text-xs leading-relaxed text-muted-foreground">
             <p className="flex gap-1.5">
               <InfoIcon className="mt-0.5 size-3 shrink-0" />
               <span>
@@ -620,7 +620,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
 
       {/* 汇总只留一行脚注：顶部的类型筛选器已经把每个类型的条数写在按钮上了，
           这里再摆一遍四张卡就是同一组数字出现两次，纯占地方。 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-xs text-muted-foreground">
         <span>{lanes.length} 个执行者</span>
         <span className="text-border">·</span>
         <span>{buckets.length} 个时间窗口</span>
@@ -723,14 +723,14 @@ function SelectedDetail({
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-1.5 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-1.5 py-2 text-xs text-muted-foreground">
           <Loader2Icon className="size-3 animate-spin" />
           加载正文…
         </div>
       ) : summary && summary !== point.title ? (
         // 事件正文可能几千字（实测单条 3~5KB）。限高 + 内部滚动，
         // 否则右栏会被撑到几千像素，把「类型分布」顶出首屏。
-        <p className="max-h-52 overflow-y-auto border-t pt-2 text-[11px] leading-relaxed break-all text-muted-foreground">
+        <p className="max-h-52 overflow-y-auto border-t pt-2 text-xs leading-relaxed break-all text-muted-foreground">
           {summary}
         </p>
       ) : null}

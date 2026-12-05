@@ -1790,7 +1790,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                           disabled={creatingMain}
                           title="新建主 Agent 会话（清空上下文，任务状态保留）"
                           aria-label="新建主 Agent 会话"
-                          className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
+                          className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
                         >
                           {creatingMain ? (
                             <Loader2Icon className="size-3.5 animate-spin" />
@@ -2093,12 +2093,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         下 = 工具条（附件/旁路/发送右对齐） */}
                     <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm">
                     <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
-                      <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
                         <Bot className="size-3.5" />
                         {isMain ? "主 Agent" : "Worker"}
                       </span>
                       <span className="h-4 w-px bg-border" />
-                      <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
                         <RadioIcon className="size-3.5" />
                         {mainBusy ? "运行中" : "可交互"}
                       </span>

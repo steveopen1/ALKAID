@@ -208,11 +208,11 @@ function PacketDisclosure({
                 </span>
               </div>
               <div>
-                <p className="mb-1 text-[11px] text-muted-foreground">请求 Request</p>
+                <p className="mb-1 text-xs text-muted-foreground">请求 Request</p>
                 <HttpCodeBlock raw={packetText(detail, "request")} />
               </div>
               <div>
-                <p className="mb-1 text-[11px] text-muted-foreground">响应 Response</p>
+                <p className="mb-1 text-xs text-muted-foreground">响应 Response</p>
                 <HttpCodeBlock raw={packetText(detail, "response")} />
               </div>
             </div>

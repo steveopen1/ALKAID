@@ -348,7 +348,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
                 ))}
               </div>
               {exportScope === "filtered" && (
-                <p className="text-muted-foreground mt-1 text-[11px]">
+                <p className="text-muted-foreground mt-1 text-xs">
                   将应用当前的严重度筛选与搜索条件。
                 </p>
               )}

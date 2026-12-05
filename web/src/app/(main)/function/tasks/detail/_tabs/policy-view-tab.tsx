@@ -271,8 +271,8 @@ function BoardView({ data }: { data: PolicyView }) {
       >
         <div className="rounded-md border bg-card px-2.5 py-2 text-xs">
           <div className="mb-1.5 font-medium">{data.policy.label}</div>
-          <p className="text-muted-foreground mb-2 text-[11px]">{POLICY_HINT[data.policy.policy]}</p>
-          <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+          <p className="text-muted-foreground mb-2 text-xs">{POLICY_HINT[data.policy.policy]}</p>
+          <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
             <dt className="text-muted-foreground">未测数</dt>
             <dd className="tabular-nums">≥ {data.policy.effective.untested_min_count}</dd>
             <dt className="text-muted-foreground">占比</dt>
@@ -285,7 +285,7 @@ function BoardView({ data }: { data: PolicyView }) {
         </div>
 
         {/* 实时状态：与阈值对照，让人一眼看出差多少 */}
-        <div className="mt-1 rounded-md border bg-muted/30 px-2.5 py-2 text-[11px]">
+        <div className="mt-1 rounded-md border bg-muted/30 px-2.5 py-2 text-xs">
           <div className="text-muted-foreground mb-1">实时状态</div>
           <StatRow label="未测资产" value={`${data.status.untested} 个 (${data.status.untested_pct}%)`} over={data.status.untested >= data.policy.effective.untested_min_count && data.status.untested_pct >= data.policy.effective.untested_pct} />
           <StatRow label="零接口站点" value={`${data.status.sites_without_endpoints} 个`} over={data.status.sites_without_endpoints >= data.policy.effective.untested_min_count} />
@@ -309,7 +309,7 @@ function BoardView({ data }: { data: PolicyView }) {
           ))}
         </div>
         {data.intents.length > 60 && (
-          <p className="text-muted-foreground mt-2 text-[11px]">
+          <p className="text-muted-foreground mt-2 text-xs">
             仅显示最近 60 条；完整台账见「台账」视图。
           </p>
         )}
@@ -346,7 +346,7 @@ function Column({
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="text-muted-foreground/70 rounded-md border border-dashed px-2 py-3 text-center text-[11px]">
+    <div className="text-muted-foreground/70 rounded-md border border-dashed px-2 py-3 text-center text-xs">
       {text}
     </div>
   );
@@ -373,7 +373,7 @@ function IntentChip({ intent }: { intent: PolicyView["intents"][number] }) {
   return (
     <div
       className={cn(
-        "min-w-0 rounded-md border px-2 py-1.5 text-[11px]",
+        "min-w-0 rounded-md border px-2 py-1.5 text-xs",
         intent.dry_run && "border-amber-500/40 bg-amber-500/5",
       )}
     >
@@ -384,7 +384,7 @@ function IntentChip({ intent }: { intent: PolicyView["intents"][number] }) {
           {STATE_LABEL[intent.state] ?? intent.state}
         </span>
         {intent.dry_run && (
-          <span className="ml-auto rounded bg-amber-500/20 px-1 text-[9px] text-amber-700 dark:text-amber-300">
+          <span className="ml-auto rounded bg-amber-500/20 px-1 text-[10px] text-amber-700 dark:text-amber-300">
             空转
           </span>
         )}
@@ -433,7 +433,7 @@ function FlowView({ data }: { data: PolicyView }) {
             {dry.length > 0 && dry.length}
           </div>
         </div>
-        <p className="text-muted-foreground mt-1.5 text-[11px]">
+        <p className="text-muted-foreground mt-1.5 text-xs">
           空转占比 {Math.round((dry.length / total) * 100)}%
           {dry.length / total > 0.5 && "——超过一半的意图没有产出，说明当前路线已到瓶颈"}
         </p>
@@ -447,7 +447,7 @@ function FlowView({ data }: { data: PolicyView }) {
         ) : (
           <div className="flex flex-col gap-1">
             {productive.slice(0, 40).map((it) => (
-              <div key={it.id} className="flex items-center gap-2 rounded-md border px-2 py-1 text-[11px]">
+              <div key={it.id} className="flex items-center gap-2 rounded-md border px-2 py-1 text-xs">
                 <code className="text-muted-foreground shrink-0 font-mono text-[10px]">#{it.id}</code>
                 <span className="min-w-0 flex-1 truncate">{it.summary || "（无摘要）"}</span>
                 <ArrowRightIcon className="text-muted-foreground size-3 shrink-0" />

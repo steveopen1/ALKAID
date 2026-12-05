@@ -69,10 +69,10 @@ import { SessionsTab } from "./_tabs/sessions-tab";
 import { TaskConfigTab } from "./_tabs/task-config-tab";
 import { TopologyTab } from "./_tabs/topology-tab";
 
-// 任务详情标签按「看到的信息是什么」分三组，而不是平铺 12 个：
+// 任务详情标签按「看到的信息是什么」分三组，而不是平铺 13 个：
 //   过程 —— 任务是"怎么跑的"（时间流/链路/对话）
-//   资产与发现 —— "跑出了什么"（资产、漏洞、覆盖）
-//   产出 —— "交付给谁"（审批留痕、报告）
+//   产出 —— "跑出了什么、交付什么"（资产、漏洞、覆盖、审批、报告）
+//   配置 —— "怎么调"（任务级配置）
 // 平铺时一行放不下且顺序读不出逻辑；分组后横向溢出消失，也给了用户心理地图。
 /**
  * MarqueeText：一行文本，超出宽度时缓慢横向往复滚动。
@@ -134,6 +134,9 @@ interface TaskTab {
   label: string;
 }
 
+// 三段式：过程（怎么跑的）→ 产出（跑出了什么、交付什么）→ 配置（怎么调）。
+// 「任务配置」原本混在「过程」里，属于动作而非过程信息，单独成组后
+// 用户找设置时不用先读一遍运行时的 tab。
 const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
   {
     label: "过程",
@@ -143,11 +146,10 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "graph", label: "探索链路" },
       { value: "broadcast", label: "播报板" },
       { value: "policyview", label: "策略视图" },
-      { value: "config", label: "任务配置" },
     ],
   },
   {
-    label: "资产与发现",
+    label: "产出",
     tabs: [
       { value: "findings", label: "发现" },
       { value: "intelligence", label: "情报" },
@@ -155,14 +157,13 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "traffic", label: "流量" },
       { value: "assets", label: "资产" },
       { value: "coverage", label: "覆盖图" },
-    ],
-  },
-  {
-    label: "产出",
-    tabs: [
       { value: "intercept", label: "拦截审批" },
       { value: "report", label: "报告" },
     ],
+  },
+  {
+    label: "配置",
+    tabs: [{ value: "config", label: "任务配置" }],
   },
 ];
 
@@ -840,7 +841,7 @@ function TaskDetailInner() {
               <React.Fragment key={group.label}>
                 {index > 0 && <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />}
                 <div className="flex items-center gap-1.5">
-                  <span className="hidden text-[11px] text-muted-foreground/70 lg:inline">{group.label}</span>
+                  <span className="hidden text-xs font-medium text-muted-foreground/80 lg:inline">{group.label}</span>
                   <TabsList variant="default">
                     {group.tabs.map((t) => (
                       <TabsTrigger key={t.value} value={t.value}>

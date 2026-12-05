@@ -235,7 +235,7 @@ function IncomingEdgeRow({
   return (
     <div className="flex flex-col gap-2 rounded-md border p-2.5">
       <div className="flex items-center gap-2">
-        <span className="text-muted-foreground text-[11px]">来源</span>
+        <span className="text-muted-foreground text-xs">来源</span>
         <span className="truncate font-mono text-xs">{edge.src_ip}</span>
         <span className={cn("ml-auto rounded border px-1.5 py-0.5 text-[10px]", EDGE_KIND_META[kind].chip)}>
           {EDGE_KIND_META[kind].label}
@@ -252,7 +252,7 @@ function IncomingEdgeRow({
         />
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-[11px] text-muted-foreground">颜色</span>
+        <span className="text-xs text-muted-foreground">颜色</span>
         <ColorPicker value={color} onChange={setColor} disabled={disabled} />
       </div>
       <div className="flex items-center gap-2">

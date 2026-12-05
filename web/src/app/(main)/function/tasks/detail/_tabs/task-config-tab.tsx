@@ -339,7 +339,7 @@ export function TaskConfigTab({
                     </span>
                   )}
                 </span>
-                <span className="text-muted-foreground/70 mt-0.5 hidden truncate text-[11px] lg:block">{hint}</span>
+                <span className="text-muted-foreground/70 mt-0.5 hidden truncate text-xs lg:block">{hint}</span>
               </span>
             </button>
           );

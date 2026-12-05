@@ -1017,7 +1017,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                   ["response", "响应 Response", detail?.resp ?? ""],
                 ].map(([key, label, raw]) => (
                   <div key={key} className="flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden">
-                    <span className="px-1 text-[11px] font-medium text-muted-foreground">{label}</span>
+                    <span className="px-1 text-xs font-medium text-muted-foreground">{label}</span>
                     {detailLoading ? (
                       <div className="flex min-h-0 flex-1 items-center justify-center gap-2 rounded-md border bg-muted/10 text-xs text-muted-foreground">
                         <Loader2Icon className="size-3.5 animate-spin" />

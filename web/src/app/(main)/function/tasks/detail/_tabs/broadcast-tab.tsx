@@ -352,7 +352,7 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
       </div>
       <p className="line-clamp-4 text-xs break-words">{summary || "（无摘要）"}</p>
       <AssetList assets={assets} dense />
-      <pre className="max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap">
+      <pre className="max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
         {prettyPayload(node.payload)}
       </pre>
     </div>
@@ -440,7 +440,7 @@ function BroadcastRow({
       {/* 时间列 */}
       <div className="py-3 text-right text-xs text-muted-foreground tabular-nums">
         <div>{Number.isNaN(ts) ? "--:--:--" : clockFmt.format(ts)}</div>
-        <div className="text-[11px] opacity-70">{relTime(ts, now)}</div>
+        <div className="text-xs opacity-70">{relTime(ts, now)}</div>
       </div>
 
       {/* 时间轴:竖线 + 类型圆点 */}
@@ -822,7 +822,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           groups.map((group) => (
             <div key={group.day}>
               <div className="bg-card/95 sticky top-0 z-[1] -mx-4 mb-1 px-4 py-1.5 backdrop-blur">
-                <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium">
+                <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
                   <CalendarDaysIcon className="size-3" />
                   {group.day}
                 </span>

@@ -214,7 +214,7 @@ export function TopologyImportDialog({
             />
           </label>
           {log.length > 0 && (
-            <pre className="bg-muted/50 max-h-40 overflow-auto rounded-md border p-2 text-[11px] leading-relaxed">
+            <pre className="bg-muted/50 max-h-40 overflow-auto rounded-md border p-2 text-xs leading-relaxed">
               {log.join("\n")}
             </pre>
           )}

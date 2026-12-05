@@ -331,7 +331,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
         >
           {enablingReview ? "正在开启…" : "开启意图审核"}
         </Button>
-        <p className="max-w-md text-center text-[11px] opacity-60">
+        <p className="max-w-md text-center text-xs opacity-60">
           开启只影响新生成的意图；已进入执行的意图不会被回改为待审
         </p>
       </div>
@@ -358,7 +358,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
                     type="button"
                     size="sm"
                     variant={it.id === selectedProposed?.id ? "default" : "outline"}
-                    className="h-6 min-w-6 px-1.5 text-[11px]"
+                    className="h-6 min-w-6 px-1.5 text-xs"
                     aria-label={`审核第 ${index + 1} 项，意图 #${it.id}`}
                     aria-pressed={it.id === selectedProposed?.id}
                     onClick={() => setSelectedProposedID(it.id)}
@@ -411,7 +411,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
       {/* ── 当前待审意图卡片区：用上方编号切换，不再纵向堆叠多张卡片。 ── */}
       {proposed.length > 0 && (
         <div className="border-b">
-          <div className="px-4 pt-2.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+          <div className="px-4 pt-2.5 text-xs font-medium text-amber-700 dark:text-amber-400">
             待审意图（{selectedProposedIndex + 1} / {proposed.length}）
             <span className="ml-2 font-normal text-muted-foreground">批准后按预选执行器立即派发</span>
           </div>
@@ -517,7 +517,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
               return (
                 <div
                   key={m.id}
-                  className="mx-auto max-w-[88%] rounded-full bg-muted px-3.5 py-1 text-center text-[11px] leading-5 text-muted-foreground"
+                  className="mx-auto max-w-[88%] rounded-full bg-muted px-3.5 py-1 text-center text-xs leading-5 text-muted-foreground"
                 >
                   {m.summary}
                 </div>
@@ -545,7 +545,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
                 实时流式中…
               </div>
               {awaitSlow && (
-                <p className="pl-2 pt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                <p className="pl-2 pt-1 text-xs text-amber-600 dark:text-amber-400">
                   等待较久——若 LLM 端点不通会一直等到超时，请检查 系统 → 设置 → LLM 配置的连通性
                 </p>
               )}

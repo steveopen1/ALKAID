@@ -421,7 +421,7 @@ function JudgeCard() {
                 placeholder="留空使用内置模板"
                 spellCheck={false}
               />
-              <p className="text-right text-[11px] text-muted-foreground">{cfg.prompt.length} 字</p>
+              <p className="text-right text-xs text-muted-foreground">{cfg.prompt.length} 字</p>
 
               {/* 组织策略：只作用于「模型兜底审批」。常规裁判已可用上方提示词写同样内容，
                   这条单独拆出来是因为它是"业务约束"而非"技术判据"，改的人往往不同。 */}
@@ -1242,7 +1242,7 @@ export default function InterceptPage() {
                             )}
                           </div>
                           {t.description && (
-                            <p className="text-[11px] text-muted-foreground line-clamp-1">{t.description}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-1">{t.description}</p>
                           )}
                         </label>
                       </div>

@@ -109,7 +109,7 @@ export function DistributionBar({
         </div>
       )}
       {sum === 0 ? (
-        <div className="text-muted-foreground/70 rounded border border-dashed px-2 py-2 text-center text-[11px]">
+        <div className="text-muted-foreground/70 rounded border border-dashed px-2 py-2 text-center text-xs">
           暂无数据
         </div>
       ) : (
@@ -125,7 +125,7 @@ export function DistributionBar({
                   title={`${s.label} ${s.value}（${pct.toFixed(0)}%）`}
                 >
                   {!compact && pct >= 12 && (
-                    <span className="absolute inset-0 flex items-center justify-center text-[9px] font-medium text-white/95">
+                    <span className="absolute inset-0 flex items-center justify-center text-[10px] font-medium text-white/95">
                       {s.value}
                     </span>
                   )}
@@ -196,7 +196,7 @@ export function RankBars({
     <div className="flex flex-col gap-1.5">
       {title && <div className="text-xs font-medium">{title}</div>}
       {sorted.length === 0 || sorted.every((r) => r.value === 0) ? (
-        <div className="text-muted-foreground/70 rounded border border-dashed px-2 py-2 text-center text-[11px]">
+        <div className="text-muted-foreground/70 rounded border border-dashed px-2 py-2 text-center text-xs">
           暂无数据
         </div>
       ) : (
@@ -224,13 +224,13 @@ export function RankBars({
               key={r.label}
               type="button"
               onClick={() => onSelect(r.label)}
-              className="hover:bg-muted/60 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded px-1 py-0.5 text-left text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="hover:bg-muted/60 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded px-1 py-0.5 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               title={`查看「${r.label}」明细`}
             >
               {row}
             </button>
           ) : (
-            <div key={r.label} className="flex items-center gap-2 text-[11px]">
+            <div key={r.label} className="flex items-center gap-2 text-xs">
               {row}
             </div>
           );
@@ -297,7 +297,7 @@ export function MiniTrend({
         </div>
       )}
       {points.length === 0 ? (
-        <div className="text-muted-foreground/70 rounded border border-dashed px-2 py-2 text-center text-[11px]">
+        <div className="text-muted-foreground/70 rounded border border-dashed px-2 py-2 text-center text-xs">
           暂无数据
         </div>
       ) : (
@@ -341,7 +341,7 @@ export function MiniTrend({
               );
             })}
           </div>
-          <div className="text-muted-foreground/70 flex justify-between text-[9px] tabular-nums">
+          <div className="text-muted-foreground/70 flex justify-between text-[10px] tabular-nums">
             <span className="inline-flex items-center gap-2">
               {points[0]?.label}
               {compare ? (

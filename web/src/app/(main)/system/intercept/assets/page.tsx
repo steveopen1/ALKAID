@@ -337,7 +337,7 @@ export default function AssetInterceptPage() {
                 value={form.pattern}
                 onChange={(e) => set({ pattern: e.target.value })}
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {form.kind === "cidr"
                   ? "CIDR 网段，形如 192.168.0.0/16"
                   : form.kind.startsWith("fuzzy_")

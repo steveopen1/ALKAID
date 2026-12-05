@@ -266,7 +266,7 @@ function ToolEditor({
               </div>
               <div className="grid gap-2">
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">描述</Label>
+                  <Label className="text-muted-foreground text-xs">描述</Label>
                   <Input
                     className="text-xs"
                     value={r.description}
@@ -274,7 +274,7 @@ function ToolEditor({
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">默认值</Label>
+                  <Label className="text-muted-foreground text-xs">默认值</Label>
                   <Input
                     className="text-xs"
                     placeholder={r.scalar ? "（空=无默认）" : "仅标量支持"}
@@ -972,7 +972,7 @@ function CustomToolDialog({
                     {previewing ? "扫描中…" : "预览扫描结果"}
                   </Button>
                   {preview && (
-                    <pre className="max-h-56 overflow-auto rounded-md bg-muted p-2 text-[11px] leading-relaxed whitespace-pre-wrap">
+                    <pre className="max-h-56 overflow-auto rounded-md bg-muted p-2 text-xs leading-relaxed whitespace-pre-wrap">
                       {preview}
                     </pre>
                   )}

@@ -1054,7 +1054,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
               >
                 <div className="absolute top-3 left-4">
                   <div className="text-foreground/80 text-sm font-semibold">{zoneMeta[zone].label}</div>
-                  <div className="text-muted-foreground mt-0.5 text-[11px]">{zoneMeta[zone].description}</div>
+                  <div className="text-muted-foreground mt-0.5 text-xs">{zoneMeta[zone].description}</div>
                 </div>
                 {zoneCounts[zone] === 0 && (
                   <div className="text-muted-foreground/70 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border border-dashed border-slate-300/70 px-3 py-2 text-center text-xs dark:border-slate-700/70">
@@ -1068,7 +1068,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       ) : (
         <div className="pointer-events-none absolute top-3 left-4 z-0">
           <div className="text-foreground/80 text-sm font-semibold">资产关系图</div>
-          <div className="text-muted-foreground mt-0.5 text-[11px]">按资产层级展示关联关系</div>
+          <div className="text-muted-foreground mt-0.5 text-xs">按资产层级展示关联关系</div>
         </div>
       )}
       <div ref={containerRef} className="relative z-10 h-full w-full pt-12" />
@@ -1106,7 +1106,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
               <div className="text-foreground truncate font-medium">
                 {viewMode === "network" ? "网络拓扑梳理 Agent" : "资产关系图"}
               </div>
-              <div className="text-muted-foreground truncate text-[11px]">
+              <div className="text-muted-foreground truncate text-xs">
                 {viewMode === "network"
                   ? mapping
                     ? "正在梳理网络拓扑，并生成两份结果…"
@@ -1229,7 +1229,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
               {coverageEnabled && (
                 <>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="flex size-3 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold text-white">
+                    <span className="flex size-3 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
                       ✓
                     </span>{" "}
                     已测（绿色描边）
@@ -1274,7 +1274,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="text-foreground text-sm font-semibold">关系路径</div>
-              <div className="text-muted-foreground mt-0.5 text-[11px]">从当前资产向上追溯关联关系</div>
+              <div className="text-muted-foreground mt-0.5 text-xs">从当前资产向上追溯关联关系</div>
             </div>
             <Button
               variant="ghost"

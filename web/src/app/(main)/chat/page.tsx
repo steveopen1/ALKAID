@@ -282,7 +282,7 @@ function Composer({
         )}
       </div>
       {footerSlot ? (
-        <div className="flex items-center justify-end px-3 pb-1.5 text-[11px]">
+        <div className="flex items-center justify-end px-3 pb-1.5 text-xs">
           {footerSlot}
         </div>
       ) : null}
@@ -329,7 +329,7 @@ function LLMProfileRow({
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-1">
-          <p className="text-muted-foreground px-2 py-1 text-[11px] font-medium">选择 LLM 配置</p>
+          <p className="text-muted-foreground px-2 py-1 text-xs font-medium">选择 LLM 配置</p>
           {/* default option */}
           <button
             type="button"
@@ -344,7 +344,7 @@ function LLMProfileRow({
           >
             <span className="text-sm">默认{activeDefault ? `（${activeDefault.name}）` : ""}</span>
             {activeDefault && (
-              <span className="text-muted-foreground text-[11px]">
+              <span className="text-muted-foreground text-xs">
                 {activeDefault.format} · {activeDefault.model}
               </span>
             )}
@@ -365,7 +365,7 @@ function LLMProfileRow({
                 )}
               >
                 <span className="text-sm">{p.name}</span>
-                <span className="text-muted-foreground text-[11px]">
+                <span className="text-muted-foreground text-xs">
                   {p.format} · {p.model}
                 </span>
               </button>
@@ -455,7 +455,7 @@ function DraftChat({
               <span className="flex items-center gap-2">
                 {a.name}
                 {!a.builtin && (
-                  <Badge variant="outline" className="px-1 py-0 text-[9px]">
+                  <Badge variant="outline" className="px-1 py-0 text-[10px]">
                     自定义
                   </Badge>
                 )}
@@ -846,7 +846,7 @@ function ChatView({
           ) : (
             <>
               {hasMore && (
-                <div className="text-muted-foreground/70 pb-2 text-center text-[11px]">向上滚动加载更早的消息…</div>
+                <div className="text-muted-foreground/70 pb-2 text-center text-xs">向上滚动加载更早的消息…</div>
               )}
               <Transcript
                 activity={messages}
@@ -987,7 +987,7 @@ const ConversationItem = React.memo(function ConversationItem({
               </Badge>
             ) : null}
           </div>
-          <div className="text-muted-foreground flex min-w-0 items-center gap-1 text-[11px]">
+          <div className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
             {showAgent && (
               <>
                 <Bot className="size-3 shrink-0" />
@@ -1074,7 +1074,7 @@ function AgentGroupHeader({
       aria-expanded={!collapsed}
       title={collapsed ? `展开「${group.name}」` : `收起「${group.name}」`}
       className={cn(
-        "sticky top-0 z-10 flex min-w-0 items-center gap-1.5 rounded-md bg-card px-1.5 py-1 text-left font-medium text-[11px] transition-colors hover:bg-accent/50",
+        "sticky top-0 z-10 flex min-w-0 items-center gap-1.5 rounded-md bg-card px-1.5 py-1 text-left font-medium text-xs transition-colors hover:bg-accent/50",
         collapsed && hasActive ? "text-foreground" : "text-muted-foreground",
       )}
     >

@@ -401,11 +401,11 @@ export function ToolAssetsPanel() {
                           ) : (
                             <div className="text-muted-foreground">—</div>
                           )}
-                          <div className="text-muted-foreground mt-1.5 text-[11px]">
+                          <div className="text-muted-foreground mt-1.5 text-xs">
                             工具管理员只能在此范围内收紧，无法放宽。
                           </div>
                           {a.scope_enforcement === "advisory" ? (
-                            <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
+                            <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-200">
                               <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                               <span>
                                 该工具不经过平台流量代理（原生 socket），
@@ -434,7 +434,7 @@ export function ToolAssetsPanel() {
                             {runs.map((r) => (
                               <div
                                 key={r.id}
-                                className="text-muted-foreground bg-muted/40 rounded px-2 py-1.5 font-mono text-[11px] break-all"
+                                className="text-muted-foreground bg-muted/40 rounded px-2 py-1.5 font-mono text-xs break-all"
                               >
                                 [{r.agent_key || "—"}] {r.tool_name} {r.argv.join(" ")}
                                 <span className="ml-2">

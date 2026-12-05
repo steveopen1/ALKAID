@@ -238,7 +238,7 @@ export default function LogsPage() {
                 onClick={() => setTaskFilter((cur) => (cur === t ? null : t))}
                 style={taskChipStyle(t)}
                 className={cn(
-                  "rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none transition-opacity",
+                  "rounded border px-1.5 py-0.5 font-mono text-xs leading-none transition-opacity",
                   taskFilter && taskFilter !== t && "opacity-35",
                 )}
               >
@@ -249,7 +249,7 @@ export default function LogsPage() {
               <button
                 type="button"
                 onClick={() => setTaskFilter(null)}
-                className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                className="rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 清除过滤
               </button>
