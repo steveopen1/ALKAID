@@ -7,6 +7,7 @@
  */
 "use client";
 
+import { ExecutionCalibration } from "./execution-calibration";
 import { WorkforceStrip } from "./workforce-strip";
 import * as React from "react";
 
@@ -135,7 +136,7 @@ function StatCard({
   );
 }
 
-export function OverviewTab({ taskId }: { taskId: string }) {
+export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?: (tab: string) => void }) {
   const [task, setTask] = React.useState<Task | null>(null);
   const [stats, setStats] = React.useState<Stats | null>(null);
   const [intents, setIntents] = React.useState<TaskNode[]>([]);
@@ -319,6 +320,8 @@ export function OverviewTab({ taskId }: { taskId: string }) {
 
       {/* 执行成员：谁在干活、最近做了什么。点开看该成员的工具调用与动态。 */}
       <WorkforceStrip taskId={taskId} taskStatus={task?.status} />
+
+      <ExecutionCalibration taskId={taskId} onOpenTab={onOpenTab} />
 
       {/* 原始任务描述与目标(创建时填写的),置顶便于随时回看。 */}
       <Card>

@@ -24,13 +24,36 @@ import {
 } from "@/lib/chat-mentions";
 import { cn } from "@/lib/utils";
 
+const MENTION_GROUP: Record<string, string> = {
+  finding: "漏洞",
+  asset: "资产与接口",
+  endpoint: "资产与接口",
+  app: "资产与接口",
+  service: "资产与接口",
+  root_domain: "域名与 IP",
+  subdomain: "域名与 IP",
+  ip: "域名与 IP",
+  company: "组织",
+};
+
 type Props = Omit<React.ComponentProps<"textarea">, "value" | "onChange" | "ref"> & {
   value: string;
   onValueChange: (value: string) => void;
   inputGroup?: boolean;
+  /** 当前输入框的语义：咨询=主 Agent 对话；交接=给具体执行器发指令。 */
+  mode?: "consult" | "handoff";
 };
 
-export function MentionTextarea({ value, onValueChange, onKeyDown, className, inputGroup, disabled, ...props }: Props) {
+export function MentionTextarea({
+  value,
+  onValueChange,
+  onKeyDown,
+  className,
+  inputGroup,
+  mode = "consult",
+  disabled,
+  ...props
+}: Props) {
   const textarea = React.useRef<HTMLTextAreaElement>(null);
   const composing = React.useRef(false);
   const pendingKeyboardIndex = React.useRef<number | null>(null);
@@ -239,9 +262,10 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
         >
           <div className="flex items-center justify-between px-2 py-1 text-muted-foreground text-xs">
             <span>
+              {mode === "handoff" ? "工作交接 · 引用记录" : "咨询 · 引用记录"}
               {categories.length
-                ? "选择引用类型"
-                : `搜索${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "全部记录"}`}
+                ? ""
+                : ` · 搜索${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "全部记录"}`}
             </span>
             <span>↑↓ 选择 · Enter 确认 · Esc 关闭</span>
           </div>
@@ -255,7 +279,14 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
               if (list.scrollHeight - list.scrollTop - list.clientHeight < 64) loadMore();
             }}
           >
-            {categories.map((kind, index) => (
+            {categories.map((kind, index) => {
+              const group = MENTION_GROUP[kind.kind] ?? "其他";
+              const prev = index > 0 ? MENTION_GROUP[categories[index - 1].kind] : "";
+              return (
+              <React.Fragment key={kind.kind}>
+              {group !== prev && (
+                <div className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-medium">{group}</div>
+              )}
               <button
                 key={kind.kind}
                 id={`${listId}-${index}`}
@@ -273,7 +304,9 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 <span>{kind.label}</span>
                 <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
               </button>
-            ))}
+              </React.Fragment>
+              );
+            })}
             {!categories.length && loading && (
               <div role="status" className="flex items-center gap-2 p-3 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
@@ -290,7 +323,17 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 没有匹配记录，请更换名称、地址或 ID
               </div>
             )}
-            {items.map((item, index) => (
+            {items.map((item, index) => {
+              const label = mentionKinds.find((kind) => kind.kind === item.kind)?.label ?? item.kind;
+              const prevLabel =
+                index > 0
+                  ? (mentionKinds.find((kind) => kind.kind === items[index - 1].kind)?.label ?? items[index - 1].kind)
+                  : "";
+              return (
+              <React.Fragment key={`${item.kind}:${item.id}`}>
+              {label !== prevLabel && (
+                <div className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-medium">{label}</div>
+              )}
               <button
                 key={`${item.kind}:${item.id}`}
                 id={`${listId}-${index}`}
@@ -311,7 +354,9 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 </span>
                 <span className="w-full truncate text-muted-foreground text-xs">{item.description}</span>
               </button>
-            ))}
+              </React.Fragment>
+              );
+            })}
           </div>
           {!categories.length && (
             <p className="px-2 py-1 text-muted-foreground text-xs">

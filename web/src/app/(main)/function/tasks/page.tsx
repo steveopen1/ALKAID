@@ -11,6 +11,8 @@
 
 import * as React from "react";
 
+import { TaskCleanupPreview } from "./_components/task-cleanup-preview";
+
 import Link from "next/link";
 
 import {
@@ -2656,6 +2658,18 @@ function DeleteTaskDialog({
             的执行记录与探索链路将被永久删除。
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {open ? (
+          <TaskCleanupPreview
+            taskId={task.id}
+            findingsCount={
+              (task.findings?.critical ?? 0) +
+              (task.findings?.high ?? 0) +
+              (task.findings?.medium ?? 0) +
+              (task.findings?.low ?? 0)
+            }
+            options={options}
+          />
+        ) : null}
         <DeleteOptionFields idPrefix={task.id} options={options} onOptionsChange={setOptions} disabled={deleting} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>

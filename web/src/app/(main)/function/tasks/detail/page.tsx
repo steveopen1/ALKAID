@@ -66,6 +66,7 @@ import { OverviewTab } from "./_tabs/overview-tab";
 import { ReportTab } from "./_tabs/report-tab";
 import { RetestsTab } from "./_tabs/retests-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
+import { WorkbenchTab } from "./_tabs/workbench-tab";
 import { TaskConfigTab } from "./_tabs/task-config-tab";
 import { TopologyTab } from "./_tabs/topology-tab";
 
@@ -141,6 +142,7 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
   {
     label: "过程",
     tabs: [
+      { value: "workbench", label: "工作台" },
       { value: "sessions", label: "会话" },
       { value: "overview", label: "总览" },
       { value: "graph", label: "探索链路" },
@@ -623,18 +625,20 @@ function TaskDetailInner() {
     </Button>
   );
 
+  function selectTab(value: string) {
+    // 用户亲手选了哪一页，就锁住，后续数据刷新不再自动跳转。
+    tabPinnedRef.current = true;
+    setTab(value);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", value);
+    params.delete("session");
+    router.replace(`/function/tasks/detail?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <Tabs
       value={tab}
-      onValueChange={(value) => {
-        // 用户亲手选了哪一页，就锁住，后续数据刷新不再自动跳转。
-        tabPinnedRef.current = true;
-        setTab(value);
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("tab", value);
-        params.delete("session");
-        router.replace(`/function/tasks/detail?${params.toString()}`, { scroll: false });
-      }}
+      onValueChange={selectTab}
       className="flex min-h-0 flex-1 flex-col gap-0"
     >
       {/* Top fixed area */}
@@ -864,6 +868,9 @@ function TaskDetailInner() {
       {/* Tab content —— 必须是 flex 列容器：TabsContent 自带 flex-1，
           父级若是 block，flex-1 不生效，内容高度会溢出视口（composer 被裁到屏幕外）。 */}
       <div ref={contentRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 lg:p-6">
+        <TabsContent value="workbench" className="mt-0 flex min-h-[70vh] flex-col">
+          <WorkbenchTab taskId={id} onOpenTab={selectTab} />
+        </TabsContent>
         <TabsContent value="sessions" className="mt-0 flex min-h-0 flex-col">
           <SessionsTab key={id} taskId={id} requestedSession={searchParams.get("session") ?? ""} />
         </TabsContent>
@@ -874,7 +881,7 @@ function TaskDetailInner() {
           <TaskConfigTab key={id} taskId={id} running={intentRunning} terminal={terminal} />
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
-          <OverviewTab taskId={id} />
+          <OverviewTab taskId={id} onOpenTab={selectTab} />
         </TabsContent>
         <TabsContent value="graph" className="mt-0">
           <GraphTab taskId={id} />

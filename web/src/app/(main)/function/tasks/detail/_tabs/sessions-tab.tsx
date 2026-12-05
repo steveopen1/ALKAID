@@ -2183,6 +2183,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                     <InputGroup className="min-h-9 has-disabled:opacity-100">
                       <MentionTextarea
                         inputGroup
+                        mode="handoff"
                         rows={1}
                         aria-label={`给 Worker #${active.intent_id} 发消息`}
                         placeholder={`给 Worker #${active.intent_id} 发消息，@ 引用记录，调整执行方向…`}
