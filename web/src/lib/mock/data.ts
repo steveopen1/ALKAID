@@ -2983,7 +2983,7 @@ export const trafficDetail: TrafficDetail = {
   req: `GET /v1/orders?id=1002 HTTP/1.1
 Host: api.acme.com
 Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
-User-Agent: ARTEX-worker/1.0
+User-Agent: ALKAID-worker/1.0
 Accept: application/json
 
 `,
@@ -3008,7 +3008,7 @@ export const auditLogs: { logs: AuditLog[]; total: number } = {
     {
       id: "3",
       created_at: T("2026-07-26T03:41:12Z"),
-      actor: "ARTEX",
+      actor: "ALKAID",
       category: "auth",
       action: "login",
       result: "success",
@@ -3019,7 +3019,7 @@ export const auditLogs: { logs: AuditLog[]; total: number } = {
     {
       id: "2",
       created_at: T("2026-07-26T03:38:55Z"),
-      actor: "ARTEX",
+      actor: "ALKAID",
       category: "auth",
       action: "login_failed",
       result: "fail",
@@ -3030,7 +3030,7 @@ export const auditLogs: { logs: AuditLog[]; total: number } = {
     {
       id: "1",
       created_at: T("2026-07-26T03:37:02Z"),
-      actor: "ARTEX",
+      actor: "ALKAID",
       category: "auth",
       action: "login_locked",
       result: "fail",

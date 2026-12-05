@@ -26,6 +26,7 @@ import { RefreshingBar } from "@/components/loading-indicator";
 import { requestFromTraffic } from "@/components/repeater/repeater-http";
 import { seedFromEvidence } from "@/components/repeater/repeater-store";
 import { SelectAllControl } from "@/components/select-all-control";
+import { ColumnPicker, ResizeHandle, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -140,8 +141,21 @@ const SORT_STORAGE_KEY = "traffic-sort";
 // which the backend reads as either an exact code or an "Nxx" class band.
 const STATUS_BUCKETS = ["2xx", "3xx", "4xx", "5xx"];
 
+// 流量表列定义（勾选列固定 40px，不参与显隐/拖拽）。
+const TRAFFIC_COLUMNS: TableColumn[] = [
+  { key: "time", label: "时间", width: 150, min: 120 },
+  { key: "host", label: "主机", width: 180, min: 100 },
+  { key: "method", label: "方法", width: 90, min: 70 },
+  { key: "url", label: "URL", width: 420, min: 180 },
+  { key: "status", label: "状态码", width: 90, min: 70 },
+  { key: "ctype", label: "内容类型", width: 150, min: 90 },
+  { key: "size", label: "响应长度", width: 110, min: 90 },
+];
+const SELECT_COL_WIDTH = 40;
+
 export function TrafficHistory({ taskId }: { taskId?: string }) {
   const taskScoped = Boolean(taskId);
+  const cols = useTableColumns("alkaid_traffic_columns", TRAFFIC_COLUMNS);
   const [selectedFlows, setSelectedFlows] = React.useState<Map<string, TrafficExchange>>(() => new Map());
   const router = useRouter();
   const [importing, setImporting] = React.useState(false);
@@ -755,6 +769,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
             清除筛选
           </Button>
         ) : null}
+        <ColumnPicker columns={TRAFFIC_COLUMNS} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -783,10 +798,10 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
               顶部一条进度线告诉用户「在更新」。 */}
           <RefreshingBar active={listLoading && listLoaded} />
           <div className="min-h-0 flex-1 overflow-auto">
-            <Table>
+            <Table style={{ tableLayout: "fixed", minWidth: SELECT_COL_WIDTH + cols.totalWidth }}>
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
-                  <TableHead className="w-10">
+                  <TableHead className="w-10" style={{ width: SELECT_COL_WIDTH }}>
                     <SelectAllControl
                       pageIds={exchanges.map((e) => e.id)}
                       selectedIds={new Set(selectedFlows.keys())}
@@ -807,35 +822,59 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                       selectAllLabel="选择本页流量"
                     />
                   </TableHead>
-                  <SortableHead
-                    field="ts"
-                    label="时间"
-                    activeField={sort.field}
-                    direction={sort.direction}
-                    onSort={toggleSort}
-                    className="w-36"
-                  />
-                  <TableHead className="w-44">主机</TableHead>
-                  <TableHead className="w-20">方法</TableHead>
-                  <TableHead>URL</TableHead>
-                  <SortableHead
-                    field="status"
-                    label="状态码"
-                    activeField={sort.field}
-                    direction={sort.direction}
-                    onSort={toggleSort}
-                    className="w-20"
-                  />
-                  <TableHead className="w-36">内容类型</TableHead>
-                  <SortableHead
-                    field="resp_len"
-                    label="响应长度"
-                    activeField={sort.field}
-                    direction={sort.direction}
-                    onSort={toggleSort}
-                    align="right"
-                    className="w-24 text-right"
-                  />
+                  {cols.visible.map((c) => {
+                    const width = cols.widths[c.key];
+                    const handle = <ResizeHandle column={c} onResizeStart={cols.startResize(c.key)} />;
+                    if (c.key === "time") {
+                      return (
+                        <SortableHead
+                          key={c.key}
+                          field="ts"
+                          label={c.label}
+                          activeField={sort.field}
+                          direction={sort.direction}
+                          onSort={toggleSort}
+                          style={{ width }}
+                          resizeHandle={handle}
+                        />
+                      );
+                    }
+                    if (c.key === "status") {
+                      return (
+                        <SortableHead
+                          key={c.key}
+                          field="status"
+                          label={c.label}
+                          activeField={sort.field}
+                          direction={sort.direction}
+                          onSort={toggleSort}
+                          style={{ width }}
+                          resizeHandle={handle}
+                        />
+                      );
+                    }
+                    if (c.key === "size") {
+                      return (
+                        <SortableHead
+                          key={c.key}
+                          field="resp_len"
+                          label={c.label}
+                          activeField={sort.field}
+                          direction={sort.direction}
+                          onSort={toggleSort}
+                          align="right"
+                          className="text-right"
+                          style={{ width }}
+                          resizeHandle={handle}
+                        />
+                      );
+                    }
+                    return (
+                      <ResizableTh key={c.key} column={c} width={width} onResizeStart={cols.startResize(c.key)}>
+                        {c.label}
+                      </ResizableTh>
+                    );
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -860,21 +899,47 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                           }
                         />
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtTime(e.ts)}</TableCell>
-                      <TableCell className="font-mono text-xs">{e.host}</TableCell>
-                      <TableCell>
-                        <MethodBadge method={e.method} />
-                      </TableCell>
-                      <TableCell className="max-w-0">
-                        <span className="block truncate font-mono text-xs">{e.url}</span>
-                      </TableCell>
-                      <TableCell>
-                        <span className={cn("font-mono text-xs font-semibold tabular-nums", statusTone(e.status))}>
-                          {e.status}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{e.content_type}</TableCell>
-                      <TableCell className="text-right text-xs tabular-nums">{fmtBytes(e.resp_len)}</TableCell>
+                      {!cols.hidden.has("time") && (
+                        <TableCell className="text-muted-foreground overflow-hidden text-xs tabular-nums">
+                          {fmtTime(e.ts)}
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("host") && (
+                        <TableCell className="overflow-hidden font-mono text-xs">
+                          <span className="block truncate" title={e.host}>
+                            {e.host}
+                          </span>
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("method") && (
+                        <TableCell>
+                          <MethodBadge method={e.method} />
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("url") && (
+                        <TableCell className="overflow-hidden">
+                          <span className="block truncate font-mono text-xs" title={e.url}>
+                            {e.url}
+                          </span>
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("status") && (
+                        <TableCell>
+                          <span className={cn("font-mono text-xs font-semibold tabular-nums", statusTone(e.status))}>
+                            {e.status}
+                          </span>
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("ctype") && (
+                        <TableCell className="text-muted-foreground overflow-hidden text-xs">
+                          <span className="block truncate" title={e.content_type}>
+                            {e.content_type}
+                          </span>
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("size") && (
+                        <TableCell className="text-right text-xs tabular-nums">{fmtBytes(e.resp_len)}</TableCell>
+                      )}
                     </TableRow>
                     {e.match_snippet && (
                       <TableRow
@@ -882,7 +947,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                         onClick={() => setSelected(e)}
                       >
                         <TableCell />
-                        <TableCell colSpan={7} className="pt-0 pb-2">
+                        <TableCell colSpan={cols.visible.length} className="pt-0 pb-2">
                           <SnippetText text={e.match_snippet} />
                         </TableCell>
                       </TableRow>
@@ -891,7 +956,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                 ))}
                 {exchanges.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="p-0">
+                    <TableCell colSpan={cols.visible.length + 1} className="p-0">
                       {traffic === null ? (
                         <div className="py-12 text-center text-sm text-muted-foreground">加载中…</div>
                       ) : (

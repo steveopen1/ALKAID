@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -261,23 +262,22 @@ export default function KnowledgePage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 font-semibold tracking-tight text-xl">
-            <BrainIcon className="size-5" /> {t("knowledge.title")}
-          </h1>
-          <p className="text-muted-foreground text-sm">{t("knowledge.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {statusBadge}
-          <Button size="sm" variant="outline" onClick={openLogs}>
-            <ScrollTextIcon /> {t("knowledge.logsTitle")}
-          </Button>
-          <Button size="sm" variant="outline" onClick={openCfg}>
-            <Settings2Icon /> {t("knowledge.configTitle")}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        icon={<BrainIcon />}
+        title={t("knowledge.title")}
+        description={t("knowledge.subtitle")}
+        actions={
+          <div className="flex items-center gap-2">
+            {statusBadge}
+            <Button size="sm" variant="outline" onClick={openLogs}>
+              <ScrollTextIcon /> {t("knowledge.logsTitle")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={openCfg}>
+              <Settings2Icon /> {t("knowledge.configTitle")}
+            </Button>
+          </div>
+        }
+      />
 
       {/* stats */}
       <div className="flex flex-wrap gap-3">

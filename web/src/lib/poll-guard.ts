@@ -47,7 +47,7 @@ interface Tracker {
   cancel: (id: TimerHandle) => void;
 }
 
-const INSTALLED_KEY = "__artexPollGuardInstalled";
+const INSTALLED_KEY = "__alkaidPollGuardInstalled";
 /** 小于该周期的定时器不接管（动画/时钟，拦了会让界面看起来卡住）。 */
 const MIN_PERIOD_MS = 500;
 

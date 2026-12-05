@@ -14,7 +14,7 @@ import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.
 import { CoverageGraphTab } from "./coverage-graph-tab";
 import { TopologyEditor } from "./topology/topology-editor";
 
-const VIEW_KEY = "artex-topology-view";
+const VIEW_KEY = "alkaid-topology-view";
 
 type View = "topology" | "coverage";
 

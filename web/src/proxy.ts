@@ -60,7 +60,8 @@ export async function proxy(request: NextRequest) {
   };
 
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get("artex_token")?.value;
+  // 品牌切换后读新键；旧键只在迁移完成前兜底，避免老会话被踢回登录页。
+  const token = request.cookies.get("alkaid_token")?.value ?? request.cookies.get("artex_token")?.value;
   const isAuthPage = AUTH_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   // 未登录 → 跳转登录页

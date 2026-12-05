@@ -11,7 +11,7 @@ import (
 // 审计日志数据层（登录/平台操作审计；后续可扩展为完整审计中心）。
 //
 // 与上游 AntiFox 同源：本仓库没有 RBAC 多用户与 rbac_users 表，故审计主体
-// （actor）统一记 "ARTEX"（本仓库唯一的管理员账号），不引入用户表。
+// （actor）统一记 "ALKAID"（本仓库唯一的管理员账号），不引入用户表。
 
 type AuditLog struct {
 	ID        int64          `json:"id"`

@@ -28,6 +28,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -189,6 +190,8 @@ export function PageState({
   loading,
   error,
   empty,
+  filtered = false,
+  onClearFilters,
   onRetry,
   skeleton = "list",
   skeletonRows = 6,
@@ -198,14 +201,31 @@ export function PageState({
   loading: boolean;
   error?: string | null;
   empty?: boolean;
+  /** true = 空结果是筛选造成的：走 FilteredEmptyState（带「清除筛选」）。 */
+  filtered?: boolean;
+  onClearFilters?: () => void;
   onRetry?: () => void;
   skeleton?: SkeletonShape;
   skeletonRows?: number;
-  emptyProps: { icon?: React.ReactNode; title: string; hint?: string; action?: React.ReactNode };
+  emptyProps: { icon?: React.ReactNode; title: string; hint?: string; action?: React.ReactNode; bare?: boolean };
   children: React.ReactNode;
 }) {
   if (loading) return <PageSkeleton shape={skeleton} rows={skeletonRows} />;
   if (error) return <PageError message={error} onRetry={onRetry} />;
-  if (empty) return <PageEmpty {...emptyProps} />;
+  if (empty) {
+    // 筛选导致为空与数据本身为空是两件事：前者要给「清除筛选」的出口，
+    // 后者要说明「数据产生后会出现在这里」。混成一句会让用户反复清筛选。
+    if (filtered) {
+      return (
+        <FilteredEmptyState
+          title={emptyProps.title}
+          description={emptyProps.hint}
+          hasFilters
+          onClearFilters={onClearFilters}
+        />
+      );
+    }
+    return <PageEmpty {...emptyProps} />;
+  }
   return <>{children}</>;
 }

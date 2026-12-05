@@ -5,7 +5,7 @@
 // 开启后不通知的话，审核 tab 旁的蓝色待审计数徽标永远不会出现。
 //
 // 独立成模块是为了避免 review-panel ↔ sessions-tab 的循环 import。
-export const REVIEW_ENABLED_CHANGED_EVENT = "artex:review-enabled-changed";
+export const REVIEW_ENABLED_CHANGED_EVENT = "alkaid:review-enabled-changed";
 
 /** broadcastReviewEnabledChange 通知会话面板重新读取审核开关。 */
 export function broadcastReviewEnabledChange(): void {

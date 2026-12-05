@@ -20,7 +20,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import type { CommandRecord, ToolStat } from "@/lib/types";
 import { cn, fmtTime } from "@/lib/utils";
@@ -48,12 +49,23 @@ function truncate(s: string, maxLen: number): string {
 const PAGE_SIZES = [25, 50, 100];
 const CMD_MAX_LEN = 80;
 
+// 工具执行表列定义：输入列给足宽度（命令行是这一页的核心信息）。
+const CMD_COLUMNS: TableColumn[] = [
+  { key: "time", label: "时间", width: 130, min: 110 },
+  { key: "task", label: "任务", width: 70, min: 56 },
+  { key: "worker", label: "工作节点", width: 110, min: 80 },
+  { key: "tool", label: "工具", width: 120, min: 80 },
+  { key: "input", label: "输入", width: 420, min: 160 },
+  { key: "status", label: "状态", width: 80, min: 60 },
+];
+
 export default function CommandsPage() {
   const [page, setPage] = React.useState(0);
   const [size, setSize] = React.useState(50);
   const [query, setQuery] = React.useState("");
   const [queryQ, setQueryQ] = React.useState("");
   const [taskFilter, setTaskFilter] = React.useState("");
+  const cols = useTableColumns("alkaid_command_columns", CMD_COLUMNS);
 
   const [commands, setCommands] = React.useState<CommandRecord[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -165,6 +177,7 @@ export default function CommandsPage() {
           <BarChart3Icon className="size-4" />
           统计
         </Button>
+        <ColumnPicker columns={CMD_COLUMNS} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
       </div>
 
       {/* 工具执行画像：调用量 Top + 错误率。
@@ -226,27 +239,31 @@ export default function CommandsPage() {
           {/* 后台刷新指示：保留旧内容 + 顶部进度线，不闪成 Spinner。 */}
           <RefreshingBar active={loading && loaded} />
           <div className="min-h-0 flex-1 overflow-auto">
-            <Table>
+            <Table style={{ tableLayout: "fixed", minWidth: cols.totalWidth }}>
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
-                  <TableHead className="w-[130px]">时间</TableHead>
-                  <TableHead className="w-[60px]">任务</TableHead>
-                  <TableHead className="w-[90px]">工作节点</TableHead>
-                  <TableHead className="w-[110px]">工具</TableHead>
-                  <TableHead>输入</TableHead>
-                  <TableHead className="w-[60px]">状态</TableHead>
+                  {cols.visible.map((c) => (
+                    <ResizableTh
+                      key={c.key}
+                      column={c}
+                      width={cols.widths[c.key]}
+                      onResizeStart={cols.startResize(c.key)}
+                    >
+                      {c.label}
+                    </ResizableTh>
+                  ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading && !loaded ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-12 text-center">
+                    <TableCell colSpan={cols.visible.length} className="py-12 text-center">
                       <Loader2Icon className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
                     </TableCell>
                   </TableRow>
                 ) : commands.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="p-0">
+                    <TableCell colSpan={cols.visible.length} className="p-0">
                       <FilteredEmptyState
                         title="没有匹配的工具执行记录"
                         description="当前筛选条件下没有工具执行记录，可以清除筛选条件后重新浏览。"
@@ -263,36 +280,50 @@ export default function CommandsPage() {
                       className={cn("cursor-pointer", selected?.id === cmd.id && "bg-accent hover:bg-accent")}
                       onClick={() => setSelected(cmd)}
                     >
-                      <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {fmtTime(cmd.created_at)}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono text-muted-foreground">#{cmd.exploration_id}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs font-mono">
-                          {cmd.worker || "-"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-xs font-mono">
-                          {cmd.tool || "-"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="max-w-0">
-                        <code className="block truncate font-mono text-xs">
-                          {truncate(toolInput(cmd.command), CMD_MAX_LEN)}
-                        </code>
-                      </TableCell>
-                      <TableCell>
-                        {cmd.is_error ? (
-                          <Badge variant="destructive" className="text-xs">
-                            失败
+                      {!cols.hidden.has("time") && (
+                        <TableCell className="text-muted-foreground overflow-hidden text-xs tabular-nums">
+                          {fmtTime(cmd.created_at)}
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("task") && (
+                        <TableCell className="text-muted-foreground overflow-hidden font-mono text-xs">
+                          #{cmd.exploration_id}
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("worker") && (
+                        <TableCell className="overflow-hidden">
+                          <Badge variant="outline" className="max-w-full truncate font-mono text-xs">
+                            {cmd.worker || "-"}
                           </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="text-xs text-emerald-600">
-                            成功
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("tool") && (
+                        <TableCell className="overflow-hidden">
+                          <Badge variant="secondary" className="max-w-full truncate font-mono text-xs">
+                            {cmd.tool || "-"}
                           </Badge>
-                        )}
-                      </TableCell>
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("input") && (
+                        <TableCell className="overflow-hidden">
+                          <code className="block truncate font-mono text-xs">
+                            {truncate(toolInput(cmd.command), CMD_MAX_LEN)}
+                          </code>
+                        </TableCell>
+                      )}
+                      {!cols.hidden.has("status") && (
+                        <TableCell>
+                          {cmd.is_error ? (
+                            <Badge variant="destructive" className="text-xs">
+                              失败
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs text-emerald-600">
+                              成功
+                            </Badge>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}

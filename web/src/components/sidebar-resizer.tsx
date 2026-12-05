@@ -7,11 +7,11 @@
  * 这里在折叠之外再补一条**拖拽改宽**，两者不冲突。
  *
  * 实现要点：
- *   - 宽度写到 `<html>` 的 `--artex-sb-w`，样式表用 `!important` 覆盖
+ *   - 宽度写到 `<html>` 的 `--alkaid-sb-w`，样式表用 `!important` 覆盖
  *     sidebar-wrapper 上的内联 `--sidebar-width`（内联样式优先级高于样式表，
  *     只有 !important 能压过它；反过来若直接改内联值，React 重渲染会把它改回去）。
  *   - 拖拽用 Pointer Events + setPointerCapture：鼠标移出窗口也不丢事件。
- *   - 拖动期间给 body 加 `artex-resizing-sidebar`：光标跟随、禁用文本选择与
+ *   - 拖动期间给 body 加 `alkaid-resizing-sidebar`：光标跟随、禁用文本选择与
  *     侧栏/面板的 width 过渡（否则每帧都在跑 transition，跟手很差）。
  *   - 双击复位到默认宽度。
  *   - 窄屏不显示手柄（移动端侧栏是抽屉，宽度固定）。
@@ -29,9 +29,9 @@ const DEFAULT_WIDTH = 256;
 const MIN_WIDTH = 200;
 /** 上限：再宽就挤占了内容区，得不偿失。 */
 const MAX_WIDTH = 420;
-const STORAGE_KEY = "artex.sidebar.width";
-const CSS_VAR = "--artex-sb-w";
-const RESIZING_CLASS = "artex-resizing-sidebar";
+const STORAGE_KEY = "alkaid.sidebar.width";
+const CSS_VAR = "--alkaid-sb-w";
+const RESIZING_CLASS = "alkaid-resizing-sidebar";
 
 function clamp(px: number): number {
   if (!Number.isFinite(px)) return DEFAULT_WIDTH;
@@ -131,7 +131,7 @@ export function SidebarResizer() {
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       title="拖动调整侧边栏宽度（双击复位）"
-      className="artex-sidebar-resizer"
+      className="alkaid-sidebar-resizer"
     />
   );
 }

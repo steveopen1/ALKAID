@@ -9,6 +9,7 @@
 
 import * as React from "react";
 
+import { PageHeader } from "@/components/page-header";
 import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
 import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon, WrenchIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -466,23 +467,21 @@ export default function ToolsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-semibold tracking-tight text-xl">工具</h1>
-          <p className="text-muted-foreground text-sm">
-            系统工具的描述/绑定，自定义工具(command/script/http)，以及上传的外部攻防二进制
-          </p>
-        </div>
-        <div className="relative w-64">
-          <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
-          <Input
-            className="h-8 pl-8 text-sm"
-            placeholder="搜索工具名、描述、Agent…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </div>
+      <PageHeader
+        title="工具"
+        description="系统工具的描述/绑定，自定义工具(command/script/http)，以及上传的外部攻防二进制"
+        actions={
+          <div className="relative w-64">
+            <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+            <Input
+              className="h-8 pl-8 text-sm"
+              placeholder="搜索工具名、描述、Agent…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        }
+      />
 
       <Tabs defaultValue="system">
         <TabsList>

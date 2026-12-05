@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -295,27 +296,25 @@ export default function NotifyPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-semibold tracking-tight text-xl">通知推送</h1>
-          <p className="text-muted-foreground text-sm">
-            发现漏洞时推送到钉钉 / 飞书 / 企业微信等渠道 · 每个渠道可独立设推送时机与过滤规则
-          </p>
-        </div>
-        {meta && (
-          // 用 div 而不是 label：Switch 自带 aria-label，外面再套一层 label
-          // 既关联不到任何原生控件，又会让点击文字看起来应该能切换。
-          <div className="flex shrink-0 items-center gap-2 text-sm">
-            <span className="text-muted-foreground">总开关</span>
-            <Switch
-              checked={meta.enabled}
-              disabled={globalSaving}
-              onCheckedChange={toggleGlobal}
-              aria-label="推送总开关"
-            />
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title="通知推送"
+        description="发现漏洞时推送到钉钉 / 飞书 / 企业微信等渠道 · 每个渠道可独立设推送时机与过滤规则"
+        actions={
+          meta ? (
+            // 用 div 而不是 label：Switch 自带 aria-label，外面再套一层 label
+            // 既关联不到任何原生控件，又会让点击文字看起来应该能切换。
+            <div className="flex shrink-0 items-center gap-2 text-sm">
+              <span className="text-muted-foreground">总开关</span>
+              <Switch
+                checked={meta.enabled}
+                disabled={globalSaving}
+                onCheckedChange={toggleGlobal}
+                aria-label="推送总开关"
+              />
+            </div>
+          ) : null
+        }
+      />
 
       {meta && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

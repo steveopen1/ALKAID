@@ -95,7 +95,7 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 // signJWT issues a 7-day HS256 token for user ARTEX.
 func signJWT(key []byte) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Subject:   "ARTEX",
+		Subject:   "ALKAID",
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(jwtTTL)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 	}).SignedString(key)
@@ -113,11 +113,16 @@ func verifyJWT(tokenStr string, key []byte) bool {
 }
 
 // extractToken reads the JWT from Authorization: Bearer header,
-// artex_token cookie, or ?token= query param (for SSE connections).
+// alkaid_token cookie (legacy artex_token accepted during migration), or
+// ?token= query param (for SSE connections).
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
+	if c, err := r.Cookie("alkaid_token"); err == nil && c.Value != "" {
+		return c.Value
+	}
+	// 兼容品牌切换前签发的 cookie，避免升级后所有浏览器会话立刻失效。
 	if c, err := r.Cookie("artex_token"); err == nil && c.Value != "" {
 		return c.Value
 	}
@@ -203,7 +208,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !inserted {
-		pg.RecordAudit("ARTEX", "auth", "init", "fail", s.clientIPFrom(r), "平台已初始化，拒绝重复设置密码", nil)
+		pg.RecordAudit("ALKAID", "auth", "init", "fail", s.clientIPFrom(r), "平台已初始化，拒绝重复设置密码", nil)
 		writeErr(w, 403, "密码已设置")
 		return
 	}
@@ -212,7 +217,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "token 生成失败")
 		return
 	}
-	pg.RecordAudit("ARTEX", "auth", "init", "success", s.clientIPFrom(r), "首启初始化管理员密码", nil)
+	pg.RecordAudit("ALKAID", "auth", "init", "success", s.clientIPFrom(r), "首启初始化管理员密码", nil)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
@@ -254,7 +259,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.OldPassword)); err != nil {
-		pg.RecordAudit("ARTEX", "auth", "change_password", "fail", s.clientIPFrom(r), "当前密码错误", nil)
+		pg.RecordAudit("ALKAID", "auth", "change_password", "fail", s.clientIPFrom(r), "当前密码错误", nil)
 		writeErr(w, 401, "当前密码错误")
 		return
 	}
@@ -267,7 +272,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErrInternal(w, 500, "保存失败: ", err)
 		return
 	}
-	pg.RecordAudit("ARTEX", "auth", "change_password", "success", s.clientIPFrom(r), "修改密码成功", nil)
+	pg.RecordAudit("ALKAID", "auth", "change_password", "success", s.clientIPFrom(r), "修改密码成功", nil)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -291,14 +296,15 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	// 口令比对（bcrypt 本身耗 CPU，先挡在前面同时也缓解了「海量尝试打满 CPU/连接」）。
 	if locked, retry := s.loginLimiter.locked(ip, uname); locked {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())))
-		pg.RecordAudit("ARTEX", "auth", "login_locked", "fail", ip,
+		pg.RecordAudit("ALKAID", "auth", "login_locked", "fail", ip,
 			fmt.Sprintf("触发暴力破解锁定，剩余冷却 %ds", int(retry.Seconds())), nil)
 		writeErr(w, 429, fmt.Sprintf("尝试过于频繁，账号/来源已临时锁定，请 %d 秒后再试", int(retry.Seconds())))
 		return
 	}
-	if req.Username != "ARTEX" {
+	// 品牌名是 ALKAID；旧客户端（升级前缓存的前端）仍会送 ARTEX，兼容处理。
+	if req.Username != "ALKAID" && req.Username != "ARTEX" {
 		s.registerLoginFailure(pg, ip, uname)
-		pg.RecordAudit("ARTEX", "auth", "login_failed", "fail", ip, "用户名或密码错误", nil)
+		pg.RecordAudit("ALKAID", "auth", "login_failed", "fail", ip, "用户名或密码错误", nil)
 		writeErr(w, 401, "用户名或密码错误")
 		return
 	}
@@ -313,7 +319,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)); err != nil {
 		s.registerLoginFailure(pg, ip, uname)
-		pg.RecordAudit("ARTEX", "auth", "login_failed", "fail", ip, "密码错误", nil)
+		pg.RecordAudit("ALKAID", "auth", "login_failed", "fail", ip, "密码错误", nil)
 		writeErr(w, 401, "用户名或密码错误")
 		return
 	}
@@ -323,14 +329,14 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.loginLimiter.reset(ip, uname) // 成功登录清零该 IP+账号的失败计数
-	pg.RecordAudit("ARTEX", "auth", "login", "success", ip, "登录成功", nil)
+	pg.RecordAudit("ALKAID", "auth", "login", "success", ip, "登录成功", nil)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
 // registerLoginFailure 记一次失败到限流器；若恰好触发锁定则写一条审计便于在日志页看到。
 func (s *Server) registerLoginFailure(pg *db.DB, ip, username string) {
 	if s.loginLimiter.fail(ip, username, s.loginPolicy()) {
-		pg.RecordAudit("ARTEX", "auth", "login_locked", "fail", ip, "失败次数超阈值，已临时锁定", nil)
+		pg.RecordAudit("ALKAID", "auth", "login_locked", "fail", ip, "失败次数超阈值，已临时锁定", nil)
 		log.Printf("[auth] 暴力破解锁定 用户=%q ip=%s", username, ip)
 	}
 }

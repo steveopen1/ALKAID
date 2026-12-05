@@ -14,6 +14,7 @@ import { Loader2Icon, RefreshCwIcon, ScrollTextIcon, SearchIcon } from "lucide-r
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { DensityToggle, SavedViews, useTableDensity } from "@/components/table-views";
+import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import { TablePagination } from "@/components/table-pagination";
 import { MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import type { AuditLog } from "@/lib/types";
 
@@ -37,6 +38,16 @@ const ACTION_LABELS: Record<string, string> = {
   change_password: "修改密码",
 };
 const BASE_ACTIONS = Object.keys(ACTION_LABELS);
+
+// 审计表列定义：宽度是默认值，用户拖拽后按表名持久化。
+const AUDIT_COLUMNS: TableColumn[] = [
+  { key: "time", label: "时间", width: 170, min: 140 },
+  { key: "category", label: "分类", width: 110, min: 80 },
+  { key: "action", label: "动作", width: 150, min: 100 },
+  { key: "result", label: "结果", width: 90, min: 70 },
+  { key: "ip", label: "来源 IP", width: 150, min: 110 },
+  { key: "message", label: "说明", width: 420, min: 200 },
+];
 
 function fmtTime(value: string) {
   if (!value) return "—";
@@ -84,6 +95,7 @@ export function AuditRecords() {
   const [qApplied, setQApplied] = React.useState("");
   const [reloadTick, setReloadTick] = React.useState(0);
   const [dense, toggleDense, rowClass] = useTableDensity();
+  const cols = useTableColumns("alkaid_audit_columns", AUDIT_COLUMNS);
 
   React.useEffect(() => {
     const t = setTimeout(() => setQApplied(q.trim()), 300);
@@ -230,7 +242,7 @@ export function AuditRecords() {
             </div>
             {/* 常用筛选存成视图：安全团队每天看的是同一组条件，不必每次重配。 */}
             <SavedViews
-              storageKey="artex_audit_views"
+              storageKey="alkaid_audit_views"
               current={{ category, action, result, q: qApplied }}
               onApply={(v) => {
                 setCategory(v.category || "all");
@@ -241,6 +253,7 @@ export function AuditRecords() {
               }}
             />
             <DensityToggle dense={dense} onToggle={toggleDense} />
+            <ColumnPicker columns={AUDIT_COLUMNS} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
           </div>
 
           {error ? (
@@ -290,33 +303,53 @@ export function AuditRecords() {
           )}
 
           <div className="rounded-md border">
-            <Table>
+            <Table style={{ tableLayout: "fixed", minWidth: cols.totalWidth }}>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-44">时间</TableHead>
-                  <TableHead className="w-28">分类</TableHead>
-                  <TableHead className="w-40">动作</TableHead>
-                  <TableHead className="w-24">结果</TableHead>
-                  <TableHead className="w-36">来源 IP</TableHead>
-                  <TableHead>说明</TableHead>
+                  {cols.visible.map((c) => (
+                    <ResizableTh
+                      key={c.key}
+                      column={c}
+                      width={cols.widths[c.key]}
+                      onResizeStart={cols.startResize(c.key)}
+                    >
+                      {c.label}
+                    </ResizableTh>
+                  ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {logs.map((l) => (
                   <TableRow key={l.id} className={rowClass}>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">
-                      {fmtTime(l.created_at)}
-                    </TableCell>
-                    <TableCell className="text-xs">{l.category || "—"}</TableCell>
-                    <TableCell className="font-mono text-xs">{l.action || "—"}</TableCell>
-                    <TableCell>{resultBadge(l.result)}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{l.ip || "—"}</TableCell>
-                    <TableCell className="text-xs">{l.message || "—"}</TableCell>
+                    {!cols.hidden.has("time") && (
+                      <TableCell className="text-muted-foreground overflow-hidden text-xs tabular-nums">
+                        {fmtTime(l.created_at)}
+                      </TableCell>
+                    )}
+                    {!cols.hidden.has("category") && (
+                      <TableCell className="overflow-hidden text-xs">{l.category || "—"}</TableCell>
+                    )}
+                    {!cols.hidden.has("action") && (
+                      <TableCell className="overflow-hidden font-mono text-xs">{l.action || "—"}</TableCell>
+                    )}
+                    {!cols.hidden.has("result") && <TableCell>{resultBadge(l.result)}</TableCell>}
+                    {!cols.hidden.has("ip") && (
+                      <TableCell className="text-muted-foreground overflow-hidden font-mono text-xs">
+                        {l.ip || "—"}
+                      </TableCell>
+                    )}
+                    {!cols.hidden.has("message") && (
+                      <TableCell className="overflow-hidden text-xs">
+                        <span className="block truncate" title={l.message}>
+                          {l.message || "—"}
+                        </span>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {logs.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="p-0">
+                    <TableCell colSpan={cols.visible.length} className="p-0">
                       {emptyCell}
                     </TableCell>
                   </TableRow>

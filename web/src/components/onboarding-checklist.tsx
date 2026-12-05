@@ -26,7 +26,7 @@ import { api } from "@/lib/api";
 import type { LLMProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const DISMISS_KEY = "artex_onboarding_dismissed";
+const DISMISS_KEY = "alkaid_onboarding_dismissed";
 
 type Step = {
   key: string;

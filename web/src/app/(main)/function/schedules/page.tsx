@@ -26,6 +26,7 @@ import { SelectAllControl } from "@/components/select-all-control";
 import { TablePagination } from "@/components/table-pagination";
 import { TimeSelect } from "@/components/time-select";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -994,19 +995,17 @@ export default function SchedulesPage() {
   }
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 font-semibold text-xl">
-            <CalendarClock />
-            计划任务
-          </h1>
-          <p className="mt-1 text-muted-foreground text-sm">按北京时间或系统时区控制扫描任务的开始、暂停和恢复。</p>
-        </div>
-        <Button onClick={() => setEditing({ value: { ...blank, task_ids: [] } })}>
-          <Plus data-icon="inline-start" />
-          新建计划
-        </Button>
-      </div>
+      <PageHeader
+        icon={<CalendarClock />}
+        title="计划任务"
+        description="按北京时间或系统时区控制扫描任务的开始、暂停和恢复。"
+        actions={
+          <Button onClick={() => setEditing({ value: { ...blank, task_ids: [] } })}>
+            <Plus data-icon="inline-start" />
+            新建计划
+          </Button>
+        }
+      />
       {editing && (
         <Card>
           <CardHeader>

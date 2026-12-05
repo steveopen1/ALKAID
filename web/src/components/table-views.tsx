@@ -155,7 +155,7 @@ export function SavedViews({
 
 // ── 密度 ──
 
-const DENSITY_KEY = "artex_table_density";
+const DENSITY_KEY = "alkaid_table_density";
 
 /** Returns [dense, toggle, rowClassName]. rowClassName 加到 TableRow 上即可。 */
 export function useTableDensity(): [boolean, () => void, string] {

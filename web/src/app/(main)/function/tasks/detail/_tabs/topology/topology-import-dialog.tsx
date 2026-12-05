@@ -198,7 +198,7 @@ export function TopologyImportDialog({
         <DialogHeader>
           <DialogTitle>导入 JSON</DialogTitle>
           <DialogDescription>
-            读取 artex-asset-graph 文件的 topology 数据集，逐条调用接口重建。已存在的分组按名字复用、节点按 IP
+            读取拓扑导出文件（JSON）的 topology 数据集，逐条调用接口重建。已存在的分组按名字复用、节点按 IP
             更新、联系与备注去重，不会清空现有图。
           </DialogDescription>
         </DialogHeader>

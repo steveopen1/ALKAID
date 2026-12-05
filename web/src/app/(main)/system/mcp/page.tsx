@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { RefreshingBar } from "@/components/loading-indicator";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -410,10 +411,7 @@ export default function MCPPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div>
-        <h1 className="font-semibold tracking-tight text-xl">MCP</h1>
-        <p className="text-muted-foreground text-sm">外部 MCP 工具服务器 · 按 Agent 授权可见</p>
-      </div>
+      <PageHeader title="MCP" description="外部 MCP 工具服务器 · 按 Agent 授权可见" />
 
       <div className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* 新增/删除/启停 MCP 后的后台刷新指示：卡片保持可见（不闪成空网格），

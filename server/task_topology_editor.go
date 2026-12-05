@@ -83,7 +83,7 @@ func (s *Server) addTopologyEditorNode(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "节点 IP 无效")
 		return
 	}
-	g, err := s.m.pg.AddTopologyNode(taskID, "ARTEX", input.Node, input.FirstEdge)
+	g, err := s.m.pg.AddTopologyNode(taskID, "ALKAID", input.Node, input.FirstEdge)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -157,7 +157,7 @@ func (s *Server) patchTopologyEditorNode(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusBadRequest, "节点 IP 无效")
 		return
 	}
-	g, err := s.m.pg.PatchTopologyNode(taskID, ip, "ARTEX", db.TopologyNodePatch{
+	g, err := s.m.pg.PatchTopologyNode(taskID, ip, "ALKAID", db.TopologyNodePatch{
 		Hostname:     input.Hostname,
 		DisplayLabel: input.DisplayLabel,
 		X:            input.X,
@@ -186,7 +186,7 @@ func (s *Server) deleteTopologyEditorNode(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusBadRequest, "节点 IP 无效")
 		return
 	}
-	g, err := s.m.pg.DeleteTopologyNode(taskID, ip, "ARTEX")
+	g, err := s.m.pg.DeleteTopologyNode(taskID, ip, "ALKAID")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -204,7 +204,7 @@ func (s *Server) addTopologyEditorEdge(w http.ResponseWriter, r *http.Request) {
 	if !topologyEditorBody(w, r, &input) {
 		return
 	}
-	g, err := s.m.pg.AddTopologyEdge(taskID, "ARTEX", input)
+	g, err := s.m.pg.AddTopologyEdge(taskID, "ALKAID", input)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -233,7 +233,7 @@ func (s *Server) patchTopologyEditorEdge(w http.ResponseWriter, r *http.Request)
 	if !topologyEditorBody(w, r, &input) {
 		return
 	}
-	g, err := s.m.pg.PatchTopologyEdge(taskID, edgeID, "ARTEX", db.TopologyEdgePatch{
+	g, err := s.m.pg.PatchTopologyEdge(taskID, edgeID, "ALKAID", db.TopologyEdgePatch{
 		SrcIP: input.SrcIP,
 		DstIP: input.DstIP,
 		Label: input.Label,
@@ -258,7 +258,7 @@ func (s *Server) deleteTopologyEditorEdge(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusBadRequest, "连线 id 无效")
 		return
 	}
-	g, err := s.m.pg.DeleteTopologyEdge(taskID, edgeID, "ARTEX")
+	g, err := s.m.pg.DeleteTopologyEdge(taskID, edgeID, "ALKAID")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -285,7 +285,7 @@ func (s *Server) upsertTopologyEditorGroup(w http.ResponseWriter, r *http.Reques
 		}
 		input.ID = id
 	}
-	g, err := s.m.pg.UpsertTopologyGroup(taskID, "ARTEX", input)
+	g, err := s.m.pg.UpsertTopologyGroup(taskID, "ALKAID", input)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -308,7 +308,7 @@ func (s *Server) deleteTopologyEditorGroup(w http.ResponseWriter, r *http.Reques
 		writeErr(w, http.StatusBadRequest, "分组 id 无效")
 		return
 	}
-	g, err := s.m.pg.DeleteTopologyGroup(taskID, groupID, "ARTEX")
+	g, err := s.m.pg.DeleteTopologyGroup(taskID, groupID, "ALKAID")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -329,7 +329,7 @@ func (s *Server) addTopologyEditorNote(w http.ResponseWriter, r *http.Request) {
 	if !topologyEditorBody(w, r, &input) {
 		return
 	}
-	g, err := s.m.pg.AddTopologyNote(taskID, input.NodeIP, input.Body, "ARTEX")
+	g, err := s.m.pg.AddTopologyNote(taskID, input.NodeIP, input.Body, "ALKAID")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -343,7 +343,7 @@ func (s *Server) seedTopologyEditor(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, reason)
 		return
 	}
-	g, err := s.m.pg.SeedTopologyFromAssets(taskID, "ARTEX")
+	g, err := s.m.pg.SeedTopologyFromAssets(taskID, "ALKAID")
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

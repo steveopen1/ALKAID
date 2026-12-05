@@ -137,29 +137,20 @@ a > [data-slot="card"]:hover {
 }
 
 /* 表格行悬停：左侧一条 2px 蓝色指示条滑入。
-   比整行改背景更"轻"，且在密集表格里能瞬间定位到鼠标所在行。 */
+   比整行改背景更"轻"，且在密集表格里能瞬间定位到鼠标所在行。
+
+   注意：**不能用 tr::before 画这条竖线**。tr 里的块级伪元素在 Chrome 的
+   表格布局里会生成一个匿名单元格，占掉第一列（auto 布局下只有 2px 看
+   不出来，固定列宽时第一列整列宽度都归它 → 表头与数据行错开一列）。
+   改为行内 inset box-shadow，没有额外 box，也照样能过渡。 */
 [data-slot="table-body"] > tr {
-  position: relative;
-  transition: background-color var(--mo-dur-interact) var(--mo-ease);
-}
-[data-slot="table-body"] > tr::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 2px;
-  background: #81a7ff;
-  opacity: 0;
-  transform: scaleY(0.3);
-  transform-origin: center;
   transition:
-    opacity var(--mo-dur-interact) var(--mo-ease),
-    transform var(--mo-dur-interact) var(--mo-ease);
-  pointer-events: none;
+    background-color var(--mo-dur-interact) var(--mo-ease),
+    box-shadow var(--mo-dur-interact) var(--mo-ease);
+  box-shadow: inset 0 0 0 0 transparent;
 }
-[data-slot="table-body"] > tr:hover::before {
-  opacity: 1;
-  transform: scaleY(1);
+[data-slot="table-body"] > tr:hover {
+  box-shadow: inset 2px 0 0 0 #81a7ff;
 }
 
 /* ═══ 应用：按钮按下 ═══

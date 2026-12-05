@@ -29,7 +29,7 @@ const POLICIES: {
   {
     value: "default",
     label: "默认（原版）",
-    hint: "ARTEX 行为",
+    hint: "ALKAID 行为",
     detail: "不注入任何量化仲裁，完全依赖原版提示词的软规则（深度优先 / 路线多样）。不改变既有行为。",
   },
   {

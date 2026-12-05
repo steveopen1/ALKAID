@@ -14,7 +14,7 @@ import type { FindingQuery, InterceptApprovalFilter } from "@/lib/types";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("artex_token");
+  return localStorage.getItem("alkaid_token") ?? localStorage.getItem("artex_token");
 }
 
 /**
@@ -40,7 +40,9 @@ export async function authFetch(input: string, init?: RequestInit): Promise<Resp
   });
   if (r.status === 401) {
     if (typeof window !== "undefined") {
+      localStorage.removeItem("alkaid_token");
       localStorage.removeItem("artex_token");
+      document.cookie = "alkaid_token=; path=/; max-age=0";
       document.cookie = "artex_token=; path=/; max-age=0";
       window.location.href = "/login";
     }
@@ -100,7 +102,9 @@ export async function uploadForm<T>(input: string, fd: FormData, method = "POST"
   });
   if (r.status === 401) {
     if (typeof window !== "undefined") {
+      localStorage.removeItem("alkaid_token");
       localStorage.removeItem("artex_token");
+      document.cookie = "alkaid_token=; path=/; max-age=0";
       document.cookie = "artex_token=; path=/; max-age=0";
       window.location.href = "/login";
     }
@@ -143,7 +147,9 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (r.status === 401) {
     if (typeof window !== "undefined") {
+      localStorage.removeItem("alkaid_token");
       localStorage.removeItem("artex_token");
+      document.cookie = "alkaid_token=; path=/; max-age=0";
       document.cookie = "artex_token=; path=/; max-age=0";
       window.location.href = "/login";
     }

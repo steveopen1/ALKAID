@@ -259,12 +259,12 @@ func migrateTaskTopologyOverrides(ctx context.Context, conn *sql.Conn) error {
 	}
 	const (
 		nodeSQL = `INSERT INTO task_topology_nodes(task_id,ip,display_label,entry_status,updated_by)
-SELECT o.task_id,o.node_ip,o.display_label,o.entry_status,'ARTEX'
+SELECT o.task_id,o.node_ip,o.display_label,o.entry_status,'ALKAID'
 FROM task_topology_overrides o WHERE o.node_ip <> ''
 ON CONFLICT(task_id,ip) DO NOTHING`
 		// Hosts that only ever appeared as a parent still need a node row.
 		parentSQL = `INSERT INTO task_topology_nodes(task_id,ip,updated_by)
-SELECT DISTINCT o.task_id,o.parent_ip,'ARTEX'
+SELECT DISTINCT o.task_id,o.parent_ip,'ALKAID'
 FROM task_topology_overrides o WHERE o.parent_ip <> '' AND o.parent_ip <> o.node_ip
 ON CONFLICT(task_id,ip) DO NOTHING`
 		edgeSQL = `INSERT INTO task_topology_edges(task_id,src_ip,dst_ip,label,kind,evidence_ref,updated_by)
@@ -273,7 +273,7 @@ SELECT o.task_id,o.parent_ip,o.node_ip,
             WHEN o.entry_status <> '' THEN ''
             ELSE $1 END,
        CASE WHEN o.entry_status <> '' THEN 'solid' ELSE 'reachable' END,
-       o.evidence_ref,'ARTEX'
+       o.evidence_ref,'ALKAID'
 FROM task_topology_overrides o
 WHERE o.node_ip <> '' AND o.parent_ip <> '' AND o.parent_ip <> o.node_ip
 ON CONFLICT(task_id,src_ip,dst_ip,kind) DO NOTHING`
@@ -307,7 +307,7 @@ ON CONFLICT(task_id,src_ip,dst_ip,kind) DO NOTHING`
 	}
 	rows.Close()
 	for _, taskID := range taskIDs {
-		if err := repairTopologyOrphans(tx, taskID, "ARTEX"); err != nil {
+		if err := repairTopologyOrphans(tx, taskID, "ALKAID"); err != nil {
 			return fmt.Errorf("repair migrated topology of task %d: %w", taskID, err)
 		}
 	}

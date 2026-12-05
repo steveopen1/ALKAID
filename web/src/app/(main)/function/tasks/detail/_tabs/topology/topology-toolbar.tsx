@@ -350,7 +350,7 @@ export function TopologyToolbar({
     try {
       const coverage = await api.taskCoverageGraph(taskId).catch(() => null);
       const payload = buildExportPayload(taskId, graph, coverage);
-      downloadJSON(`artex-asset-graph-${taskId}.json`, payload);
+      downloadJSON(`alkaid-asset-graph-${taskId}.json`, payload);
       toast.success("已导出 JSON");
     } finally {
       setExporting(false);
@@ -368,12 +368,12 @@ export function TopologyToolbar({
   }
 
   function handleExportGraphML() {
-    downloadText(`artex-topology-${taskId}.graphml`, exportGraphML(graph), "application/graphml+xml");
+    downloadText(`alkaid-topology-${taskId}.graphml`, exportGraphML(graph), "application/graphml+xml");
     toast.success("已导出 GraphML（可用 yEd/Gephi/draw.io 打开编辑）");
   }
 
   function handleExportDrawIO() {
-    downloadText(`artex-topology-${taskId}.drawio`, exportDrawIO(graph), "application/xml");
+    downloadText(`alkaid-topology-${taskId}.drawio`, exportDrawIO(graph), "application/xml");
     toast.success("已导出 draw.io 文件（可在 diagrams.net 打开编辑）");
   }
 

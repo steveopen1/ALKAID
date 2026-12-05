@@ -9,7 +9,8 @@
 
 import * as React from "react";
 
-import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
+import { PageHeader } from "@/components/page-header";
+import { PageState } from "@/components/page-state";
 import { Bot, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -282,18 +283,18 @@ export default function AgentsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-semibold tracking-tight text-xl">Agent</h1>
-          <p className="text-muted-foreground text-sm">内置 Agent 的提示词/配置，以及自定义会话 Agent 的创建与管理</p>
-        </div>
-        <CreateAgentDialog
-          onCreated={(key) => {
-            reload();
-            setEditKey(key);
-          }}
-        />
-      </div>
+      <PageHeader
+        title="Agent"
+        description="内置 Agent 的提示词/配置，以及自定义会话 Agent 的创建与管理"
+        actions={
+          <CreateAgentDialog
+            onCreated={(key) => {
+              reload();
+              setEditKey(key);
+            }}
+          />
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -301,24 +302,23 @@ export default function AgentsPage() {
           <CardDescription>共 {agents.length} 个</CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <PageSkeleton shape="cards" rows={6} className="p-1" />
-          ) : error ? (
-            <PageError
-              message={error}
-              onRetry={() => {
-                setLoading(true);
-                reload();
-              }}
-            />
-          ) : agents.length === 0 ? (
-            <PageEmpty
-              bare
-              icon={<Bot />}
-              title="暂无 Agent"
-              hint="还没有 Agent，点击右上角「新建 Agent」创建一个会话型助手。"
-            />
-          ) : (
+          <PageState
+            loading={loading}
+            error={error}
+            empty={agents.length === 0}
+            onRetry={() => {
+              setLoading(true);
+              reload();
+            }}
+            skeleton="cards"
+            skeletonRows={6}
+            emptyProps={{
+              bare: true,
+              icon: <Bot />,
+              title: "暂无 Agent",
+              hint: "还没有 Agent，点击右上角「新建 Agent」创建一个会话型助手。",
+            }}
+          >
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {agents.map((a) => (
                 <AgentGridCard
@@ -333,7 +333,7 @@ export default function AgentsPage() {
                 />
               ))}
             </div>
-          )}
+          </PageState>
         </CardContent>
       </Card>
 

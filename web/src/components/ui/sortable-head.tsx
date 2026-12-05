@@ -25,6 +25,8 @@ export function SortableHead<Field extends string>({
   align = "left",
   className,
   onSort,
+  style,
+  resizeHandle,
 }: {
   field: Field;
   label: string;
@@ -33,6 +35,10 @@ export function SortableHead<Field extends string>({
   align?: "left" | "right";
   className?: string;
   onSort: (field: Field) => void;
+  /** 列宽（配合 table-layout: fixed）。 */
+  style?: React.CSSProperties;
+  /** 右边缘的拖拽手柄（与 table-columns 的 ResizableTh 同一套逻辑）。 */
+  resizeHandle?: React.ReactNode;
 }) {
   const active = activeField === field;
   let ariaSort: React.AriaAttributes["aria-sort"] = "none";
@@ -45,7 +51,7 @@ export function SortableHead<Field extends string>({
   if (active) icon = direction === "asc" ? <ArrowUpIcon className="size-3.5" /> : <ArrowDownIcon className="size-3.5" />;
 
   return (
-    <TableHead className={className} aria-sort={ariaSort}>
+    <TableHead className={cn("relative", className)} aria-sort={ariaSort} style={style}>
       <button
         type="button"
         className={cn(
@@ -58,6 +64,7 @@ export function SortableHead<Field extends string>({
         <span>{label}</span>
         {icon}
       </button>
+      {resizeHandle}
     </TableHead>
   );
 }

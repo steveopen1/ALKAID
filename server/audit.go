@@ -12,7 +12,7 @@ import (
 // 审计日志 API（/api/audit/logs）。
 //
 // 与上游 AntiFox 同源：登录/平台操作写 audit_logs 表，这里分页读回。
-// 本仓库没有 RBAC 多用户，故 actor 统一为 "ARTEX"。
+// 本仓库没有 RBAC 多用户，故 actor 统一为 "ALKAID"。
 
 // GET /api/audit/logs?category=&actor=&action=&result=&q=&limit=&offset=
 func (s *Server) auditLogs(w http.ResponseWriter, r *http.Request) {
