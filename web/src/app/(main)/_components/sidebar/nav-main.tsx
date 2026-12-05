@@ -40,6 +40,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
+import { IconTile, TONE_BY_NAV_ID } from "@/components/icon-tile";
 import { cn } from "@/lib/utils";
 import type {
   NavBadge,
@@ -296,7 +297,7 @@ function NavLinkIcon({ item, showFallback }: NavLinkIconProps) {
   const Icon = item.icon;
 
   if (Icon) {
-    return <Icon />;
+    return <IconTile icon={<Icon />} tone={TONE_BY_NAV_ID[item.id] ?? "blue"} size="sm" />;
   }
 
   if (showFallback) {
@@ -314,7 +315,7 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton tooltip={item.title} isActive={isActive} disabled={item.disabled}>
-            {Icon ? <Icon /> : <CollapsedIconFallback title={item.title} />}
+            {Icon ? <IconTile icon={<Icon />} tone={TONE_BY_NAV_ID[item.id] ?? "blue"} size="sm" /> : <CollapsedIconFallback title={item.title} />}
             <span>{item.title}</span>
           </SidebarMenuButton>
         </DropdownMenuTrigger>
@@ -387,7 +388,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive, isNe
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
           <SidebarMenuButton tooltip={item.title} isActive={isActive} disabled={item.disabled}>
-            {Icon && <Icon />}
+            {Icon ? <IconTile icon={<Icon />} tone={TONE_BY_NAV_ID[item.id] ?? "blue"} size="sm" /> : null}
             <span>{item.title}</span>
             <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
           </SidebarMenuButton>

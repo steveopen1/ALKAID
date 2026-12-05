@@ -9,7 +9,13 @@
  * 印象，样式不统一会让整个产品显得像拼凑出来的 —— 尤其在页面之间来回切换时，
  * 标题会「跳一下」。这里把主流写法（13 个页面在用）固化下来。
  */
+"use client";
+
 import type * as React from "react";
+
+import { usePathname } from "next/navigation";
+
+import { IconTile, toneForPath, type IconTone } from "@/components/icon-tile";
 
 import { cn } from "@/lib/utils";
 
@@ -21,23 +27,25 @@ interface PageHeaderProps {
   className?: string;
   /** 紧凑模式：用于卡片内/抽屉内的次级标题。 */
   size?: "default" | "sm";
-  /** 标题左侧的图标。图标尺寸跟着标题走（默认 h-5 w-5，紧凑模式 h-4 w-4）。 */
+  /** 标题左侧的图标。会渲染成带品牌色渐变底的小色块。 */
   icon?: React.ReactNode;
+  /** 覆盖自动推导的模块色调（默认按当前路径映射）。 */
+  tone?: IconTone;
 }
 
-export function PageHeader({ title, description, actions, className, size = "default", icon }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, className, size = "default", icon, tone }: PageHeaderProps) {
+  const pathname = usePathname();
+  const resolvedTone = tone ?? toneForPath(pathname);
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-3", className)}>
       <div className="flex min-w-0 items-start gap-2.5">
         {icon ? (
-          <span
-            className={cn(
-              "text-muted-foreground mt-0.5 shrink-0",
-              size === "default" ? "[&_svg]:size-5" : "[&_svg]:size-4",
-            )}
-          >
-            {icon}
-          </span>
+          <IconTile
+            icon={icon}
+            tone={resolvedTone}
+            size={size === "default" ? "md" : "sm"}
+            className="mt-0.5"
+          />
         ) : null}
         <div className="min-w-0">
           <h1 className={cn("font-semibold tracking-tight", size === "default" ? "text-xl" : "text-sm")}>{title}</h1>
