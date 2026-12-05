@@ -11,7 +11,7 @@ import * as React from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Bug, Search, Target } from "lucide-react";
+import { Bug, MessageSquare, Network, Search, Target } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +25,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { api } from "@/lib/api";
+import { formatConversationTitle } from "@/lib/conversation-title";
 import { cleanFindingTitle } from "@/lib/finding-text";
 import { vulnClassLabel } from "@/lib/vulnclass";
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
@@ -120,8 +121,8 @@ export function SearchDialog() {
   React.useEffect(() => {
     if (!open || entitiesLoaded.current) return;
     let alive = true;
-    Promise.all([api.tasks(), api.findings()])
-      .then(([tasksRes, findings]) => {
+    Promise.all([api.tasks(), api.findings(), api.assets("", 500, 0), api.conversations()])
+      .then(([tasksRes, findings, assetsRes, conversations]) => {
         if (!alive) return;
         const taskItems: SearchItem[] = tasksRes.tasks.map((t) => {
           const label = t.name?.trim() || t.description?.trim() || `任务 #${t.id}`;
@@ -149,8 +150,27 @@ export function SearchDialog() {
             keywords: `${f.summary ?? ""} ${f.task_description ?? ""} ${f.vulnclass ?? ""}`,
           };
         });
+        const assetItems: SearchItem[] = assetsRes.assets.map((a) => {
+          const label = a.domain || a.url || a.ip || a.app_name || a.bundle_id || `资产 #${a.id}`;
+          return {
+            id: `asset-${a.id}`,
+            group: "资产",
+            label,
+            url: `/function/assets/?asset=${a.id}`,
+            icon: Network,
+            keywords: `${a.type ?? ""} ${a.root_domain ?? ""} ${a.url ?? ""} ${a.ip ?? ""} ${a.app_description ?? ""}`,
+          };
+        });
+        const conversationItems: SearchItem[] = conversations.map((c) => ({
+          id: `conv-${c.id}`,
+          group: "对话",
+          label: formatConversationTitle(c.title),
+          url: `/chat/?c=${c.id}`,
+          icon: MessageSquare,
+          keywords: c.agent_key ?? "",
+        }));
         entitiesLoaded.current = true;
-        setEntities([...taskItems, ...findingItems]);
+        setEntities([...taskItems, ...findingItems, ...assetItems, ...conversationItems]);
       })
       .catch(() => {
         // 后端不可达时保持仅导航搜索，下次打开重试。
@@ -188,6 +208,22 @@ export function SearchDialog() {
     }
   };
 
+  // 实体结果在前端按查询过滤并截断（每组 8 条），不把上千条塞进 cmdk 的
+  // 内部过滤 —— 否则打开面板就要渲染一千多个 CommandItem，明显卡顿。
+  const entityMatches = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const byGroup = new Map<string, SearchItem[]>();
+    for (const item of entities) {
+      if (!`${item.label} ${item.keywords ?? ""}`.toLowerCase().includes(q)) continue;
+      const list = byGroup.get(item.group) ?? [];
+      if (list.length >= 8) continue;
+      list.push(item);
+      byGroup.set(item.group, list);
+    }
+    return [...byGroup.entries()].flatMap(([, list]) => list);
+  }, [entities, query]);
+
   const renderGroups = (items: SearchItem[]) =>
     groupBy(items).map(({ group, items: groupItems }, index) => (
       <React.Fragment key={group}>
@@ -210,6 +246,24 @@ export function SearchDialog() {
       </React.Fragment>
     ));
 
+  const renderEntityGroups = (items: SearchItem[]) =>
+    groupBy(items).map(({ group, items: groupItems }) => (
+      <CommandGroup key={`entity-${group}`} heading={group}>
+        {groupItems.map((item) => (
+          <CommandItem
+            key={`${group}-${item.id}`}
+            value={`${item.group} ${item.label} ${item.keywords ?? ""}`}
+            onSelect={() => handleSelect(item)}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              {item.icon && <item.icon />}
+              <span className="truncate">{item.label}</span>
+            </span>
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    ));
+
   return (
     <>
       <Button
@@ -228,7 +282,14 @@ export function SearchDialog() {
           <CommandInput placeholder="搜索任务、发现、资产…" value={query} onValueChange={setQuery} />
           <CommandList>
             <CommandEmpty>没有匹配的结果</CommandEmpty>
-            {query ? renderGroups([...searchItems, ...entities]) : renderGroups(recommendations)}
+            {query ? (
+              <>
+                {renderGroups(searchItems)}
+                {renderEntityGroups(entityMatches)}
+              </>
+            ) : (
+              renderGroups(recommendations)
+            )}
           </CommandList>
         </Command>
       </CommandDialog>

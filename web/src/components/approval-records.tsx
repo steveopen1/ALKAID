@@ -34,6 +34,7 @@ import { Switch } from "@/components/ui/switch";
 import { TablePagination } from "@/components/table-pagination";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { InlineCopy } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -731,8 +732,37 @@ function ApprovalTable({
   label: string;
 }) {
   const [expanded, setExpanded] = React.useState<Set<number>>(() => new Set());
+  // 键盘巡检：J/K（或方向键）移动高亮行，Enter 展开/收起。只做导航与展开，
+  // 不绑定允许/拒绝 —— 审批是高风险操作，快捷键误触的代价太大。
+  const [cursor, setCursor] = React.useState(-1);
+  const rowRefs = React.useRef<Map<number, HTMLTableRowElement>>(new Map());
   const columns = React.useSyncExternalStore(subscribeColumns, visibleColumnCount, serverColumnCount);
   const prefix = React.useId();
+  React.useEffect(() => {
+    if (cursor < 0) return;
+    const row = rows[cursor];
+    if (row) rowRefs.current.get(row.id)?.scrollIntoView({ block: "nearest" });
+  }, [cursor, rows]);
+  function handleKeyDown(e: React.KeyboardEvent) {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)
+    ) {
+      return;
+    }
+    if (rows.length === 0) return;
+    if (e.key === "j" || e.key === "ArrowDown") {
+      e.preventDefault();
+      setCursor((c) => Math.min(rows.length - 1, c + 1));
+    } else if (e.key === "k" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setCursor((c) => Math.max(0, c - 1));
+    } else if (e.key === "Enter" && cursor >= 0 && cursor < rows.length) {
+      e.preventDefault();
+      toggle(rows[cursor].id);
+    }
+  }
   function toggle(id: number) {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -742,7 +772,12 @@ function ApprovalTable({
     });
   }
   return (
-    <Table className="table-fixed" aria-label={label}>
+    <Table
+      className="table-fixed rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      aria-label={label}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+    >
       <TableHeader>
         <TableRow>
           <TableHead className="w-10">
@@ -759,15 +794,22 @@ function ApprovalTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           const open = expanded.has(row.id);
           const panelID = `${prefix}-${row.id}`;
           return (
             <React.Fragment key={row.id}>
               <TableRow
                 data-state={open ? "selected" : undefined}
-                className="cursor-pointer"
-                onClick={() => toggle(row.id)}
+                className={cn("cursor-pointer", index === cursor && "bg-accent/60 hover:bg-accent/60")}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(row.id, el);
+                  else rowRefs.current.delete(row.id);
+                }}
+                onClick={() => {
+                  setCursor(index);
+                  toggle(row.id);
+                }}
               >
                 <TableCell>
                   <Button
@@ -802,7 +844,10 @@ function ApprovalTable({
                   <MatchCell row={row} />
                 </TableCell>
                 <TableCell className="hidden xl:table-cell">
-                  <code className="block truncate text-muted-foreground text-xs">{JSON.stringify(row.tool_input)}</code>
+                  <span className="group flex min-w-0 items-center gap-1">
+                    <code className="truncate text-muted-foreground text-xs">{JSON.stringify(row.tool_input)}</code>
+                    <InlineCopy text={JSON.stringify(row.tool_input)} label="复制参数" />
+                  </span>
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={row.status} />
@@ -1310,6 +1355,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
             <ShieldAlertIcon className="size-4" />
             待处理（{pending.length}）<span className="text-muted-foreground text-xs">展开后允许或拒绝</span>
+            <span className="ml-auto text-muted-foreground text-xs">J/K 移动 · Enter 展开</span>
           </div>
           <ApprovalTable rows={pending} busy={deciding} decide={decide} revision={revision} label="待处理审批" />
         </section>
