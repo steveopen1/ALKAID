@@ -261,7 +261,7 @@ export default function KnowledgePage() {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         icon={<BrainIcon />}
         title={t("knowledge.title")}

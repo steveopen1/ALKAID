@@ -11,6 +11,7 @@ import * as React from "react";
 import { BarChart3Icon, Loader2Icon, SearchIcon, TerminalIcon } from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
+import { PageHeader } from "@/components/page-header";
 import { RankBars, type VizTone } from "@/components/biz-viz";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { TablePagination } from "@/components/table-pagination";
@@ -147,14 +148,16 @@ export default function CommandsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <TerminalIcon className="h-5 w-5 text-muted-foreground" />
-          <h1 className="text-xl font-semibold tracking-tight">工具执行</h1>
-          <Badge variant="secondary">{total}</Badge>
-        </div>
-      </div>
+      <PageHeader
+        icon={<TerminalIcon />}
+        title={
+          <span className="flex items-center gap-2">
+            工具执行
+            <Badge variant="secondary">{total}</Badge>
+          </span>
+        }
+        description="Agent 实际执行的工具调用记录，以及各工具的健康度。"
+      />
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">

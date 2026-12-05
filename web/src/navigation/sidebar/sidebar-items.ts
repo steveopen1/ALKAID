@@ -103,7 +103,7 @@ export const sidebarItems: NavGroup[] = [
         title: "工作台",
         icon: LayoutDashboard,
         subItems: [
-          { id: "dashboard", title: "仪表盘", url: "/dashboard", icon: LayoutDashboard },
+          { id: "dashboard", title: "总览", url: "/dashboard", icon: LayoutDashboard },
           { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
         ],
       },
@@ -129,7 +129,7 @@ export const sidebarItems: NavGroup[] = [
         title: "拦截审批",
         icon: ClipboardList,
         subItems: [
-          { id: "approvals", title: "拦截审批", url: "/function/tasks/approvals", icon: ClipboardList },
+          { id: "approvals", title: "审批记录", url: "/function/tasks/approvals", icon: ClipboardList },
           {
             id: "intercept-group",
             title: "拦截规则",
@@ -160,11 +160,11 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "runtime-group",
-        title: "Agentruntime-review",
+        title: "Agent 运行时",
         icon: Terminal,
         subItems: [
           { id: "commands", title: "工具执行", url: "/function/commands", icon: Terminal },
-          { id: "llm-records", title: "LLM 录制", url: "/function/llm-records", icon: Radio },
+          { id: "llm-records", title: "模型调用", url: "/function/llm-records", icon: Radio },
         ],
       },
       {
@@ -173,9 +173,9 @@ export const sidebarItems: NavGroup[] = [
         icon: Bot,
         subItems: [
           { id: "agents", title: "Agent", url: "/system/agents", icon: Bot },
-          { id: "llm", title: "LLM", url: "/system/llm", icon: Brain },
+          { id: "llm", title: "模型服务", url: "/system/llm", icon: Brain },
           { id: "skills", title: "技能", url: "/system/skills", icon: Sparkles },
-          { id: "mcp", title: "MCP", url: "/system/mcp", icon: Plug },
+          { id: "mcp", title: "MCP 服务", url: "/system/mcp", icon: Plug },
           { id: "knowledge", title: "知识库", url: "/system/knowledge", icon: LibraryBig },
           { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
           { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
@@ -183,7 +183,7 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "audit-group",
-        title: "审计日志",
+        title: "安全审计",
         icon: FileClock,
         subItems: [
           { id: "logs", title: "日志", url: "/system/logs", icon: ScrollText },

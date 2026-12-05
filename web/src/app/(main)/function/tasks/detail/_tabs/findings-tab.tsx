@@ -27,14 +27,17 @@ import { type FindingSortField, filterAndSortFindings } from "@/lib/finding-seve
 import { useStoredSortPreference } from "@/lib/sort-preference";
 import { SEVERITY_FILTER_OPTIONS, statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
+import { cleanFindingTitle } from "@/lib/finding-text";
 import { cn } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 const FINDING_SORT_FIELDS: readonly FindingSortField[] = ["time", "severity"];
 const FINDING_SORT_PREFERENCE_KEY = "alkaid_task_findings_sort";
 
 function findingLabel(finding: Finding): string {
-  if (finding.name?.trim()) return finding.name;
-  if (finding.vulnclass?.trim()) return finding.vulnclass;
+  const name = cleanFindingTitle(finding.name);
+  if (name) return name;
+  if (finding.vulnclass?.trim()) return vulnClassLabel(finding.vulnclass);
   return "未分类";
 }
 

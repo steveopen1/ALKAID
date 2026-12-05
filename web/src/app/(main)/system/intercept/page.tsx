@@ -850,7 +850,7 @@ export default function InterceptPage() {
       {/* ---- header ---- */}
       <PageHeader
         icon={<ShieldAlertIcon />}
-        title="命令拦截"
+        title="工具拦截"
         description="工具执行前先按拦截规则匹配；未命中的命令可交由模型兜底判定"
       />
 

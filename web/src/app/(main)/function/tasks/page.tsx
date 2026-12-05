@@ -60,6 +60,7 @@ import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-ed
 import { DistributionBar, RankBars, type VizTone } from "@/components/biz-viz";
 import { DateSelect } from "@/components/date-select";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
+import { PageHeader } from "@/components/page-header";
 import { RefreshingBar } from "@/components/loading-indicator";
 // 【二开·P-TPL·U2】起
 import { PlannerTemplateControls, WorkerTemplateControls } from "@/components/prompt-template-controls";
@@ -216,7 +217,7 @@ function TasksViz({ tasks }: { tasks: Task[] }) {
   if (tasks.length === 0) return null;
 
   return (
-    <div className="mx-4 mt-3 grid gap-3 lg:mx-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="mx-4 grid gap-4 lg:mx-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Card className="py-3">
         <CardContent className="px-4">
           <DistributionBar segments={statusSegments} title="任务状态分布" />
@@ -964,12 +965,9 @@ export default function TasksPage() {
   );
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
-      {/* 页面标题：之前这个页面没有 h1（只有 tab），屏幕阅读器读不出"这是哪一页"，
-          浏览器历史/书签也拿不到名称。用 sr-only 保留视觉（tab 本身就是最强的
-          视觉标题），但让可访问性树和文档大纲里有它。 */}
-      <h1 className="sr-only">任务管理</h1>
-      <TabsList className="mx-4 lg:mx-6">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title="任务" description="授权目标的探索任务与归档" />
+      <TabsList>
         <TabsTrigger value="current">当前任务</TabsTrigger>
         <TabsTrigger value="archived">已归档</TabsTrigger>
       </TabsList>

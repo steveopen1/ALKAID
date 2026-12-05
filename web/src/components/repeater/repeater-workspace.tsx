@@ -78,7 +78,7 @@ export function RepeaterWorkspace() {
   return (
     <div className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-2 xl:h-[calc(100dvh-8rem)] xl:min-h-[600px]">
       <div className="flex flex-wrap items-center gap-2 border-b pb-2">
-        <PageHeader size="sm" title="请求重发" description="Repeater · 草稿与历史响应保存在此浏览器" />
+        <PageHeader title="请求重发" description="Repeater · 草稿与历史响应保存在此浏览器" />
         <div className="ml-auto flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setLibraryOpen(true)}>
             <Library data-icon="inline-start" />

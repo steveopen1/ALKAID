@@ -466,7 +466,7 @@ export default function ToolsPage() {
   const openTool = (t: Tool) => (t.system ? setSelectedKey(t.key) : setCustomEdit(t));
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="工具"
         description="系统工具的描述/绑定，自定义工具(command/script/http)，以及上传的外部攻防二进制"

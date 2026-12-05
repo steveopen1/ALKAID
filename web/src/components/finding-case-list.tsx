@@ -19,6 +19,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { PageSkeleton } from "@/components/page-state";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
+import { cleanFindingText, cleanFindingTitle } from "@/lib/finding-text";
+import { vulnClassLabel } from "@/lib/vulnclass";
 import type {
   Finding,
   FindingCase,
@@ -88,9 +90,9 @@ export function FindingCaseMemberRow({
           className="truncate font-medium hover:underline"
           href={`/function/findings/detail?id=${id}${contextTask ? `&context_task=${contextTask}` : ""}`}
         >
-          #{id} {[f.name, f.vulnclass].find((v) => v?.trim()) ?? "未分类"}
+          #{id} {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
         </Link>
-        <span className="truncate text-muted-foreground text-xs">{f.summary}</span>
+        <span className="truncate text-muted-foreground text-xs">{cleanFindingText(f.summary)}</span>
       </div>
       {!matched ? <Badge variant="outline">未命中当前筛选</Badge> : null}
       {f.inherited ? <Badge variant="outline">继承 · 只读</Badge> : null}
@@ -230,7 +232,7 @@ function FindingMergeSuggestionCard({
           <Badge variant="outline">疑似重复分组 · {ids.length} 条 · 待确认</Badge>
           <CardDescription>任务 #{s.task_id}</CardDescription>
         </div>
-        <CardTitle className="break-words">{s.title}</CardTitle>
+        <CardTitle className="break-words">{cleanFindingTitle(s.title)}</CardTitle>
         <CardDescription className="flex flex-col gap-1">
           {ids.map((id) => (
             <span key={id} className="flex items-center gap-2">

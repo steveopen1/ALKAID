@@ -23,6 +23,7 @@ import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { HttpCodeBlock } from "@/components/http-code-block";
 import { LinkTrafficDialog } from "@/components/link-traffic-dialog";
 import { RefreshingBar } from "@/components/loading-indicator";
+import { PageHeader } from "@/components/page-header";
 import { requestFromTraffic } from "@/components/repeater/repeater-http";
 import { seedFromEvidence } from "@/components/repeater/repeater-store";
 import { SelectAllControl } from "@/components/select-all-control";
@@ -497,16 +498,17 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-semibold tracking-tight text-xl">流量</h1>
-          <p className="text-muted-foreground text-sm">
+      <PageHeader
+        title="流量"
+        description={
+          <>
             {taskScoped ? "当前任务资产范围内的 HTTP 往来" : "全局录制代理 · 所有 HTTP 往来"}
-          </p>
-          {taskScoped && traffic && !traffic.enabled ? (
-            <p className="text-amber-600 text-xs dark:text-amber-400">流量录制已关闭，历史记录仍可查看。</p>
-          ) : null}
-        </div>
+            {taskScoped && traffic && !traffic.enabled ? (
+              <span className="text-amber-600 ml-2 text-xs dark:text-amber-400">录像已关闭，历史记录仍可查看</span>
+            ) : null}
+          </>
+        }
+        actions={
         <div className="flex items-center gap-4 text-sm">
           <span
             className={cn(
@@ -524,7 +526,8 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
             共 <span className="tabular-nums">{traffic?.count ?? 0}</span> 条
           </span>
         </div>
-      </div>
+        }
+      />
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">

@@ -49,7 +49,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cleanFindingText, cleanFindingTitle } from "@/lib/finding-text";
 import { statusMeta } from "@/lib/status";
+import { vulnClassLabel } from "@/lib/vulnclass";
 import type {
   ActiveFindingRetest,
   Finding,
@@ -257,9 +259,12 @@ export function FindingsTable({
           // 标题兜底：worker 写库时不一定填 name，落到 vulnclass 上就是
           // unauthorized_api / info_leak 这种英文标识当标题，中文界面里看着
           // 就像一条"没有内容的漏洞"。摘要至少是人话，优先于分类名。
-          const rowTitle = f.name || f.summary || f.vulnclass || "未分类";
+          const rowTitle =
+            cleanFindingTitle(f.name) ||
+            cleanFindingText(f.summary) ||
+            (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类");
           // 标题已经用了摘要时不再在下面重复一遍。
-          const summaryLine = f.name ? f.summary : "";
+          const summaryLine = f.name ? cleanFindingText(f.summary) : "";
           const rowKey = findingRowKey(f);
           const open = expandedKey === rowKey;
           const retest = f.finding_id ? activeRetests[f.finding_id] : undefined;
@@ -397,7 +402,7 @@ export function FindingsTable({
                             <AlertDialogDescription className="break-words">
                               「
                               <span className="break-all">
-                                {f.name || f.summary || f.vulnclass || `#${f.finding_id}`}
+                                {cleanFindingTitle(f.name) || cleanFindingText(f.summary) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : `#${f.finding_id}`)}
                               </span>
                               」将被永久删除， 同时从发现列表、任务发现 Tab 与探索图中移除，此操作不可撤销。
                             </AlertDialogDescription>

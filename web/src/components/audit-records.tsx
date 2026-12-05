@@ -10,7 +10,7 @@
 import * as React from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2Icon, RefreshCwIcon, ScrollTextIcon, SearchIcon } from "lucide-react";
+import { Loader2Icon, RefreshCwIcon, SearchIcon } from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { DensityToggle, SavedViews, useTableDensity } from "@/components/table-views";
@@ -20,7 +20,7 @@ import { MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -190,18 +190,6 @@ export function AuditRecords() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4">
       <Card>
-        <CardHeader className="pb-0">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ScrollTextIcon className="size-4" />
-            审计日志
-          </CardTitle>
-          <CardAction>
-            <Button variant="ghost" size="sm" onClick={() => setReloadTick((n) => n + 1)} disabled={loading}>
-              {loading ? <Loader2Icon className="size-4 animate-spin" /> : <RefreshCwIcon className="size-4" />}
-              刷新
-            </Button>
-          </CardAction>
-        </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Select value={category} onValueChange={setCategory}>
@@ -240,6 +228,16 @@ export function AuditRecords() {
               <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索消息或 IP" className="pl-8" />
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              onClick={() => setReloadTick((n) => n + 1)}
+              disabled={loading}
+            >
+              {loading ? <Loader2Icon className="size-3.5 animate-spin" /> : <RefreshCwIcon className="size-3.5" />}
+              刷新
+            </Button>
             {/* 常用筛选存成视图：安全团队每天看的是同一组条件，不必每次重配。 */}
             <SavedViews
               storageKey="alkaid_audit_views"

@@ -187,9 +187,9 @@ export default function LogsPage() {
   }, [lines]);
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader title="系统日志" description="后端实时日志流（planner / worker / 数据库 / 流量 …）" />
-      <div className="flex flex-1 flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Input
             placeholder="过滤(文本 / tag)…"

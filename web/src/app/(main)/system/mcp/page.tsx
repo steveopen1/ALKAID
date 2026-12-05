@@ -410,8 +410,8 @@ export default function MCPPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <PageHeader title="MCP" description="外部 MCP 工具服务器 · 按 Agent 授权可见" />
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title="MCP 服务" description="外部 MCP 工具服务器 · 按 Agent 授权可见" />
 
       <div className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* 新增/删除/启停 MCP 后的后台刷新指示：卡片保持可见（不闪成空网格），

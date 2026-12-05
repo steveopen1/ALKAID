@@ -691,7 +691,7 @@ export default function SystemSettingsPage() {
     }
   };
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div>
         <PageHeader title="系统配置" description="全局运行时开关" />
         <div className="relative mt-4 max-w-xl">

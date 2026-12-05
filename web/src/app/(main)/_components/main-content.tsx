@@ -33,10 +33,11 @@ function isFullBleed(pathname: string) {
       return pathname;
     }
   })();
-  // 静态导出开了 trailingSlash，列表页自身的 pathname 是 "/function/tasks/"，
-  // 先去掉尾斜杠再判前缀，否则列表页会被误判成详情页而丢掉全局头部。
+  // 只有任务详情需要全出血（自带头部/Tabs）。不能用前缀判断 ——
+  // /function/tasks/approvals 也会命中，结果审批页丢了全局头部和页面留白，
+  // 看起来像另一个产品里的页面。
   const normalized = p.replace(/\/+$/, "");
-  return normalized.startsWith("/function/tasks/");
+  return normalized === "/function/tasks/detail";
 }
 
 export function MainContent({ children }: { children: ReactNode }) {

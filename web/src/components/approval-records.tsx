@@ -92,14 +92,14 @@ function agentLabel(row: InterceptApprovalRow) {
     auto: "自动 Agent",
     mainagent: "主 Agent",
     planner: "规划 Agent",
-    worker: "执行 Worker",
+    worker: "执行器",
     reporter: "报告编写",
     retester: "复测 Agent",
     pentest: "渗透测试 Agent",
   };
   if (key && labels[key]) return labels[key];
   const raw = (row.agent_name || "").trim();
-  if (/^work#\d+(?:\s|$)/i.test(raw)) return "执行 Worker";
+  if (/^work#\d+(?:\s|$)/i.test(raw)) return "执行器";
   const rawKey = raw.toLowerCase();
   if (labels[rawKey]) return labels[rawKey];
   return raw || "未知 Agent";
@@ -246,14 +246,14 @@ function ReviewBackgroundBlock({ background }: { background?: InterceptReviewInp
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <CodeBlock
-        label={background.source === "user_message" ? "背景 · 用户消息" : "背景 · Worker 意图摘要（旧版）"}
+        label={background.source === "user_message" ? "背景 · 用户消息" : "背景 · 执行器意图摘要（旧版）"}
         text={background.text}
         truncated={background.truncated}
       />
       <p className="text-muted-foreground text-xs">
         {background.source === "user_message"
           ? "取自当前用户消息。"
-          : "这是旧版发送的 Worker 意图摘要；新版 Worker 审查不再发送此内容。"}
+          : "这是旧版发送的执行器意图摘要；新版执行器审查不再发送此内容。"}
       </p>
     </div>
   );
@@ -336,7 +336,7 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
             </>
           ) : null}
           {input.worker_intent ? (
-            <CodeBlock label="Worker 意图（旧版）" text={input.worker_intent} truncated={input.background_truncated} />
+            <CodeBlock label="执行器意图（旧版）" text={input.worker_intent} truncated={input.background_truncated} />
           ) : null}
         </>
       )}
@@ -385,7 +385,7 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
       {input.version >= 3 ? (
         <p className="text-muted-foreground text-xs">本次审查未发送历史调用或执行结果。</p>
       ) : (
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <h4 className="font-medium text-muted-foreground text-xs">当时提供给模型的历史调用（旧版）</h4>
           {input.history?.length ? (
             input.history.map((entry) => (
@@ -1089,7 +1089,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       {/* 页头：标题 + 待办徽标在左，刷新在右，底部一条分线把「头」和「内容」分开。
           之前没有分线、说明文字又占一整行、刷新按钮还是 outline 实心描边，
           三者在 1900px 宽里各飘一处，读起来不像一个页头。 */}
-      <div className="flex items-start justify-between gap-3 border-b pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <ClipboardListIcon className="size-5 shrink-0 text-muted-foreground" />

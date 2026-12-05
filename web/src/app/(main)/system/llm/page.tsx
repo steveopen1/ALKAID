@@ -928,7 +928,7 @@ export default function LLMPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <PageHeader title="LLM" description="全 Agent 共享的格式 / 模型 / 限速配置。点击卡片编辑，星标为当前激活配置。" />
+      <PageHeader title="模型服务" description="全 Agent 共享的格式 / 模型 / 限速配置。点击卡片编辑，星标为当前激活配置。" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>

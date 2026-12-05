@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { DistributionBar, type VizTone } from "@/components/biz-viz";
 import { AssetDslSearch } from "@/components/asset-dsl-search";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
+import { PageHeader } from "@/components/page-header";
 import { IntelligencePanel } from "@/components/intelligence-panel";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { ScopeTextEditor } from "@/components/scope-text-editor";
@@ -451,7 +452,7 @@ function AssetsContent() {
   );
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] min-h-0 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       {assetTargetError ? (
         <p role="alert" className="text-sm text-destructive">
           {assetTargetError}
@@ -478,14 +479,15 @@ function AssetsContent() {
           ) : null}
         </DialogContent>
       </Dialog>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">资产</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">
+      <PageHeader
+        title="资产"
+        description={
+          <>
             共 <span className="tabular-nums">{totalAssets}</span> 项资产
-          </span>
+          </>
+        }
+        actions={
+          <div className="flex flex-wrap items-center justify-end gap-2">
           {tab !== "company" ? (
             <Button
               variant="outline"
@@ -540,9 +542,10 @@ function AssetsContent() {
           <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
             <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} /> 刷新
           </Button>
-          <CompanyDialog onSaved={refresh} />
-        </div>
-      </div>
+            <CompanyDialog onSaved={refresh} />
+          </div>
+        }
+      />
 
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-4">
         <div className="overflow-x-auto overflow-y-hidden">

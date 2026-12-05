@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { HttpPacketSyntax } from "@/components/http-code-block";
 import { RefreshingBar } from "@/components/loading-indicator";
+import { PageHeader } from "@/components/page-header";
 import { TablePagination } from "@/components/table-pagination";
 import {
   AlertDialog,
@@ -322,14 +323,16 @@ export default function LLMRecordsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <RadioIcon className="h-5 w-5 text-muted-foreground" />
-          <h1 className="font-semibold tracking-tight text-xl">LLM 录制</h1>
-          <Badge variant="secondary">{total}</Badge>
-        </div>
-      </div>
+      <PageHeader
+        icon={<RadioIcon />}
+        title={
+          <span className="flex items-center gap-2">
+            模型调用
+            <Badge variant="secondary">{total}</Badge>
+          </span>
+        }
+        description="LLM 请求与响应的原始录制，用于排查模型行为与复盘。"
+      />
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">

@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -166,9 +167,8 @@ export default function WorkspacePage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* 面包屑已是最强的视觉标题，补一个 sr-only h1 让文档大纲/屏幕阅读器有落点 */}
-      <h1 className="sr-only">工作空间</h1>
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title="工作空间" description="任务文件与上传产物的读写位置" />
       {/* 头部：面包屑 + 操作 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1 text-sm">

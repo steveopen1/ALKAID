@@ -282,7 +282,7 @@ export default function AgentsPage() {
   const editing = agents.find((a) => a.key === editKey) ?? null;
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Agent"
         description="内置 Agent 的提示词/配置，以及自定义会话 Agent 的创建与管理"
