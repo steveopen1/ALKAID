@@ -164,6 +164,16 @@ These serve as the fallback; there is no separate default.css file. */
 }
 
 @layer utilities {
+  /* 大屏底部播报走马灯 */
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
   /* 大屏星图/流向图的虚线流动 */
   @keyframes dash {
     to {

@@ -66,6 +66,9 @@ export default function ScreenPage() {
   const [findings, setFindings] = React.useState<Finding[]>([]);
   const [bundles, setBundles] = React.useState<Bundle[]>([]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [marqueePaused, setMarqueePaused] = React.useState(false);
+  const [marqueeHover, setMarqueeHover] = React.useState(false);
+  const lastBroadcastRef = React.useRef("");
 
   const [view, setView] = React.useState({ x: 0, y: 0, z: 1 });
   const dragRef = React.useRef<{ sx: number; sy: number; vx: number; vy: number } | null>(null);
@@ -155,6 +158,16 @@ export default function ScreenPage() {
     );
     return rows.sort((a, b) => tsOf(b.node.ts) - tsOf(a.node.ts)).slice(0, 16);
   }, [bundles]);
+
+  // 新播报到达时，走马灯暂停 2.4s 让用户看清，再继续滚动。
+  React.useEffect(() => {
+    const head = broadcast[0] ? `${broadcast[0].task.id}:${broadcast[0].node.id}` : "";
+    if (!head || head === lastBroadcastRef.current) return;
+    lastBroadcastRef.current = head;
+    setMarqueePaused(true);
+    const t = setTimeout(() => setMarqueePaused(false), 2400);
+    return () => clearTimeout(t);
+  }, [broadcast]);
 
   const critical = findings.filter((f) => f.severity === "critical").length;
   const high = findings.filter((f) => f.severity === "high").length;
@@ -257,9 +270,6 @@ export default function ScreenPage() {
             </radialGradient>
           </defs>
           <rect width="1600" height="900" fill="transparent" />
-          <rect width="1600" height="900" fill="url(#nebA)" />
-          <rect width="1600" height="900" fill="url(#nebB)" />
-          <rect width="1600" height="900" fill="url(#nebC)" />
 
           <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
             {stars.map((s, i) => (
@@ -289,10 +299,19 @@ export default function ScreenPage() {
                 <g
                   key={b.task.id}
                   transform={`translate(${gx} ${gy}) scale(${scale})`}
-                  className="cursor-pointer"
+                  className={cn("cursor-pointer transition-opacity duration-500", selectedId && selectedId !== b.task.id ? "opacity-20" : "opacity-100")}
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSelectedId((cur) => (cur === b.task.id ? null : b.task.id));
+                    const same = selectedId === b.task.id;
+                    setSelectedId(same ? null : b.task.id);
+                    if (same) {
+                      resetView();
+                    } else {
+                      // 点进星系：把它移到画布中心并放大，其他星系淡出。
+                      const z = 1.9;
+                      setView({ x: 800 - gx * z, y: 470 - gy * z, z });
+                    }
                   }}
                 >
                   <g transform={`scale(${scale})`}>
@@ -338,6 +357,17 @@ export default function ScreenPage() {
               />
               <span className="min-w-0 flex-1 truncate font-medium">{taskLabel(selected.task)}</span>
               <span className="text-muted-foreground font-mono text-[10px]">#{selected.task.id}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedId(null);
+                  resetView();
+                }}
+                className="text-muted-foreground hover:text-foreground rounded px-1 text-[12px]"
+                aria-label="返回全景"
+              >
+                ×
+              </button>
             </div>
             <p className="text-muted-foreground mt-1 line-clamp-2">
               {cleanFindingText(
@@ -362,16 +392,43 @@ export default function ScreenPage() {
                 {selected.task.goals_met ?? 0}/{selected.task.goals_total ?? 0}
               </span>
             </div>
-            {selected.nodes[0] ? (
-              <p className="text-muted-foreground mt-2 line-clamp-2 border-t border-white/[0.06] pt-2">
-                {nodeSummary(selected.nodes[0]) || "—"}
-              </p>
-            ) : null}
+            <div className="mt-2 space-y-1 border-t border-white/[0.06] pt-2">
+              {(selected.policy?.intents ?? [])
+                .filter((i) => i.state === "running" || i.state === "paused")
+                .slice(0, 3)
+                .map((i) => (
+                  <div key={i.id} className="flex items-center gap-1.5 text-[10px]">
+                    <span className={cn("size-1.5 shrink-0 rounded-full", i.state === "running" ? "animate-pulse bg-emerald-400" : "bg-amber-400")} />
+                    <span className="font-mono text-muted-foreground">#{i.id}</span>
+                    <span className="min-w-0 flex-1 truncate" title={i.summary}>
+                      {cleanFindingText(i.summary) || "—"}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 tabular-nums">产出 {i.yields?.length ?? 0}</span>
+                  </div>
+                ))}
+            </div>
+            <div className="mt-2 space-y-1 border-t border-white/[0.06] pt-2">
+              {selected.nodes.filter((n) => nodeSummary(n).length > 0).slice(0, 4).map((n) => (
+                <div key={n.id} className="flex items-center gap-1.5 text-[10px]">
+                  <span className={cn("shrink-0 rounded border px-1 py-0.5 text-[8px]", KIND_META[n.type]?.chip ?? "border-white/10")}>
+                    {KIND_META[n.type]?.label ?? n.type}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{nodeSummary(n) || "—"}</span>
+                  <span className="text-muted-foreground shrink-0 tabular-nums">{fmtRel(tsOf(n.ts), now)}</span>
+                </div>
+              ))}
+            </div>
+            <Link
+              href={`/function/tasks/detail/?id=${selected.task.id}`}
+              className="text-primary mt-2 inline-block text-[10px] hover:underline"
+            >
+              打开任务详情 →
+            </Link>
           </div>
         ) : null}
       </div>
 
-      <footer className="relative z-20 h-[150px] shrink-0 border-t border-white/[0.07] bg-card/40 backdrop-blur">
+      <footer className="relative z-20 h-[150px] shrink-0 overflow-hidden border-t border-white/[0.07] bg-card/30 backdrop-blur">
         <div className="flex items-center gap-2 px-4 pt-2 text-xs">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-400" />
           <span className="font-medium">实时播报</span>
@@ -380,32 +437,49 @@ export default function ScreenPage() {
             <DistributionBar segments={sevSegments} compact showLegend={false} />
           </div>
         </div>
-        <div className="flex gap-2 overflow-x-auto px-4 py-2">
-          {broadcast.length === 0 ? (
-            <div className="text-muted-foreground py-6 text-xs">暂无播报</div>
-          ) : (
-            broadcast.map(({ node, task }) => {
-              const meta = KIND_META[node.type] ?? { label: node.type, chip: "border-white/10 text-muted-foreground" };
-              return (
-                <div
-                  key={`${task.id}:${node.id}`}
-                  className="w-[260px] shrink-0 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-[10px]"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className={cn("rounded border px-1 py-0.5 text-[9px]", meta.chip)}>{meta.label}</span>
-                    <span className="text-muted-foreground min-w-0 flex-1 truncate" title={taskLabel(task)}>
-                      {taskLabel(task)}
-                    </span>
-                    <span className="text-muted-foreground/60 shrink-0 tabular-nums">{fmtRel(tsOf(node.ts), now)}</span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 leading-relaxed">{nodeSummary(node)}</p>
-                </div>
-              );
-            })
-          )}
+        <div
+          className="group/marquee mt-1 overflow-hidden"
+          onMouseEnter={() => setMarqueeHover(true)}
+          onMouseLeave={() => setMarqueeHover(false)}
+        >
+          <div
+            className="flex w-max gap-2 px-4"
+            style={{
+              animation: "marquee 46s linear infinite",
+              animationPlayState: marqueePaused || marqueeHover ? "paused" : "running",
+            }}
+          >
+            {[0, 1].map((copy) => (
+              <div key={copy} className="flex gap-2 pr-2" aria-hidden={copy === 1}>
+                {broadcast.length === 0 ? (
+                  <div className="text-muted-foreground py-6 text-xs">暂无播报</div>
+                ) : (
+                  broadcast.map(({ node, task }) => {
+                    const meta = KIND_META[node.type] ?? { label: node.type, chip: "border-white/10 text-muted-foreground" };
+                    return (
+                      <div
+                        key={`${copy}-${task.id}:${node.id}`}
+                        className="w-[260px] shrink-0 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-[10px]"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className={cn("rounded border px-1 py-0.5 text-[9px]", meta.chip)}>{meta.label}</span>
+                          <span className="text-muted-foreground min-w-0 flex-1 truncate" title={taskLabel(task)}>
+                            {taskLabel(task)}
+                          </span>
+                          <span className="text-muted-foreground/60 shrink-0 tabular-nums">
+                            {fmtRel(tsOf(node.ts), now)}
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 leading-relaxed">{nodeSummary(node)}</p>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-      </footer>
-    </div>
+      </footer>    </div>
   );
 }
 
@@ -512,44 +586,81 @@ function Planet({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   );
 }
 
-/** 星系：核心光晕 + 旋臂 + 星点。运行中带脉冲环。 */
+/** 星系：多旋臂盘 + 尘埃带 + 星点 + 亮核，整体缓慢自转。 */
 function Galaxy({ running, index }: { running: boolean; index: number }) {
   const id = React.useId().replace(/:/g, "");
   const hue = ["#7dd3fc", "#a78bfa", "#5eead4", "#fca5a5", "#fcd34d", "#93c5fd"][index % 6];
+  const arms = 3;
   const stars = React.useMemo(() => {
     let seed = 31 + index * 97;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) % 4294967296;
       return seed / 4294967296;
     };
-    return Array.from({ length: 26 }, () => {
+    return Array.from({ length: 70 }, () => {
       const t = rand();
-      const arm = rand() > 0.5 ? 0 : Math.PI;
-      const a = arm + t * Math.PI * 1.4;
-      const rr = 8 + t * 46;
-      return { x: Math.cos(a) * rr, y: Math.sin(a) * rr * 0.55, s: 0.4 + rand() * 1.1, o: 0.25 + rand() * 0.6 };
+      const k = Math.floor(rand() * arms);
+      const a = (k / arms) * Math.PI * 2 + t * 2.4;
+      const rr = 5 + t * 62;
+      return { x: Math.cos(a) * rr, y: Math.sin(a) * rr * 0.42, s: 0.25 + rand() * 1.2, o: 0.2 + rand() * 0.7 };
     });
-  }, [index]);
+  }, [arms, index]);
+
+  const armPath = (k: number) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= 28; i++) {
+      const t = i / 28;
+      const a = (k / arms) * Math.PI * 2 + t * 2.4;
+      const rr = 4 + t * 64;
+      pts.push(`${i === 0 ? "M" : "L"} ${(Math.cos(a) * rr).toFixed(2)} ${(Math.sin(a) * rr * 0.42).toFixed(2)}`);
+    }
+    return pts.join(" ");
+  };
+
   return (
     <g>
       <defs>
         <radialGradient id={`core-${id}`}>
-          <stop offset="0%" stopColor={hue} stopOpacity="0.95" />
-          <stop offset="35%" stopColor={hue} stopOpacity="0.35" />
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="18%" stopColor={hue} stopOpacity="0.7" />
+          <stop offset="55%" stopColor={hue} stopOpacity="0.16" />
           <stop offset="100%" stopColor={hue} stopOpacity="0" />
         </radialGradient>
+        <linearGradient id={`arm-${id}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor={hue} stopOpacity="0.05" />
+          <stop offset="55%" stopColor={hue} stopOpacity="0.45" />
+          <stop offset="100%" stopColor={hue} stopOpacity="0.05" />
+        </linearGradient>
       </defs>
-      {running && <circle r={62} fill="none" stroke={hue} strokeOpacity={0.18} className="animate-ping motion-reduce:animate-none" />}
-      <circle r={64} fill={`url(#core-${id})`} opacity={0.6} />
-      <g className="animate-[spin_90s_linear_infinite] motion-reduce:animate-none" style={{ transformBox: "fill-box", transformOrigin: "center" }}>
-        <ellipse rx={54} ry={20} fill="none" stroke={hue} strokeOpacity={0.28} strokeWidth={2.2} transform="rotate(-18)" />
-        <ellipse rx={54} ry={20} fill="none" stroke={hue} strokeOpacity={0.16} strokeWidth={5} transform="rotate(-18)" />
-        <ellipse rx={38} ry={13} fill="none" stroke={hue} strokeOpacity={0.22} strokeWidth={1.2} transform="rotate(-18)" />
+      {running && (
+        <circle r={74} fill="none" stroke={hue} strokeOpacity={0.16} className="animate-ping motion-reduce:animate-none" />
+      )}
+      <ellipse rx={78} ry={33} fill={`url(#core-${id})`} opacity={0.75} />
+      <g
+        className="animate-[spin_140s_linear_infinite] motion-reduce:animate-none"
+        style={{ transformBox: "fill-box", transformOrigin: "center" }}
+      >
+        {Array.from({ length: arms }).map((_, k) => (
+          <path
+            key={`dust-${k}`}
+            d={armPath(k)}
+            fill="none"
+            stroke="#0b1220"
+            strokeOpacity={0.55}
+            strokeWidth={7}
+            strokeLinecap="round"
+            transform="translate(1.5 1.5)"
+          />
+        ))}
+        {Array.from({ length: arms }).map((_, k) => (
+          <path key={`arm-${k}`} d={armPath(k)} fill="none" stroke={`url(#arm-${id})`} strokeWidth={4.5} strokeLinecap="round" />
+        ))}
+        {stars.map((s, i) => (
+          <circle key={i} cx={s.x} cy={s.y} r={s.s} fill={i % 7 === 0 ? "#ffffff" : hue} opacity={s.o} />
+        ))}
       </g>
-      {stars.map((s, i) => (
-        <circle key={i} cx={s.x} cy={s.y} r={s.s} fill={hue} opacity={s.o} />
-      ))}
-      <circle r={5} fill="#fff" opacity={0.9} />
+      <circle r={7.5} fill={`url(#core-${id})`} />
+      <circle r={2.4} fill="#fff" opacity={0.95} />
     </g>
   );
 }
