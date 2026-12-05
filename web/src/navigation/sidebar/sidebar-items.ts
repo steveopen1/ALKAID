@@ -20,7 +20,6 @@ import {
   CalendarClock,
   ClipboardList,
   FileClock,
-  FileText,
   FolderOpen,
   LayoutDashboard,
   LibraryBig,
@@ -123,7 +122,6 @@ export const sidebarItems: NavGroup[] = [
         icon: Bug,
         subItems: [
           { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
-          { id: "reports", title: "报告管理", url: "/system/reports", icon: FileText },
         ],
       },
       {
