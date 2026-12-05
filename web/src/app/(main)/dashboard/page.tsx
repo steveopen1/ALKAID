@@ -13,6 +13,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import {
+  MonitorPlayIcon,
   ActivityIcon,
   ArrowUpRightIcon,
   BugIcon,
@@ -32,6 +33,7 @@ import { OnboardingChecklist } from "@/components/onboarding-checklist";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
@@ -588,7 +590,17 @@ export default function DashboardPage() {
       <PageHeader
         title="总览"
         description="系统全局状态 · 实时刷新"
-        actions={<SystemResourceStatus metrics={systemMetrics} />}
+        actions={
+          <div className="flex items-center gap-3">
+            <SystemResourceStatus metrics={systemMetrics} />
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/screen/">
+                <MonitorPlayIcon className="size-3.5" />
+                作战大屏
+              </Link>
+            </Button>
+          </div>
+        }
       />
 
       {/* ── 首次使用引导：三步到第一份报告。全部完成后自动消失 ── */}
