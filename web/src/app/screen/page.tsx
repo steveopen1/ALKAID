@@ -1,13 +1,11 @@
 /**
  * page.tsx：实时攻击态势大屏（/screen/）。
  *
- * 主角是两样真实存在的东西：
- *   1. 正在执行的意图（PolicyView.intents）
- *   2. 实时播报（exploration nodes：意图/事实/漏洞/提示/压缩）
- * 把它们做成「意图作战墙 + 播报流」，而不是装饰性的雷达。
- *
- * 视觉约束：透出系统 Abyss 深空画布，玻璃面板 + 细描边，语义色只有
- * 蓝/绿/琥珀/玫红；脉冲只表示「刚刚有事件」，不做无意义的满屏动画。
+ * 参考商业 Agent 可观测性产品（LangSmith / Langfuse / CrewAI）的形态：
+ *   左：运行队列（任务状态、进度、意图）
+ *   中：Trace 瀑布（工具调用 + 意图/事实/漏洞节点按时间对齐，带错误标记）
+ *   右：实时播报 + 本次运行的 token / 缓存命中 / 工具错误率
+ * 大屏不是装饰画：每一行都来自 /tasks、/commands、/exploration/*、/llm/records。
  */
 "use client";
 
@@ -15,31 +13,37 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { ArrowLeftIcon, RadioIcon, SparklesIcon } from "lucide-react";
+import { ArrowLeftIcon, CpuIcon, RadioIcon, WaypointsIcon } from "lucide-react";
 
 import { DistributionBar, GradientStat, type VizTone } from "@/components/biz-viz";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { cleanFindingText } from "@/lib/finding-text";
-import type { ExplorationNodePage, Finding, PolicyView, PolicyViewIntent, Severity, Task, TaskNode } from "@/lib/types";
+import type {
+  CommandRecord,
+  ExplorationNodePage,
+  Finding,
+  ModelTokenStat,
+  PolicyView,
+  PolicyViewIntent,
+  Severity,
+  Task,
+  TaskNode,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const SEV_TONE: Record<Severity, VizTone> = {
-  critical: "rose",
-  high: "red",
-  medium: "amber",
-  low: "slate",
-};
+const SEV_TONE: Record<Severity, VizTone> = { critical: "rose", high: "red", medium: "amber", low: "slate" };
 const SEV_LABEL: Record<Severity, string> = { critical: "严重", high: "高危", medium: "中危", low: "低危" };
 
-const KIND_META: Record<string, { label: string; chip: string }> = {
-  intent: { label: "意图", chip: "bg-sky-500/15 text-sky-300 border-sky-400/25" },
-  fact: { label: "事实", chip: "bg-emerald-500/15 text-emerald-300 border-emerald-400/25" },
-  finding: { label: "漏洞", chip: "bg-rose-500/15 text-rose-300 border-rose-400/25" },
-  hint: { label: "提示", chip: "bg-violet-500/15 text-violet-300 border-violet-400/25" },
-  digest: { label: "压缩", chip: "bg-teal-500/15 text-teal-300 border-teal-400/25" },
-  goal: { label: "目标", chip: "bg-amber-500/15 text-amber-300 border-amber-400/25" },
-  begin: { label: "起点", chip: "bg-slate-500/15 text-slate-300 border-slate-400/25" },
+const KIND_META: Record<string, { label: string; chip: string; bar: string }> = {
+  intent: { label: "意图", chip: "bg-sky-500/15 text-sky-300 border-sky-400/25", bar: "bg-sky-400/80" },
+  fact: { label: "事实", chip: "bg-emerald-500/15 text-emerald-300 border-emerald-400/25", bar: "bg-emerald-400/80" },
+  finding: { label: "漏洞", chip: "bg-rose-500/15 text-rose-300 border-rose-400/25", bar: "bg-rose-400/90" },
+  hint: { label: "提示", chip: "bg-violet-500/15 text-violet-300 border-violet-400/25", bar: "bg-violet-400/80" },
+  digest: { label: "压缩", chip: "bg-teal-500/15 text-teal-300 border-teal-400/25", bar: "bg-teal-400/80" },
+  goal: { label: "目标", chip: "bg-amber-500/15 text-amber-300 border-amber-400/25", bar: "bg-amber-400/80" },
+  begin: { label: "起点", chip: "bg-slate-500/15 text-slate-300 border-slate-400/25", bar: "bg-slate-400/70" },
+  tool: { label: "工具", chip: "bg-cyan-500/15 text-cyan-300 border-cyan-400/25", bar: "bg-cyan-400/80" },
 };
 
 const STATE_LABEL: Record<string, string> = {
@@ -56,7 +60,6 @@ const STATE_LABEL: Record<string, string> = {
 function tsOf(v: string): number {
   return Number.isNaN(Date.parse(v)) ? 0 : Date.parse(v);
 }
-
 function fmtRel(ts: number, now: number): string {
   if (!ts) return "—";
   const s = Math.max(0, Math.floor((now - ts) / 1000));
@@ -65,13 +68,11 @@ function fmtRel(ts: number, now: number): string {
   if (m < 60) return `${m}m 前`;
   return `${Math.floor(m / 60)}h 前`;
 }
-
-function fmtElapsed(ms: number): string {
-  const m = Math.max(0, Math.floor(ms / 60000));
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+function fmtTok(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
+  return String(n);
 }
-
 function nodeSummary(n: TaskNode): string {
   try {
     const p = JSON.parse(n.payload || "{}") as { summary?: string; text?: string; name?: string };
@@ -80,20 +81,20 @@ function nodeSummary(n: TaskNode): string {
     return "";
   }
 }
-
+function commandPreview(raw: string): string {
+  try {
+    const o = JSON.parse(raw) as { command?: string };
+    return (o?.command ?? JSON.stringify(o)).replace(/\s+/g, " ").trim();
+  } catch {
+    return raw.replace(/\s+/g, " ").trim();
+  }
+}
 function taskLabel(t: Task): string {
-  return (t.name?.trim() || t.description?.trim() || `任务 #${t.id}`).slice(0, 32);
+  return (t.name?.trim() || t.description?.trim() || `任务 #${t.id}`).slice(0, 30);
 }
 
-type TaskBundle = { task: Task; policy: PolicyView | null; broadcast: TaskNode[] };
-
-type IntentCard = {
-  key: string;
-  task: Task;
-  intent: PolicyViewIntent;
-  lastNode: TaskNode | null;
-  yields: number;
-};
+type TaskBundle = { task: Task; policy: PolicyView | null; nodes: TaskNode[]; tokens: ModelTokenStat[] };
+type TraceEvent = { key: string; ts: number; kind: string; title: string; detail: string; error?: boolean };
 
 export default function ScreenPage() {
   const [ready, setReady] = React.useState(false);
@@ -101,6 +102,9 @@ export default function ScreenPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [findings, setFindings] = React.useState<Finding[]>([]);
   const [bundles, setBundles] = React.useState<TaskBundle[]>([]);
+  const [selectedId, setSelectedId] = React.useState<string>("");
+  const [commands, setCommands] = React.useState<CommandRecord[]>([]);
+  const [commandTotal, setCommandTotal] = React.useState(0);
 
   React.useEffect(() => {
     if (!auth.getToken()) {
@@ -116,7 +120,7 @@ export default function ScreenPage() {
   }, []);
 
   const liveTasks = React.useMemo(
-    () => tasks.filter((t) => t.status === "running" || t.status === "paused").slice(0, 4),
+    () => tasks.filter((t) => t.status === "running" || t.status === "paused").slice(0, 6),
     [tasks],
   );
   const liveKey = liveTasks.map((t) => t.id).join(",");
@@ -126,23 +130,22 @@ export default function ScreenPage() {
     let alive = true;
     const load = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
-      const [tasksResp, findingsResp] = await Promise.all([
+      const [t, f] = await Promise.all([
         api.tasks().catch(() => ({ tasks: [] as Task[] })),
         api.findings().catch(() => [] as Finding[]),
       ]);
       if (!alive) return;
-      setTasks(tasksResp.tasks ?? []);
-      setFindings(findingsResp ?? []);
+      setTasks(t.tasks ?? []);
+      setFindings(f ?? []);
     };
     void load();
-    const t = setInterval(load, 5000);
+    const timer = setInterval(load, 5000);
     return () => {
       alive = false;
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, [ready]);
 
-  // 每个在管任务：意图视图 + 最近播报。最多 4 个任务，6s 一轮。
   React.useEffect(() => {
     if (!ready || !liveKey) {
       setBundles([]);
@@ -153,85 +156,118 @@ export default function ScreenPage() {
       if (typeof document !== "undefined" && document.hidden) return;
       const rows = await Promise.all(
         liveTasks.map(async (task) => {
-          const [policy, page] = await Promise.all([
+          const [policy, page, tok] = await Promise.all([
             api.policyView(task.id).catch(() => null),
             api
               .explorationNodes(task.id, { page: 1, size: 60, order: "desc" })
               .catch(() => ({ items: [] as TaskNode[] }) as ExplorationNodePage),
+            api.tokensByModel(task.id).catch(() => ({ models: [] as ModelTokenStat[] })),
           ]);
-          return { task, policy, broadcast: page.items ?? [] } as TaskBundle;
+          return { task, policy, nodes: page.items ?? [], tokens: tok.models ?? [] } as TaskBundle;
         }),
       );
       if (!alive) return;
       setBundles(rows);
+      setSelectedId((cur) => (rows.some((r) => r.task.id === cur) ? cur : (rows[0]?.task.id ?? "")));
     };
     void load();
-    const t = setInterval(load, 6000);
+    const timer = setInterval(load, 8000);
     return () => {
       alive = false;
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, [ready, liveKey, liveTasks]);
 
-  const intentCards: IntentCard[] = React.useMemo(() => {
-    const cards: IntentCard[] = [];
-    for (const b of bundles) {
-      const intents = (b.policy?.intents ?? []).filter((i) => i.state === "running" || i.state === "paused");
-      const pool = intents.length > 0 ? intents : (b.policy?.intents ?? []).slice(0, 2);
-      for (const intent of pool) {
-        cards.push({
-          key: `${b.task.id}:${intent.id}`,
-          task: b.task,
-          intent,
-          lastNode: b.broadcast.find((n) => nodeSummary(n).length > 0) ?? null,
-          yields: intent.yields?.length ?? 0,
-        });
-      }
+  const selected = bundles.find((b) => b.task.id === selectedId) ?? bundles[0] ?? null;
+
+  React.useEffect(() => {
+    if (!ready || !selectedId) {
+      setCommands([]);
+      setCommandTotal(0);
+      return;
     }
-    const rank = (c: IntentCard) => (c.intent.state === "running" ? 0 : c.intent.state === "paused" ? 1 : 2);
-    return cards.sort((a, b) => rank(a) - rank(b) || tsOf(b.intent.ts) - tsOf(a.intent.ts)).slice(0, 6);
+    let alive = true;
+    const load = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      api
+        .commands({ task: selectedId, page: 0, size: 80 })
+        .then((r) => {
+          if (!alive) return;
+          setCommands(r.commands ?? []);
+          setCommandTotal(r.total ?? 0);
+        })
+        .catch(() => {});
+    };
+    void load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [ready, selectedId]);
+
+  const trace = React.useMemo<TraceEvent[]>(() => {
+    if (!selected) return [];
+    const evs: TraceEvent[] = [];
+    for (const c of commands) {
+      evs.push({
+        key: `cmd-${c.id}`,
+        ts: tsOf(c.created_at),
+        kind: "tool",
+        title: c.tool || "tool",
+        detail: commandPreview(c.command),
+        error: c.is_error,
+      });
+    }
+    for (const n of selected.nodes) {
+      const meta = KIND_META[n.type];
+      if (!meta) continue;
+      evs.push({
+        key: `node-${n.id}`,
+        ts: tsOf(n.ts),
+        kind: n.type,
+        title: meta.label,
+        detail: nodeSummary(n) || `${STATE_LABEL[n.state] ?? n.state}`,
+      });
+    }
+    return evs.sort((a, b) => a.ts - b.ts).slice(-36);
+  }, [selected, commands]);
+
+  const runningIntents = bundles.reduce(
+    (n, b) => n + (b.policy?.intents ?? []).filter((i) => i.state === "running").length,
+    0,
+  );
+  const broadcast = React.useMemo(() => {
+    const rows = bundles.flatMap((b) => b.nodes.filter((n) => nodeSummary(n).length > 0));
+    return rows.sort((a, b) => tsOf(b.ts) - tsOf(a.ts)).slice(0, 40);
   }, [bundles]);
 
-  const allBroadcast = React.useMemo(() => {
-    const rows = bundles.flatMap((b) =>
-      b.broadcast
-        .filter((n) => nodeSummary(n).length > 0)
-        .map((n) => ({ node: n, task: b.task })),
-    );
-    return rows.sort((a, b) => tsOf(b.node.ts) - tsOf(a.node.ts)).slice(0, 40);
-  }, [bundles]);
-
-  const runningIntents = intentCards.filter((c) => c.intent.state === "running").length;
-  const broadcast5m = allBroadcast.filter((r) => now - tsOf(r.node.ts) < 5 * 60_000).length;
-  const yieldsTotal = intentCards.reduce((n, c) => n + c.yields, 0);
   const critical = findings.filter((f) => f.severity === "critical").length;
   const high = findings.filter((f) => f.severity === "high").length;
-
   const sevSegments = (["critical", "high", "medium", "low"] as Severity[]).map((s) => ({
     label: SEV_LABEL[s],
     value: findings.filter((f) => f.severity === s).length,
     tone: SEV_TONE[s],
   }));
 
-  // 播报构成：比"节奏柱"更能说明这条流里在产出什么。
-  const kindSegments = React.useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const r of allBroadcast) counts.set(r.node.type, (counts.get(r.node.type) ?? 0) + 1);
-    const tone: Record<string, VizTone> = {
-      intent: "blue",
-      fact: "emerald",
-      finding: "rose",
-      hint: "violet",
-      digest: "teal",
-      goal: "amber",
-      begin: "slate",
-    };
-    return [...counts.entries()].map(([k, v]) => ({
-      label: KIND_META[k]?.label ?? k,
-      value: v,
-      tone: tone[k] ?? "slate",
-    }));
-  }, [allBroadcast]);
+  const selTokens = (selected?.tokens ?? []).reduce(
+    (acc, m) => ({
+      input: acc.input + (m.input_tokens ?? 0),
+      output: acc.output + (m.output_tokens ?? 0),
+      cacheRead: acc.cacheRead + (m.cache_read_tokens ?? 0),
+      cacheWrite: acc.cacheWrite + (m.cache_write_tokens ?? 0),
+      calls: acc.calls + (m.calls ?? 0),
+    }),
+    { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0 },
+  );
+  const denom = selTokens.input + selTokens.cacheRead + selTokens.cacheWrite;
+  const cacheHit = denom > 0 ? Math.round((selTokens.cacheRead / denom) * 100) : 0;
+  const toolErrors = commands.filter((c) => c.is_error).length;
+  const toolErrorRate = commands.length > 0 ? Math.round((toolErrors / commands.length) * 100) : 0;
+
+  const intentChips: PolicyViewIntent[] = (selected?.policy?.intents ?? [])
+    .filter((i) => i.state === "running" || i.state === "paused")
+    .slice(0, 3);
 
   const clock = new Date(now).toLocaleTimeString("zh-CN", { hour12: false });
   const date = new Date(now).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit", weekday: "short" });
@@ -246,7 +282,7 @@ export default function ScreenPage() {
           <img src="/logo.png" alt="ALKAID" width={28} height={28} className="rounded-lg" />
           <div>
             <div className="text-sm font-semibold tracking-[0.18em]">ALKAID</div>
-            <div className="text-muted-foreground text-[10px] tracking-[0.22em]">实时攻击态势</div>
+            <div className="text-muted-foreground text-[10px] tracking-[0.22em]">AGENT OPS · 实时作战</div>
           </div>
         </div>
         <div className="ml-2 flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1">
@@ -266,151 +302,141 @@ export default function ScreenPage() {
         </div>
       </header>
 
-      <main className="relative grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="flex min-h-0 flex-col gap-3">
-          <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <GradientStat label="作战意图" value={intentCards.length} hint={`执行中 ${runningIntents} 条`} tone="blue" />
-            <GradientStat label="播报事件" value={allBroadcast.length} hint={`最近 5 分钟 ${broadcast5m} 条`} tone="emerald" />
-            <GradientStat label="意图产出" value={yieldsTotal} hint="事实 / 漏洞 / 提示" tone="violet" />
-            <GradientStat label="严重发现" value={critical} hint={`高危 ${high} 条`} tone="rose" />
+      <main className="relative grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-[290px_minmax(0,1fr)_360px]">
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-card/45 backdrop-blur">
+          <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-2 text-xs">
+            <span className="font-medium">运行队列</span>
+            <span className="text-muted-foreground tabular-nums">{liveTasks.length}</span>
           </div>
-
-          <div className="flex min-h-0 flex-1 flex-col gap-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 font-medium">
-                <SparklesIcon className="size-3.5 text-sky-400" /> 意图作战墙
-              </span>
-              <span className="text-muted-foreground">
-                {liveTasks.length > 0 ? `${liveTasks.length} 个在管任务` : "当前没有在管任务"}
-              </span>
-            </div>
-            <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-2.5 overflow-auto lg:grid-cols-2">
-              {intentCards.length === 0 ? (
-                <div className="text-muted-foreground col-span-full flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-16 text-sm">
-                  <RadioIcon className="size-6 opacity-50" />
-                  等待任务进入执行
-                </div>
-              ) : (
-                intentCards.map((c) => {
-                  const running = c.intent.state === "running";
-                  const lastTs = c.lastNode ? tsOf(c.lastNode.ts) : 0;
-                  const fresh = lastTs > 0 && now - lastTs < 10_000;
-                  return (
-                    <div
-                      key={c.key}
-                      className={cn(
-                        "group relative flex flex-col overflow-hidden rounded-xl border bg-card/50 p-3 backdrop-blur transition-colors",
-                        running ? "border-sky-400/25" : "border-amber-400/20",
-                        fresh && "shadow-[0_0_24px_-6px_rgba(56,189,248,0.55)]",
-                      )}
-                    >
-                      <div
-                        aria-hidden
-                        className="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full opacity-[0.12] blur-3xl"
-                        style={{ background: running ? "#38bdf8" : "#f59e0b" }}
-                      />
-                      <div className="text-muted-foreground relative flex items-center gap-2 text-[10px]">
-                        <span
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            running ? "animate-pulse bg-emerald-400" : "bg-amber-400",
-                          )}
-                        />
-                        <span className="text-foreground text-xs font-semibold">意图 #{c.intent.id}</span>
-                        <span
-                          className={cn(
-                            "rounded border px-1 py-0.5 font-medium",
-                            running
-                              ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-300"
-                              : "border-amber-400/25 bg-amber-500/10 text-amber-300",
-                          )}
-                        >
-                          {STATE_LABEL[c.intent.state] ?? c.intent.state}
-                        </span>
-                        <span className="truncate" title={taskLabel(c.task)}>
-                          {taskLabel(c.task)}
-                        </span>
-                        <span className="ml-auto shrink-0 tabular-nums" title="意图创建于">
-                          {fmtElapsed(now - tsOf(c.intent.ts))}
-                        </span>
-                      </div>
-
-                      <p className="relative mt-1.5 line-clamp-3 text-[12.5px] leading-relaxed" title={c.intent.summary}>
-                        {cleanFindingText(c.intent.summary) || "（无摘要）"}
-                      </p>
-
-                      <div className="relative mt-auto grid grid-cols-3 gap-1.5 pt-2 text-[10px]">
-                        <div className="rounded-md border border-white/[0.05] bg-white/[0.02] px-1.5 py-1">
-                          <div className="text-muted-foreground">产出</div>
-                          <div className="text-sm font-semibold tabular-nums text-emerald-300">{c.yields}</div>
-                        </div>
-                        <div className="rounded-md border border-white/[0.05] bg-white/[0.02] px-1.5 py-1">
-                          <div className="text-muted-foreground">关联资产</div>
-                          <div className="text-sm font-semibold tabular-nums text-sky-300">{c.intent.asset_ids.length}</div>
-                        </div>
-                        <div className="rounded-md border border-white/[0.05] bg-white/[0.02] px-1.5 py-1">
-                          <div className="text-muted-foreground">空转</div>
-                          <div className={cn("text-sm font-semibold", c.intent.dry_run ? "text-amber-300" : "text-muted-foreground")}>
-                            {c.intent.dry_run ? "是" : "否"}
-                          </div>
-                        </div>
-                      </div>
-
-                      {c.lastNode ? (
-                        <div className="text-muted-foreground/80 relative mt-2 flex items-center gap-1.5 truncate text-[10px]">
-                          <span className="shrink-0 rounded border border-white/10 px-1">
-                            {KIND_META[c.lastNode.type]?.label ?? c.lastNode.type}
-                          </span>
-                          <span className="truncate" title={nodeSummary(c.lastNode)}>
-                            {nodeSummary(c.lastNode) || "—"}
-                          </span>
-                          <span className="ml-auto shrink-0 tabular-nums">{fmtRel(lastTs, now)}</span>
-                        </div>
-                      ) : null}
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-auto p-2">
+            {liveTasks.length === 0 ? (
+              <div className="text-muted-foreground py-10 text-center text-xs">暂无在管任务</div>
+            ) : (
+              bundles.map((b) => {
+                const active = b.task.id === selected?.task.id;
+                const running = b.task.status === "running";
+                const total = b.task.goals_total ?? 0;
+                const pct = total > 0 ? Math.round(((b.task.goals_met ?? 0) / total) * 100) : 0;
+                const current =
+                  (b.policy?.intents ?? []).find((i) => i.state === "running") ??
+                  (b.policy?.intents ?? []).find((i) => i.state === "paused");
+                return (
+                  <button
+                    key={b.task.id}
+                    type="button"
+                    onClick={() => setSelectedId(b.task.id)}
+                    className={cn(
+                      "w-full rounded-lg border px-2.5 py-2 text-left transition-colors",
+                      active ? "border-sky-400/40 bg-sky-500/[0.08]" : "border-white/[0.06] hover:bg-white/[0.03]",
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className={cn("size-1.5 shrink-0 rounded-full", running ? "animate-pulse bg-emerald-400" : "bg-amber-400")} />
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-medium">{taskLabel(b.task)}</span>
+                      <span className="text-muted-foreground font-mono text-[9px]">#{b.task.id}</span>
                     </div>
-                  );
-                })
-              )}
-            </div>
+                    <p className="text-muted-foreground mt-1 line-clamp-1 text-[10px]">
+                      {current ? cleanFindingText(current.summary) || "（无摘要）" : "等待调度"}
+                    </p>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400" style={{ width: `${Math.max(2, pct)}%` }} />
+                      </div>
+                      <span className="text-muted-foreground text-[9px] tabular-nums">{pct}%</span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+          <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/[0.06] p-2">
+            <GradientStat label="严重发现" value={critical} tone="rose" />
+            <GradientStat label="高危" value={high} tone="amber" />
+          </div>
+        </section>
+
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-card/45 backdrop-blur">
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] px-3 py-2">
+            <WaypointsIcon className="size-3.5 text-sky-400" />
+            <span className="text-xs font-medium">执行轨迹</span>
+            {selected ? (
+              <>
+                <span className="text-muted-foreground min-w-0 max-w-[260px] truncate text-[11px]">{taskLabel(selected.task)}</span>
+                <span
+                  className={cn(
+                    "rounded border px-1.5 py-0.5 text-[9px] font-medium",
+                    selected.task.status === "running"
+                      ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-300"
+                      : "border-amber-400/25 bg-amber-500/10 text-amber-300",
+                  )}
+                >
+                  {selected.task.status === "running" ? "执行中" : "已暂停"}
+                </span>
+              </>
+            ) : null}
+            <span className="text-muted-foreground ml-auto text-[10px] tabular-nums">
+              {commands.length} 工具 · {selected?.nodes.length ?? 0} 节点
+            </span>
           </div>
 
-          <div className="shrink-0 rounded-xl border border-white/[0.08] bg-card/45 px-3 py-2.5 backdrop-blur-sm">
-            <DistributionBar segments={kindSegments} title="播报构成" compact />
+          {intentChips.length > 0 ? (
+            <div className="flex gap-1.5 overflow-x-auto px-3 pt-2">
+              {intentChips.map((i) => (
+                <div key={i.id} className="min-w-[220px] max-w-[320px] shrink-0 rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-1.5">
+                  <div className="flex items-center gap-1.5 text-[9px]">
+                    <span className={cn("size-1.5 rounded-full", i.state === "running" ? "animate-pulse bg-emerald-400" : "bg-amber-400")} />
+                    <span className="text-foreground font-medium">意图 #{i.id}</span>
+                    <span className="text-muted-foreground">{STATE_LABEL[i.state] ?? i.state}</span>
+                    <span className="text-muted-foreground ml-auto tabular-nums">产出 {i.yields?.length ?? 0}</span>
+                  </div>
+                  <p className="text-muted-foreground mt-0.5 line-clamp-1 text-[10px]">{cleanFindingText(i.summary) || "（无摘要）"}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="min-h-0 flex-1 overflow-auto px-1 py-1">
+            {trace.length === 0 ? (
+              <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 text-xs">
+                <RadioIcon className="size-6 opacity-40" />
+                该任务还没有可展示的执行记录
+              </div>
+            ) : (
+              <TraceWaterfall events={trace} />
+            )}
           </div>
         </section>
 
         <section className="flex min-h-0 flex-col gap-3">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-card/55 backdrop-blur">
+          <div className="grid shrink-0 grid-cols-2 gap-2">
+            <GradientStat label="工具调用" value={commands.length} hint={`总 ${commandTotal} 次`} tone="blue" />
+            <GradientStat label="工具错误率" value={`${toolErrorRate}%`} hint={`失败 ${toolErrors} 次`} tone={toolErrorRate > 10 ? "rose" : "emerald"} />
+            <GradientStat label="Token" value={fmtTok(selTokens.input + selTokens.output)} hint={`${selTokens.calls} 次调用`} tone="amber" />
+            <GradientStat label="缓存命中" value={`${cacheHit}%`} hint={`读 ${fmtTok(selTokens.cacheRead)}`} tone="violet" />
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-card/50 backdrop-blur">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-2 text-xs">
               <span className="flex items-center gap-1.5 font-medium">
                 <span className="size-1.5 animate-pulse rounded-full bg-sky-400" /> 实时播报
               </span>
-              <span className="text-muted-foreground tabular-nums">{allBroadcast.length}</span>
+              <span className="text-muted-foreground tabular-nums">{broadcast.length}</span>
             </div>
             <div className="min-h-0 flex-1 divide-y divide-white/[0.05] overflow-auto">
-              {allBroadcast.length === 0 ? (
-                <div className="text-muted-foreground py-12 text-center text-xs">暂无播报</div>
+              {broadcast.length === 0 ? (
+                <div className="text-muted-foreground py-10 text-center text-xs">暂无播报</div>
               ) : (
-                allBroadcast.map(({ node, task }) => {
-                  const meta = KIND_META[node.type] ?? { label: node.type, chip: "border-white/10 text-muted-foreground" };
-                  const age = now - tsOf(node.ts);
+                broadcast.map((n) => {
+                  const meta = KIND_META[n.type] ?? { label: n.type, chip: "border-white/10 text-muted-foreground" };
                   return (
-                    <div key={`${task.id}:${node.id}`} className="px-3 py-1.5 text-[11px]">
+                    <div key={n.id} className="px-3 py-1.5 text-[11px]">
                       <div className="flex items-center gap-1.5">
                         <span className={cn("rounded border px-1 py-0.5 text-[9px] font-medium", meta.chip)}>{meta.label}</span>
-                        <span className="text-muted-foreground min-w-0 flex-1 truncate text-[10px]" title={taskLabel(task)}>
-                          {taskLabel(task)}
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 text-[10px] tabular-nums",
-                            age < 10_000 ? "text-emerald-300" : "text-muted-foreground/70",
-                          )}
-                        >
-                          {fmtRel(tsOf(node.ts), now)}
+                        <span className={cn("ml-auto shrink-0 text-[10px] tabular-nums", now - tsOf(n.ts) < 10_000 ? "text-emerald-300" : "text-muted-foreground/70")}>
+                          {fmtRel(tsOf(n.ts), now)}
                         </span>
                       </div>
-                      <p className="mt-0.5 line-clamp-2 leading-relaxed">{nodeSummary(node) || "—"}</p>
+                      <p className="mt-0.5 line-clamp-2 leading-relaxed">{nodeSummary(n)}</p>
                     </div>
                   );
                 })
@@ -418,27 +444,65 @@ export default function ScreenPage() {
             </div>
           </div>
 
-          <div className="shrink-0 rounded-xl border border-white/[0.08] bg-card/55 p-3 backdrop-blur">
+          <div className="shrink-0 rounded-xl border border-white/[0.08] bg-card/50 p-3 backdrop-blur">
             <DistributionBar segments={sevSegments} title="漏洞严重度构成" compact />
-            <div className="text-muted-foreground mt-2 flex items-center justify-between text-[10px]">
-              <span>独立漏洞 {findings.length}</span>
-              <span>
-                严重 <span className="text-rose-300">{critical}</span> · 高危 <span className="text-orange-300">{high}</span>
-              </span>
-            </div>
           </div>
         </section>
       </main>
 
       <footer className="text-muted-foreground relative flex h-10 shrink-0 items-center gap-4 border-t border-white/[0.08] px-5 text-[10px]">
-        <span className="tracking-[0.2em]">ALKAID · 实时攻击态势</span>
-        <span className="tabular-nums">
-          在管任务 {liveTasks.length} · 作战意图 {intentCards.length} · 播报 {allBroadcast.length}
+        <span className="inline-flex items-center gap-1 tracking-[0.18em]">
+          <CpuIcon className="size-3" /> ALKAID · AGENT OPS
         </span>
-        <span className="ml-auto">
-          {findings.length} 个独立漏洞 · {critical} 严重
+        <span className="tabular-nums">
+          在管 {liveTasks.length} · 执行中意图 {runningIntents} · 工具 {commandTotal} · 播报 {broadcast.length}
+        </span>
+        <span className="ml-auto tabular-nums">
+          {findings.length} 漏洞 · {critical} 严重 · {high} 高危
         </span>
       </footer>
+    </div>
+  );
+}
+
+/** Trace 瀑布：每行一个事件，右侧按时间偏移画持续时间条。 */
+function TraceWaterfall({ events }: { events: TraceEvent[] }) {
+  const first = events[0]?.ts ?? 0;
+  const last = events[events.length - 1]?.ts ?? 0;
+  const span = Math.max(1, last - first);
+  return (
+    <div className="flex flex-col">
+      {events.map((e, i) => {
+        const meta = KIND_META[e.kind] ?? KIND_META.tool;
+        const next = events[i + 1]?.ts ?? last + span * 0.04;
+        const left = ((e.ts - first) / span) * 100;
+        const width = Math.max(2, ((next - e.ts) / span) * 100);
+        return (
+          <div key={e.key} className="hover:bg-muted/20 grid grid-cols-[54px_46px_minmax(0,1fr)] items-start gap-2 rounded px-2 py-[3px] text-[10px]">
+            <span className="text-muted-foreground/70 pt-0.5 tabular-nums">
+              {new Date(e.ts).toLocaleTimeString("zh-CN", { hour12: false })}
+            </span>
+            <span className={cn("mt-0.5 w-fit rounded border px-1 py-0.5 text-center text-[9px] font-medium", meta.chip)}>
+              {meta.label}
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className={cn("shrink-0 font-mono", e.error ? "text-rose-300" : "text-foreground/90")}>{e.title}</span>
+                <span className="text-muted-foreground/80 min-w-0 flex-1 truncate" title={e.detail}>
+                  {e.detail}
+                </span>
+                {e.error ? <span className="shrink-0 text-[9px] text-rose-400">失败</span> : null}
+              </div>
+              <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.04]">
+                <div
+                  className={cn("h-full rounded-full", e.error ? "bg-rose-400/90" : meta.bar)}
+                  style={{ marginLeft: `${Math.min(96, left)}%`, width: `${Math.min(100 - left, width)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
