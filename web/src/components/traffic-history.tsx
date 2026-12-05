@@ -51,6 +51,7 @@ import { SortableHead } from "@/components/ui/sortable-head";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { usePersistedNumber } from "@/lib/use-persisted-number";
 import { useStoredSortPreference } from "@/lib/sort-preference";
 import type { TrafficDetail, TrafficExchange, TrafficHost, TrafficResp } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -164,7 +165,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
   const importLock = React.useRef(false);
   const [linking, setLinking] = React.useState(false);
   const [page, setPage] = React.useState(0);
-  const [size, setSize] = React.useState(50);
+  const [size, setSize] = usePersistedNumber("alkaid_traffic_page_size", 50, PAGE_SIZES);
   const [host, setHost] = React.useState(""); // raw host input
   const [hostQ, setHostQ] = React.useState(""); // debounced → server
   const [query, setQuery] = React.useState(""); // raw free-text input

@@ -26,9 +26,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { usePersistedNumber } from "@/lib/use-persisted-number";
 import type { AuditLog } from "@/lib/types";
 
-const PAGE_SIZE = 50;
 
 // 已知动作的中文名。图表下钻可能带出不在固定下拉里的动作，统一用这里兜底展示。
 const ACTION_LABELS: Record<string, string> = {
@@ -85,6 +85,7 @@ export function AuditRecords() {
   const [actionCatalog, setActionCatalog] = React.useState<string[]>(BASE_ACTIONS);
   const [total, setTotal] = React.useState(0);
   const [page, setPage] = React.useState(1);
+  const [size, setSize] = usePersistedNumber("alkaid_audit_page_size", 50, [25, 50, 100, 200]);
   const [loading, setLoading] = React.useState(false);
   // 后端不可用时日志列表会变空 —— 不给错误提示的话，用户会以为「本来就没有
   // 审计日志」，而不是「读取失败」。这会把故障伪装成空数据。
@@ -107,7 +108,7 @@ export function AuditRecords() {
     let alive = true;
     setLoading(true);
     api
-      .auditLogs({ category, action, result, q: qApplied, page, limit: PAGE_SIZE })
+      .auditLogs({ category, action, result, q: qApplied, page, limit: size })
       .then((r) => {
         if (!alive) return;
         setLogs(r.logs ?? []);
@@ -140,7 +141,7 @@ export function AuditRecords() {
     return () => {
       alive = false;
     };
-  }, [category, action, result, qApplied, page, reloadTick]);
+  }, [category, action, result, qApplied, page, size, reloadTick]);
 
   // 筛选条件变化后回到第一页，否则可能停在一个已不存在的页码上（看到空列表）。
   React.useEffect(() => {
@@ -362,10 +363,13 @@ export function AuditRecords() {
 
           <TablePagination
             page={page}
-            pageSize={PAGE_SIZE}
+            pageSize={size}
             total={total}
             onPageChange={setPage}
-            onPageSizeChange={() => setPage(1)}
+            onPageSizeChange={(next) => {
+              setSize(next);
+              setPage(1);
+            }}
           />
         </CardContent>
       </Card>

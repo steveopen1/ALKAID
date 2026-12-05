@@ -11,7 +11,7 @@ import * as React from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Search } from "lucide-react";
+import { Bug, Search, Target } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +24,9 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { api } from "@/lib/api";
+import { cleanFindingTitle } from "@/lib/finding-text";
+import { vulnClassLabel } from "@/lib/vulnclass";
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
@@ -35,6 +38,8 @@ type SearchItem = {
   icon?: NavMainItem["icon"];
   disabled?: boolean;
   newTab?: boolean;
+  /** 额外匹配词（任务描述/漏洞摘要），让搜索不只匹配标题。 */
+  keywords?: string;
 };
 
 const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
@@ -106,7 +111,55 @@ function groupBy(items: SearchItem[]) {
 export function SearchDialog() {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const [entities, setEntities] = React.useState<SearchItem[]>([]);
+  const entitiesLoaded = React.useRef(false);
   const router = useRouter();
+
+  // 导航项之外，把任务与漏洞也接进搜索：顶栏一直写着「搜索任务、发现、资产…」，
+  // 但此前只能搜到菜单。数据量不大（任务个位数、漏洞数百），打开时拉一次即可。
+  React.useEffect(() => {
+    if (!open || entitiesLoaded.current) return;
+    let alive = true;
+    Promise.all([api.tasks(), api.findings()])
+      .then(([tasksRes, findings]) => {
+        if (!alive) return;
+        const taskItems: SearchItem[] = tasksRes.tasks.map((t) => {
+          const label = t.name?.trim() || t.description?.trim() || `任务 #${t.id}`;
+          return {
+            id: `task-${t.id}`,
+            group: "任务",
+            label,
+            url: `/function/tasks/detail/?id=${t.id}`,
+            icon: Target,
+            keywords: `${t.description ?? ""} ${t.goal ?? ""}`,
+          };
+        });
+        const findingItems: SearchItem[] = findings.map((f) => {
+          const label =
+            cleanFindingTitle(f.name) ||
+            (f.vulnclass ? vulnClassLabel(f.vulnclass) : "") ||
+            cleanFindingTitle(f.summary) ||
+            `漏洞 #${f.finding_id ?? f.id}`;
+          return {
+            id: `finding-${f.finding_id ?? f.id}`,
+            group: "漏洞",
+            label,
+            url: `/function/findings/detail?id=${f.finding_id ?? f.id}`,
+            icon: Bug,
+            keywords: `${f.summary ?? ""} ${f.task_description ?? ""} ${f.vulnclass ?? ""}`,
+          };
+        });
+        entitiesLoaded.current = true;
+        setEntities([...taskItems, ...findingItems]);
+      })
+      .catch(() => {
+        // 后端不可达时保持仅导航搜索，下次打开重试。
+        entitiesLoaded.current = false;
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -144,7 +197,7 @@ export function SearchDialog() {
             <CommandItem
               disabled={item.disabled}
               key={`${group}-${item.id}`}
-              value={`${item.group} ${item.label}`}
+              value={`${item.group} ${item.label} ${item.keywords ?? ""}`}
               onSelect={() => handleSelect(item)}
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -175,7 +228,7 @@ export function SearchDialog() {
           <CommandInput placeholder="搜索任务、发现、资产…" value={query} onValueChange={setQuery} />
           <CommandList>
             <CommandEmpty>没有匹配的结果</CommandEmpty>
-            {query ? renderGroups(searchItems) : renderGroups(recommendations)}
+            {query ? renderGroups([...searchItems, ...entities]) : renderGroups(recommendations)}
           </CommandList>
         </Command>
       </CommandDialog>

@@ -31,6 +31,7 @@ import { toast } from "sonner";
 
 import { DistributionBar, type VizTone } from "@/components/biz-viz";
 import { AssetDslSearch } from "@/components/asset-dsl-search";
+import { InlineCopy } from "@/components/copy-button";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { PageHeader } from "@/components/page-header";
 import { IntelligencePanel } from "@/components/intelligence-panel";
@@ -682,7 +683,9 @@ function AssetsContent() {
                 <TableCell className="w-8 pr-0">
                   <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                 </TableCell>
-                <TableCell className="font-mono text-xs font-medium">{a.domain}</TableCell>
+                <TableCell className="overflow-hidden font-mono text-xs font-medium">
+                  <span className="group flex items-center gap-1"><span className="truncate">{a.domain}</span><InlineCopy text={a.domain} label="复制域名" /></span>
+                </TableCell>
                 <TableCell className="text-xs">{a.icp || "—"}</TableCell>
                 <TableCell className="text-xs">
                   {companyName(a.company_id) || <span className="text-muted-foreground">未归属</span>}
@@ -729,7 +732,9 @@ function AssetsContent() {
                 <TableCell className="w-8 pr-0">
                   <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                 </TableCell>
-                <TableCell className="font-mono text-xs font-medium">{a.ip}</TableCell>
+                <TableCell className="overflow-hidden font-mono text-xs font-medium">
+                  <span className="group flex items-center gap-1"><span className="truncate">{a.ip}</span><InlineCopy text={a.ip} label="复制 IP" /></span>
+                </TableCell>
                 <TableCell className="font-mono text-xs">{a.c_segment || "—"}</TableCell>
                 <TableCell>
                   <Chips items={a.bound_domains ?? []} mono />
@@ -782,7 +787,9 @@ function AssetsContent() {
                 <TableCell className="w-8 pr-0">
                   <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                 </TableCell>
-                <TableCell className="font-mono text-xs font-medium">{a.domain}</TableCell>
+                <TableCell className="overflow-hidden font-mono text-xs font-medium">
+                  <span className="group flex items-center gap-1"><span className="truncate">{a.domain}</span><InlineCopy text={a.domain} label="复制域名" /></span>
+                </TableCell>
                 <TableCell className="font-mono text-xs">{a.root_domain || "—"}</TableCell>
                 <TableCell className="text-xs">{a.record_type || "—"}</TableCell>
                 <TableCell className="max-w-xs truncate font-mono text-xs">
@@ -899,10 +906,12 @@ function AssetsContent() {
                       {svc || "—"}
                     </Badge>
                   </TableCell>
-                  <TableCell className="max-w-[14rem] truncate font-mono text-xs" title={a.domain || a.url}>
+                  <TableCell className="max-w-[14rem] overflow-hidden font-mono text-xs" title={a.domain || a.url}>
                     {domainCell}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{a.ip || "—"}</TableCell>
+                  <TableCell className="overflow-hidden font-mono text-xs">
+                    <span className="group flex items-center gap-1"><span className="truncate">{a.ip || "—"}</span><InlineCopy text={a.ip} label="复制 IP" /></span>
+                  </TableCell>
                   <TableCell className="font-mono text-xs tabular-nums">{a.port || "—"}</TableCell>
                   <TableCell>
                     {a.status_code != null ? (
@@ -1052,8 +1061,8 @@ function AssetsContent() {
                 <TableCell className="w-16">
                   <MethodBadge method={a.method || ""} />
                 </TableCell>
-                <TableCell className="max-w-sm truncate font-mono text-xs" title={a.url}>
-                  {a.url || "—"}
+                <TableCell className="max-w-sm overflow-hidden font-mono text-xs" title={a.url}>
+                  <span className="group flex items-center gap-1"><span className="truncate">{a.url || "—"}</span><InlineCopy text={a.url} label="复制地址" /></span>
                 </TableCell>
                 <TableCell>
                   <Chips

@@ -25,6 +25,7 @@ import { InlineCopy } from "@/components/copy-button";
 import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { usePersistedNumber } from "@/lib/use-persisted-number";
 import type { CommandRecord, ToolStat } from "@/lib/types";
 import { cn, fmtTime } from "@/lib/utils";
 
@@ -63,7 +64,7 @@ const CMD_COLUMNS: TableColumn[] = [
 
 export default function CommandsPage() {
   const [page, setPage] = React.useState(0);
-  const [size, setSize] = React.useState(50);
+  const [size, setSize] = usePersistedNumber("alkaid_cmd_page_size", 50, PAGE_SIZES);
   const [query, setQuery] = React.useState("");
   const [queryQ, setQueryQ] = React.useState("");
   const [taskFilter, setTaskFilter] = React.useState("");

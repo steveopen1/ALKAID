@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { Globe, Loader2, RotateCcw } from "lucide-react";
 
+import { InlineCopy } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -65,15 +66,15 @@ export function HostAssets({
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[1120px] text-sm">
+        <table className="w-full min-w-[1120px] table-fixed text-sm">
           <thead className="bg-muted/40">
             <tr className="border-b text-left">
-              <th className="px-4 py-3 font-medium">企业</th>
-              <th className="px-4 py-3 font-medium">主域名</th>
-              <th className="px-4 py-3 font-medium">子域名</th>
-              <th className="px-4 py-3 font-medium">IP</th>
-              <th className="px-4 py-3 font-medium">应用 / 服务 / 接口</th>
-              <th className="px-4 py-3 text-right font-medium">发现数</th>
+              <th className="w-[96px] px-4 py-3 font-medium whitespace-nowrap">企业</th>
+              <th className="w-[170px] px-4 py-3 font-medium whitespace-nowrap">主域名</th>
+              <th className="w-[230px] px-4 py-3 font-medium whitespace-nowrap">子域名</th>
+              <th className="w-[140px] px-4 py-3 font-medium whitespace-nowrap">IP</th>
+              <th className="px-4 py-3 font-medium whitespace-nowrap">应用 / 服务 / 接口</th>
+              <th className="w-[200px] px-4 py-3 text-right font-medium whitespace-nowrap">发现数</th>
             </tr>
           </thead>
           <tbody>
@@ -96,17 +97,30 @@ export function HostAssets({
                     }
                   }}
                 >
-                  <td className="px-4 py-3 font-medium">{showCompany ? company : ""}</td>
-                  <td className="px-4 py-3">{row.root_domain || "—"}</td>
-                  <td className="px-4 py-3">
-                    {primarySubdomain || "—"}
+                  <td className="truncate px-4 py-3 font-medium" title={company}>{showCompany ? company : ""}</td>
+                  <td className="overflow-hidden px-4 py-3">
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{row.root_domain || "—"}</span>
+                      <InlineCopy text={row.root_domain} label="复制主域名" />
+                    </span>
+                  </td>
+                  <td className="overflow-hidden px-4 py-3">
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{primarySubdomain || "—"}</span>
+                      <InlineCopy text={primarySubdomain} label="复制子域名" />
+                    </span>
                     {row.subdomains.length > 1 && (
                       <span className="ml-2 text-xs text-muted-foreground" title={row.subdomains.slice(1).join("\n")}>
                         +{row.subdomains.length - 1} 其他
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs">{row.ip}</td>
+                  <td className="overflow-hidden px-4 py-3 font-mono text-xs">
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{row.ip || "—"}</span>
+                      <InlineCopy text={row.ip} label="复制 IP" />
+                    </span>
+                  </td>
                   <td className="max-w-[360px] px-4 py-3">
                     <div className="truncate" title={row.services.map((service) => service.label).join("\n")}>
                       {row.services[0]?.label || "—"}
