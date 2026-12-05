@@ -187,7 +187,7 @@ function Composer({
     // 之前的形态是"边框卡里再套一个横条 + 输入框"，视觉上框套框、且底部模型行
     // 被一条 border-t 切开显得零碎。
     <div className="px-4 pb-2">
-      <div className="mx-auto w-full max-w-4xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm">
+      <div data-composer className="mx-auto w-full max-w-4xl border-t border-border/50 pt-1.5">
       {atts.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-4 pt-3">
           {atts.map((a) => (
@@ -215,7 +215,7 @@ function Composer({
       )}
       {/* 上下文条：与任务会话面同款浅色底 + 上圆角（由外层 overflow-hidden 实现）。 */}
       {leftSlot ? (
-        <div className="flex flex-wrap items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2 py-1.5 dark:border-border/40 dark:bg-white/[0.055]">
+        <div className="flex flex-wrap items-center gap-1 px-3 pt-2">
           {leftSlot}
         </div>
       ) : null}
@@ -249,7 +249,7 @@ function Composer({
           </>
         )}
         <MentionTextarea
-          className="max-h-40 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[15px] shadow-none focus-visible:ring-0"
+          className="max-h-40 min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-1.5 py-2 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
           rows={1}
           placeholder={placeholder}
           value={value}
@@ -450,7 +450,7 @@ function DraftChat({
     <Select value={agentKey} onValueChange={setAgentKey}>
       <SelectTrigger
         size="sm"
-        className="h-6 w-auto gap-1.5 rounded-md border-0 bg-background/60 px-1.5 text-xs shadow-none hover:bg-background dark:bg-white/[0.1] dark:hover:bg-white/[0.16]"
+        className="h-6 w-auto gap-1.5 rounded-md border-0 bg-transparent px-1 text-xs shadow-none hover:bg-muted/60 dark:bg-transparent dark:hover:bg-muted/60"
       >
         <Bot className="size-3.5 shrink-0" />
         <SelectValue placeholder="选择 Agent…" />
@@ -497,15 +497,15 @@ function DraftChat({
         leftSlot={agentPicker}
         onPickFiles={pickFiles}
         uploading={uploading}
-        footerSlot={
-          <LLMProfileRow
-            profiles={profiles}
-            selected={llmProfileId}
-            onChange={setLlmProfileId}
-            disabled={sending || uploading}
-          />
-        }
       />
+      <div className="mx-auto w-full max-w-4xl px-1">
+        <LLMProfileRow
+          profiles={profiles}
+          selected={llmProfileId}
+          onChange={setLlmProfileId}
+          disabled={sending || uploading}
+        />
+      </div>
     </>
   );
 }

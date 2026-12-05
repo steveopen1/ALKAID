@@ -466,6 +466,17 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   background-color: rgba(255, 255, 255, 0.07) !important;
 }
 
+/* composer 例外：上面那条「表单控件一律提亮」是为了让独立控件可被识别，
+   但对话输入区的外层本身就是一张卡片，里面的 textarea 再叠一层提亮底 +
+   圆角，就成了「盒子套盒子」。composer 内保持透明、无边框，只留外层一个面。 */
+.dark[data-theme-preset="abyss"] [data-composer] textarea,
+.dark[data-theme-preset="abyss"] [data-composer] textarea:hover,
+.dark[data-theme-preset="abyss"] [data-composer] [data-slot="select-trigger"],
+.dark[data-theme-preset="abyss"] [data-composer] [data-slot="select-trigger"]:hover {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
 /* 主内容顶栏：吸顶时不能透出滚动内容，但色相必须与容器一致 */
 .dark[data-theme-preset="abyss"] header[data-slot="dashboard-header"],
 .dark.dark[data-theme-preset="abyss"] .abyss-band {
