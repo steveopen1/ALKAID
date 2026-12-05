@@ -87,10 +87,12 @@ export default function ScreenPage() {
   }, []);
 
   const liveTasks = React.useMemo(
-    () => tasks.filter((t) => t.status === "running" || t.status === "paused").slice(0, 6),
+    () => tasks.filter((t) => t.status === "running" || t.status === "paused"),
     [tasks],
   );
-  const liveKey = liveTasks.map((t) => t.id).join(",");
+  // 星系代表「已有项目」：运行/暂停/完成都上星图，最多 8 个避免拥挤。
+  const galaxyTasks = React.useMemo(() => tasks.slice(0, 10), [tasks]);
+  const liveKey = galaxyTasks.map((t) => t.id).join(",");
 
   React.useEffect(() => {
     if (!ready) return;
@@ -122,7 +124,7 @@ export default function ScreenPage() {
     const load = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       const rows = await Promise.all(
-        liveTasks.map(async (task) => {
+        galaxyTasks.map(async (task) => {
           const [policy, page] = await Promise.all([
             api.policyView(task.id).catch(() => null),
             api
@@ -146,7 +148,7 @@ export default function ScreenPage() {
       alive = false;
       clearInterval(timer);
     };
-  }, [ready, liveKey, liveTasks, findings]);
+  }, [ready, liveKey, galaxyTasks, findings]);
 
   const runningIntents = bundles.reduce(
     (n, b) => n + (b.policy?.intents ?? []).filter((i) => i.state === "running").length,
@@ -230,7 +232,7 @@ export default function ScreenPage() {
       </header>
 
       <div className="relative z-20 grid shrink-0 grid-cols-2 gap-2 px-3 pt-3 sm:grid-cols-4">
-        <GradientStat label="在管项目" value={liveTasks.length} hint={`${runningIntents} 个意图执行中`} tone="blue" />
+        <GradientStat label="已有项目" value={tasks.length} hint={`在管 ${liveTasks.length} · 执行中 ${runningIntents} 意图`} tone="blue" />
         <GradientStat label="播报事件" value={broadcast.length} hint="最近 16 条" tone="emerald" />
         <GradientStat label="严重漏洞" value={critical} hint={`高危 ${high} 条`} tone="rose" />
         <GradientStat label="独立发现" value={findings.length} hint="跨项目汇总" tone="violet" />
@@ -298,7 +300,7 @@ export default function ScreenPage() {
                 <g
                   key={b.task.id}
                   transform={`translate(${gx} ${gy}) scale(${scale})`}
-                  className={cn("cursor-pointer transition-opacity duration-500", selectedId && selectedId !== b.task.id ? "opacity-20" : "opacity-100")}
+                  className={cn("cursor-pointer transition-opacity duration-500", selectedId && selectedId !== b.task.id ? "opacity-20" : b.task.status === "running" || b.task.status === "paused" ? "opacity-100" : "opacity-75")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -321,7 +323,14 @@ export default function ScreenPage() {
                       {label}
                     </text>
                     <text x={0} y={17} fill="rgba(148,163,184,0.8)" fontSize={9} textAnchor="middle">
-                      {running ? "● 运行中" : "● 已暂停"} · {b.findings} 发现
+                      {b.task.status === "running"
+                        ? "● 运行中"
+                        : b.task.status === "paused"
+                          ? "● 已暂停"
+                          : b.task.status === "done"
+                            ? "● 已完成"
+                            : "● 已结束"}{" "}
+                      · {b.findings} 发现
                     </text>
                   </g>
                 </g>
@@ -427,7 +436,7 @@ export default function ScreenPage() {
         ) : null}
       </div>
 
-      <footer className="relative z-20 h-[150px] shrink-0 overflow-hidden border-t border-white/[0.07] bg-card/30 backdrop-blur">
+      <footer className="relative z-20 h-[150px] shrink-0 overflow-hidden border-t border-white/[0.07]">
         <div className="flex items-center gap-2 px-4 pt-2 text-xs">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-400" />
           <span className="font-medium">实时播报</span>
