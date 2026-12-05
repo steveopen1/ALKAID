@@ -60,7 +60,6 @@ import { BroadcastTab } from "./_tabs/broadcast-tab";
 import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
-import { GraphTab } from "./_tabs/graph-tab";
 import { InterceptTab } from "./_tabs/intercept-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
 import { ReportTab } from "./_tabs/report-tab";
@@ -145,7 +144,6 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "workbench", label: "工作台" },
       { value: "sessions", label: "会话" },
       { value: "overview", label: "总览" },
-      { value: "graph", label: "探索链路" },
       { value: "broadcast", label: "播报板" },
       { value: "policyview", label: "策略视图" },
     ],
@@ -323,7 +321,7 @@ function TaskDetailInner() {
   const [taskTimer, setTaskTimer] = React.useState<TaskTimer | null>(null);
   const [continuing, setContinuing] = React.useState(false);
   const requestedTab = searchParams.get("tab") ?? "";
-  const normalizedRequestedTab = requestedTab === "http-history" ? "traffic" : requestedTab;
+  const normalizedRequestedTab = requestedTab === "http-history" ? "traffic" : requestedTab === "graph" ? "workbench" : requestedTab;
   // URL 明确指定（且合法）时以 URL 为准；否则先给会话，等任务数据回来再按状态改默认页。
   const [tab, setTab] = React.useState(TAB_VALUES.has(normalizedRequestedTab) ? normalizedRequestedTab : "sessions");
   // 用户是否已经自己点过 tab。点过之后无论数据怎么刷都不再自动跳转 ——
@@ -890,9 +888,6 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
           <OverviewTab taskId={id} onOpenTab={selectTab} />
-        </TabsContent>
-        <TabsContent value="graph" className="mt-0">
-          <GraphTab taskId={id} />
         </TabsContent>
         <TabsContent value="policyview" className="mt-0">
           <PolicyViewTab taskId={id} />
