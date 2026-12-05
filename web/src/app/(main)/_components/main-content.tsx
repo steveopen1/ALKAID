@@ -65,7 +65,7 @@ function MainContentInner({ children }: { children: ReactNode }) {
     return (
       <>
         <BackendStatusBanner />
-        <main id="main-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 outline-none">
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
           {children}
         </main>
       </>

@@ -867,11 +867,19 @@ function TaskDetailInner() {
 
       {/* Tab content —— 必须是 flex 列容器：TabsContent 自带 flex-1，
           父级若是 block，flex-1 不生效，内容高度会溢出视口（composer 被裁到屏幕外）。 */}
-      <div ref={contentRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 lg:p-6">
-        <TabsContent value="workbench" className="mt-0 flex min-h-[70vh] flex-col">
+      <div
+        ref={contentRef}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col p-4 lg:p-6",
+          // 会话/工作台是「填满可用高度 + 内部各自滚动」的沉浸式页面：外层再滚动
+          // 会让左右两栏一起上下移动，composer 也会被推到视口外。
+          tab === "sessions" || tab === "workbench" ? "overflow-hidden" : "overflow-y-auto",
+        )}
+      >
+        <TabsContent value="workbench" className="mt-0 flex min-h-0 flex-1 flex-col">
           <WorkbenchTab taskId={id} onOpenTab={selectTab} />
         </TabsContent>
-        <TabsContent value="sessions" className="mt-0 flex min-h-0 flex-col">
+        <TabsContent value="sessions" className="mt-0 flex min-h-0 flex-1 flex-col">
           <SessionsTab key={id} taskId={id} requestedSession={searchParams.get("session") ?? ""} />
         </TabsContent>
         <TabsContent value="traffic" className="mt-0">
