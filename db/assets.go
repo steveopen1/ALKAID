@@ -1404,7 +1404,7 @@ const assetSearchWhere = `(domain ILIKE $1 OR ip ILIKE $1 OR url ILIKE $1 OR
   page_title ILIKE $1 OR record_type ILIKE $1)`
 
 // QuerySearch 跨类型按关键字搜索资产，按最近出现排序（或调用方指定排序）。
-func (s *AssetStore) QuerySearch(keyword string, limit, offset int, sort AssetSort) ([]*Asset, error) {
+func (s *AssetStore) QuerySearch(keyword, typ string, limit, offset int, sort AssetSort) ([]*Asset, error) {
 	q := `SELECT id, type, company_id, array_to_json(task_ids)::text,
        COALESCE(domain,''), COALESCE(root_domain,''), COALESCE(ip,''),
        COALESCE(c_segment::text,''), port,
@@ -1415,8 +1415,14 @@ func (s *AssetStore) QuerySearch(keyword string, limit, offset int, sort AssetSo
        COALESCE(favicon_mmh3,''), status_code, content_length,
        COALESCE(page_title,''), array_to_json(technologies)::text, array_to_json(auth)::text,
        COALESCE(method,''), array_to_json(params)::text, extra, last_seen::text
-FROM assets WHERE ` + assetSearchWhere
+FROM assets WHERE `
 	args := []any{"%" + keyword + "%"}
+	where := assetSearchWhere
+	if typ != "" {
+		args = append(args, typ)
+		where += fmt.Sprintf(" AND type=$%d", len(args))
+	}
+	q += where
 	q += pageClause(&args, limit, offset, sort)
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
@@ -1427,9 +1433,15 @@ FROM assets WHERE ` + assetSearchWhere
 }
 
 // CountSearch 返回关键字命中的资产总数（用于分页/空态判断）。
-func (s *AssetStore) CountSearch(keyword string) (int, error) {
+func (s *AssetStore) CountSearch(keyword, typ string) (int, error) {
+	args := []any{"%" + keyword + "%"}
+	where := assetSearchWhere
+	if typ != "" {
+		args = append(args, typ)
+		where += fmt.Sprintf(" AND type=$%d", len(args))
+	}
 	var n int
-	err := s.db.QueryRow(`SELECT count(*) FROM assets WHERE `+assetSearchWhere, "%"+keyword+"%").Scan(&n)
+	err := s.db.QueryRow(`SELECT count(*) FROM assets WHERE `+where, args...).Scan(&n)
 	return n, err
 }
 

@@ -108,6 +108,12 @@ function MethodBadge({ method }: { method: string }) {
   );
 }
 
+// 资产搜索框同时接受「关键字」和「DSL」。判断依据是运算符：
+// 出现 ==、!=、>=、<= 或 field= 形式就按 DSL 走，否则当普通关键字。
+function looksLikeDSL(q: string): boolean {
+  return /(==|!=|>=|<=|~=|query\s*\(|(^|\s)(AND|OR)(\s|$)|[a-z_][a-z0-9_]*\s*(=|>|<))/i.test(q);
+}
+
 const PAGE_SIZES = [25, 50, 100, 200];
 
 const TABS: { key: string; label: string; icon: LucideIcon }[] = [
@@ -350,12 +356,22 @@ function AssetsContent() {
     if (tab === "company") return;
     const request = ++assetsRequestRef.current;
     const dsl = query.trim();
+    const freeText = dsl !== "" && !looksLikeDSL(dsl);
     setLoading(true);
     const offset = page * size;
     const run = async () => {
       try {
         if (assetsRequestRef.current !== request) return;
         if (tab === "host") {
+          if (freeText) {
+            // 主机视图是聚合结果，暂不支持关键字；明确提示而不是把关键字当 DSL 报错。
+            setDslError("主机视图请使用 DSL 语法（例如 domain=example.com），其他页签可直接输入关键字。");
+            setHostRows([]);
+            setRows([]);
+            setRowsTab(tab);
+            setTotal(0);
+            return;
+          }
           const r = await api.hostAssets(dsl, "", size, offset);
           if (assetsRequestRef.current !== request) return;
           setHostRows(r.hosts);
@@ -364,9 +380,11 @@ function AssetsContent() {
           setCounts((current) => ({ ...current, host: r.total }));
           setTotal(r.total);
         } else {
-          const r = dsl
-            ? await api.searchAssets(dsl, tab, size, offset, sortField, sortOrder)
-            : await api.assets(tab, size, offset, sortField, sortOrder);
+          const r = freeText
+            ? await api.searchAssetText(dsl, tab, size, offset, sortField, sortOrder)
+            : dsl
+              ? await api.searchAssets(dsl, tab, size, offset, sortField, sortOrder)
+              : await api.assets(tab, size, offset, sortField, sortOrder);
           if (assetsRequestRef.current !== request) return;
           setRows(r.assets);
           setHostRows([]);
@@ -388,7 +406,7 @@ function AssetsContent() {
         }
       }
     };
-    const tid = setTimeout(run, dsl ? 400 : 0);
+    const tid = setTimeout(run, dsl ? 350 : 0);
     return () => {
       clearTimeout(tid);
       if (assetsRequestRef.current === request) assetsRequestRef.current++;

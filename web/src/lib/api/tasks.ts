@@ -531,10 +531,15 @@ export const tasksApi = {
     }));
   },
   // 自由文本搜索资产（跨类型）。⌘K 用；比 DSL 简单，后端 ILIKE 匹配域名/IP/URL/应用名。
-  searchAssetText: (q: string, limit = 8) =>
-    get<{ count: number; total: number; assets: Asset[] }>(
-      `/assets?q=${encodeURIComponent(q)}&limit=${limit}&offset=0`,
-    ).then((r) => ({ assets: r?.assets ?? [], total: r?.total ?? r?.count ?? 0 })),
+  searchAssetText: (q: string, type = "", limit = 8, offset = 0, sort = "", order = "") => {
+    const p = new URLSearchParams({ q, type, limit: String(limit), offset: String(offset) });
+    if (sort) p.set("sort", sort);
+    if (order) p.set("order", order);
+    return get<{ count: number; total: number; assets: Asset[] }>(`/assets?${p.toString()}`).then((r) => ({
+      assets: r?.assets ?? [],
+      total: r?.total ?? r?.count ?? 0,
+    }));
+  },
   hostAssets: (dsl = "", companyID = "", limit = 50, offset = 0) => {
     const p = new URLSearchParams({ type: "host", limit: String(limit), offset: String(offset) });
     if (dsl) p.set("dsl", dsl);

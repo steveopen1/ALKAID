@@ -213,7 +213,7 @@ export function SearchDialog() {
     let alive = true;
     const timer = setTimeout(() => {
       api
-        .searchAssetText(q, 8)
+        .searchAssetText(q, "", 8)
         .then((r) => {
           if (!alive) return;
           setAssetMatches(

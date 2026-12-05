@@ -413,9 +413,9 @@ func (s *Server) listAssets(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if kw := strings.TrimSpace(q.Get("q")); kw != "" {
 		// 自由文本搜索（⌘K / 资产搜索框）：跨类型匹配域名、IP、URL、应用名等。
-		total, err = as.CountSearch(kw)
+		total, err = as.CountSearch(kw, typ)
 		if err == nil && offset < total {
-			assets, err = as.QuerySearch(kw, limit, offset, sort)
+			assets, err = as.QuerySearch(kw, typ, limit, offset, sort)
 		}
 	} else {
 		companyID, _ := strconv.ParseInt(q.Get("company_id"), 10, 64)
