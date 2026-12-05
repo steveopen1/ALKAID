@@ -47,6 +47,8 @@ export const miscApi = {
       format?: string;
       findingIds?: string[];
       templateId?: number;
+      /** 要包含的章节编号（1–5）；缺省 = 全部。 */
+      chapters?: number[];
     },
   ) => {
     const sp = new URLSearchParams();
@@ -57,8 +59,15 @@ export const miscApi = {
     if (input?.format) sp.set("format", input.format);
     if (input?.templateId) sp.set("template_id", String(input.templateId));
     if (input?.findingIds?.length) sp.set("finding_ids", input.findingIds.join(","));
+    if (input?.chapters?.length) sp.set("chapters", input.chapters.join(","));
     return post<{ status: string; job_id?: string }>(`/report/generate?${sp.toString()}`, {});
   },
+  // 客户交付链接：短期、可过期的免登录下载地址。生成动作本身需要登录。
+  reportShare: (id: number, days = 7) =>
+    post<{ token: string; url: string; expires_at: string; days: number }>(
+      `/reports/${id}/share?days=${days}`,
+      {},
+    ),
   reportStatus: (task?: string) =>
     get<{ status: string; error?: string; filename?: string }>(
       `/report/status${task ? `?task=${encodeURIComponent(task)}` : ""}`,

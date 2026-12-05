@@ -391,6 +391,7 @@ const API_KEYS = [
   "reportGenerate",
   "reportRecordDownloadUrl",
   "reportSettings",
+  "reportShare",
   "reportStatus",
   "reportTemplates",
   "reports",

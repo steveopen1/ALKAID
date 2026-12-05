@@ -16,6 +16,10 @@ type reportDoc struct {
 	VulnList         []vulnListRow  `json:"vuln_list"`
 	SystemsDetail    []systemDetail `json:"systems_detail"`
 	OverallConcl     string         `json:"overall_conclusion"`
+	// Sections 是章节开关（ch1..ch5）。nil/缺省 = 全选；键存在且为 false 时
+	// 渲染层跳过该章。后端只在用户显式勾选子集时才写入，避免旧客户端生成的
+	// JSON 里出现空对象被误读成"全部关闭"。
+	Sections map[string]bool `json:"sections,omitempty"`
 }
 
 type docMeta struct {

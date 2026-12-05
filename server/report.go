@@ -315,7 +315,36 @@ func (s *Server) buildReportInput(t *Task, q map[string][]string) *reportx.GenIn
 		AssetCounts: counts,
 		SkillDir:    s.skillDir,
 		DataDir:     s.dataDir, // 用于客户报告脱敏内部 scratch 路径
+		Sections:    parseReportSections(get("chapters")),
 	}
+}
+
+// parseReportSections 把 ?chapters=1,2,4 解析成章节开关。
+// 空值 = 全部章节（返回 nil，渲染层按缺省全选处理）。
+// 只认识 1..5；如果传来的值一个都不合法，同样按全选处理 —— 宁可多给，
+// 不要因为参数笔误生成一份只剩封面的空报告。
+func parseReportSections(raw string) map[string]bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	out := map[string]bool{"ch1": false, "ch2": false, "ch3": false, "ch4": false, "ch5": false}
+	any := false
+	for _, p := range strings.Split(raw, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		key := "ch" + p
+		if _, ok := out[key]; ok {
+			out[key] = true
+			any = true
+		}
+	}
+	if !any {
+		return nil
+	}
+	return out
 }
 
 func defaultStrSrv(v, d string) string {

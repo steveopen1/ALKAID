@@ -869,11 +869,23 @@ def build(data, output_path):
                   size_pt=22, bold=True, color=TITLE_BLUE, space_before=12, space_after=24)
     add_toc_field(doc, meta)
     add_page_break(doc)
-    build_ch1(doc, data, meta)
-    build_ch2(doc, data, meta)
-    build_ch3(doc, data, meta)
-    build_ch4(doc, data, meta)
-    build_ch5(doc, data, meta)
+
+    # 章节开关：缺省全选；只有显式 false 才跳过。键名与后端 reportDoc.Sections 一致。
+    sections = data.get('sections') or {}
+
+    def on(key):
+        return sections.get(key, True) is not False
+
+    if on('ch1'):
+        build_ch1(doc, data, meta)
+    if on('ch2'):
+        build_ch2(doc, data, meta)
+    if on('ch3'):
+        build_ch3(doc, data, meta)
+    if on('ch4'):
+        build_ch4(doc, data, meta)
+    if on('ch5'):
+        build_ch5(doc, data, meta)
 
     doc.save(output_path)
 

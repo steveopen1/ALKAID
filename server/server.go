@@ -1246,6 +1246,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/reports", s.listReports)
 	mux.HandleFunc("GET /api/reports/{id}/download", s.downloadReportByID)
 	mux.HandleFunc("DELETE /api/reports/{id}", s.deleteReportByID)
+	// 客户交付链接：生成需要登录；两个公开读取路由在 requireAuth 中豁免。
+	mux.HandleFunc("POST /api/reports/{id}/share", s.shareReport)
+	mux.HandleFunc("GET /api/share/reports/{token}", s.publicReportView)
+	mux.HandleFunc("GET /api/share/reports/{token}/download", s.publicReportDownload)
 	mux.HandleFunc("GET /api/report-templates", s.listReportTemplates)
 	mux.HandleFunc("POST /api/report-templates", s.createReportTemplate)
 	mux.HandleFunc("PUT /api/report-templates/{id}", s.updateReportTemplate)

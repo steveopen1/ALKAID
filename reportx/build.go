@@ -129,6 +129,8 @@ type GenInput struct {
 	AssetCounts   map[string]int
 	SkillDir      string // platform skill root; enables editable report-generation skill
 	DataDir       string // platform data dir; used to redact internal scratch paths from client reports
+	// Sections 控制章节（ch1..ch5）；nil = 全部生成。只有用户显式取消勾选时才传。
+	Sections map[string]bool
 }
 
 // BuildDoc assembles the report JSON: skeleton defaults + AI-written narrative
@@ -159,6 +161,7 @@ func BuildDoc(ctx context.Context, pg *db.DB, in *GenInput) *reportDoc {
 		Methodology:      toNameDesc(sk.Methodology),
 		Tools:            toNameDesc(sk.Tools),
 		Standards:        sk.Standards,
+		Sections:         in.Sections,
 	}
 
 	// --- AI: report-level narrative only (背景/服务结果/整改结论；有兜底，永不空白) ---

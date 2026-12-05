@@ -23,6 +23,15 @@ func BuildMarkdown(ctx context.Context, pg *db.DB, in *GenInput) (string, map[st
 	doc := BuildDoc(ctx, pg, in)
 	loc := doc.Meta.Locale
 	L := func(zh, tw, en string) string { return pick(loc, zh, tw, en) }
+	// 章节开关：nil = 全选；与 docx 使用同一份 Sections。
+	secOn := func(k string) bool {
+		if doc.Sections == nil {
+			return true
+		}
+		v, ok := doc.Sections[k]
+		return !ok || v
+	}
+	wantCh3, wantCh4 := secOn("ch3"), secOn("ch4")
 	assets := map[string]string{}
 	var b strings.Builder
 
@@ -48,8 +57,15 @@ func BuildMarkdown(ctx context.Context, pg *db.DB, in *GenInput) (string, map[st
 
 	sysIdx := 0
 	for _, sysd := range doc.SystemsDetail {
+		// 系统详情（ch3）与漏洞详情（ch4）任一开启都要有系统标题作上下文。
+		if !wantCh3 && !wantCh4 {
+			break
+		}
 		sysIdx++
 		b.WriteString(fmt.Sprintf("## %d %s\n\n", sysIdx, mdLeadNumRe.ReplaceAllString(sysd.Name, "")))
+		if !wantCh4 {
+			continue
+		}
 		vulnIdx := 0
 		for _, v := range sysd.Vulns {
 			vulnIdx++

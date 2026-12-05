@@ -134,7 +134,10 @@ func extractToken(r *http.Request) string {
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/basic-auth/check" {
+		// /api/share/reports/* 是客户交付链接：凭签名 token 访问，本来就不该要求登录。
+		// 只豁免这个前缀，其他 /api 仍然走 JWT 校验。
+		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/basic-auth/check" ||
+			strings.HasPrefix(p, "/api/share/reports/") {
 			h.ServeHTTP(w, r)
 			return
 		}

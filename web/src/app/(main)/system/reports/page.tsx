@@ -3,9 +3,12 @@
 import * as React from "react";
 
 import {
+  CheckIcon,
+  CopyIcon,
   DownloadIcon,
   FileTextIcon,
   ImageIcon,
+  Link2Icon,
   Loader2Icon,
   PencilIcon,
   PlusIcon,
@@ -95,6 +98,15 @@ export default function ReportsPage() {
   const [showAllFindings, setShowAllFindings] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
   const [selTemplate, setSelTemplate] = React.useState("");
+  // 章节勾选：默认全选。取消勾选的章会在交付稿中整章移除。
+  const [chapters, setChapters] = React.useState<Set<number>>(() => new Set([1, 2, 3, 4, 5]));
+
+  // 客户交付链接（签名 + 过期时间）
+  const [shareTarget, setShareTarget] = React.useState<ReportRecord | null>(null);
+  const [shareUrl, setShareUrl] = React.useState("");
+  const [shareExpires, setShareExpires] = React.useState("");
+  const [shareBusy, setShareBusy] = React.useState(false);
+  const [shareCopied, setShareCopied] = React.useState(false);
 
   // 报告模版（命名预设）
   const [templates, setTemplates] = React.useState<ReportTemplate[]>([]);
@@ -217,6 +229,7 @@ export default function ReportsPage() {
     setTaskFindings([]);
     setSelFindings(new Set());
     setShowAllFindings(false);
+    setChapters(new Set([1, 2, 3, 4, 5]));
     api
       .tasks()
       .then((r) => setTasks(r.tasks))
@@ -264,6 +277,46 @@ export default function ReportsPage() {
     });
   }
 
+  function toggleChapter(n: number) {
+    setChapters((prev) => {
+      const next = new Set(prev);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
+      return next;
+    });
+  }
+
+  // 生成交付链接。链接是签名令牌，7 天后自动失效；这里只展示给操作者，不自动发送。
+  async function openShare(rec: ReportRecord) {
+    setShareTarget(rec);
+    setShareUrl("");
+    setShareExpires("");
+    setShareBusy(true);
+    try {
+      const r = await api.reportShare(rec.id, 7);
+      const abs = `${window.location.origin}${r.url}`;
+      setShareUrl(abs);
+      setShareExpires(r.expires_at);
+      setShareCopied(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setShareTarget(null);
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function copyShare() {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 1500);
+    } catch {
+      toast.error("复制失败，请手动选中链接");
+    }
+  }
+
   function pollReport(taskId: string) {
     let n = 0;
     const stop = () => {
@@ -300,6 +353,10 @@ export default function ReportsPage() {
 
   function startGenerate() {
     if (!selTask) return;
+    if (chapters.size === 0) {
+      toast.error("至少保留一个章节");
+      return;
+    }
     setGenerating(true);
     // Only send finding_ids when a strict subset is selected; empty/all → omit
     // (server uses all findings).
@@ -313,6 +370,7 @@ export default function ReportsPage() {
         format,
         findingIds: isSubset ? allKeys.filter((k) => selFindings.has(k)) : undefined,
         templateId: selTemplate ? Number(selTemplate) : undefined,
+        chapters: [...chapters].sort((a, b) => a - b),
       })
       .then(() => {
         toast.success(t("reports.genStarted"));
@@ -577,7 +635,7 @@ export default function ReportsPage() {
                 <TableHead className="w-40">{t("reports.colCompany")}</TableHead>
                 <TableHead className="w-24">{t("reports.colSize")}</TableHead>
                 <TableHead className="w-40">{t("reports.colTime")}</TableHead>
-                <TableHead className="w-36" />
+                <TableHead className="w-56" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -596,6 +654,14 @@ export default function ReportsPage() {
                         <a href={api.reportRecordDownloadUrl(r.id)}>
                           <DownloadIcon /> {t("reports.download")}
                         </a>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openShare(r)}
+                        title="生成客户交付链接（7 天有效）"
+                      >
+                        <Link2Icon /> 交付链接
                       </Button>
                       <Button
                         size="sm"
@@ -707,6 +773,45 @@ export default function ReportsPage() {
                 onChange={(e) => setClient(e.target.value)}
                 placeholder={t("reports.clientPlaceholder")}
               />
+            </div>
+            {/* 章节勾选：整章级的裁剪（例如只交漏洞部分、去掉综述/测试信息）。 */}
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>{t("reports.chaptersTitle")}</Label>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => setChapters(new Set([1, 2, 3, 4, 5]))}
+                  >
+                    {t("reports.findingsAll")}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => setChapters(new Set())}
+                  >
+                    {t("reports.findingsNone")}
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <label
+                    key={n}
+                    htmlFor={`rep-chapter-${n}`}
+                    className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm hover:bg-muted/40"
+                  >
+                    <Checkbox
+                      id={`rep-chapter-${n}`}
+                      checked={chapters.has(n)}
+                      onCheckedChange={() => toggleChapter(n)}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{t(`reports.ch${n}`)}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground">{t("reports.chaptersHint")}</p>
             </div>
             {/* findings selector — confirmed-only by default (正常交付流程) */}
             {selTask && (
@@ -932,6 +1037,43 @@ export default function ReportsPage() {
           if (tplDeleteTarget) delTemplate(tplDeleteTarget);
         }}
       />
+
+      {/* ---- 客户交付链接 ---- */}
+      <Dialog open={shareTarget !== null} onOpenChange={(o) => !o && setShareTarget(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>客户交付链接</DialogTitle>
+            <DialogDescription>
+              {shareTarget?.filename} — 免登录只读链接，
+              {shareExpires ? `${new Date(shareExpires).toLocaleString("zh-CN", { hour12: false })} 自动失效` : "生成中…"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Input readOnly value={shareUrl} placeholder={shareBusy ? "生成中…" : ""} className="font-mono text-xs" />
+              <Button size="sm" variant="outline" onClick={copyShare} disabled={!shareUrl}>
+                {shareCopied ? <CheckIcon /> : <CopyIcon />}
+                {shareCopied ? "已复制" : "复制"}
+              </Button>
+            </div>
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+              链接在有效期内可被任何持有者下载，请只发给确定的接收方。报告删除后链接立即失效。
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShareTarget(null)}>
+              关闭
+            </Button>
+            {shareUrl ? (
+              <Button asChild>
+                <a href={shareUrl} target="_blank" rel="noreferrer">
+                  打开预览
+                </a>
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
