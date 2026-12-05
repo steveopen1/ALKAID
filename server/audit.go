@@ -21,10 +21,14 @@ func (s *Server) auditLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	category := strings.TrimSpace(q.Get("category"))
+	// normFilter 把前端的「全部」哨兵值 "all" 当空串处理。
+	// 曾经这里只做 TrimSpace：前端某次把 "all" 原样发过来，后端当成真实筛选值
+	// 去匹配 category='all'，结果页面永远 0 行。客户端已修，这里再兜一层 ——
+	// 筛选参数属于外部输入，不该假设客户端一定发送空串。
+	category := normFilter(strings.TrimSpace(q.Get("category")))
 	actor := strings.TrimSpace(q.Get("actor"))
-	action := strings.TrimSpace(q.Get("action"))
-	result := strings.TrimSpace(q.Get("result"))
+	action := normFilter(strings.TrimSpace(q.Get("action")))
+	result := normFilter(strings.TrimSpace(q.Get("result")))
 	search := strings.TrimSpace(q.Get("q"))
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	offset, _ := strconv.Atoi(q.Get("offset"))
