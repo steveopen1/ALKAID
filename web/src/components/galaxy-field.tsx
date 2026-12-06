@@ -333,7 +333,9 @@ function solveLayout(
   const pxPerUnit = focal / HOME_DIST;
   const pr = radii.map((r) => r * pxPerUnit);
 
-  const halfW = Math.max(40, view.w / 2 - 26);
+  // 横向留出「旋转余量」：yaw 最大 ±0.62rad，cos≈0.81，
+  // 所以布局宽度按 0.8 预收窄，转到极端角度时也不会被画幅切掉。
+  const halfW = Math.max(40, (view.w / 2 - 26) * 0.8);
   const halfH = Math.max(30, view.h / 2 - 30);
   const rnd = mulberry32(9137 + items.length * 131);
   const placed: Array<{ x: number; y: number; r: number }> = [];
@@ -384,7 +386,7 @@ function solveLayout(
   }
 
   // 整组略下移：上方留出顶部指标卡的空间，视觉重心才在画布中央。
-  return out.map((p) => ({ x: p.x / pxPerUnit, y: (-p.y + 14) / pxPerUnit }));
+  return out.map((p) => ({ x: p.x, y: p.y - 14 }));
 }
 
 /**
@@ -1023,13 +1025,22 @@ export function GalaxyField({
         h: sizeRef.current.h || 605,
       },
     );
+    // 屏幕像素 → 世界坐标：横向落在 X，纵向落在 Z（而不是 Y）。
+    //
+    // 这是「旋转后挤成一团」的根因：之前把屏幕纵向映射到世界 Y、z 恒为 0，
+    // 所有星系都躺在 XY 平面上；绕 Y 轴旋转时，X 方向的分布会转到景深里，
+    // 画面上就只剩一条竖线。映射到 XZ（水平圆盘）后，旋转是绕星系群平移，
+    // 分布始终保持二维铺开——这也是真实星系群该有的运动方式。
+    //
+    // 纵向换算要除以 sin(pitch)：俯角把世界 Z 压缩到屏幕上，
+    // 想得到指定像素高度就得反向放大。
+    const focal = (sizeRef.current.h || 605) / 2 / Math.tan(FOV / 2);
+    const pxPerUnit = focal / HOME_DIST;
+    const zPerPx = 1 / (pxPerUnit * Math.max(0.2, Math.sin(HOME_PITCH)));
     built.forEach((g, i) => {
-      g.px = spots[i].x;
-      g.py = spots[i].y;
-      // z 必须为 0：布局是在屏幕空间按像素算的，一旦有景深差异，
-      // 近处星系会被投影放大、位置外移，算好的「不越界」就失效了
-      // （实测就是最右侧那颗被画幅切掉）。层次感改由尺寸差异承担。
-      g.pz = 0;
+      g.px = spots[i].x / pxPerUnit;
+      g.py = 0;
+      g.pz = -spots[i].y * zPerPx;
     });
     galaxiesRef.current = built;
 
@@ -1194,8 +1205,11 @@ export function GalaxyField({
       lastY = e.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
       const cam = camRef.current;
-      cam.yaw -= dx * 0.005;
-      cam.pitch = clamp(cam.pitch + dy * 0.004, -0.02, 1.3);
+      // 环绕角度限制在 ±35°：星系群是按正面画幅排布的，转到侧面后
+      // 边缘星系会被推出画幅、纵向也会被俯角压扁成一排。
+      // 限制幅度就等于「环视」——既保留了可交互的立体感，又不会转乱构图。
+      cam.yaw = clamp(cam.yaw - dx * 0.004, -0.62, 0.62);
+      cam.pitch = clamp(cam.pitch + dy * 0.003, 0.26, 0.86);
       cam.targetPitch = cam.pitch;
     };
     const onPointerUp = (e: PointerEvent) => {
