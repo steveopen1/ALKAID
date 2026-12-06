@@ -15,8 +15,9 @@ import Link from "next/link";
 
 import { ArrowLeftIcon } from "lucide-react";
 
-import { DistributionBar, GradientStat, type VizTone } from "@/components/biz-viz";
+import { DistributionBar, type VizTone } from "@/components/biz-viz";
 import { GalaxyField, type GalaxyItem } from "@/components/galaxy-field";
+import { SpaceCard, SpaceStat } from "@/components/space-panel";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { cleanFindingText } from "@/lib/finding-text";
@@ -26,13 +27,14 @@ import { cn } from "@/lib/utils";
 const SEV_TONE: Record<Severity, VizTone> = { critical: "rose", high: "red", medium: "amber", low: "slate" };
 const SEV_LABEL: Record<Severity, string> = { critical: "严重", high: "高危", medium: "中危", low: "低危" };
 
-const KIND_META: Record<string, { label: string; chip: string }> = {
-  intent: { label: "意图", chip: "bg-sky-500/15 text-sky-300 border-sky-400/25" },
-  fact: { label: "事实", chip: "bg-emerald-500/15 text-emerald-300 border-emerald-400/25" },
-  finding: { label: "漏洞", chip: "bg-rose-500/15 text-rose-300 border-rose-400/25" },
-  hint: { label: "提示", chip: "bg-violet-500/15 text-violet-300 border-violet-400/25" },
-  digest: { label: "压缩", chip: "bg-teal-500/15 text-teal-300 border-teal-400/25" },
-  goal: { label: "目标", chip: "bg-amber-500/15 text-amber-300 border-amber-400/25" },
+/** 播报/节点类型 → 展示名 + 发光色（与星系同一套语义色）。 */
+const KIND_META: Record<string, { label: string; color: string }> = {
+  intent: { label: "意图", color: "#7dd3fc" },
+  fact: { label: "事实", color: "#5eead4" },
+  finding: { label: "漏洞", color: "#fda4af" },
+  hint: { label: "提示", color: "#c4b5fd" },
+  digest: { label: "压缩", color: "#5eead4" },
+  goal: { label: "目标", color: "#fcd34d" },
 };
 
 function tsOf(v: string): number {
@@ -261,7 +263,12 @@ export default function ScreenPage() {
 
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden text-foreground">
-      <header className="relative z-20 flex h-12 shrink-0 items-center gap-4 border-white/[0.07] border-b px-5">
+      <header className="relative z-20 flex h-12 shrink-0 items-center gap-4 px-5">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px"
+          style={{ background: "linear-gradient(90deg, transparent, rgba(125,211,252,0.22), transparent)" }}
+        />
         <div className="flex items-center gap-2.5">
           {/* biome-ignore lint/performance/noImgElement: 静态导出下不做图片优化，直接用原始 logo */}
           <img src="/logo.png" alt="ALKAID" width={26} height={26} className="rounded-md" />
@@ -270,7 +277,10 @@ export default function ScreenPage() {
             <div className="text-[9px] text-muted-foreground tracking-[0.22em]">ATTACK GALAXY</div>
           </div>
         </div>
-        <div className="ml-2 flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1">
+        <div
+          className="ml-2 flex items-center gap-2 rounded-full px-2.5 py-1"
+          style={{ background: "rgba(52,211,153,0.09)", boxShadow: "inset 0 0 0 1px rgba(52,211,153,0.18)" }}
+        >
           <span className="size-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
           <span className="font-medium text-[10px] text-emerald-300">LIVE</span>
         </div>
@@ -286,16 +296,16 @@ export default function ScreenPage() {
           </Link>
         </div>
       </header>
-      <div className="relative z-20 grid shrink-0 grid-cols-2 gap-2 px-3 pt-3 sm:grid-cols-4">
-        <GradientStat
+      <div className="relative z-20 grid shrink-0 grid-cols-2 gap-x-2 gap-y-1 px-3 pt-2 sm:grid-cols-4">
+        <SpaceStat
           label="已有项目"
           value={tasks.length}
           hint={`在管 ${liveTasks.length} · 执行中 ${runningIntents} 意图`}
           tone="blue"
         />
-        <GradientStat label="播报事件" value={broadcast.length} hint="最近 16 条" tone="emerald" />
-        <GradientStat label="严重漏洞" value={critical} hint={`高危 ${high} 条`} tone="rose" />
-        <GradientStat label="独立发现" value={findings.length} hint="跨项目汇总" tone="violet" />
+        <SpaceStat label="播报事件" value={broadcast.length} hint="最近 16 条" tone="emerald" />
+        <SpaceStat label="严重漏洞" value={critical} hint={`高危 ${high} 条`} tone="rose" />
+        <SpaceStat label="独立发现" value={findings.length} hint="跨项目汇总" tone="violet" />
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <GalaxyField items={galaxyItems} selectedId={selectedId} onSelect={setSelectedId} />
@@ -305,7 +315,7 @@ export default function ScreenPage() {
         </div>
 
         {selected ? (
-          <div className="absolute right-3 bottom-3 z-10 w-[320px] rounded-xl border border-white/10 bg-card/85 p-3 text-xs backdrop-blur">
+          <SpaceCard glow="blue" className="absolute right-3 bottom-3 z-10 w-[320px] p-3 text-xs">
             <div className="flex items-center gap-2">
               <span
                 className={cn(
@@ -357,7 +367,12 @@ export default function ScreenPage() {
                 {selected.task.goals_met ?? 0}/{selected.task.goals_total ?? 0}
               </span>
             </div>
-            <div className="mt-2 space-y-1 border-white/[0.06] border-t pt-2">
+            <div
+              className="mt-2 space-y-1 pt-2"
+              style={{
+                background: "linear-gradient(90deg, rgba(125,211,252,0.14), transparent) top / 100% 1px no-repeat",
+              }}
+            >
               {(selected.policy?.intents ?? [])
                 .filter((i) => i.state === "running" || i.state === "paused")
                 .slice(0, 3)
@@ -377,17 +392,23 @@ export default function ScreenPage() {
                   </div>
                 ))}
             </div>
-            <div className="mt-2 space-y-1 border-white/[0.06] border-t pt-2">
+            <div
+              className="mt-2 space-y-1 pt-2"
+              style={{
+                background: "linear-gradient(90deg, rgba(125,211,252,0.14), transparent) top / 100% 1px no-repeat",
+              }}
+            >
               {selected.nodes
                 .filter((n) => nodeSummary(n).length > 0)
                 .slice(0, 4)
                 .map((n) => (
                   <div key={n.id} className="flex items-center gap-1.5 text-[10px]">
                     <span
-                      className={cn(
-                        "shrink-0 rounded border px-1 py-0.5 text-[8px]",
-                        KIND_META[n.type]?.chip ?? "border-white/10",
-                      )}
+                      className="shrink-0 rounded px-1 py-0.5 text-[8px]"
+                      style={{
+                        background: `${KIND_META[n.type]?.color ?? "#94a3b8"}1a`,
+                        color: KIND_META[n.type]?.color ?? "#94a3b8",
+                      }}
                     >
                       {KIND_META[n.type]?.label ?? n.type}
                     </span>
@@ -402,10 +423,16 @@ export default function ScreenPage() {
             >
               打开任务详情 →
             </Link>
-          </div>
+          </SpaceCard>
         ) : null}
       </div>
-      <footer className="relative z-20 h-[150px] shrink-0 overflow-hidden border-white/[0.07] border-t">
+      <footer className="relative z-20 h-[150px] shrink-0 overflow-hidden">
+        {/* 顶部发光分隔：一条从中心向两侧渐隐的光带，与星系辉光同语言 */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-px"
+          style={{ background: "linear-gradient(90deg, transparent, rgba(125,211,252,0.28), transparent)" }}
+        />
         <div className="flex items-center gap-2 px-4 pt-2 text-xs">
           <span className="size-1.5 animate-pulse rounded-full bg-sky-400" />
           <span className="font-medium">实时播报</span>
@@ -433,17 +460,23 @@ export default function ScreenPage() {
                   <div className="py-6 text-muted-foreground text-xs">暂无播报</div>
                 ) : (
                   broadcast.map(({ node, task }) => {
-                    const meta = KIND_META[node.type] ?? {
-                      label: node.type,
-                      chip: "border-white/10 text-muted-foreground",
-                    };
+                    const meta = KIND_META[node.type] ?? { label: node.type, color: "#94a3b8" };
                     return (
                       <div
                         key={`${copy}-${task.id}:${node.id}`}
-                        className="w-[260px] shrink-0 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-[10px]"
+                        className="relative w-[268px] shrink-0 overflow-hidden rounded-lg px-2.5 py-1.5 text-[10px]"
+                        style={{
+                          background:
+                            "linear-gradient(135deg, rgba(125,211,252,0.055), rgba(255,255,255,0.012) 55%, transparent)",
+                        }}
                       >
                         <div className="flex items-center gap-1.5">
-                          <span className={cn("rounded border px-1 py-0.5 text-[9px]", meta.chip)}>{meta.label}</span>
+                          <span
+                            className="shrink-0 rounded px-1 py-0.5 text-[9px]"
+                            style={{ background: `${meta.color}1a`, color: meta.color }}
+                          >
+                            {meta.label}
+                          </span>
                           <span className="min-w-0 flex-1 truncate text-muted-foreground" title={taskLabel(task)}>
                             {taskLabel(task)}
                           </span>
