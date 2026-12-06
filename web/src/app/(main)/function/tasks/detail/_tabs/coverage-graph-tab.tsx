@@ -76,14 +76,75 @@ function zoneOf(node: CoverageGraphNode): Zone {
 
 type KindMeta = { label: string; icon: LucideIcon; iconBg: string; hex: string; size: number };
 
+/**
+ * 画布配色：G6 往 SVG 上写的是字面颜色，吃不到 CSS 变量，所以这里给出两套。
+ *
+ * 为什么必须两套：之前只有一套浅色 hex（#f1f5f9 / #e2e8f0 / #cbd5e1），
+ * 在深色主题下这些浅灰反而比"已测"节点更亮——语义完全反了，
+ * 整张图看起来像贴上去的浅色截图。同理，只有深色一套会让浅色模式变糊。
+ *
+ * 判定方式：读根元素上的 .dark 类（ThemeBootScript 在 hydration 前就写好了，
+ * 比 matchMedia 更准——用户可能手动选了 light 而系统是 dark）。
+ */
+type GraphPalette = {
+  foldFill: string;
+  outOfScopeFill: string;
+  untestedFill: string;
+  activeStroke: string;
+  foldStroke: string;
+  testedStroke: string;
+  untestedStroke: string;
+  labelFill: string;
+  labelBg: string;
+  edge: string;
+  edgeActive: string;
+};
+
+const PALETTE_LIGHT: GraphPalette = {
+  foldFill: "#f1f5f9",
+  outOfScopeFill: "#e2e8f0",
+  untestedFill: "#94a3b8",
+  activeStroke: "#0f766e",
+  foldStroke: "#94a3b8",
+  testedStroke: "#0f766e",
+  untestedStroke: "#64748b",
+  labelFill: "#475569",
+  labelBg: "rgba(255,255,255,0.75)",
+  edge: "#cbd5e1",
+  edgeActive: "#0f766e",
+};
+
+const PALETTE_DARK: GraphPalette = {
+  // 深色底上的明度语义：已测亮、未测暗、范围外最暗
+  foldFill: "#242a3a",
+  outOfScopeFill: "#1c2230",
+  untestedFill: "#46536b",
+  activeStroke: "#7dd3fc",
+  foldStroke: "#39435a",
+  testedStroke: "#5eead4",
+  untestedStroke: "#5a6780",
+  labelFill: "#c7d2e0",
+  labelBg: "rgba(12,17,28,0.82)",
+  edge: "#39445c",
+  edgeActive: "#7dd3fc",
+};
+
+function isDarkTheme(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.documentElement.classList.contains("dark");
+}
+
+// 节点配色：与系统深空主题同一套语义色（icon-tile / 大屏共用）。
+// 原来这套是浅色系的 hex（#64748b / #3b82f6 ...），在深色底上偏灰、对比不足，
+// 同时标签背景是白色半透明——整张图看起来像贴上去的浅色截图。
 const kindMeta: Record<Kind, KindMeta> = {
-  company: { label: "公司", icon: Building2, iconBg: "bg-slate-500", hex: "#64748b", size: 46 },
-  root_domain: { label: "根域名", icon: Globe, iconBg: "bg-indigo-500", hex: "#6366f1", size: 38 },
-  subdomain: { label: "子域名", icon: Waypoints, iconBg: "bg-blue-500", hex: "#3b82f6", size: 30 },
-  ip: { label: "IP", icon: Server, iconBg: "bg-cyan-600", hex: "#0891b2", size: 28 },
-  service: { label: "服务", icon: Radio, iconBg: "bg-amber-500", hex: "#f59e0b", size: 26 },
-  app: { label: "App", icon: AppWindow, iconBg: "bg-fuchsia-500", hex: "#d946ef", size: 26 },
-  endpoint: { label: "端点", icon: Link2, iconBg: "bg-rose-500", hex: "#f43f5e", size: 20 },
+  company: { label: "公司", icon: Building2, iconBg: "bg-slate-500", hex: "#8b9bb4", size: 46 },
+  root_domain: { label: "根域名", icon: Globe, iconBg: "bg-indigo-500", hex: "#818cf8", size: 38 },
+  subdomain: { label: "子域名", icon: Waypoints, iconBg: "bg-blue-500", hex: "#60a5fa", size: 30 },
+  ip: { label: "IP", icon: Server, iconBg: "bg-cyan-600", hex: "#22d3ee", size: 28 },
+  service: { label: "服务", icon: Radio, iconBg: "bg-amber-500", hex: "#fbbf24", size: 26 },
+  app: { label: "App", icon: AppWindow, iconBg: "bg-fuchsia-500", hex: "#e879f9", size: 26 },
+  endpoint: { label: "端点", icon: Link2, iconBg: "bg-rose-500", hex: "#fb7185", size: 20 },
 };
 
 // G6 节点图标用平台一致的 lucide 图标：把 lucide 的 SVG 路径（v1.22）渲染成白色描边的
@@ -320,7 +381,7 @@ function toG6Nodes(renderNodes: RenderNode[], activeKeys: Set<string>, viewMode:
       ? Math.max(760, maxRows * 78 + 120)
       : Math.max(760, Math.max(buckets.internet.length, buckets.boundary.length, buckets.internal.length, 1) * 42);
   const positions = new Map<string, { x: number; y: number }>();
-  const xByZone: Record<Zone, number> = { internet: 150, boundary: 600, internal: 1050 };
+  const _xByZone: Record<Zone, number> = { internet: 150, boundary: 600, internal: 1050 };
   const xByAssetKind: Partial<Record<Kind, number>> = {
     company: 120,
     root_domain: 180,
@@ -442,18 +503,22 @@ function networkWorldHeight(renderNodes: RenderNode[]): number {
 // 回调形参用 unknown 满足 G6 签名，内部用 nd() 强转回我们的顶层结构。
 const nd = (d: unknown) => d as G6NodeDatum;
 
-// 已测=实色高亮；范围内未测=灰；范围外/折叠=更淡的灰 + 虚线描边。
-function nodeFill(d: G6NodeDatum): string {
-  if (d.fold) return "#f1f5f9";
-  if (!d.inScope) return "#e2e8f0";
+// 深色底上的明度语义：
+//   已测     = 类型主色（亮、饱和）——一眼能看到覆盖了什么
+//   未测     = 深灰蓝（暗、低饱和）——存在但不抢视线
+//   范围外/折叠 = 更暗 + 虚线描边
+// 原来是浅色系（#f1f5f9 等），在深色底上反而比已测节点更亮，语义是反的。
+function nodeFill(d: G6NodeDatum, pal: GraphPalette): string {
+  if (d.fold) return pal.foldFill;
+  if (!d.inScope) return pal.outOfScopeFill;
   if (d.tested) return kindMeta[d.kind].hex;
-  return "#94a3b8";
+  return pal.untestedFill;
 }
-function nodeStroke(d: G6NodeDatum): string {
-  if (d.active) return "#0f766e";
-  if (d.fold || !d.inScope) return "#94a3b8";
-  if (d.tested) return "#0f766e";
-  return "#64748b";
+function nodeStroke(d: G6NodeDatum, pal: GraphPalette): string {
+  if (d.active) return pal.activeStroke;
+  if (d.fold || !d.inScope) return pal.foldStroke;
+  if (d.tested) return pal.testedStroke;
+  return pal.untestedStroke;
 }
 
 // ---------------------------------------------------------------------------
@@ -463,8 +528,8 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   if (children === undefined || children === null || children === "") return null;
   return (
     <div className="flex items-start gap-3 py-1 text-sm">
-      <span className="text-muted-foreground w-16 shrink-0">{label}</span>
-      <span className="text-foreground min-w-0 flex-1 break-words">{children}</span>
+      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 flex-1 break-words text-foreground">{children}</span>
     </div>
   );
 }
@@ -496,7 +561,7 @@ function AssetSheet({
                 </span>
                 <div className="min-w-0">
                   <SheetTitle className="leading-tight">{meta.label}</SheetTitle>
-                  <span className="text-muted-foreground truncate font-mono text-xs" title={node.label}>
+                  <span className="truncate font-mono text-muted-foreground text-xs" title={node.label}>
                     {node.label}
                   </span>
                 </div>
@@ -505,7 +570,7 @@ function AssetSheet({
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <section>
-                  <h4 className="text-muted-foreground mb-1 text-xs font-medium">属性</h4>
+                  <h4 className="mb-1 font-medium text-muted-foreground text-xs">属性</h4>
                   <DetailRow label="类型">{meta.label}</DetailRow>
                   <DetailRow label="测试状态">
                     {node.in_scope ? (
@@ -523,7 +588,7 @@ function AssetSheet({
                   <DetailRow label="IP">{node.ip}</DetailRow>
                   <DetailRow label="端口">{node.port ? node.port : undefined}</DetailRow>
                   <DetailRow label="URL">
-                    {node.url ? <span className="font-mono text-xs break-all">{node.url}</span> : undefined}
+                    {node.url ? <span className="break-all font-mono text-xs">{node.url}</span> : undefined}
                   </DetailRow>
                   <DetailRow label="标题">{node.page_title}</DetailRow>
                   <DetailRow label="状态码">{node.status_code ? node.status_code : undefined}</DetailRow>
@@ -538,8 +603,8 @@ function AssetSheet({
                   </section>
                 )}
                 <section className="border-t pt-3">
-                  <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">原始数据</h4>
-                  <pre className="bg-muted/50 text-foreground max-w-full overflow-hidden rounded-md border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
+                  <h4 className="mb-1.5 font-medium text-muted-foreground text-xs">原始数据</h4>
+                  <pre className="max-w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
                     {raw}
                   </pre>
                 </section>
@@ -583,7 +648,7 @@ function FoldSheet({
                     key={n.key}
                     type="button"
                     onClick={() => onPick(n)}
-                    className="hover:bg-accent flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
                   >
                     <span
                       className={cn(
@@ -800,7 +865,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     [data, expanded, viewMode],
   );
 
-  const displayNodes = React.useMemo(() => renderNodes, [renderNodes, viewMode]);
+  const displayNodes = React.useMemo(() => renderNodes, [renderNodes]);
   const displayNodeKeys = React.useMemo(() => new Set(displayNodes.map((node) => node.key)), [displayNodes]);
   const displayEdges = React.useMemo(
     () => renderEdges.filter((edge) => displayNodeKeys.has(edge.src) && displayNodeKeys.has(edge.dst)),
@@ -866,7 +931,21 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       });
   }, [isGraphAlive, syncViewport]);
 
-  // 建图（一次）。动态 import 避开 SSR/静态导出期的 window 依赖。
+  // 主题版本：切深浅色时递增，用来触发建图 effect 重建。
+  //
+  // 为什么必须重建而不是改 style：G6 的 node/edge style 回调是在创建时注册的
+  // 闭包，颜色在创建那一刻就固定了；主题变了只能重建。代价是切主题会重新
+  // 布局一次——可接受，用户切主题不是高频操作。
+  const [themeVersion, setThemeVersion] = React.useState(0);
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => setThemeVersion((v) => v + 1));
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  // 建图（一次 + 主题切换时重建）。动态 import 避开 SSR/静态导出期的 window 依赖。
   React.useEffect(() => {
     let destroyed = false;
     let graph: G6Graph | null = null;
@@ -910,6 +989,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       });
       if (destroyed || !containerRef.current) return;
 
+      // 每次重建图都重新读主题：用户在设置里切换深浅色后，重建即可换配色。
+      void themeVersion; // 仅作为重建触发依赖，值本身不参与计算
+      const pal = isDarkTheme() ? PALETTE_DARK : PALETTE_LIGHT;
+
       graph = new Graph({
         container: containerRef.current,
         autoResize: true,
@@ -924,8 +1007,8 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         node: {
           style: {
             size: (d: unknown) => nd(d).size,
-            fill: (d: unknown) => nodeFill(nd(d)),
-            stroke: (d: unknown) => nodeStroke(nd(d)),
+            fill: (d: unknown) => nodeFill(nd(d), pal),
+            stroke: (d: unknown) => nodeStroke(nd(d), pal),
             lineWidth: (d: unknown) => (nd(d).fold || !nd(d).inScope ? 1 : nd(d).tested ? 3 : 1.5),
             lineDash: (d: unknown) => (nd(d).fold || !nd(d).inScope ? [3, 3] : [0]),
             iconSrc: (d: unknown) => nd(d).iconSrc,
@@ -934,20 +1017,24 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             labelText: (d: unknown) => nd(d).lbl,
             labelFontSize: () => (viewModeRef.current === "network" ? 9 : 10),
             labelPlacement: "bottom",
-            labelFill: "#475569",
+            // 标签放在深色底上：浅色文字 + 半透明深底。
+            // 原来的白底黑字在深空主题里是一块块高对比白斑，把连线全盖住了。
+            labelFill: pal.labelFill,
             labelBackground: true,
-            labelBackgroundFill: "rgba(255,255,255,0.75)",
+            labelBackgroundFill: pal.labelBg,
             labelBackgroundRadius: 3,
-            labelPadding: [1, 3],
+            labelPadding: [1, 4],
             opacity: (d: unknown) => (gDataRef.current.nodes.some((node) => node.active) && !nd(d).active ? 0.5 : 1),
           },
         },
         edge: {
           style: {
-            stroke: (d: unknown) => ((d as G6EdgeDatum).active ? "#0f766e" : "#cbd5e1"),
+            // 连线是深色底上最容易"糊成一片"的元素：用低对比的蓝灰，
+            // 只有与选中节点相关的边才提亮到天蓝。
+            stroke: (d: unknown) => ((d as G6EdgeDatum).active ? pal.edgeActive : pal.edge),
             lineWidth: (d: unknown) => ((d as G6EdgeDatum).active ? 2.5 : 1),
             opacity: (d: unknown) =>
-              gDataRef.current.edges.some((edge) => edge.active) && !(d as G6EdgeDatum).active ? 0.18 : 1,
+              gDataRef.current.edges.some((edge) => edge.active) && !(d as G6EdgeDatum).active ? 0.12 : 1,
             endArrow: () => viewModeRef.current === "asset",
           },
         },
@@ -1002,7 +1089,8 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       }
       graph?.destroy();
     };
-  }, [applyData, resetView, syncViewport]);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: themeVersion 是刻意的重建触发器
+  }, [applyData, syncViewport, themeVersion]);
 
   // 可见集合变化 → 重新灌数据 + 布局。sig 只作为重排触发器（applyData 读 gDataRef）。
   // biome-ignore lint/correctness/useExhaustiveDependencies: sig 是刻意的重排触发依赖
@@ -1046,17 +1134,17 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
               <div
                 key={zone}
                 className={cn(
-                  "relative border-r border-slate-200/80 dark:border-slate-800/80",
+                  "relative border-slate-200/80 border-r dark:border-slate-800/80",
                   zoneMeta[zone].className,
                   index === 2 && "border-r-0",
                 )}
               >
                 <div className="absolute top-3 left-4">
-                  <div className="text-foreground/80 text-sm font-semibold">{zoneMeta[zone].label}</div>
-                  <div className="text-muted-foreground mt-0.5 text-xs">{zoneMeta[zone].description}</div>
+                  <div className="font-semibold text-foreground/80 text-sm">{zoneMeta[zone].label}</div>
+                  <div className="mt-0.5 text-muted-foreground text-xs">{zoneMeta[zone].description}</div>
                 </div>
                 {zoneCounts[zone] === 0 && (
-                  <div className="text-muted-foreground/70 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border border-dashed border-slate-300/70 px-3 py-2 text-center text-xs dark:border-slate-700/70">
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border border-slate-300/70 border-dashed px-3 py-2 text-center text-muted-foreground/70 text-xs dark:border-slate-700/70">
                     暂无该区域资产证据
                   </div>
                 )}
@@ -1066,17 +1154,17 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         </div>
       ) : (
         <div className="pointer-events-none absolute top-3 left-4 z-0">
-          <div className="text-foreground/80 text-sm font-semibold">资产关系图</div>
-          <div className="text-muted-foreground mt-0.5 text-xs">按资产层级展示关联关系</div>
+          <div className="font-semibold text-foreground/80 text-sm">资产关系图</div>
+          <div className="mt-0.5 text-muted-foreground text-xs">按资产层级展示关联关系</div>
         </div>
       )}
       <div ref={containerRef} className="relative z-10 h-full w-full pt-12" />
       {graphError && (
         <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center p-6">
           <div className="max-w-md rounded-lg border border-destructive/40 bg-card/95 p-4 text-center shadow-sm backdrop-blur">
-            <p className="text-sm font-medium text-destructive">图形引擎加载失败</p>
-            <p className="mt-1.5 text-xs break-all text-muted-foreground">{graphError}</p>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="font-medium text-destructive text-sm">图形引擎加载失败</p>
+            <p className="mt-1.5 break-all text-muted-foreground text-xs">{graphError}</p>
+            <p className="mt-2 text-muted-foreground text-xs">
               资产数据本身是正常的（见左下角统计）。刷新页面可重试；若持续失败，
               检查浏览器是否拦截了脚本或网络是否可达。
             </p>
@@ -1090,10 +1178,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       {/* 图例 + 统计 + 刷新（叠加层） */}
       <div
         className={cn(
-          "bg-card/95 pointer-events-auto absolute bottom-3 left-3 z-20 rounded-lg border shadow-sm backdrop-blur",
+          "pointer-events-auto absolute bottom-3 left-3 z-20 rounded-lg border bg-card/95 shadow-sm backdrop-blur",
           panelCollapsed
             ? "flex items-center gap-2 px-2.5 py-2 text-xs"
-            : "flex w-[min(480px,calc(100%-1.5rem))] max-h-[calc(100%-1.5rem)] flex-col gap-2.5 overflow-auto p-3 text-xs",
+            : "flex max-h-[calc(100%-1.5rem)] w-[min(480px,calc(100%-1.5rem))] flex-col gap-2.5 overflow-auto p-3 text-xs",
         )}
       >
         <div className="flex items-center justify-between gap-3">
@@ -1102,10 +1190,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
               <Waypoints className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-foreground truncate font-medium">
+              <div className="truncate font-medium text-foreground">
                 {viewMode === "network" ? "网络拓扑梳理 Agent" : "资产关系图"}
               </div>
-              <div className="text-muted-foreground truncate text-xs">
+              <div className="truncate text-muted-foreground text-xs">
                 {viewMode === "network"
                   ? mapping
                     ? "正在梳理网络拓扑，并生成两份结果…"
@@ -1121,13 +1209,13 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             </div>
           </div>
           {total > 0 ? (
-            <span className="text-muted-foreground whitespace-nowrap">
-              范围内 <span className="text-foreground font-semibold tabular-nums">{inScope}</span>
+            <span className="whitespace-nowrap text-muted-foreground">
+              范围内 <span className="font-semibold text-foreground tabular-nums">{inScope}</span>
               {coverageEnabled && (
                 <>
                   {" "}
                   · 已测{" "}
-                  <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{tested}</span>
+                  <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{tested}</span>
                 </>
               )}
             </span>
@@ -1138,11 +1226,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             <div className="hidden w-40 shrink-0 sm:block">
               <div className="mb-1 flex items-center justify-between text-[10px]">
                 <span className="text-muted-foreground">覆盖率</span>
-                <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
                   {Math.round((tested / inScope) * 100)}%
                 </span>
               </div>
-              <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_rgba(16,185,129,0.55)] transition-[width] duration-500"
                   style={{ width: `${Math.max(2, Math.round((tested / inScope) * 100))}%` }}
@@ -1202,7 +1290,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         </div>
         {!panelCollapsed && (
           <>
-            <div className="bg-muted/60 flex items-center gap-1 rounded-md p-1">
+            <div className="flex items-center gap-1 rounded-md bg-muted/60 p-1">
               <Button
                 variant={viewMode === "asset" ? "secondary" : "ghost"}
                 size="sm"
@@ -1231,7 +1319,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
                 const m = kindMeta[k];
                 const Icon = m.icon;
                 return (
-                  <span key={k} className="text-foreground inline-flex items-center gap-1.5">
+                  <span key={k} className="inline-flex items-center gap-1.5 text-foreground">
                     <span className={cn("flex size-4 items-center justify-center rounded", m.iconBg)}>
                       <Icon className="size-2.5 text-white" />
                     </span>
@@ -1240,11 +1328,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
                 );
               })}
             </div>
-            <div className="border-border/60 text-muted-foreground flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-2">
+            <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-border/60 border-t pt-2 text-muted-foreground">
               {coverageEnabled && (
                 <>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="flex size-3 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
+                    <span className="flex size-3 items-center justify-center rounded-full bg-emerald-600 font-bold text-[10px] text-white">
                       ✓
                     </span>{" "}
                     已测（绿色描边）
@@ -1255,13 +1343,13 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
                 </>
               )}
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full border border-dashed border-neutral-400 bg-neutral-200" /> 范围外
+                <span className="size-3 rounded-full border border-neutral-400 border-dashed bg-neutral-200" /> 范围外
               </span>
             </div>
             {viewMode === "network" && (
-              <div className="border-border/60 flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-2">
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-border/60 border-t pt-2">
                 {(Object.keys(zoneMeta) as Zone[]).map((zone) => (
-                  <span key={zone} className="text-muted-foreground inline-flex items-center gap-1.5">
+                  <span key={zone} className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <span
                       className={cn(
                         "size-2.5 rounded-full",
@@ -1275,7 +1363,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
                 ))}
               </div>
             )}
-            <p className="text-muted-foreground/80 border-border/60 border-t pt-2 leading-relaxed">
+            <p className="border-border/60 border-t pt-2 text-muted-foreground/80 leading-relaxed">
               {viewMode === "network"
                 ? "图中只展示有真实资产证据的节点；连线表示资产归属/关联，不代表已验证的网络通信路径。"
                 : "资产关系图直接读取资产库，不需要额外梳理；点击节点查看详情并高亮关系链。灰色「⋯」可展开更多资产。"}
@@ -1285,11 +1373,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       </div>
 
       {selectedAsset && activePath.length > 0 && data && (
-        <div className="bg-card/95 pointer-events-auto absolute top-3 right-3 z-20 w-[min(310px,calc(100%-2rem))] rounded-lg border p-3 shadow-sm backdrop-blur">
+        <div className="pointer-events-auto absolute top-3 right-3 z-20 w-[min(310px,calc(100%-2rem))] rounded-lg border bg-card/95 p-3 shadow-sm backdrop-blur">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-foreground text-sm font-semibold">关系路径</div>
-              <div className="text-muted-foreground mt-0.5 text-xs">从当前资产向上追溯关联关系</div>
+              <div className="font-semibold text-foreground text-sm">关系路径</div>
+              <div className="mt-0.5 text-muted-foreground text-xs">从当前资产向上追溯关联关系</div>
             </div>
             <Button
               variant="ghost"
@@ -1318,12 +1406,12 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
                         zoneOf(node) === "internal" && "bg-emerald-500",
                       )}
                     />
-                    <span className="text-muted-foreground shrink-0">{zoneMeta[zoneOf(node)].label}</span>
+                    <span className="shrink-0 text-muted-foreground">{zoneMeta[zoneOf(node)].label}</span>
                     <span className="min-w-0 flex-1 truncate font-mono" title={node.label}>
                       {node.label}
                     </span>
                   </div>
-                  {index < path.length - 1 && <div className="text-muted-foreground pl-3 text-[10px]">↓</div>}
+                  {index < path.length - 1 && <div className="pl-3 text-[10px] text-muted-foreground">↓</div>}
                 </React.Fragment>
               );
             })}
