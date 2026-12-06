@@ -19,12 +19,15 @@
 
 import * as React from "react";
 
+import Link from "next/link";
+
 import {
   AlertTriangleIcon,
   CheckIcon,
   CopyIcon,
   DownloadIcon,
   FileTextIcon,
+  HistoryIcon,
   Loader2Icon,
   RefreshCwIcon,
   Share2Icon,
@@ -309,6 +312,13 @@ export function ReportTab({ taskId }: { taskId: string }) {
             )}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-1.5">
+            {/* 跳到报告管理：本任务生成过多份报告时，那里能看全部历史 */}
+            <Button size="xs" variant="ghost" asChild>
+              <Link href="/function/reports">
+                <HistoryIcon className="size-3" />
+                历史报告
+              </Link>
+            </Button>
             <Button size="xs" variant="ghost" onClick={loadReport} disabled={loading}>
               <RefreshCwIcon className={cn("size-3", loading && "animate-spin")} />
               刷新

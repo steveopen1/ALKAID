@@ -11,17 +11,7 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-export type IconTone =
-  | "blue"
-  | "sky"
-  | "cyan"
-  | "teal"
-  | "emerald"
-  | "violet"
-  | "indigo"
-  | "rose"
-  | "amber"
-  | "slate";
+export type IconTone = "blue" | "sky" | "cyan" | "teal" | "emerald" | "violet" | "indigo" | "rose" | "amber" | "slate";
 
 const TONE_HEX: Record<IconTone, string> = {
   blue: "#3b82f6",
@@ -68,6 +58,7 @@ export function IconTile({
 export function toneForPath(pathname: string): IconTone {
   const p = pathname || "";
   if (p.startsWith("/function/findings")) return "rose";
+  if (p.startsWith("/function/reports")) return "blue";
   if (p.startsWith("/function/assets")) return "teal";
   if (p.startsWith("/function/commands") || p.startsWith("/function/llm-records")) return "sky";
   if (p.startsWith("/function/traffic") || p.startsWith("/function/repeater")) return "cyan";
@@ -75,7 +66,8 @@ export function toneForPath(pathname: string): IconTone {
   if (p.startsWith("/system/audit") || p.startsWith("/system/logs")) return "emerald";
   if (p.startsWith("/system/intercept")) return "amber";
   if (p.startsWith("/system/agents") || p.startsWith("/system/llm") || p.startsWith("/system/skills")) return "indigo";
-  if (p.startsWith("/system/mcp") || p.startsWith("/system/knowledge") || p.startsWith("/system/tools")) return "violet";
+  if (p.startsWith("/system/mcp") || p.startsWith("/system/knowledge") || p.startsWith("/system/tools"))
+    return "violet";
   if (p.startsWith("/system")) return "slate";
   if (p.startsWith("/chat")) return "sky";
   return "blue";
@@ -90,6 +82,7 @@ export const TONE_BY_NAV_ID: Record<string, IconTone> = {
   schedules: "indigo",
   "delivery-group": "rose",
   findings: "rose",
+  reports: "blue",
   "approval-group": "amber",
   approvals: "amber",
   "intercept-group": "amber",
