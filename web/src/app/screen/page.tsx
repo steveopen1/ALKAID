@@ -426,65 +426,57 @@ export default function ScreenPage() {
           </SpaceCard>
         ) : null}
       </div>
+      {/* 底部播报：不再使用任何卡片底色。
+          之前每条播报都是一个带渐变底的圆角矩形，在深空背景上会显出一块块
+          边界，和上方星系割裂。现在完全透明，只靠「类型色标 + 竖分隔光带」
+          区分条目，背景是同一片星空，视觉上自然连成一体。 */}
       <footer className="relative z-20 h-[150px] shrink-0 overflow-hidden">
-        {/* 顶部发光分隔：一条从中心向两侧渐隐的光带，与星系辉光同语言 */}
+        {/* 底部渐隐：星空在画布下沿自然淡入深空，而不是突然切到纯黑 */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px"
-          style={{ background: "linear-gradient(90deg, transparent, rgba(125,211,252,0.28), transparent)" }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24"
+          style={{ background: "linear-gradient(180deg, transparent, rgba(4,7,14,0.55) 65%, rgba(4,7,14,0.8))" }}
         />
-        <div className="flex items-center gap-2 px-4 pt-2 text-xs">
-          <span className="size-1.5 animate-pulse rounded-full bg-sky-400" />
+        <div className="flex items-center gap-2 px-4 pt-1.5">
+          <span className="size-1.5 animate-pulse rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
           <span className="font-medium">实时播报</span>
-          <span className="text-muted-foreground tabular-nums">{broadcast.length}</span>
-          <div className="ml-auto w-52">
+          <span className="font-mono text-[10px] text-slate-500 tabular-nums">{broadcast.length}</span>
+          <div className="ml-auto w-52 opacity-80">
             <DistributionBar segments={sevSegments} compact showLegend={false} />
           </div>
         </div>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: 悬停暂停只是视觉辅助，键盘用户不需要它 */}
         <div
-          className="group/marquee mt-1 overflow-hidden"
+          className="group/marquee mt-0.5 overflow-hidden"
           onMouseEnter={() => setMarqueeHover(true)}
           onMouseLeave={() => setMarqueeHover(false)}
         >
           <div
-            className="flex w-max gap-2 px-4"
+            className="flex w-max gap-3 px-4"
             style={{
               animation: "marquee 46s linear infinite",
               animationPlayState: marqueePaused || marqueeHover ? "paused" : "running",
             }}
           >
             {[0, 1].map((copy) => (
-              <div key={copy} className="flex gap-2 pr-2" aria-hidden={copy === 1}>
+              <div key={copy} className="flex gap-3 pr-3" aria-hidden={copy === 1}>
                 {broadcast.length === 0 ? (
-                  <div className="py-6 text-muted-foreground text-xs">暂无播报</div>
+                  <div className="py-6 text-slate-500 text-xs">暂无播报</div>
                 ) : (
                   broadcast.map(({ node, task }) => {
                     const meta = KIND_META[node.type] ?? { label: node.type, color: "#94a3b8" };
                     return (
-                      <div
-                        key={`${copy}-${task.id}:${node.id}`}
-                        className="relative w-[268px] shrink-0 overflow-hidden rounded-lg px-2.5 py-1.5 text-[10px]"
-                        style={{
-                          background:
-                            "linear-gradient(135deg, rgba(125,211,252,0.055), rgba(255,255,255,0.012) 55%, transparent)",
-                        }}
-                      >
+                      <div key={`${copy}-${task.id}:${node.id}`} className="relative w-[264px] shrink-0 text-[10px]">
                         <div className="flex items-center gap-1.5">
-                          <span
-                            className="shrink-0 rounded px-1 py-0.5 text-[9px]"
-                            style={{ background: `${meta.color}1a`, color: meta.color }}
-                          >
+                          <span className="shrink-0 text-[9px]" style={{ color: meta.color }}>
                             {meta.label}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={taskLabel(task)}>
+                          <span className="min-w-0 flex-1 truncate text-slate-400" title={taskLabel(task)}>
                             {taskLabel(task)}
                           </span>
-                          <span className="shrink-0 text-muted-foreground/60 tabular-nums">
-                            {fmtRel(tsOf(node.ts), now)}
-                          </span>
+                          <span className="shrink-0 text-slate-600 tabular-nums">{fmtRel(tsOf(node.ts), now)}</span>
                         </div>
-                        <p className="mt-1 line-clamp-2 leading-relaxed">{nodeSummary(node)}</p>
+                        <p className="mt-0.5 line-clamp-2 text-slate-300/90 leading-relaxed">{nodeSummary(node)}</p>
                       </div>
                     );
                   })
@@ -493,7 +485,7 @@ export default function ScreenPage() {
             ))}
           </div>
         </div>
-      </footer>{" "}
+      </footer>
     </div>
   );
 }
