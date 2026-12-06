@@ -116,7 +116,10 @@ export function DetailRow({ label, children }: { label: string; children: React.
   return (
     <div className="grid grid-cols-[72px_1fr] items-start gap-2 py-0.5 text-xs">
       <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 break-words">{children}</span>
+      {/* overflow-wrap:anywhere 而不是 break-words：资产 URL / 文件路径这类
+          "无空格长串"在 break-words 下不会被断开，会撑破抽屉
+          （资产抽屉实测溢出 94px，这里是同一模式的另一处）。 */}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </div>
   );
 }
@@ -248,11 +251,11 @@ function IncomingEdgeRow({
           maxLength={200}
           placeholder="联系说明，例如：通过共享运维终端访问"
           onChange={(e) => setLabel(e.target.value)}
-          className="border-input h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-xs outline-none focus-visible:border-blue-400"
+          className="h-8 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-blue-400"
         />
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">颜色</span>
+        <span className="text-muted-foreground text-xs">颜色</span>
         <ColorPicker value={color} onChange={setColor} disabled={disabled} />
       </div>
       <div className="flex items-center gap-2">
@@ -261,7 +264,7 @@ function IncomingEdgeRow({
             {edge.evidence_ref}
           </Badge>
         ) : (
-          <span className="text-muted-foreground text-[10px]">无证据引用</span>
+          <span className="text-[10px] text-muted-foreground">无证据引用</span>
         )}
         <div className="ml-auto flex items-center gap-1.5">
           <Button
@@ -304,7 +307,7 @@ function AddEdgeForm({
   }
 
   return (
-    <div className="bg-muted/40 flex flex-col gap-2 rounded-md border p-2.5">
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-2.5">
       <div className="flex items-center gap-2">
         <Select value={src} onValueChange={setSrc}>
           <SelectTrigger size="sm" className="min-w-0 flex-1">
@@ -326,7 +329,7 @@ function AddEdgeForm({
           maxLength={200}
           placeholder="联系说明（可选）"
           onChange={(e) => setLabel(e.target.value)}
-          className="border-input h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-xs outline-none focus-visible:border-blue-400"
+          className="h-8 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-blue-400"
         />
         <Button size="sm" disabled={disabled || !src} onClick={() => onSubmit({ src_ip: src, kind, label })}>
           <Plus className="size-3.5" />
@@ -406,7 +409,7 @@ export function TopologyNodeDrawer({
                 <section>
                   <Collapsible open={rawOpen} onOpenChange={setRawOpen}>
                     <div className="mb-1 flex items-center justify-between">
-                      <h3 className="text-sm font-semibold">原始数据</h3>
+                      <h3 className="font-semibold text-sm">原始数据</h3>
                       <CollapsibleTrigger asChild>
                         <Button size="sm" variant="ghost">
                           {rawOpen ? "收起" : "展开"}
@@ -425,7 +428,7 @@ export function TopologyNodeDrawer({
                 </section>
 
                 <section>
-                  <h3 className="mb-1 text-sm font-semibold">机器信息</h3>
+                  <h3 className="mb-1 font-semibold text-sm">机器信息</h3>
                   <DetailRow label="IP">{node.ip}</DetailRow>
                   <EditableTextRow
                     label="主机名"
@@ -486,7 +489,7 @@ export function TopologyNodeDrawer({
                   </DetailRow>
                   {node.entry_status === "suspected" && (
                     <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-400/50 bg-amber-50/60 p-2 dark:bg-amber-950/40">
-                      <p className="text-muted-foreground flex-1 text-xs">
+                      <p className="flex-1 text-muted-foreground text-xs">
                         该节点疑似入口。确认后后端会把其它节点降级为普通主机。
                       </p>
                       <Button
@@ -506,9 +509,9 @@ export function TopologyNodeDrawer({
                 </section>
 
                 <section className="flex flex-col gap-2">
-                  <h3 className="text-sm font-semibold">
+                  <h3 className="font-semibold text-sm">
                     发现关系
-                    <span className="text-muted-foreground ml-1.5 text-xs font-normal">
+                    <span className="ml-1.5 font-normal text-muted-foreground text-xs">
                       指向该节点的 {incoming.length} 条
                     </span>
                   </h3>
@@ -544,7 +547,7 @@ export function TopologyNodeDrawer({
                 </section>
 
                 <section>
-                  <h3 className="mb-1.5 text-sm font-semibold">人工备注</h3>
+                  <h3 className="mb-1.5 font-semibold text-sm">人工备注</h3>
                   <Textarea
                     value={note}
                     maxLength={4000}
@@ -573,7 +576,7 @@ export function TopologyNodeDrawer({
                     {notes.map((item) => (
                       <div key={item.id} className="rounded-md border p-2.5 text-xs">
                         <p className="whitespace-pre-wrap">{item.body}</p>
-                        <p className="text-muted-foreground mt-1.5">
+                        <p className="mt-1.5 text-muted-foreground">
                           {item.created_by || "未知来源"} · {formatTime(item.created_at)}
                         </p>
                       </div>

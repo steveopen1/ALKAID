@@ -63,7 +63,7 @@ function usesStructuredReproduction(report: string) {
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2.5">
-      <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{label}</span>
+      <span className="shrink-0 pt-0.5 text-muted-foreground text-xs">{label}</span>
       <div className="flex min-w-0 flex-col items-end gap-1 text-right text-sm">{children}</div>
     </div>
   );
@@ -83,7 +83,7 @@ function FindingDetailInner() {
     return raw === "lineage" || raw === "evidence" || raw === "overview" ? raw : "overview";
     // searchParams 变化时不该重置用户已切换的 tab，所以只取首次值。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [searchParams.get]);
   const [tab, setTab] = React.useState(initialTab);
   const loadSeq = React.useRef(0);
   const [reportGenerating, setReportGenerating] = React.useState(false);
@@ -129,7 +129,7 @@ function FindingDetailInner() {
         toast.success(`严重等级已改为「${statusMeta("severity", next).label}」`);
       } catch (e) {
         setFinding((cur) => (cur?.id === finding.id ? { ...cur, severity: prev } : cur));
-        toast.error("更新失败：" + (e as Error).message);
+        toast.error(`更新失败：${(e as Error).message}`);
       }
     },
     [finding, id],
@@ -146,7 +146,7 @@ function FindingDetailInner() {
         toast.success(`处理状态已改为「${statusMeta("finding", next).label}」`);
       } catch (e) {
         setFinding((cur) => (cur?.id === finding.id ? { ...cur, status: prev } : cur));
-        toast.error("更新失败：" + (e as Error).message);
+        toast.error(`更新失败：${(e as Error).message}`);
       }
     },
     [finding, id],
@@ -163,7 +163,7 @@ function FindingDetailInner() {
       // the run is delayed or interrupted.
       window.setTimeout(() => void load(), 2000);
     } catch (e) {
-      toast.error("提交生成请求失败：" + (e as Error).message);
+      toast.error(`提交生成请求失败：${(e as Error).message}`);
     } finally {
       setReportGenerating(false);
     }
@@ -208,10 +208,10 @@ function FindingDetailInner() {
                 </Link>
               </Button>
             ) : null}
-            <h1 className="max-w-md truncate text-sm font-semibold" title={title}>
+            <h1 className="max-w-md truncate font-semibold text-sm" title={title}>
               {title}
             </h1>
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
               #{finding.id}
             </code>
             <Separator orientation="vertical" className="mx-1 h-4" />
@@ -260,7 +260,9 @@ function FindingDetailInner() {
                     <CardTitle className="text-sm">摘要</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.summary || "（无摘要）"}</p>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
+                      {finding.summary || "（无摘要）"}
+                    </p>
                   </CardContent>
                 </Card>
                 {structuredReproduction ? (
@@ -273,11 +275,11 @@ function FindingDetailInner() {
                       </CardHeader>
                       <CardContent>
                         {finding.evidence ? (
-                          <pre className="max-h-[46vh] overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+                          <pre className="max-h-[46vh] overflow-auto whitespace-pre-wrap rounded-md bg-muted px-3 py-2 font-mono text-xs">
                             {finding.evidence}
                           </pre>
                         ) : (
-                          <p className="text-sm text-muted-foreground">（无证据）</p>
+                          <p className="text-muted-foreground text-sm">（无证据）</p>
                         )}
                       </CardContent>
                     </Card>
@@ -320,7 +322,7 @@ function FindingDetailInner() {
                         {finding.report ? (
                           <Markdown text={finding.report} />
                         ) : (
-                          <p className="text-sm text-muted-foreground">暂无详细报告。</p>
+                          <p className="text-muted-foreground text-sm">暂无详细报告。</p>
                         )}
                       </CardContent>
                     </Card>
@@ -337,7 +339,7 @@ function FindingDetailInner() {
                   <CardContent className="divide-y">
                     {/* 漏洞 ID */}
                     <FieldRow label="漏洞 ID">
-                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
                         #{finding.id}
                       </code>
                     </FieldRow>

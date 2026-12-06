@@ -10,11 +10,11 @@
 import * as React from "react";
 
 import {
-  CalendarDaysIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowUpToLineIcon,
   BugIcon,
+  CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CompassIcon,
@@ -278,7 +278,7 @@ function NodeStateBadge({ node }: { node: TaskNode }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 font-medium text-xs",
         toneClasses[meta.tone],
       )}
     >
@@ -291,7 +291,7 @@ function NodeStateBadge({ node }: { node: TaskNode }) {
 function KindChip({ kind }: { kind: string }) {
   const meta = KIND_META[kind] ?? KIND_META.fact;
   return (
-    <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", meta.chip)}>{meta.label}</span>
+    <span className={cn("whitespace-nowrap rounded px-1.5 py-0.5 font-medium text-xs", meta.chip)}>{meta.label}</span>
   );
 }
 
@@ -301,7 +301,7 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
   if (assets.length === 0) return null;
   return (
     <div>
-      <div className="mb-1.5 text-xs font-medium text-muted-foreground">涉及资产 · {assets.length}</div>
+      <div className="mb-1.5 font-medium text-muted-foreground text-xs">涉及资产 · {assets.length}</div>
       <ul className="flex flex-wrap gap-1.5">
         {assets.map((a) => {
           // 运行时 a.type 可能是标签表未覆盖的类型,退回原始字符串。转一层类型让回退不被判成多余。
@@ -333,26 +333,26 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
   const meta = KIND_META[kind] ?? KIND_META.fact;
   const ts = Date.parse(node.ts);
   const summary = summaryOf(node);
-  const parts = React.useMemo(() => splitSummary(summary), [summary]);
-  const chips = React.useMemo(() => summaryChips(summary), [summary]);
+  const _parts = React.useMemo(() => splitSummary(summary), [summary]);
+  const _chips = React.useMemo(() => summaryChips(summary), [summary]);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <KindChip kind={kind} />
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">#{node.id}</code>
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{node.id}</code>
         <NodeStateBadge node={node} />
         {node.priority > 0 && (kind === "goal" || kind === "intent") && (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">P{node.priority}</span>
+          <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">P{node.priority}</span>
         )}
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground text-xs">
         <span>类型 {meta.label}</span>
         <span>来源 {node.origin || "system"}</span>
         <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString("zh-CN")}</span>
       </div>
-      <p className="line-clamp-4 text-xs break-words">{summary || "（无摘要）"}</p>
+      <p className="line-clamp-4 text-xs [overflow-wrap:anywhere]">{summary || "（无摘要）"}</p>
       <AssetList assets={assets} dense />
-      <pre className="max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap">
+      <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded border bg-muted/40 p-2 font-mono text-xs">
         {prettyPayload(node.payload)}
       </pre>
     </div>
@@ -374,7 +374,7 @@ function RelatedList({
   if (rows.length === 0) return null;
   return (
     <div className="min-w-0 flex-1">
-      <div className="mb-1.5 text-xs font-medium text-muted-foreground">{title}</div>
+      <div className="mb-1.5 font-medium text-muted-foreground text-xs">{title}</div>
       <ul className="flex flex-col gap-1.5">
         {rows.map((row) => {
           const node = refs[row.id];
@@ -438,7 +438,7 @@ function BroadcastRow({
   return (
     <div className={cn("relative grid grid-cols-[4.5rem_1.75rem_1fr] gap-x-2", fresh && "bg-primary/5")}>
       {/* 时间列 */}
-      <div className="py-3 text-right text-xs text-muted-foreground tabular-nums">
+      <div className="py-3 text-right text-muted-foreground text-xs tabular-nums">
         <div>{Number.isNaN(ts) ? "--:--:--" : clockFmt.format(ts)}</div>
         <div className="text-xs opacity-70">{relTime(ts, now)}</div>
       </div>
@@ -469,29 +469,31 @@ function BroadcastRow({
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <KindChip kind={kind} />
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">#{node.id}</code>
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{node.id}</code>
               <NodeStateBadge node={node} />
               {node.priority > 0 && (kind === "goal" || kind === "intent") && (
-                <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">P{node.priority}</span>
+                <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">P{node.priority}</span>
               )}
               {fresh && (
-                <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                <span className="rounded bg-primary px-1.5 py-0.5 font-semibold text-[10px] text-primary-foreground">
                   新
                 </span>
               )}
-              <span className="ml-auto shrink-0 text-xs text-muted-foreground">{node.origin || "system"}</span>
+              <span className="ml-auto shrink-0 text-muted-foreground text-xs">{node.origin || "system"}</span>
             </div>
             {/* 主线一句 + 结构化要点。展开态显示完整原文，收起态只留可扫读的骨架。 */}
             {open ? (
-              <p className="mt-1 text-sm whitespace-pre-wrap break-words">{summary || `节点 #${node.id}`}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                {summary || `节点 #${node.id}`}
+              </p>
             ) : (
               <>
-                <p className="mt-1 line-clamp-1 text-sm font-medium">{parts.headline || `节点 #${node.id}`}</p>
+                <p className="mt-1 line-clamp-1 font-medium text-sm">{parts.headline || `节点 #${node.id}`}</p>
                 {parts.details.length > 0 && (
-                  <ul className="text-muted-foreground mt-1 flex flex-col gap-0.5 text-xs">
+                  <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground text-xs">
                     {parts.details.map((d) => (
                       <li key={d} className="flex min-w-0 gap-1.5">
-                        <span className="text-muted-foreground/40 shrink-0">·</span>
+                        <span className="shrink-0 text-muted-foreground/40">·</span>
                         <span className="line-clamp-1 break-all">{d}</span>
                       </li>
                     ))}
@@ -500,7 +502,10 @@ function BroadcastRow({
                 {chips.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {chips.map((c) => (
-                      <span key={c} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[10px]">
+                      <span
+                        key={c}
+                        className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                      >
                         {c}
                       </span>
                     ))}
@@ -513,7 +518,7 @@ function BroadcastRow({
 
         {open && (
           <div className="mt-2 ml-5 flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-xs">
               <span>
                 节点 <code className="font-mono">#{node.id}</code>
               </span>
@@ -535,8 +540,8 @@ function BroadcastRow({
               </div>
             )}
             <div>
-              <div className="mb-1.5 text-xs font-medium text-muted-foreground">payload</div>
-              <pre className="max-h-64 overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
+              <div className="mb-1.5 font-medium text-muted-foreground text-xs">payload</div>
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-3 font-mono text-xs">
                 {prettyPayload(node.payload)}
               </pre>
             </div>
@@ -704,7 +709,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
               onClick={() => setView(v.value)}
               aria-pressed={view === v.value}
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                "rounded-md px-2.5 py-1 font-medium text-xs transition-colors",
                 view === v.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -712,7 +717,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             </button>
           ))}
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           {view === "timeline" ? "看节奏与执行者分布" : "逐条读原文"}
         </span>
       </div>
@@ -723,174 +728,174 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         </CardContent>
       ) : (
         <>
-      {/* 工具条 */}
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <div className="relative w-full sm:w-64">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={queryInput}
-            onChange={(e) => setQueryInput(e.target.value)}
-            placeholder="搜索内容 / 来源 / 节点 id"
-            className="h-8 pl-8"
-            aria-label="搜索播报"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          {FILTER_KINDS.map((kind) => {
-            const meta = KIND_META[kind];
-            const active = kinds.includes(kind);
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => toggleKind(kind)}
-                aria-pressed={active}
-                className={cn(
-                  "rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
-                  active ? meta.chip : "border-transparent text-muted-foreground hover:bg-accent",
-                )}
+          {/* 工具条 */}
+          <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+            <div className="relative w-full sm:w-64">
+              <SearchIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={queryInput}
+                onChange={(e) => setQueryInput(e.target.value)}
+                placeholder="搜索内容 / 来源 / 节点 id"
+                className="h-8 pl-8"
+                aria-label="搜索播报"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {FILTER_KINDS.map((kind) => {
+                const meta = KIND_META[kind];
+                const active = kinds.includes(kind);
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => toggleKind(kind)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-md border px-2 py-0.5 font-medium text-xs transition-colors",
+                      active ? meta.chip : "border-transparent text-muted-foreground hover:bg-accent",
+                    )}
+                  >
+                    {meta.label}
+                  </button>
+                );
+              })}
+              {kinds.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => {
+                    setKinds([]);
+                    setPage(1);
+                  }}
+                >
+                  清除
+                </Button>
+              )}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+                onClick={() => {
+                  setOrder((o) => (o === "desc" ? "asc" : "desc"));
+                  setPage(1);
+                }}
+                aria-label={order === "desc" ? "当前最新在前，点击改为最早在前" : "当前最早在前，点击改为最新在前"}
               >
-                {meta.label}
-              </button>
-            );
-          })}
-          {kinds.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={() => {
-                setKinds([]);
+                {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
+                {order === "desc" ? "最新在前" : "最早在前"}
+              </Button>
+              <Button
+                variant={live ? "outline" : "secondary"}
+                size="sm"
+                className="h-8"
+                onClick={() => setLive((v) => !v)}
+                aria-label={live ? "暂停自动刷新" : "恢复自动刷新"}
+              >
+                {live ? <PauseIcon /> : <PlayIcon />}
+                {live ? "自动刷新" : "已暂停"}
+              </Button>
+            </div>
+          </div>
+
+          {/* 离开直播位时的未读提示 */}
+          {!atLive && pending > 0 && (
+            <button
+              type="button"
+              onClick={backToLive}
+              className="flex w-full items-center justify-center gap-1.5 border-b bg-primary/10 py-1.5 font-medium text-primary text-xs hover:bg-primary/15"
+            >
+              <ArrowUpToLineIcon className="size-3.5" />
+              {pending > 99 ? "99+" : pending} 条新播报 · 回到最新
+            </button>
+          )}
+
+          <CardContent className="px-4 py-0">
+            {!loaded ? (
+              <div className="flex flex-col gap-3 py-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : items.length === 0 ? (
+              <p className="py-10 text-center text-muted-foreground text-sm">
+                {query || kinds.length > 0 ? "没有符合条件的播报。" : "这个任务还没有产生探索节点。"}
+              </p>
+            ) : (
+              groups.map((group) => (
+                <div key={group.day}>
+                  <div className="sticky top-0 z-[1] -mx-4 mb-1 bg-card/95 px-4 py-1.5 backdrop-blur">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground text-xs">
+                      <CalendarDaysIcon className="size-3" />
+                      {group.day}
+                    </span>
+                  </div>
+                  {group.rows.map((node) => (
+                    <BroadcastRow
+                      key={node.id}
+                      node={node}
+                      edges={edges}
+                      refs={nodeIndex}
+                      assets={assets}
+                      now={now}
+                      fresh={freshIDs.has(node.id)}
+                    />
+                  ))}
+                </div>
+              ))
+            )}
+          </CardContent>
+
+          <CardFooter className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5 text-muted-foreground text-xs">
+            <Select
+              value={String(size)}
+              onValueChange={(v) => {
+                setSize(Number(v));
                 setPage(1);
               }}
             >
-              清除
-            </Button>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8"
-            onClick={() => {
-              setOrder((o) => (o === "desc" ? "asc" : "desc"));
-              setPage(1);
-            }}
-            aria-label={order === "desc" ? "当前最新在前，点击改为最早在前" : "当前最早在前，点击改为最新在前"}
-          >
-            {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
-            {order === "desc" ? "最新在前" : "最早在前"}
-          </Button>
-          <Button
-            variant={live ? "outline" : "secondary"}
-            size="sm"
-            className="h-8"
-            onClick={() => setLive((v) => !v)}
-            aria-label={live ? "暂停自动刷新" : "恢复自动刷新"}
-          >
-            {live ? <PauseIcon /> : <PlayIcon />}
-            {live ? "自动刷新" : "已暂停"}
-          </Button>
-        </div>
-      </div>
-
-      {/* 离开直播位时的未读提示 */}
-      {!atLive && pending > 0 && (
-        <button
-          type="button"
-          onClick={backToLive}
-          className="flex w-full items-center justify-center gap-1.5 border-b bg-primary/10 py-1.5 text-xs font-medium text-primary hover:bg-primary/15"
-        >
-          <ArrowUpToLineIcon className="size-3.5" />
-          {pending > 99 ? "99+" : pending} 条新播报 · 回到最新
-        </button>
-      )}
-
-      <CardContent className="px-4 py-0">
-        {!loaded ? (
-          <div className="flex flex-col gap-3 py-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            {query || kinds.length > 0 ? "没有符合条件的播报。" : "这个任务还没有产生探索节点。"}
-          </p>
-        ) : (
-          groups.map((group) => (
-            <div key={group.day}>
-              <div className="bg-card/95 sticky top-0 z-[1] -mx-4 mb-1 px-4 py-1.5 backdrop-blur">
-                <span className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
-                  <CalendarDaysIcon className="size-3" />
-                  {group.day}
-                </span>
-              </div>
-              {group.rows.map((node) => (
-                <BroadcastRow
-                  key={node.id}
-                  node={node}
-                  edges={edges}
-                  refs={nodeIndex}
-                  assets={assets}
-                  now={now}
-                  fresh={freshIDs.has(node.id)}
-                />
-              ))}
+              <SelectTrigger size="sm" className="h-7 w-24">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {PAGE_SIZES.map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n} / 页
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <span className="tabular-nums">
+              {start}–{end} / {total}
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="上一页"
+              >
+                <ChevronLeftIcon />
+              </Button>
+              <span className="tabular-nums">
+                {page} / {pageCount}
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={page >= pageCount}
+                onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                aria-label="下一页"
+              >
+                <ChevronRightIcon />
+              </Button>
             </div>
-          ))
-        )}
-      </CardContent>
-
-      <CardFooter className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground">
-        <Select
-          value={String(size)}
-          onValueChange={(v) => {
-            setSize(Number(v));
-            setPage(1);
-          }}
-        >
-          <SelectTrigger size="sm" className="h-7 w-24">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {PAGE_SIZES.map((n) => (
-                <SelectItem key={n} value={String(n)}>
-                  {n} / 页
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <span className="tabular-nums">
-          {start}–{end} / {total}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            aria-label="上一页"
-          >
-            <ChevronLeftIcon />
-          </Button>
-          <span className="tabular-nums">
-            {page} / {pageCount}
-          </span>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            disabled={page >= pageCount}
-            onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-            aria-label="下一页"
-          >
-            <ChevronRightIcon />
-          </Button>
-        </div>
-      </CardFooter>
+          </CardFooter>
         </>
       )}
     </Card>

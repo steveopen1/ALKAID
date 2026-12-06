@@ -13,9 +13,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
-  ChevronDownIcon, ArchiveIcon, ArrowLeftIcon, BrainIcon, CheckIcon, CircleAlertIcon, PauseIcon, PlayIcon, AlarmClockIcon,
-  RotateCwIcon,
+  AlarmClockIcon,
+  ArchiveIcon,
+  ArrowLeftIcon,
+  BrainIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CircleAlertIcon,
   Loader2Icon,
+  PauseIcon,
+  PlayIcon,
+  RotateCwIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -53,21 +61,21 @@ import { api } from "@/lib/api";
 import { defaultTabFor } from "@/lib/task-detail-tab";
 import type { LLMProfile, Task, TaskNode, TaskTimer } from "@/lib/types";
 import { cn, fmtDuration } from "@/lib/utils";
-import { formatRemaining } from "./_tabs/task-timer-panel";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
-import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { InterceptTab } from "./_tabs/intercept-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
+import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { ReportTab } from "./_tabs/report-tab";
 import { RetestsTab } from "./_tabs/retests-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
-import { WorkbenchTab } from "./_tabs/workbench-tab";
 import { TaskConfigTab } from "./_tabs/task-config-tab";
+import { formatRemaining } from "./_tabs/task-timer-panel";
 import { TopologyTab } from "./_tabs/topology-tab";
+import { WorkbenchTab } from "./_tabs/workbench-tab";
 
 // 任务详情标签按「看到的信息是什么」分三组，而不是平铺 13 个：
 //   过程 —— 任务是"怎么跑的"（时间流/链路/对话）
@@ -92,7 +100,7 @@ function MarqueeText({ text }: { text: string }) {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [text]);
+  }, []);
   return (
     <span
       ref={ref}
@@ -117,15 +125,15 @@ function MarqueeText({ text }: { text: string }) {
 function pauseReasonLabel(reason: string): string {
   switch (reason) {
     case "paused_by_proxy":
-      return "全局代理异常，等待恢复"
+      return "全局代理异常，等待恢复";
     case "paused_by_user":
-      return "你手动暂停了任务"
+      return "你手动暂停了任务";
     case "paused_by_budget":
-      return "执行预算耗尽"
+      return "执行预算耗尽";
     case "paused_by_llm":
-      return "模型不可用，配置链已耗尽"
+      return "模型不可用，配置链已耗尽";
     default:
-      return reason
+      return reason;
   }
 }
 
@@ -249,7 +257,7 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
       setOpen(false);
       onUpdated();
     } catch (error) {
-      toast.error("更新失败：" + (error as Error).message);
+      toast.error(`更新失败：${(error as Error).message}`);
     } finally {
       setSaving(false);
     }
@@ -321,7 +329,8 @@ function TaskDetailInner() {
   const [taskTimer, setTaskTimer] = React.useState<TaskTimer | null>(null);
   const [continuing, setContinuing] = React.useState(false);
   const requestedTab = searchParams.get("tab") ?? "";
-  const normalizedRequestedTab = requestedTab === "http-history" ? "traffic" : requestedTab === "graph" ? "workbench" : requestedTab;
+  const normalizedRequestedTab =
+    requestedTab === "http-history" ? "traffic" : requestedTab === "graph" ? "workbench" : requestedTab;
   // URL 明确指定（且合法）时以 URL 为准；否则先给会话，等任务数据回来再按状态改默认页。
   const [tab, setTab] = React.useState(TAB_VALUES.has(normalizedRequestedTab) ? normalizedRequestedTab : "sessions");
   // 用户是否已经自己点过 tab。点过之后无论数据怎么刷都不再自动跳转 ——
@@ -333,7 +342,7 @@ function TaskDetailInner() {
   React.useEffect(() => {
     // 换任务时重置"用户已选择"的标记，新任务重新按自己的状态决定默认页。
     tabPinnedRef.current = false;
-  }, [id]);
+  }, []);
   const [interceptPendingCount, setInterceptPendingCount] = React.useState(0);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [archiving, setArchiving] = React.useState(false);
@@ -360,7 +369,7 @@ function TaskDetailInner() {
     } else {
       window.scrollTo({ top: 0 });
     }
-  }, [tab]);
+  }, []);
 
   React.useEffect(() => {
     api
@@ -527,7 +536,7 @@ function TaskDetailInner() {
       setPaused(next);
       toast.success(next ? "已暂停探索" : "已恢复探索");
     } catch (e) {
-      toast.error("操作失败：" + (e as Error).message);
+      toast.error(`操作失败：${(e as Error).message}`);
     }
   }
 
@@ -545,7 +554,7 @@ function TaskDetailInner() {
       // 状态由轮询刷新，不本地硬改 status：admit 可能因并发上限变成 queued。
       setPaused(false);
     } catch (e) {
-      toast.error("操作失败：" + (e as Error).message);
+      toast.error(`操作失败：${(e as Error).message}`);
     } finally {
       setContinuing(false);
     }
@@ -634,11 +643,7 @@ function TaskDetailInner() {
   }
 
   return (
-    <Tabs
-      value={tab}
-      onValueChange={selectTab}
-      className="flex min-h-0 flex-1 flex-col gap-0"
-    >
+    <Tabs value={tab} onValueChange={selectTab} className="flex min-h-0 flex-1 flex-col gap-0">
       {/* Top fixed area */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex items-center gap-2">
@@ -648,10 +653,10 @@ function TaskDetailInner() {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={task.name || task.description}>
+          <h1 className="min-w-0 flex-1 truncate font-semibold text-sm" title={task.name || task.description}>
             {task.name || task.description}
           </h1>
-          <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline">
+          <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs sm:inline">
             {task.id}
           </code>
           <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
@@ -687,12 +692,16 @@ function TaskDetailInner() {
             // 改成可点的「继续扫描」：后端 continue 动作会把任务重新 admit 回运行态
             // （走与新建/重跑同一条 admitTask 通道，并发上限与排队照常生效）。
             <>
-              <span className="text-muted-foreground hidden items-center gap-1 text-xs sm:inline-flex">
+              <span className="hidden items-center gap-1 text-muted-foreground text-xs sm:inline-flex">
                 <CheckIcon className="size-3.5" />
                 {completed ? "已完成" : "已结束"}
               </span>
               <Button size="sm" variant="outline" onClick={continueScan} disabled={continuing}>
-                {continuing ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <RotateCwIcon data-icon="inline-start" />}
+                {continuing ? (
+                  <Loader2Icon data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <RotateCwIcon data-icon="inline-start" />
+                )}
                 继续扫描
               </Button>
             </>
@@ -703,7 +712,7 @@ function TaskDetailInner() {
             </Button>
           )}
         </div>
-        <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
+        <p className="truncate text-muted-foreground text-xs">{task.goal}</p>
         {/* 态势摘要：进页面第一眼回答「在干什么、跑到哪」。
             数据都来自已加载的 task + 两条轻量接口，没有额外聚合。 */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/30 px-3 py-1.5 text-xs">
@@ -758,43 +767,43 @@ function TaskDetailInner() {
           {/* 当前意图内联在摘要行末：不单独占一行，只在真的跑（或有意图）时出现。
               点「意图」展开看全文，收起时是一行走马灯。 */}
           {currentIntent && (
-            <>
-              <span className="ml-auto flex min-w-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIntentExpanded((v) => !v)}
-                  aria-expanded={intentExpanded}
-                  className={cn(
-                    "shrink-0 rounded px-1 text-muted-foreground hover:text-foreground",
-                    intentRunning && "text-primary/80",
-                  )}
-                  title={intentRunning ? "任务正在执行此意图，点击查看全文" : "点击查看意图全文"}
-                >
-                  意图{intentRunning ? " · 执行中" : ""}
-                </button>
-                {!intentExpanded && (
-                  <span className="min-w-0 max-w-[38ch] overflow-hidden text-foreground/60">
-                    <MarqueeText text={currentIntent} />
-                  </span>
+            <span className="ml-auto flex min-w-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIntentExpanded((v) => !v)}
+                aria-expanded={intentExpanded}
+                className={cn(
+                  "shrink-0 rounded px-1 text-muted-foreground hover:text-foreground",
+                  intentRunning && "text-primary/80",
                 )}
-                <ChevronDownIcon
-                  className={cn(
-                    "size-3 shrink-0 text-muted-foreground transition-transform",
-                    intentExpanded && "rotate-180",
-                  )}
-                />
-              </span>
-            </>
+                title={intentRunning ? "任务正在执行此意图，点击查看全文" : "点击查看意图全文"}
+              >
+                意图{intentRunning ? " · 执行中" : ""}
+              </button>
+              {!intentExpanded && (
+                <span className="min-w-0 max-w-[38ch] overflow-hidden text-foreground/60">
+                  <MarqueeText text={currentIntent} />
+                </span>
+              )}
+              <ChevronDownIcon
+                className={cn(
+                  "size-3 shrink-0 text-muted-foreground transition-transform",
+                  intentExpanded && "rotate-180",
+                )}
+              />
+            </span>
           )}
         </div>
         {/* 展开态：意图全文单独一行（只在用户主动展开时出现，收起时不占高度） */}
         {currentIntent && intentExpanded && (
           <div className="rounded-md border border-border bg-muted/20 px-3 py-2 text-xs">
-            <p className="whitespace-pre-wrap break-words leading-relaxed text-foreground/90">{currentIntent}</p>
+            <p className="whitespace-pre-wrap text-foreground/90 leading-relaxed [overflow-wrap:anywhere]">
+              {currentIntent}
+            </p>
           </div>
         )}
         {task.paused && task.pause_reason && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-amber-600">
+          <div className="flex flex-wrap items-center gap-2 text-amber-600 text-xs">
             <span>暂停原因：{pauseReasonLabel(task.pause_reason)}</span>
             {task.reconnect && (
               <span>
@@ -832,7 +841,7 @@ function TaskDetailInner() {
           </div>
         )}
         {task.remark ? (
-          <p className="truncate text-xs text-muted-foreground" title={task.remark}>
+          <p className="truncate text-muted-foreground text-xs" title={task.remark}>
             备注：{task.remark}
           </p>
         ) : null}
@@ -843,13 +852,13 @@ function TaskDetailInner() {
               <React.Fragment key={group.label}>
                 {index > 0 && <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />}
                 <div className="flex items-center gap-1.5">
-                  <span className="hidden text-xs font-medium text-muted-foreground/80 lg:inline">{group.label}</span>
+                  <span className="hidden font-medium text-muted-foreground/80 text-xs lg:inline">{group.label}</span>
                   <TabsList variant="default">
                     {group.tabs.map((t) => (
                       <TabsTrigger key={t.value} value={t.value}>
                         {t.label}
                         {t.value === "intercept" && interceptPendingCount > 0 && (
-                          <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
+                          <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 font-semibold text-[10px] text-white leading-none">
                             {interceptPendingCount > 99 ? "99+" : interceptPendingCount}
                           </span>
                         )}
@@ -910,7 +919,7 @@ function TaskDetailInner() {
         {/* 覆盖图是画布组件，内部用 h-full 撑满 —— 父级必须给出确定高度，
             否则 h-full 会塌成 0，只剩左下角那块叠加图例，中间大片空白（实测）。
             min-h 给一个可用的下限，vh 让大屏能更高。 */}
-        <TabsContent value="coverage" className="mt-0 flex min-h-[36rem] flex-col h-[calc(100vh-19rem)]">
+        <TabsContent value="coverage" className="mt-0 flex h-[calc(100vh-19rem)] min-h-[36rem] flex-col">
           {topologyEnabled ? (
             <TopologyTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
           ) : (

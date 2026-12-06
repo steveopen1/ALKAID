@@ -163,7 +163,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                   aria-pressed={finding.id === selectedId}
                   onClick={() => setSelectedId(finding.id)}
                 >
-                  <span className="line-clamp-2 break-words">{findingLabel(finding)}</span>
+                  <span className="line-clamp-2 [overflow-wrap:anywhere]">{findingLabel(finding)}</span>
                   <span className="flex flex-wrap items-center gap-2">
                     <StatusBadge domain="severity" value={finding.severity} dot />
                     <StatusBadge domain="finding" value={finding.status} dot />
@@ -219,7 +219,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                   </Link>
                 </Button>
               </div>
-              <p className="line-clamp-3 break-words text-muted-foreground text-sm">{selected.summary}</p>
+              <p className="line-clamp-3 text-muted-foreground text-sm [overflow-wrap:anywhere]">{selected.summary}</p>
             </div>
             <FindingRetestPanel
               key={selected.id}

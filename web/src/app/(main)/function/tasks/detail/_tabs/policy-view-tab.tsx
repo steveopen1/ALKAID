@@ -595,7 +595,7 @@ function LedgerView({ data }: { data: PolicyView }) {
                 <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{it.upstream.length || "—"}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{it.yields.length || "—"}</td>
                 <td className="max-w-md px-2 py-1.5">
-                  <span className="line-clamp-2 break-words">{it.summary || "（无摘要）"}</span>
+                  <span className="line-clamp-2 [overflow-wrap:anywhere]">{it.summary || "（无摘要）"}</span>
                 </td>
               </tr>
             ))}
