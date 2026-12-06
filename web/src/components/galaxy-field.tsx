@@ -259,12 +259,27 @@ function nebulaSprite(seed: number, color: string): HTMLCanvasElement {
 /* ------------------------------------------------------------------ */
 
 /** 绕 X 轴倾斜 + 绕 Y 轴自转的合成矩阵 R = Ry(yaw)·Rx(tilt)，按行展开。 */
-function tiltMatrix(tilt: number, yaw: number): number[] {
+function tiltMatrix(tilt: number, yaw: number, roll: number): number[] {
   const ct = Math.cos(tilt);
   const st = Math.sin(tilt);
   const cy = Math.cos(yaw);
   const sy = Math.sin(yaw);
-  return [cy, sy * st, sy * ct, 0, ct, -st, -sy, cy * st, cy * ct];
+  const [a, b, c, d, e, f, g, h, i] = [cy, sy * st, sy * ct, 0, ct, -st, -sy, cy * st, cy * ct];
+  // 左乘绕 Z 轴（视线附近）的旋转：改变椭圆长轴的屏幕朝向，
+  // 否则所有星系的椭圆都躺成同一个方向，一眼能看出是同一套模板。
+  const cr = Math.cos(roll);
+  const sr = Math.sin(roll);
+  return [
+    cr * a - sr * d,
+    cr * b - sr * e,
+    cr * c - sr * f,
+    sr * a + cr * d,
+    sr * b + cr * e,
+    sr * c + cr * f,
+    g,
+    h,
+    i,
+  ];
 }
 
 /**
@@ -279,18 +294,52 @@ function tiltMatrix(tilt: number, yaw: number): number[] {
  * 被画幅裁掉，中间反而空出一大块。两排横向铺开能把宽度用满，靠相机俯角
  * 让后排（z 更小）在画面上抬高，形成纵深层次。
  */
-const LAYOUT_COLS = 5;
+/**
+ * 星系站位：屏幕空间内的「抖动网格」。
+ *
+ * 在屏幕上按网格分配槽位，可以严格保证最小间距，不会出现两颗星系叠在一起；
+ * 再给每个槽位加固定比例的抖动（不超过半个槽距），打破行列对齐的机械感。
+ * 最后按相机俯角反算世界坐标，让投影结果就是设计好的分布。
+ *
+ * 反算依据（yaw≈0）：screen_x ∝ world.x，screen_y ∝ world.z · sin(pitch)。
+ */
+const SCREEN_KX = 56; // 世界单位 → 屏幕横向可视半宽（留足盘径的余量）
+const SCREEN_KY = 26; // 世界单位 → 屏幕纵向可视半高
 function layoutOf(index: number, total: number): { x: number; y: number; z: number } {
-  const row = Math.floor(index / LAYOUT_COLS);
-  const col = index % LAYOUT_COLS;
-  // 每排单独居中：项目数不是 5 的倍数时，第二排不能沿用第一排的列坐标，
-  // 否则整排会偏左、画面重心歪掉。
-  const first = row * LAYOUT_COLS;
-  const count = Math.min(LAYOUT_COLS, Math.max(1, total - first));
-  const x = (col - (count - 1) / 2) * 31;
-  const y = row === 0 ? 11 : -8;
-  const z = row === 0 ? -13 : 6;
-  return { x, y, z };
+  const n = Math.max(1, total);
+  // 9 个以内横排 5 个，10~12 个横排 6 个；列数固定后槽位分布可预测。
+  // 5 个以内一行排完；6~10 用 5 列；11 个以上用 6 列。
+  let cols = 5;
+  if (n <= 5) cols = n;
+  else if (n > 10) cols = 6;
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const rnd = mulberry32(7919 + index * 131 + n * 17);
+
+  // 蛇形填格：奇数行反向，避免编号相邻的项目在画面上也挨在一起。
+  const row = Math.floor(index / cols);
+  const rawCol = index % cols;
+  const _col = row % 2 === 0 ? rawCol : cols - 1 - rawCol;
+
+  // 关键：最后一行可能没填满，这时按「该行实际数量」居中，
+  // 否则空缺槽位会把这一行整体推向一侧（之前最底部那颗就被挤出画幅）。
+  const rowStart = row * cols;
+  const rowCount = Math.min(cols, n - rowStart);
+  const rowCol = row % 2 === 0 ? rawCol : rowCount - 1 - rawCol;
+
+  const nx = rowCount === 1 ? 0 : (rowCol / (rowCount - 1) - 0.5) * 2 * 0.86;
+  const ny = rows === 1 ? 0 : (row / (rows - 1) - 0.5) * 2 * 0.62;
+  // 抖动上限取半个槽距的 50%，打散对齐又不破坏间距。
+  const jx = rowCount === 1 ? 0 : (rnd() - 0.5) * (1.72 / Math.max(1, rowCount - 1)) * 0.5;
+  const jy = rows === 1 ? 0 : (rnd() - 0.5) * (1.24 / Math.max(1, rows - 1)) * 0.5;
+
+  // 纵向用世界 y 表达（只影响屏幕高度、几乎不影响景深），
+  // 横向用 x，z 只做一点点前后错落 —— 这样每颗星系的投影尺寸接近，
+  // 不会出现「下排又远又小、还被画幅下沿切掉」的情况。
+  return {
+    x: (nx + jx) * SCREEN_KX,
+    y: (ny + jy) * SCREEN_KY,
+    z: (rnd() - 0.5) * 16,
+  };
 }
 
 /**
@@ -332,11 +381,17 @@ function buildPlanets(item: GalaxyItem, index: number): Planet[] {
 
 function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: HTMLCanvasElement[]): Galaxy {
   const rnd = mulberry32(seedOf(`${item.id}:${item.hue}`));
-  const radius = 11.0;
-  const branches = 2;
-  const turns = 1.15;
-  const diskCount = 3200;
-  const bulgeCount = 300;
+  // 每个星系一套独立的形态参数。之前所有星系共用 2 臂 / 1.15 圈 / 同一盘径，
+  // 十颗星看起来像同一个模子盖出来的；这里让臂数、缠绕、盘径、松散度、
+  // 盘厚、核球大小各自浮动，才有"这是不同的星系"的观感。
+  const branches = rnd() < 0.28 ? 3 : 2;
+  const turns = 0.85 + rnd() * 0.75;
+  const radius = 7.4 + rnd() * 2.6;
+  const looseness = 0.75 + rnd() * 0.85; // 旋臂越散，越像"絮状"星系
+  const diskThick = 0.55 + rnd() * 0.9; // 盘面厚度（侧视时的"鼓"）
+  const diskCount = Math.round(2400 + rnd() * 2000);
+  const bulgeCount = Math.round(180 + rnd() * 260);
+  const bulgeSize = 2.2 + rnd() * 1.5;
 
   const [ar, ag, ab] = hexRgb(item.hue);
   const stars: Star[] = [];
@@ -348,7 +403,7 @@ function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: H
     const onArm = rnd() > 0.3;
     const branchAngle = onArm ? ((i % branches) / branches) * Math.PI * 2 : rnd() * Math.PI * 2;
     const spinAngle = onArm ? t * Math.PI * 2 * turns : 0;
-    const jitter = onArm ? (rnd() - 0.5) * (0.16 + 0.22 * (1 - t)) : (rnd() - 0.5) * 1.9;
+    const jitter = onArm ? (rnd() - 0.5) * (0.12 + 0.3 * (1 - t)) * looseness : (rnd() - 0.5) * (1.4 + looseness);
 
     let cr = 1 + (ar - 1) * t;
     let cg = 0.95 + (ag - 0.95) * t;
@@ -368,7 +423,7 @@ function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: H
     stars.push({
       r,
       angle: branchAngle + spinAngle + jitter,
-      y: (rnd() - 0.5) * (0.38 * (1 - t * 0.55) + 0.08),
+      y: (rnd() - 0.5) * (0.38 * (1 - t * 0.55) + 0.08) * diskThick,
       cr: clamp(cr * bright, 0, 1),
       cg: clamp(cg * bright, 0, 1),
       cb: clamp(cb * bright, 0, 1),
@@ -379,7 +434,7 @@ function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: H
 
   // 核球：球体内采样并压扁，向中心聚集。
   for (let i = 0; i < bulgeCount; i++) {
-    const r = rnd() ** 2.1 * 2.7;
+    const r = rnd() ** 2.1 * bulgeSize;
     const theta = rnd() * Math.PI * 2;
     const u = rnd() * 2 - 1;
     const ring = Math.sqrt(1 - u * u);
@@ -412,13 +467,12 @@ function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: H
     });
   }
 
-  // 位置：按宽屏画幅分两排错落摆放。单排环形排布在 2.6:1 的大屏上会挤成
-  // 中间一条带，两排 + 随机抖动才能把画面撑满。
-  const jitterX = (rnd() - 0.5) * 8;
-  const jitterZ = (rnd() - 0.5) * 8;
-  const tilt = (rnd() - 0.5) * 0.16;
+  // 倾角：盘面接近水平，靠相机俯角统一提供立体感；留一点随机让各星系的
+  // 椭圆长短轴比例不完全一致（太一致会像复制粘贴）。
+  const tilt = (rnd() - 0.5) * 0.24;
   const yaw = rnd() * Math.PI * 2;
-  const [m11, m12, m13, m21, m22, m23, m31, m32, m33] = tiltMatrix(tilt, yaw);
+  const roll = (rnd() - 0.5) * 0.9; // 绕视线方向的小角度滚动
+  const [m11, m12, m13, m21, m22, m23, m31, m32, m33] = tiltMatrix(tilt, yaw, roll);
 
   const home = layoutOf(index, total);
   return {
@@ -427,9 +481,9 @@ function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: H
     label: item.label,
     status: item.status,
     findings: item.findings,
-    px: home.x + jitterX,
-    py: home.y + (rnd() - 0.5) * 4.5,
-    pz: home.z + jitterZ,
+    px: home.x,
+    py: home.y,
+    pz: home.z,
     m11,
     m12,
     m13,
@@ -482,7 +536,7 @@ type Basis = {
   fwZ: number;
 };
 
-const HOME_DIST = 128;
+const HOME_DIST = 108;
 const HOME_PITCH = 0.52;
 const FOV = (33 * Math.PI) / 180;
 
@@ -581,7 +635,9 @@ function layoutLabels(slots: LabelSlot[], bounds: { w: number; h: number }): voi
       }
     }
     if (!ok) {
-      // 实在放不下：保留原位（重叠好过消失）。
+      // 实在放不下：夹到画幅内最接近的位置（重叠好过消失，也不能飘到画布外）。
+      x = baseX;
+      y = clamp(slot.y, margin + h, Math.max(margin + h, bounds.h - margin));
       placed.push({ x: x - w / 2, y: slot.above ? y - h : y, w, h });
     }
 
@@ -876,8 +932,8 @@ export function GalaxyField({
         cam.targetDist = 46;
         cam.targetPitch = 0.58;
       } else {
-        // 整组微微上移：下排星系下方的标签需要留在画布内。
-        cam.targetCenter = { x: 0, y: -2.4, z: 0 };
+        // 整组微调：让上下两排在画布内居中，底部标签避开播报板。
+        cam.targetCenter = { x: 0, y: 0, z: 0 };
         cam.targetDist = HOME_DIST;
         cam.targetPitch = HOME_PITCH;
       }
@@ -929,7 +985,7 @@ export function GalaxyField({
         // 星系晕
         const haloScale = g.radius * 2.8 * k;
         if (haloScale > 4) {
-          ctx.globalAlpha = 0.16 * g.fade;
+          ctx.globalAlpha = 0.26 * g.fade;
           ctx.drawImage(g.halo, gp.x - haloScale, gp.y - haloScale, haloScale * 2, haloScale * 2);
           ctx.globalAlpha = 1;
         }
@@ -946,7 +1002,7 @@ export function GalaxyField({
           const tex = texturesRef.current[cl.tex];
           if (!tex) continue;
           ctx.save();
-          ctx.globalAlpha = cl.alpha * 0.55 * g.fade * Math.min(1, 300 / p.z);
+          ctx.globalAlpha = cl.alpha * 0.85 * g.fade * Math.min(1, 300 / p.z);
           ctx.translate(p.x, p.y);
           ctx.rotate(cl.rotation + time * 0.015);
           ctx.drawImage(tex, -sz / 2, -sz / 2, sz, sz * 0.7);
@@ -1178,7 +1234,8 @@ export function GalaxyField({
             el.style.opacity = "0";
             continue;
           }
-          const gap = Math.max(16, g.radius * k * 0.62);
+          // gap 必须大于星系投影半径（盘面是扁的，纵向用半径的 0.75 倍即可贴边）
+          const gap = Math.max(16, g.radius * k * 0.98);
           pending.push({
             el,
             x: gp.x,
