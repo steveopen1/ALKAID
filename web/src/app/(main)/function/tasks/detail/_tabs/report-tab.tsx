@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Markdown } from "@/components/markdown";
+import { parseReport, ReportHeader, ReportReader } from "@/components/report-reader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -162,6 +162,10 @@ export function ReportTab({ taskId }: { taskId: string }) {
   };
 
   const busy = generating || gen?.status === "generating";
+
+  // 解析报告结构：186 条约 26 万字，必须拆成「列表 + 单条详情」才读得动。
+  // useMemo 避免每次渲染重扫全文。
+  const parsed = React.useMemo(() => parseReport(report), [report]);
 
   return (
     <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -335,14 +339,18 @@ export function ReportTab({ taskId }: { taskId: string }) {
           </div>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-          <div className="max-h-[calc(100vh-22rem)] min-h-[24rem] overflow-auto px-4 pb-4">
+          <div className="min-h-[24rem] px-4 pb-4">
             {loading ? (
               <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
                 <Loader2Icon className="size-6 animate-spin opacity-40" />
                 加载中…
               </div>
             ) : report ? (
-              <Markdown text={report} />
+              // 26 万字、186 条发现：必须拆成「左列表 + 右详情」才读得动
+              <div className="space-y-3">
+                <ReportHeader parsed={parsed} />
+                <ReportReader parsed={parsed} />
+              </div>
             ) : (
               <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
                 <FileTextIcon className="size-8 opacity-40" />
