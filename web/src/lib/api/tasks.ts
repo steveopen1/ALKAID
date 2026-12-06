@@ -34,7 +34,6 @@ import type {
   AssetInterceptRule,
   AssetInterceptRuleInput,
   Audit,
-  AuditLog,
   AuditLogPage,
   BatchCategoryItem,
   BatchControlItem,
@@ -57,13 +56,10 @@ import type {
   ExplorationPolicyConfig,
   ExplorationTimeline,
   ExploreKind,
-  TaskTimer,
   Finding,
   FindingAssetTree,
   FindingCaseDetail,
   FindingCasePage,
-  PolicyThresholds,
-  PolicyView,
   FindingCaseReviewRun,
   FindingCaseSuggestion,
   FindingDeepenResponse,
@@ -80,6 +76,8 @@ import type {
   IntelligencePage,
   IntentAsset,
   PlannerTemplate,
+  PolicyThresholds,
+  PolicyView,
   RepeaterSendRequest,
   RepeaterSendResponse,
   ReviewMessage,
@@ -87,6 +85,7 @@ import type {
   ScheduleInput,
   SessionTokenUsage,
   Severity,
+  StallPolicyConfig,
   Stats,
   Task,
   TaskArchive,
@@ -102,6 +101,7 @@ import type {
   TaskSchedule,
   TaskScopeRow,
   TaskTemplate,
+  TaskTimer,
   TokenTotal,
   TokenUsage,
   TopologyEdgeInput,
@@ -276,10 +276,12 @@ export const tasksApi = {
   policyView: (id: string) => get<PolicyView>(`/tasks/${id}/policy-view`),
   // 探索策略：「深度优先 vs 广度覆盖」的仲裁档位 + 可调阈值。
   getExplorationPolicy: (id: string) => get<ExplorationPolicyConfig>(`/tasks/${id}/exploration-policy`),
-  setExplorationPolicy: (
-    id: string,
-    input: { policy: ExplorationPolicy; override: PolicyThresholds },
-  ) => put<ExplorationPolicyConfig>(`/tasks/${id}/exploration-policy`, input),
+  setExplorationPolicy: (id: string, input: { policy: ExplorationPolicy; override: PolicyThresholds }) =>
+    put<ExplorationPolicyConfig>(`/tasks/${id}/exploration-policy`, input),
+  // 停滞反思：长时间无产出时插入一次元认知自查。0/空 = 用默认值。
+  getStallPolicy: (id: string) => get<StallPolicyConfig>(`/tasks/${id}/stall-policy`),
+  setStallPolicy: (id: string, input: { mode: string; min_minutes: number; min_rounds: number }) =>
+    put<StallPolicyConfig>(`/tasks/${id}/stall-policy`, input),
   createTaskCategory: (name: string) => post<TaskCategory>("/task-categories", { name }),
   renameTaskCategory: (
     id: number,

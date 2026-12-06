@@ -644,6 +644,47 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	pl.SetPolicyDebt(func(taskID int64, currentUntested int) (db.PolicyDebtState, error) {
 		return s.m.pg.AdvancePolicyDebt(strconv.FormatInt(taskID, 10), currentUntested)
 	})
+	// 停滞反思：每轮现读任务级配置 + 运行时统计。
+	//
+	// 统计口径：
+	//   - ActiveMinutes 用任务的 active_run_seconds（暂停期间不计），不是墙钟；
+	//   - Rounds 取引擎的规划轮次计数；
+	//   - HighVerified / MidVerified 数「已验证通过」的 finding，
+	//     有成果就说明没停滞，不需要反思提示。
+	pl.SetStallReview(
+		func(taskID int64) agent.StallPolicy {
+			mode, mins, rounds, err := s.m.pg.TaskStallPolicy(strconv.FormatInt(taskID, 10))
+			if err != nil {
+				// 配置读失败不能让机制失效：回落到默认策略继续判定。
+				return agent.StallPolicyDefaults
+			}
+			return agent.StallPolicyFromTask(mode, mins, rounds)
+		},
+		func(taskID int64) agent.StallStats {
+			st := agent.StallStats{}
+			// 有效运行分钟：用内存里的累计值（暂停期间不计），不是墙钟。
+			// 当前正在跑的 segment 还没落库，单独补上，否则刚跑 19 分钟的任务
+			// 会被判成"才跑了 0 分钟"。
+			active := t.ActiveRunSeconds
+			if t.RunSegmentStartedAt > 0 {
+				active += time.Now().Unix() - t.RunSegmentStartedAt
+			}
+			if active > 0 {
+				st.ActiveMinutes = int(active / 60)
+			}
+			// 已经跑了多少规划轮：引擎侧计数（1-based，所以已完成的轮次 = n-1）。
+			if n, ok := s.engine.plannerRound.Load(t.ID); ok {
+				if v, ok2 := n.(int); ok2 && v > 1 {
+					st.Rounds = v - 1
+				}
+			}
+			// 已验证的发现数：有成果就说明没停滞。
+			high, mid, _ := s.m.pg.VerifiedFindingCounts(t.ID)
+			st.HighVerified = high
+			st.MidVerified = mid
+			return st
+		},
+	)
 	pl.SetExecutorChecker(s.checkExecutorKey)
 	pl.SetExecutorCatalog(s.executorCatalog)
 	pl.SetProxy(proxy, s.m.ProxyCACert())

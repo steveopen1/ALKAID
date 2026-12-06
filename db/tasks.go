@@ -1242,3 +1242,25 @@ GROUP BY t.id`)
 }
 
 // 【二开·P-INTENT·D3】止
+
+// TaskStallPolicy 读取停滞反思配置（0/空 = 用默认值）。
+//
+// 与 TaskExplorationPolicy 同理：planner 每轮都要读，单独走窄查询，
+// 不为 3 个标量拉整行。
+func (d *DB) TaskStallPolicy(id string) (mode string, minMinutes, minRounds int, err error) {
+	err = d.QueryRow(`SELECT COALESCE(stall_review_mode,''),
+       COALESCE(stall_min_minutes,0), COALESCE(stall_min_rounds,0)
+FROM tasks WHERE id::text=$1 AND deleted_at IS NULL`, id).
+		Scan(&mode, &minMinutes, &minRounds)
+	if err == sql.ErrNoRows {
+		return "", 0, 0, nil
+	}
+	return mode, minMinutes, minRounds, err
+}
+
+// SetTaskStallPolicy 保存任务级停滞反思配置。
+func (d *DB) SetTaskStallPolicy(id, mode string, minMinutes, minRounds int) error {
+	_, err := d.Exec(`UPDATE tasks SET stall_review_mode=$2, stall_min_minutes=$3, stall_min_rounds=$4
+WHERE id::text=$1 AND deleted_at IS NULL`, id, mode, minMinutes, minRounds)
+	return err
+}

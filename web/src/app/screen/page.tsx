@@ -205,12 +205,19 @@ export default function ScreenPage() {
       const bundle = bundles.find((b) => b.task.id === t.id);
       const assets = Object.values(bundle?.policy?.assets ?? {}).filter(Boolean) as string[];
       const intents = (bundle?.policy?.intents ?? []).length;
-      const running = (bundle?.policy?.intents ?? []).filter((x) => x.state === "running").length;
+      const runningList = (bundle?.policy?.intents ?? []).filter((x) => x.state === "running");
+      const running = runningList.length;
+      // 运行中意图的价值分：用于把「哪条方向最值钱」映射到行星亮度/轨道。
+      // 后端尚未评分时 score 为 undefined，这里过滤掉，前端会按中性值渲染。
+      const intentScores = runningList
+        .map((x) => x.score)
+        .filter((v): v is number => typeof v === "number")
+        .sort((a, b) => b - a);
       const facts = (bundle?.nodes ?? []).length;
       const findingCount = findings.filter((f) => String(f.task_id) === String(t.id)).length;
       // run_seconds 是后端算的有效运行时长；未结束的任务也已有累计值。
       const hours = Math.max(0, (t.run_seconds ?? 0) / 3600);
-      return { t, bundle, assets, intents, running, facts, findingCount, hours };
+      return { t, bundle, assets, intents, running, facts, findingCount, hours, intentScores };
     });
 
     const lg = (v: number, base: number) => Math.log10(1 + Math.max(0, v)) / Math.log10(1 + base);
@@ -243,6 +250,7 @@ export default function ScreenPage() {
       ][i % 10],
       assets: r.assets,
       running: r.running,
+      intentScores: r.intentScores,
       // 下限 0.06：再小的项目也要看得见；上限 1.0。
       scale: Math.max(0.06, scores[i] / max),
       stats: {

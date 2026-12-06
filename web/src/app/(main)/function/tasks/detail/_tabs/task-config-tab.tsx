@@ -11,18 +11,17 @@
 import * as React from "react";
 
 import {
+  AlarmClockIcon,
   CheckIcon,
+  CompassIcon,
   ListChecksIcon,
   PencilIcon,
   PlusIcon,
-  RefreshCwIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   TargetIcon,
   Trash2Icon,
   XIcon,
-  AlarmClockIcon,
-  CompassIcon,
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/status-badge";
@@ -33,16 +32,11 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
-import type {
-  AssetInterceptKind,
-  AssetInterceptRule,
-  TaskConstraint,
-  TaskGoal,
-  TaskScopeRow,
-} from "@/lib/types";
-import { cn, fmtTime } from "@/lib/utils";
+import type { AssetInterceptKind, AssetInterceptRule, TaskConstraint, TaskGoal, TaskScopeRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { ExplorationPolicySection } from "./task-exploration-policy-panel";
+import { StallReviewSection } from "./task-stall-review-panel";
 import { TaskTimerSection } from "./task-timer-panel";
 
 // 测试范围一条的显示值：域名 / 网段 / 公司。
@@ -135,7 +129,6 @@ export function TaskConfigTab({
   const [editingConId, setEditingConId] = React.useState<string | null>(null);
   const [editConText, setEditConText] = React.useState("");
   const [editConKind, setEditConKind] = React.useState<TaskConstraint["kind"]>("deny");
-
 
   const loadScope = React.useCallback(async () => {
     try {
@@ -296,7 +289,6 @@ export function TaskConfigTab({
     }
   };
 
-
   React.useEffect(() => {
     void loadScope();
     void loadGoals();
@@ -307,14 +299,21 @@ export function TaskConfigTab({
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
       {/* 左：配置分组导航。四项都是编辑面，固定左栏比纵向长滚动更好定位，
           也避免"目标/约束/拦截/范围"四块长表单堆成一条没有先后的长页。 */}
-      <nav className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:sticky lg:top-2 lg:h-fit lg:flex-col lg:overflow-visible" aria-label="任务配置分组">
+      <nav
+        className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto lg:sticky lg:top-2 lg:h-fit lg:flex-col lg:overflow-visible"
+        aria-label="任务配置分组"
+      >
         {CONFIG_SECTIONS.map(({ key, label, hint, icon: Icon }) => {
           const count =
-            key === "goals" ? goals.length
-            : key === "constraints" ? constraints.length
-            : key === "scope" ? scope.length
-            : key === "assets" ? null
-            : null;
+            key === "goals"
+              ? goals.length
+              : key === "constraints"
+                ? constraints.length
+                : key === "scope"
+                  ? scope.length
+                  : key === "assets"
+                    ? null
+                    : null;
           const active = section === key;
           return (
             <button
@@ -325,7 +324,7 @@ export function TaskConfigTab({
               className={cn(
                 "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors lg:items-start",
                 active
-                  ? "bg-accent text-accent-foreground font-medium"
+                  ? "bg-accent font-medium text-accent-foreground"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
               )}
             >
@@ -334,12 +333,12 @@ export function TaskConfigTab({
                 <span className="flex items-center gap-1.5 text-sm">
                   <span className="truncate">{label}</span>
                   {typeof count === "number" && count > 0 && (
-                    <span className="bg-muted text-muted-foreground rounded px-1 text-[10px] tabular-nums">
+                    <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground tabular-nums">
                       {count}
                     </span>
                   )}
                 </span>
-                <span className="text-muted-foreground/70 mt-0.5 hidden truncate text-xs lg:block">{hint}</span>
+                <span className="mt-0.5 hidden truncate text-muted-foreground/70 text-xs lg:block">{hint}</span>
               </span>
             </button>
           );
@@ -350,380 +349,390 @@ export function TaskConfigTab({
       <div className="flex min-w-0 flex-col gap-4">
         {section === "goals" && (
           <>
-      {/* 目标管理：查看/新增/修改/删除本任务的探索目标。新增与修改会通知规划者并复活任务，
+            {/* 目标管理：查看/新增/修改/删除本任务的探索目标。新增与修改会通知规划者并复活任务，
           删除仅通知规划者（不复活）。目标 = 最终可交付/可核验的结果，不是攻击步骤或侦察动作。 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ListChecksIcon className="size-4 text-primary" /> 目标管理
-            <span className="text-muted-foreground text-xs font-normal">
-              （最终可核验的目标，共 {goals.length} 条；新增/修改会通知规划者并复活任务）
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {/* 新增表单 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              className="h-7 min-w-56 flex-1 text-sm"
-              placeholder="新增目标，如『拿到管理员账号的越权访问』"
-              value={goalText}
-              onChange={(e) => setGoalText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addGoal();
-              }}
-              disabled={goalBusy}
-            />
-            <Input
-              className="h-7 w-32 text-sm"
-              placeholder="漏洞类(可选)"
-              value={goalVuln}
-              onChange={(e) => setGoalVuln(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addGoal();
-              }}
-              disabled={goalBusy}
-            />
-            <Button size="sm" variant="outline" disabled={goalBusy || !goalText.trim()} onClick={() => void addGoal()}>
-              <PlusIcon className="size-3.5" /> 添加
-            </Button>
-            {goalErr && <span className="text-xs text-red-500">{goalErr}</span>}
-          </div>
-          {/* 目标列表 */}
-          {goals.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {goals.map((g) =>
-                editingGoalId === g.id ? (
-                  <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
-                    <Input
-                      className="h-7 min-w-56 flex-1 text-sm"
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveEditGoal(g);
-                        if (e.key === "Escape") cancelEditGoal();
-                      }}
-                      disabled={goalBusy}
-                      autoFocus
-                    />
-                    <Input
-                      className="h-7 w-32 text-sm"
-                      placeholder="漏洞类(可选)"
-                      value={editVuln}
-                      onChange={(e) => setEditVuln(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveEditGoal(g);
-                        if (e.key === "Escape") cancelEditGoal();
-                      }}
-                      disabled={goalBusy}
-                    />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy || !editText.trim()}
-                      onClick={() => void saveEditGoal(g)}
-                    >
-                      <CheckIcon className="size-3.5 text-emerald-500" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy}
-                      onClick={cancelEditGoal}
-                    >
-                      <XIcon className="size-3.5" />
-                    </Button>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ListChecksIcon className="size-4 text-primary" /> 目标管理
+                  <span className="font-normal text-muted-foreground text-xs">
+                    （最终可核验的目标，共 {goals.length} 条；新增/修改会通知规划者并复活任务）
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {/* 新增表单 */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    className="h-7 min-w-56 flex-1 text-sm"
+                    placeholder="新增目标，如『拿到管理员账号的越权访问』"
+                    value={goalText}
+                    onChange={(e) => setGoalText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void addGoal();
+                    }}
+                    disabled={goalBusy}
+                  />
+                  <Input
+                    className="h-7 w-32 text-sm"
+                    placeholder="漏洞类(可选)"
+                    value={goalVuln}
+                    onChange={(e) => setGoalVuln(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void addGoal();
+                    }}
+                    disabled={goalBusy}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={goalBusy || !goalText.trim()}
+                    onClick={() => void addGoal()}
+                  >
+                    <PlusIcon className="size-3.5" /> 添加
+                  </Button>
+                  {goalErr && <span className="text-red-500 text-xs">{goalErr}</span>}
+                </div>
+                {/* 目标列表 */}
+                {goals.length > 0 ? (
+                  <div className="flex flex-col gap-1.5">
+                    {goals.map((g) =>
+                      editingGoalId === g.id ? (
+                        <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
+                          <Input
+                            className="h-7 min-w-56 flex-1 text-sm"
+                            value={editText}
+                            onChange={(e) => setEditText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void saveEditGoal(g);
+                              if (e.key === "Escape") cancelEditGoal();
+                            }}
+                            disabled={goalBusy}
+                            autoFocus
+                          />
+                          <Input
+                            className="h-7 w-32 text-sm"
+                            placeholder="漏洞类(可选)"
+                            value={editVuln}
+                            onChange={(e) => setEditVuln(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void saveEditGoal(g);
+                              if (e.key === "Escape") cancelEditGoal();
+                            }}
+                            disabled={goalBusy}
+                          />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={goalBusy || !editText.trim()}
+                            onClick={() => void saveEditGoal(g)}
+                          >
+                            <CheckIcon className="size-3.5 text-emerald-500" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={goalBusy}
+                            onClick={cancelEditGoal}
+                          >
+                            <XIcon className="size-3.5" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div key={g.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+                          <StatusBadge domain="goal" value={g.state} />
+                          <span className="min-w-0 flex-1 break-words">{g.text}</span>
+                          {g.vulnclass && (
+                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
+                              {g.vulnclass}
+                            </span>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={goalBusy}
+                            onClick={() => startEditGoal(g)}
+                          >
+                            <PencilIcon className="size-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={goalBusy}
+                            onClick={() => void removeGoal(g)}
+                          >
+                            <Trash2Icon className="size-3.5 text-red-500" />
+                          </Button>
+                        </div>
+                      ),
+                    )}
                   </div>
                 ) : (
-                  <div key={g.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                    <StatusBadge domain="goal" value={g.state} />
-                    <span className="min-w-0 flex-1 break-words">{g.text}</span>
-                    {g.vulnclass && (
-                      <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
-                        {g.vulnclass}
-                      </span>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy}
-                      onClick={() => startEditGoal(g)}
-                    >
-                      <PencilIcon className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={goalBusy}
-                      onClick={() => void removeGoal(g)}
-                    >
-                      <Trash2Icon className="size-3.5 text-red-500" />
-                    </Button>
-                  </div>
-                ),
-              )}
-            </div>
-          ) : (
-            <Empty className="border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <TargetIcon />
-                </EmptyMedia>
-                <EmptyTitle>暂无目标</EmptyTitle>
-                <EmptyDescription>添加后规划者会据此派发探索意图并判定达成。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
+                  <Empty className="border-dashed">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <TargetIcon />
+                      </EmptyMedia>
+                      <EmptyTitle>暂无目标</EmptyTitle>
+                      <EmptyDescription>添加后规划者会据此派发探索意图并判定达成。</EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                )}
+              </CardContent>
+            </Card>
           </>
         )}
         {section === "constraints" && (
           <>
-      {/* 操作约束管理：allow=允许 / deny=禁止。约束会在下一轮规划时注入 planner/worker 的系统
+            {/* 操作约束管理：allow=允许 / deny=禁止。约束会在下一轮规划时注入 planner/worker 的系统
           提示以框定探索边界（注入范围可在 系统设置 里按 planner/worker 开关）。改动不即时打断，
           下一轮规划自然读到。 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldAlertIcon className="size-4 text-amber-500" /> 操作约束
-            <span className="text-muted-foreground text-xs font-normal">
-              （框定 planner/worker 的探索边界，共 {constraints.length} 条；改动下一轮规划生效）
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {/* 新增表单 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              size="sm"
-              value={conKind}
-              onChange={(e) => setConKind(e.target.value as TaskConstraint["kind"])}
-            >
-              <NativeSelectOption value="deny">禁止</NativeSelectOption>
-              <NativeSelectOption value="allow">允许</NativeSelectOption>
-            </NativeSelect>
-            <Input
-              className="h-7 min-w-56 flex-1 text-sm"
-              placeholder="一条操作约束，如『仅测当前端口，不扫其他端口』"
-              value={conText}
-              onChange={(e) => setConText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addConstraint();
-              }}
-              disabled={conBusy}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={conBusy || !conText.trim()}
-              onClick={() => void addConstraint()}
-            >
-              <PlusIcon className="size-3.5" /> 添加
-            </Button>
-            {conErr && <span className="text-xs text-red-500">{conErr}</span>}
-          </div>
-          {/* 约束列表 */}
-          {constraints.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {constraints.map((c) =>
-                editingConId === c.id ? (
-                  <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
-                    <NativeSelect
-                      size="sm"
-                      value={editConKind}
-                      onChange={(e) => setEditConKind(e.target.value as TaskConstraint["kind"])}
-                    >
-                      <NativeSelectOption value="deny">禁止</NativeSelectOption>
-                      <NativeSelectOption value="allow">允许</NativeSelectOption>
-                    </NativeSelect>
-                    <Input
-                      className="h-7 min-w-56 flex-1 text-sm"
-                      value={editConText}
-                      onChange={(e) => setEditConText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveEditConstraint(c);
-                        if (e.key === "Escape") cancelEditConstraint();
-                      }}
-                      disabled={conBusy}
-                      autoFocus
-                    />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy || !editConText.trim()}
-                      onClick={() => void saveEditConstraint(c)}
-                    >
-                      <CheckIcon className="size-3.5 text-emerald-500" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy}
-                      onClick={cancelEditConstraint}
-                    >
-                      <XIcon className="size-3.5" />
-                    </Button>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldAlertIcon className="size-4 text-amber-500" /> 操作约束
+                  <span className="font-normal text-muted-foreground text-xs">
+                    （框定 planner/worker 的探索边界，共 {constraints.length} 条；改动下一轮规划生效）
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {/* 新增表单 */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <NativeSelect
+                    size="sm"
+                    value={conKind}
+                    onChange={(e) => setConKind(e.target.value as TaskConstraint["kind"])}
+                  >
+                    <NativeSelectOption value="deny">禁止</NativeSelectOption>
+                    <NativeSelectOption value="allow">允许</NativeSelectOption>
+                  </NativeSelect>
+                  <Input
+                    className="h-7 min-w-56 flex-1 text-sm"
+                    placeholder="一条操作约束，如『仅测当前端口，不扫其他端口』"
+                    value={conText}
+                    onChange={(e) => setConText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void addConstraint();
+                    }}
+                    disabled={conBusy}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={conBusy || !conText.trim()}
+                    onClick={() => void addConstraint()}
+                  >
+                    <PlusIcon className="size-3.5" /> 添加
+                  </Button>
+                  {conErr && <span className="text-red-500 text-xs">{conErr}</span>}
+                </div>
+                {/* 约束列表 */}
+                {constraints.length > 0 ? (
+                  <div className="flex flex-col gap-1.5">
+                    {constraints.map((c) =>
+                      editingConId === c.id ? (
+                        <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5">
+                          <NativeSelect
+                            size="sm"
+                            value={editConKind}
+                            onChange={(e) => setEditConKind(e.target.value as TaskConstraint["kind"])}
+                          >
+                            <NativeSelectOption value="deny">禁止</NativeSelectOption>
+                            <NativeSelectOption value="allow">允许</NativeSelectOption>
+                          </NativeSelect>
+                          <Input
+                            className="h-7 min-w-56 flex-1 text-sm"
+                            value={editConText}
+                            onChange={(e) => setEditConText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void saveEditConstraint(c);
+                              if (e.key === "Escape") cancelEditConstraint();
+                            }}
+                            disabled={conBusy}
+                            autoFocus
+                          />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={conBusy || !editConText.trim()}
+                            onClick={() => void saveEditConstraint(c)}
+                          >
+                            <CheckIcon className="size-3.5 text-emerald-500" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={conBusy}
+                            onClick={cancelEditConstraint}
+                          >
+                            <XIcon className="size-3.5" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div key={c.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${
+                              c.kind === "allow"
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                : "bg-red-500/15 text-red-600 dark:text-red-400"
+                            }`}
+                          >
+                            {c.kind === "allow" ? "允许" : "禁止"}
+                          </span>
+                          <span className="min-w-0 flex-1 break-words">{c.text}</span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={conBusy}
+                            onClick={() => startEditConstraint(c)}
+                          >
+                            <PencilIcon className="size-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            disabled={conBusy}
+                            onClick={() => void removeConstraint(c)}
+                          >
+                            <Trash2Icon className="size-3.5 text-red-500" />
+                          </Button>
+                        </div>
+                      ),
+                    )}
                   </div>
                 ) : (
-                  <div key={c.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${
-                        c.kind === "allow"
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                          : "bg-red-500/15 text-red-600 dark:text-red-400"
-                      }`}
-                    >
-                      {c.kind === "allow" ? "允许" : "禁止"}
-                    </span>
-                    <span className="min-w-0 flex-1 break-words">{c.text}</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy}
-                      onClick={() => startEditConstraint(c)}
-                    >
-                      <PencilIcon className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      disabled={conBusy}
-                      onClick={() => void removeConstraint(c)}
-                    >
-                      <Trash2Icon className="size-3.5 text-red-500" />
-                    </Button>
-                  </div>
-                ),
-              )}
-            </div>
-          ) : (
-            <Empty className="border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ShieldAlertIcon />
-                </EmptyMedia>
-                <EmptyTitle>暂无操作约束</EmptyTitle>
-                <EmptyDescription>
-                  建任务时会自动从描述 / 目标抽取；也可在此手动增删改，用来框定「允许 / 禁止做哪些操作」。
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
+                  <Empty className="border-dashed">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <ShieldAlertIcon />
+                      </EmptyMedia>
+                      <EmptyTitle>暂无操作约束</EmptyTitle>
+                      <EmptyDescription>
+                        建任务时会自动从描述 / 目标抽取；也可在此手动增删改，用来框定「允许 / 禁止做哪些操作」。
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                )}
+              </CardContent>
+            </Card>
           </>
         )}
         {section === "assets" && <TaskInterceptRulesCard taskId={taskId} />}
-        {section === "policy" && <ExplorationPolicySection taskId={taskId} />}
-        {section === "timer" && (
-          <TaskTimerSection taskId={taskId} running={running} terminal={terminal} />
+        {section === "policy" && (
+          <div className="space-y-3">
+            <ExplorationPolicySection taskId={taskId} />
+            <StallReviewSection taskId={taskId} />
+          </div>
         )}
+        {section === "timer" && <TaskTimerSection taskId={taskId} running={running} terminal={terminal} />}
         {section === "scope" && (
           <>
-      {/* 测试范围也属于"配置"：它决定覆盖度分母与授权边界，是编辑面。 */}
-      {/* 测试范围：覆盖度分母 + 授权边界，可手动增删。 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheckIcon className="size-4 text-emerald-500" /> 测试范围
-            <span className="text-muted-foreground text-xs font-normal">
-              （覆盖度分母 + 授权边界，共 {scope.length} 条）
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {/* 新增表单 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              size="sm"
-              value={scopeKind}
-              onChange={(e) => setScopeKind(e.target.value as TaskScopeRow["kind"])}
-            >
-              <NativeSelectOption value="root_domain">根域名</NativeSelectOption>
-              <NativeSelectOption value="subdomain">子域名</NativeSelectOption>
-              <NativeSelectOption value="ip">IP</NativeSelectOption>
-              <NativeSelectOption value="cidr">网段</NativeSelectOption>
-              <NativeSelectOption value="icp">ICP</NativeSelectOption>
-              <NativeSelectOption value="keyword">关键词</NativeSelectOption>
-              <NativeSelectOption value="company">公司</NativeSelectOption>
-            </NativeSelect>
-            <Input
-              className="h-7 w-56 text-sm"
-              placeholder={
-                scopeKind === "company"
-                  ? "公司名或 id"
-                  : scopeKind === "ip" || scopeKind === "cidr"
-                    ? "如 10.0.0.1 或 10.0.0.0/24"
-                    : scopeKind === "icp"
-                      ? "如 京ICP备12345678号-1"
-                      : scopeKind === "keyword"
-                        ? "如 企业名称关键词"
-                        : "如 example.com"
-              }
-              value={scopeValueInput}
-              onChange={(e) => setScopeValueInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void addScope();
-              }}
-              disabled={scopeBusy}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={scopeBusy || !scopeValueInput.trim()}
-              onClick={() => void addScope()}
-            >
-              <PlusIcon className="size-3.5" /> 添加
-            </Button>
-            {scopeErr && <span className="text-xs text-red-500">{scopeErr}</span>}
-          </div>
-          {/* 范围列表 */}
-          {scope.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {scope.map((row) => (
-                <div key={row.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-                  <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
-                    {SCOPE_KIND_LABELS[row.kind]}
+            {/* 测试范围也属于"配置"：它决定覆盖度分母与授权边界，是编辑面。 */}
+            {/* 测试范围：覆盖度分母 + 授权边界，可手动增删。 */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheckIcon className="size-4 text-emerald-500" /> 测试范围
+                  <span className="font-normal text-muted-foreground text-xs">
+                    （覆盖度分母 + 授权边界，共 {scope.length} 条）
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{scopeValue(row)}</span>
-                  <span className="text-muted-foreground shrink-0 text-xs">{SCOPE_SOURCE_LABELS[row.source]}</span>
-                  {row.task_id.toString() === taskId ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 shrink-0 px-1.5"
-                      onClick={() => void removeScope(row)}
-                    >
-                      <Trash2Icon className="size-3.5 text-red-500" />
-                    </Button>
-                  ) : (
-                    <span className="text-muted-foreground shrink-0 text-xs">继承</span>
-                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {/* 新增表单 */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <NativeSelect
+                    size="sm"
+                    value={scopeKind}
+                    onChange={(e) => setScopeKind(e.target.value as TaskScopeRow["kind"])}
+                  >
+                    <NativeSelectOption value="root_domain">根域名</NativeSelectOption>
+                    <NativeSelectOption value="subdomain">子域名</NativeSelectOption>
+                    <NativeSelectOption value="ip">IP</NativeSelectOption>
+                    <NativeSelectOption value="cidr">网段</NativeSelectOption>
+                    <NativeSelectOption value="icp">ICP</NativeSelectOption>
+                    <NativeSelectOption value="keyword">关键词</NativeSelectOption>
+                    <NativeSelectOption value="company">公司</NativeSelectOption>
+                  </NativeSelect>
+                  <Input
+                    className="h-7 w-56 text-sm"
+                    placeholder={
+                      scopeKind === "company"
+                        ? "公司名或 id"
+                        : scopeKind === "ip" || scopeKind === "cidr"
+                          ? "如 10.0.0.1 或 10.0.0.0/24"
+                          : scopeKind === "icp"
+                            ? "如 京ICP备12345678号-1"
+                            : scopeKind === "keyword"
+                              ? "如 企业名称关键词"
+                              : "如 example.com"
+                    }
+                    value={scopeValueInput}
+                    onChange={(e) => setScopeValueInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void addScope();
+                    }}
+                    disabled={scopeBusy}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={scopeBusy || !scopeValueInput.trim()}
+                    onClick={() => void addScope()}
+                  >
+                    <PlusIcon className="size-3.5" /> 添加
+                  </Button>
+                  {scopeErr && <span className="text-red-500 text-xs">{scopeErr}</span>}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <Empty className="border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ShieldCheckIcon />
-                </EmptyMedia>
-                <EmptyTitle>暂无测试范围</EmptyTitle>
-                <EmptyDescription>添加后可作为资产覆盖度的分母。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
+                {/* 范围列表 */}
+                {scope.length > 0 ? (
+                  <div className="flex flex-col gap-1.5">
+                    {scope.map((row) => (
+                      <div key={row.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
+                          {SCOPE_KIND_LABELS[row.kind]}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-mono text-xs">{scopeValue(row)}</span>
+                        <span className="shrink-0 text-muted-foreground text-xs">
+                          {SCOPE_SOURCE_LABELS[row.source]}
+                        </span>
+                        {row.task_id.toString() === taskId ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 shrink-0 px-1.5"
+                            onClick={() => void removeScope(row)}
+                          >
+                            <Trash2Icon className="size-3.5 text-red-500" />
+                          </Button>
+                        ) : (
+                          <span className="shrink-0 text-muted-foreground text-xs">继承</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <Empty className="border-dashed">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <ShieldCheckIcon />
+                      </EmptyMedia>
+                      <EmptyTitle>暂无测试范围</EmptyTitle>
+                      <EmptyDescription>添加后可作为资产覆盖度的分母。</EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                )}
+              </CardContent>
+            </Card>
           </>
         )}
       </div>
@@ -834,7 +843,7 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <ShieldCheckIcon className="size-4 text-sky-500" /> 任务级资产拦截 / 允许
-          <span className="text-muted-foreground text-xs font-normal">
+          <span className="font-normal text-muted-foreground text-xs">
             （仅本任务生效，不进全局；先拦截后允许，共 {rules.length} 条）
           </span>
         </CardTitle>
@@ -873,7 +882,7 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
           <Button size="sm" variant="outline" disabled={busy || !newPattern.trim()} onClick={() => void add()}>
             <PlusIcon className="size-3.5" /> 添加
           </Button>
-          {err && <span className="text-xs text-red-500">{err}</span>}
+          {err && <span className="text-red-500 text-xs">{err}</span>}
         </div>
         {/* 规则列表 */}
         {rules.length > 0 ? (
@@ -948,10 +957,10 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
                   >
                     {r.action === "allow" ? "允许" : "拦截"}
                   </span>
-                  <span className="text-muted-foreground shrink-0 text-xs">{TASK_RULE_KIND_LABEL[r.kind]}</span>
-                  <code className="bg-muted min-w-0 flex-1 truncate rounded px-1.5 py-0.5 text-xs">{r.pattern}</code>
+                  <span className="shrink-0 text-muted-foreground text-xs">{TASK_RULE_KIND_LABEL[r.kind]}</span>
+                  <code className="min-w-0 flex-1 truncate rounded bg-muted px-1.5 py-0.5 text-xs">{r.pattern}</code>
                   {r.note && (
-                    <span className="text-muted-foreground max-w-[120px] shrink-0 truncate text-xs">{r.note}</span>
+                    <span className="max-w-[120px] shrink-0 truncate text-muted-foreground text-xs">{r.note}</span>
                   )}
                   <Switch checked={r.enabled} onCheckedChange={() => void toggle(r)} />
                   <Button

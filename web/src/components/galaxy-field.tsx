@@ -43,6 +43,13 @@ export type GalaxyItem = {
   scale: number;
   /** 参与计算的原始指标，详情面板展示用。 */
   stats: { assets: number; intents: number; facts: number; findings: number; hours: number };
+  /**
+   * 运行中意图的探索价值分（0..100）。
+   *
+   * 用于把「哪条方向最值钱」可视化到行星上：分值越高 → 行星越亮、轨道越靠内。
+   * 没有分值时传空数组，行星按默认亮度渲染（不能因为评分没跑就让画面变暗）。
+   */
+  intentScores: number[];
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -146,6 +153,8 @@ type Planet = {
   size: number;
   hue: string;
   kind: "asset" | "intent";
+  /** 该行星对应的价值分（仅 intent 有意义，0..100）。 */
+  value: number;
 };
 
 type GalaxyMorph = "spiral" | "barred" | "elliptical" | "irregular";
@@ -411,16 +420,29 @@ function buildPlanets(item: GalaxyItem, index: number): Planet[] {
       size: 0.55 + rnd() * 0.85,
       hue: PALETTE[(index + i * 3) % PALETTE.length],
       kind: "asset",
+      value: 0,
     });
   });
-  for (let i = 0; i < Math.min(item.running, 5); i++) {
+  // 运行中意图 → 内圈「战位」行星。
+  //
+  // 价值分决定两件事：
+  //   - 轨道半径：分越高越靠内（越核心的方向越靠近核球，符合"主线"的直觉）
+  //   - 尺寸：分越高越大，一眼能看出哪条方向是重点
+  // 没有分会（评分尚未跑）时按 60 处理，保持中性。
+  const scores = item.intentScores.slice(0, Math.min(item.running, 5));
+  const count = Math.max(scores.length, Math.min(item.running, 5));
+  for (let i = 0; i < count; i++) {
+    const value = scores[i] ?? 60;
+    const t = clamp(value, 0, 100) / 100;
     planets.push({
-      r: 3.2 + i * 1.1,
+      // 3.0（最高分，最内）→ 5.4（最低分，最外）
+      r: 5.4 - t * 2.4,
       angle: rnd() * Math.PI * 2,
       speed: 0.7 + rnd() * 0.5,
-      size: 0.7 + rnd() * 0.4,
+      size: 0.6 + t * 0.9,
       hue: "#fca5a5",
       kind: "intent",
+      value: clamp(value, 0, 100),
     });
   }
   return planets;
@@ -1483,18 +1505,27 @@ export function GalaxyField({
             if (!p) continue;
             const pr = clamp(pl.size * k * 1.1, 1.2, 5.2) * (0.6 + 0.4 * appear);
 
-            // 行星光晕
+            // 行星光晕。
+            //
+            // 亮度与光晕半径随「探索价值分」变化：分值高的方向更亮、光晕更大，
+            // 领导扫一眼就能看出哪条线是重点。资源行星（value=0）保持中性亮度。
             const [cr, cg, cb] = hexRgb(pl.hue);
-            const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, pr * 3.2);
-            glow.addColorStop(0, `rgba(${Math.round(cr * 255)},${Math.round(cg * 255)},${Math.round(cb * 255)},0.5)`);
+            const vT = isIntent ? clamp(pl.value, 0, 100) / 100 : 0;
+            const glowA = 0.5 + vT * 0.35; // 0.5 → 0.85
+            const glowR = pr * (3.2 + vT * 1.4); // 3.2 → 4.6 倍半径
+            const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowR);
+            glow.addColorStop(
+              0,
+              `rgba(${Math.round(cr * 255)},${Math.round(cg * 255)},${Math.round(cb * 255)},${glowA.toFixed(3)})`,
+            );
             glow.addColorStop(
               0.45,
-              `rgba(${Math.round(cr * 255)},${Math.round(cg * 255)},${Math.round(cb * 255)},0.14)`,
+              `rgba(${Math.round(cr * 255)},${Math.round(cg * 255)},${Math.round(cb * 255)},${(0.14 + vT * 0.18).toFixed(3)})`,
             );
             glow.addColorStop(1, "rgba(0,0,0,0)");
             ctx.fillStyle = glow;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, pr * 3.2, 0, Math.PI * 2);
+            ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
             ctx.fill();
 
             // 行星圆盘（受光面偏上）

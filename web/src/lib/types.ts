@@ -567,6 +567,14 @@ export interface ExplorationPolicyConfig {
   override: PolicyThresholds;
 }
 
+// 停滞反思策略。0/空 = 用默认（20 分钟 / 3 轮 / balanced）。
+export interface StallPolicyConfig {
+  mode: string; // '' | 'off' | 'balanced' | 'strict'
+  min_minutes: number;
+  min_rounds: number;
+  effective: { mode: string; min_minutes: number; min_rounds: number };
+}
+
 // 任务「目标 / 约束 / 策略 × 意图」三视图聚合。
 // 注意：意图与目标/约束之间没有结构化边，这里只有真实关联
 // （asset_ids / upstream / yields）与可计算状态（dry_run / overdue）。
@@ -581,6 +589,12 @@ export interface PolicyViewIntent {
   upstream: string[];
   yields: string[];
   dry_run: boolean;
+  // 探索价值分（可解释调度依据）。未计算时不返回。
+  score?: number;
+  score_delta?: number;
+  score_policy?: string; // priority | normal | low_frequency
+  score_factors?: { label: string; points: number }[];
+  score_revision?: string;
 }
 
 export interface PolicyView {

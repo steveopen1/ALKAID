@@ -97,3 +97,112 @@ func (s *Server) setExplorationPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, s.policyDTO(t.ID))
 }
+
+// ── 停滞反思策略 ──
+
+// stallPolicyDTO 是停滞反思配置的返回体。
+//
+// 同时返回「原始覆盖值」和「生效值」：前端表单要绑原始值（0 表示未覆盖），
+// 而说明文案要展示真正生效的阈值，两者不能混。
+type stallPolicyDTO struct {
+	Mode       string `json:"mode"`
+	MinMinutes int    `json:"min_minutes"` // 0 = 未覆盖
+	MinRounds  int    `json:"min_rounds"`  // 0 = 未覆盖
+	// Effective 是规整后真正生效的值。
+	Effective struct {
+		Mode       string `json:"mode"`
+		MinMinutes int    `json:"min_minutes"`
+		MinRounds  int    `json:"min_rounds"`
+	} `json:"effective"`
+}
+
+func (s *Server) stallPolicyDTO(id string) stallPolicyDTO {
+	mode, mins, rounds, err := s.m.pg.TaskStallPolicy(id)
+	if err != nil {
+		// 读失败不阻断界面：回落到默认策略。
+		mode, mins, rounds = "", 0, 0
+	}
+	eff := agent.StallPolicyFromTask(mode, mins, rounds)
+	out := stallPolicyDTO{Mode: mode, MinMinutes: mins, MinRounds: rounds}
+	out.Effective.Mode = eff.Mode
+	out.Effective.MinMinutes = eff.MinMinutes
+	out.Effective.MinRounds = eff.MinRounds
+	return out
+}
+
+// GET /api/tasks/{id}/stall-policy
+func (s *Server) getStallPolicy(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "任务不存在")
+		return
+	}
+	writeJSON(w, 200, s.stallPolicyDTO(t.ID))
+}
+
+// PUT /api/tasks/{id}/stall-policy
+//
+// 校验策略：不在白名单里的档位直接拒绝。这里不做"猜用户想填什么"的兜底——
+// 一个拼错的档位如果静默回落到 balanced，用户会以为"我关了但它还在触发"。
+func (s *Server) setStallPolicy(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "任务不存在")
+		return
+	}
+	var req struct {
+		Mode       string `json:"mode"`
+		MinMinutes int    `json:"min_minutes"`
+		MinRounds  int    `json:"min_rounds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	switch req.Mode {
+	case "", agent.StallModeOff, agent.StallModeBalanced, agent.StallModeStrict:
+	default:
+		writeErr(w, 400, "停滞反思档位只能是 off / balanced / strict（空 = 用默认）")
+		return
+	}
+	if req.MinMinutes < 0 || req.MinMinutes > 1440 {
+		writeErr(w, 400, "停滞判定分钟数需在 0–1440 之间（0 = 用默认 20 分钟）")
+		return
+	}
+	if req.MinRounds < 0 || req.MinRounds > 200 {
+		writeErr(w, 400, "停滞判定轮次需在 0–200 之间（0 = 用默认 3 轮）")
+		return
+	}
+	if err := s.m.pg.SetTaskStallPolicy(t.ID, req.Mode, req.MinMinutes, req.MinRounds); err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, s.stallPolicyDTO(t.ID))
+}
+
+// POST /api/tasks/{id}/refresh-scores
+//
+// 手动触发一次价值分重算。
+//
+// 为什么需要这个入口：
+//   评分平时挂在「领单」热路径上（engine.claimNext），任务暂停/结束后就不再有
+//   领单动作，界面上看到的分值会停在最后一次领单时的状态。用户改了阈值、
+//   或想立刻看到最新评估时需要能主动刷一次。
+func (s *Server) refreshScores(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "任务不存在")
+		return
+	}
+	refreshed, err := t.Store.RefreshScores(r.Context(), t.ExpID)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	scores, _ := t.Store.ScoreByNode(r.Context(), t.ExpID)
+	writeJSON(w, 200, map[string]any{
+		// refreshed=false 表示图形未变化、跳过了重算（revision 相同）。
+		"refreshed": refreshed,
+		"scored":    len(scores),
+	})
+}

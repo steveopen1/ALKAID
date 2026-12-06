@@ -17,6 +17,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -43,6 +44,14 @@ type policyViewIntent struct {
 	Yields []string `json:"yields"`
 	// DryRun 表示这条意图没有任何产出 —— 空转的直接证据。
 	DryRun bool `json:"dry_run"`
+	// ── 探索价值分（可解释调度依据）──
+	// Score 0..100；Factors 逐项说明这些分怎么来的（含负分项）。
+	// 前端用它展示「为什么这条意图排第一」，不用再猜。
+	Score         *int                `json:"score,omitempty"`
+	ScoreDelta    int                 `json:"score_delta,omitempty"`
+	ScorePolicy   string              `json:"score_policy,omitempty"`
+	ScoreFactors  []db.ScoreFactor    `json:"score_factors,omitempty"`
+	ScoreRevision string              `json:"score_revision,omitempty"`
 }
 
 type policyViewGoal struct {
@@ -170,6 +179,27 @@ func (s *Server) buildPolicyView(t *Task) (*policyViewDTO, error) {
 		}
 	}
 
+	// 读已落库的价值分。这里只读不重算：评分由 engine 的领单路径刷新，
+	// policy-view 是纯读接口，不该在渲染时触发全图计算。
+	taskIDNum, _ := strconv.ParseInt(t.ID, 10, 64)
+	scoreMap, _ := t.Store.ScoreByNode(context.Background(), taskIDNum)
+
+	// 尚未评分时惰性算一次。
+	//
+	// 为什么放在读接口里：评分平时由 engine 的领单路径驱动，但任务暂停/结束后
+	// 就不再有领单动作，界面会一直显示"没有分值"。这里补一次，且 RefreshScores
+	// 内部有 revision 短路（图没变直接返回），轮询放大不了计算量，
+	// 读接口的重入代价只是多一次哈希比对。
+	if len(scoreMap) == 0 {
+		if _, rerr := t.Store.RefreshScores(context.Background(), taskIDNum); rerr == nil {
+			scoreMap, _ = t.Store.ScoreByNode(context.Background(), taskIDNum)
+		}
+	}
+	scoreRev := ""
+	if st, serr := t.Store.StrategyState(context.Background(), taskIDNum); serr == nil {
+		scoreRev = st.ScoreRevision
+	}
+
 	assetIDSet := map[int64]struct{}{}
 	for _, n := range intents {
 		var p struct {
@@ -210,6 +240,12 @@ func (s *Server) buildPolicyView(t *Task) (*policyViewDTO, error) {
 			Yields:   ys,
 			// 空转只对「已结束」的意图有意义：还在跑的还没产出是正常的。
 			DryRun: isSettledIntent(n.State) && len(yieldsOf[n.ID]) == 0,
+			// 价值分（可能尚未计算：新任务的首轮评分发生在第一次领单时）
+			Score:         scoreOf(scoreMap, n.ID),
+			ScoreDelta:    deltaOf(scoreMap, n.ID),
+			ScorePolicy:   policyOf(scoreMap, n.ID),
+			ScoreFactors:  factorsOf(scoreMap, n.ID),
+			ScoreRevision: scoreRev,
 		})
 	}
 
@@ -314,4 +350,38 @@ func (s *Server) computePolicyStatus(t *Task, th agent.PolicyThresholds, intents
 	st.DebtMinutes = debt.DeferredMinutes
 	sort.Strings(st.Reasons)
 	return st
+}
+
+// ── 分值读取辅助 ──
+//
+// 全部返回零值兜底：分值尚未计算时前端照常渲染，只是不显示分数，
+// 不能因为一张表没数据就让整个策略视图空掉。
+
+func scoreOf(m map[int64]*db.NodeScore, id int64) *int {
+	if sc, ok := m[id]; ok {
+		v := sc.Score
+		return &v
+	}
+	return nil
+}
+
+func deltaOf(m map[int64]*db.NodeScore, id int64) int {
+	if sc, ok := m[id]; ok {
+		return sc.Delta
+	}
+	return 0
+}
+
+func policyOf(m map[int64]*db.NodeScore, id int64) string {
+	if sc, ok := m[id]; ok {
+		return sc.Policy
+	}
+	return ""
+}
+
+func factorsOf(m map[int64]*db.NodeScore, id int64) []db.ScoreFactor {
+	if sc, ok := m[id]; ok {
+		return sc.Factors
+	}
+	return nil
 }

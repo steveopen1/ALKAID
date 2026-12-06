@@ -46,6 +46,10 @@ type Planner struct {
 	webSearch         WebSearchOpts // web_search tool backend selection (off by default)
 	workDir           string        // shared work dir (surfaced in prompt as artifact-output target)
 	injectConstraints func() bool   // resolver: inject task operation constraints into system prompt? (nil = yes)
+	// stallPolicyFn / stallStatsFn 是停滞反思的注入点：
+	// 策略配置与运行时统计都从 server 侧读（planner 不该直接依赖 db/tasks）。
+	stallPolicyFn func(taskID int64) StallPolicy
+	stallStatsFn  func(taskID int64) StallStats
 	// 【二开·P-TPL·A4】起 —— 任务级 planner 提示词快照读取器（tasks.planner_prompt_override；
 	// 建任务时原子写入，运行中无修改入口；每轮现读保持与其它 resolver 同风格）
 	taskPromptFn func() string
@@ -154,6 +158,41 @@ func (p *Planner) SetConstraintInject(fn func() bool) { p.injectConstraints = fn
 //	仿 :101 SetConstraintInject 风格；nil = 无任务级覆盖（落②③④）。
 //
 // 二开日期：2026-10-21
+// SetStallReview 注入停滞反思的策略读取与运行时统计。
+//
+// 两者分开注入而不是合并成一个：策略是慢变的（用户配置），
+// 统计是快变的（每轮都变），调用方实现起来的成本也不一样。
+func (p *Planner) SetStallReview(policyFn func(int64) StallPolicy, statsFn func(int64) StallStats) {
+	p.stallPolicyFn = policyFn
+	p.stallStatsFn = statsFn
+}
+
+// StallStats 是判定停滞需要的运行时事实（由 server 侧填充）。
+type StallStats struct {
+	ActiveMinutes int
+	Rounds        int
+	HighVerified  int
+	MidVerified   int
+}
+
+// stallCheck 判断本轮是否该插入停滞反思。
+//
+// 任一注入点缺失就返回 false：宁可漏提示，也不能让 planner 因为拿不到统计而 panic。
+func (p *Planner) stallCheck(taskID int64) (bool, string) {
+	if p.stallPolicyFn == nil || p.stallStatsFn == nil {
+		return false, ""
+	}
+	policy := p.stallPolicyFn(taskID)
+	stats := p.stallStatsFn(taskID)
+	return ShouldReflect(StallInput{
+		Policy:        policy,
+		ActiveMinutes: stats.ActiveMinutes,
+		Rounds:        stats.Rounds,
+		HighVerified:  stats.HighVerified,
+		MidVerified:   stats.MidVerified,
+	})
+}
+
 func (p *Planner) SetTaskPromptOverride(fn func() string) { p.taskPromptFn = fn }
 
 // taskPromptOverride 每轮现读任务级快照（空串=未设置）。
@@ -710,6 +749,20 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if tc.Final {
 		situational += "\n\n【任务终局收尾（本轮特殊指令，覆盖上面的常规规划流程）】：" + resolveTaskTimeoutWrapup("planner")
 	}
+	// ── 停滞反思（任务级可配置）──
+	//
+	// 为什么放在这里而不是 system prompt：
+	//   1. system 每轮保持不变才利于缓存；
+	//   2. 停滞判断依赖运行时状态（已跑多久、几轮、有没有新成果），必须现算。
+	//
+	// 放在 planner 的本轮 user 输入里，和 situational 一起送进去——
+	// 模型会把它当作「本轮特殊指令」，优先级高于常规规划流程。
+	if p.stallPolicyFn != nil {
+		if triggered, reason := p.stallCheck(taskID); triggered {
+			situational += BuildStallPrompt(true, reason)
+		}
+	}
+
 	// 本任务的工作目录 <workDir>/tasks/<taskID>，先建好。
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})

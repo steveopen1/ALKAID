@@ -1274,9 +1274,20 @@ func (s *ExplorationStore) Frontier(limit int) ([]*Node, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.db.Query(`SELECT `+nodeCols+` FROM exploration_nodes
-WHERE exploration_id=$1 AND kind='intent' AND state='open'
-ORDER BY (priority + LEAST(GREATEST(FLOOR(EXTRACT(EPOCH FROM (now() - created_at)) / 600)::int, 0), 12)) DESC, id ASC
+	// 排序：先按「探索价值分」降序，再用原来的「优先级 + 等待时长」做兜底。
+	//
+	// 为什么要换：原来只有 priority + aging，等价于"先来先做"——一条反复失败、
+	// 已烧掉大量 token 的意图，和一条有充分事实支撑的高价值意图排序上没区别。
+	// 现在价值分由 exploration_score.go 算出（含失败/耗时等负分项），
+	// 但没有分值时（新任务、评分未跑）仍回退到 aging，不会出现"全都同分"。
+	//
+	// aging 保留在兜底位：即使价值分相同，等得久的也先被领走，避免饿死。
+	rows, err := s.db.Query(`SELECT `+nodeCols+` FROM exploration_nodes n
+LEFT JOIN exploration_scores sc ON sc.task_id = (SELECT id FROM tasks WHERE exploration_id=n.exploration_id LIMIT 1) AND sc.node_id = n.id
+WHERE n.exploration_id=$1 AND n.kind='intent' AND n.state='open'
+ORDER BY COALESCE(sc.score, 50) DESC,
+         (n.priority + LEAST(GREATEST(FLOOR(EXTRACT(EPOCH FROM (now() - n.created_at)) / 600)::int, 0), 12)) DESC,
+         n.id ASC
 LIMIT $2`, s.expID, limit)
 	if err != nil {
 		return nil, err

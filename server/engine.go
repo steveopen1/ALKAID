@@ -1586,6 +1586,16 @@ func sleepCtx(ctx context.Context, d time.Duration) (done bool) {
 }
 
 func (e *Engine) claimNext(t *Task, name string) *db.Node {
+	// 领单前刷新一次价值分：调度按 sc.score 排序，分过期就等于按旧情报决策。
+	// RefreshScores 内部有 revision 短路（图没变直接返回 false），
+	// 所以这里每轮调用是廉价的；失败不阻塞领单（Frontier 会退化到 aging）。
+	if tid, cerr := strconv.ParseInt(t.ID, 10, 64); cerr == nil {
+		if _, serr := t.Store.RefreshScores(context.Background(), tid); serr != nil {
+			xlog.Oncef("score-refresh-"+t.ID, 5*time.Minute, xlog.LevelWarn,
+				"[engine] task=%s refresh scores: %v", t.ID, serr)
+		}
+	}
+
 	// 【P-LOG·M1】Frontier/ClaimIntent 的 err 此前直接丢弃 → worker 池静默空转，
 	// 「任务卡死」时日志一切正常。去重限流（同任务 5min 窗）防热路径刷屏。
 	fr, err := t.Store.Frontier(20)

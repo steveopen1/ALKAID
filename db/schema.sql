@@ -2210,3 +2210,74 @@ CREATE TABLE IF NOT EXISTS tool_env_preps (
 );
 CREATE INDEX IF NOT EXISTS idx_tool_env_preps_tool ON tool_env_preps(tool_name, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tool_env_preps_at ON tool_env_preps(created_at DESC);
+
+-- =====================================================================
+-- §EXPLORATION-VALUE —— 节点探索价值分（可解释调度）
+-- =====================================================================
+-- 为什么要这张表：
+--   之前 Frontier() 只按「优先级 + 等待时长」取意图，等于"先来先做"。
+--   一条反复失败、已烧掉大量 token 的意图，和一条刚创建、有充分事实支撑的
+--   高价值意图，排序上几乎没有区别。这里给每个图节点算 0..100 的价值分，
+--   并把「每一分从哪来」存进 factors —— 既能用来排序，也能直接展示给客户
+--   看"为什么这条意图排第一"。
+--
+-- revision 是一次全量快照的哈希：节点/边/能力/复核状态都没变时跳过重算，
+-- 避免每次轮询都把整张图重算一遍。
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS exploration_scores (
+    task_id        BIGINT NOT NULL,
+    node_id        BIGINT NOT NULL REFERENCES exploration_nodes(id) ON DELETE CASCADE,
+    score          INT    NOT NULL DEFAULT 0,
+    previous_score INT,
+    delta          INT    NOT NULL DEFAULT 0,
+    revision       TEXT   NOT NULL DEFAULT '',
+    -- policy 由分值派生：>=70 priority、<35 low_frequency、其余 normal。
+    policy         TEXT   NOT NULL DEFAULT 'normal',
+    -- factors 是 [{label, points}] 数组，解释这 100 分怎么来的。
+    factors        JSONB  NOT NULL DEFAULT '[]'::jsonb,
+    -- basis_ids：支撑该节点的上游事实 id（真实因果边，不臆造）。
+    basis_ids      BIGINT[] NOT NULL DEFAULT '{}',
+    confidence     TEXT   NOT NULL DEFAULT '',
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, node_id)
+);
+CREATE INDEX IF NOT EXISTS idx_exploration_scores_rank ON exploration_scores(task_id, score DESC);
+
+-- 分值历史：每个节点保留最近 20 条，用于展示"这个方向价值在涨还是跌"。
+CREATE TABLE IF NOT EXISTS exploration_score_history (
+    id            BIGSERIAL PRIMARY KEY,
+    task_id       BIGINT NOT NULL,
+    node_id       BIGINT NOT NULL,
+    score         INT    NOT NULL,
+    previous_score INT,
+    revision      TEXT   NOT NULL DEFAULT '',
+    details       JSONB  NOT NULL DEFAULT '{}'::jsonb,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_exploration_score_history_node ON exploration_score_history(task_id, node_id, id DESC);
+
+-- 每个任务的评分状态：记录最近一次 revision，用来跳过无变化的重算。
+CREATE TABLE IF NOT EXISTS task_strategy_state (
+    task_id         BIGINT PRIMARY KEY,
+    score_revision  TEXT NOT NULL DEFAULT '',
+    score_updated_at TIMESTAMPTZ,
+    -- 停滞反思：上次触发时间 / 已见到的已验证高危发现 id，避免重复触发。
+    stall_checked_at TIMESTAMPTZ,
+    stall_seen_high_ids BIGINT[] NOT NULL DEFAULT '{}'
+);
+
+-- =====================================================================
+-- §STALL-REVIEW —— 停滞反思的任务级配置
+-- =====================================================================
+-- 自主渗透最常见的失败形态不是报错，而是在同一假设下反复换 payload：
+-- 系统一直在跑，产出为零。停滞反思就是在这个时刻插入一次元认知自查。
+--
+-- 做成任务级配置的原因：不同目标的最优观察窗口差别很大——
+-- 一个只有 3 个页面的小站，20 分钟没产出就该换方向；
+-- 一个大型系统，40 分钟可能还在正常摸底。写死一个值必然有一边不合适。
+--
+-- 三个值都是 0/空 = 用默认（20 分钟 / 3 轮 / balanced），
+-- 与 exploration_policy 四列的约定保持一致。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stall_review_mode TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stall_min_minutes INT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stall_min_rounds INT NOT NULL DEFAULT 0;
