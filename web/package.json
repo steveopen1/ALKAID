@@ -13,7 +13,7 @@
     "check:fix": "biome check --write",
     "prepare": "husky",
     "check:intent": "ts-node -P tsconfig.scripts.json src/scripts/check-intent.ts",
-		"generate:presets": "ts-node -P tsconfig.scripts.json src/scripts/generate-theme-presets.ts"
+    "generate:presets": "ts-node -P tsconfig.scripts.json src/scripts/generate-theme-presets.ts"
   },
   "lint-staged": {
     "*.{js,ts,jsx,tsx}": [
