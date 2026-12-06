@@ -12,13 +12,13 @@ import {
   Link2Icon,
   Loader2Icon,
   PencilIcon,
-  ShieldAlertIcon,
   SparklesIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ReaderSection, ReaderShell } from "@/components/finding-reader";
 import { StatusBadge } from "@/components/status-badge";
 import { CapturedTrafficViewer } from "@/components/traffic-evidence-viewer";
 import { Button } from "@/components/ui/button";
@@ -117,7 +117,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       alive = false;
       clearInterval(iv);
     };
-  }, [analyzing, nodeId, t, onChanged]);
+  }, [analyzing, nodeId, onChanged]);
 
   const name = enr?.name || finding.enr_name || finding.vulnclass;
   const target = enr?.target || finding.enr_target || "";
@@ -200,6 +200,26 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
     );
   }
 
+  // 章节定义：顺序即阅读顺序。空章节把 muted 置真，导航里变淡但仍可点，
+  // 让读者明确知道"这一节没有内容"而不是"我是不是漏看了"。
+  const readerSections = [
+    { id: "sec-overview", label: t("findings.descLabel"), hint: "这是什么问题、影响哪个目标" },
+    { id: "sec-repro", label: t("findings.testProcess"), hint: "分步复现，每步可展开真实流量包" },
+    {
+      id: "sec-impact",
+      label: t("findings.riskAnalysis"),
+      hint: "为什么会发生、能造成什么后果",
+      muted: !(enr?.risk_analysis?.length ?? 0),
+    },
+    {
+      id: "sec-remediation",
+      label: t("findings.remediation"),
+      hint: "客户方开发可以照此整改",
+      muted: !(enr?.remediation?.length ?? 0),
+    },
+    { id: "sec-traffic", label: t("findings.evidence"), hint: "支撑结论的真实流量记录" },
+  ];
+
   return (
     <div className="min-w-0 space-y-3 px-2 py-2">
       {/* ── header: name + badges + actions ── */}
@@ -253,7 +273,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
         <div className="flex flex-col gap-2">
           {/* row 1: name + severity + interactive status pill + actions */}
           <div className="flex items-center gap-2.5">
-            <span className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight" title={name}>
+            <span className="min-w-0 flex-1 truncate font-semibold text-base tracking-tight" title={name}>
               {name}
             </span>
             <StatusBadge domain="severity" value={severity} dot />
@@ -299,7 +319,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
           </div>
           {/* row 2: target + CVSS (wraps freely, never affects the actions) */}
           {(target || (enr && enr.cvss_score > 0)) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
               {target && (
                 <code className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono">{target}</code>
               )}
@@ -322,94 +342,76 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
       )}
       {!enr && !analyzing && !editing && <p className="text-muted-foreground text-xs">{t("findings.analyzeHint")}</p>}
 
-      {/* ── description (enriched) or raw summary ── */}
-      {(enr?.description?.length ? enr.description : finding.summary ? [finding.summary] : []).length > 0 && (
-        <Section label={t("findings.descLabel")}>
-          {(enr?.description?.length ? enr.description : [finding.summary]).map((p, i) => (
-            <p key={i} className="text-sm leading-relaxed break-words">
-              {p}
-            </p>
-          ))}
-        </Section>
-      )}
-
-      {enr?.module && <Meta label={t("findings.module")}>{enr.module}</Meta>}
-
-      {/* ── risk analysis ── */}
-      {enr?.risk_analysis?.length ? (
-        <Section label={t("findings.riskAnalysis")}>
-          <ol className="ml-4 list-decimal space-y-1 text-sm break-words">
-            {enr.risk_analysis.map((r, i) => (
-              <li key={i}>{r}</li>
-            ))}
-          </ol>
-        </Section>
-      ) : null}
-
-      {/* ── remediation ── */}
-      {enr?.remediation?.length ? (
-        <Section label={t("findings.remediation")}>
-          <ol className="ml-4 list-decimal space-y-1 text-sm break-words">
-            {enr.remediation.map((r, i) => (
-              <li key={i}>{r}</li>
-            ))}
-          </ol>
-        </Section>
-      ) : null}
-
-      {/* ── 复现过程：有结构化 reproduction 时显式分步 + 每步证据；否则平铺 test_process + 单一证据区 ── */}
-      <ReproductionSection nodeId={String(nodeId)} repro={repro} blocks={enr?.test_process ?? []} />
-
-      {/* ── raw evidence / PoC ── 当有结构化复现步骤时，步骤+请求/响应+截图已是实打实的证据，
-           原始 PoC 折叠成"来源/原始"审计项；无结构化时它仍是主证据，照常展开。 */}
-      {(() => {
-        const hasRepro = (repro?.steps?.length ?? 0) > 0 || !!repro?.entry_point;
-        const pre = (
-          <pre className="max-w-full min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
-            {finding.evidence || "—"}
-          </pre>
-        );
-        if (hasRepro) {
-          return (
-            <details className="min-w-0">
-              <summary className="cursor-pointer text-muted-foreground text-xs font-medium hover:text-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldAlertIcon className="size-3.5" />
-                  {t("findings.rawEvidence")}
-                  {finding.param_id && (
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{finding.param_id}</code>
-                  )}
-                </span>
-              </summary>
-              <div className="mt-1">{pre}</div>
-            </details>
-          );
-        }
-        return (
-          <Section
-            label={
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldAlertIcon className="size-3.5" />
-                {t("findings.evidence")}
-                {finding.param_id && (
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{finding.param_id}</code>
-                )}
-              </span>
-            }
+      {/* ── 正文：左侧章节导航 + 右侧分节阅读 ──
+          章节顺序按"先判断这是什么、再看他怎么证明、最后怎么修"排，
+          和交付报告的阅读顺序一致。空章节也保留（导航里变淡），
+          避免读者以为"没看到"和"不存在"是两回事。 */}
+      <ReaderShell sections={readerSections}>
+        <div className="space-y-4">
+          {/* 1. 漏洞概述 */}
+          <ReaderSection
+            id="sec-overview"
+            label={t("findings.descLabel")}
+            hint="这是什么问题、影响哪个目标"
+            empty={(enr?.description?.length ? enr.description : finding.summary ? [finding.summary] : []).length === 0}
           >
-            {pre}
-          </Section>
-        );
-      })()}
+            {(enr?.description?.length ? enr.description : finding.summary ? [finding.summary] : []).map((p, i) => (
+              <p key={i} className="break-words text-sm leading-relaxed">
+                {p}
+              </p>
+            ))}
+            {enr?.module && <Meta label={t("findings.module")}>{enr.module}</Meta>}
+          </ReaderSection>
 
-      {/* ── 关联流量（手动/引擎自动记录的证据来源；可一键进截图模式截图）── */}
-      <TrafficLinksSection nodeId={String(nodeId)} />
+          {/* 2. 复现步骤与证据 —— 报告的核心：能照着做出来 */}
+          <ReaderSection id="sec-repro" label={t("findings.testProcess")} hint="分步复现过程，每步可展开真实流量包">
+            <ReproductionSection nodeId={String(nodeId)} repro={repro} blocks={enr?.test_process ?? []} bare />
+          </ReaderSection>
+
+          {/* 3. 影响与根因 */}
+          <ReaderSection
+            id="sec-impact"
+            label={t("findings.riskAnalysis")}
+            hint="为什么会发生、能造成什么后果"
+            empty={!(enr?.risk_analysis?.length ?? 0)}
+          >
+            {enr?.risk_analysis?.length ? (
+              <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
+                {enr.risk_analysis.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ol>
+            ) : null}
+          </ReaderSection>
+
+          {/* 4. 修复建议 */}
+          <ReaderSection
+            id="sec-remediation"
+            label={t("findings.remediation")}
+            hint="客户方开发可以照此整改"
+            empty={!(enr?.remediation?.length ?? 0)}
+          >
+            {enr?.remediation?.length ? (
+              <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
+                {enr.remediation.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ol>
+            ) : null}
+          </ReaderSection>
+
+          {/* 5. 关联流量：证据来源，可进截图模式复核 */}
+          <ReaderSection id="sec-traffic" label={t("findings.evidence")} hint="支撑结论的真实流量记录">
+            <TrafficLinksSection nodeId={String(nodeId)} bare />
+          </ReaderSection>
+        </div>
+      </ReaderShell>
     </div>
   );
 }
 
 // TrafficLinksSection 展示该漏洞关联的真实流量（证据来源）：每条可「截图」进截图模式、可解除关联。
-function TrafficLinksSection({ nodeId }: { nodeId: string }) {
+function TrafficLinksSection({ nodeId, bare = false }: { nodeId: string; bare?: boolean }) {
   const [items, setItems] = React.useState<TrafficExchange[]>([]);
   const [shot, setShot] = React.useState<TrafficExchange | null>(null);
 
@@ -432,23 +434,15 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
       .catch((e) => toast.error((e as Error).message));
   }
 
-  return (
-    <Section
-      label={
-        <span className="inline-flex items-center gap-1.5">
-          <Link2Icon className="size-3.5" />
-          {t("findings.linkedTraffic")}
-          <span className="tabular-nums">· {items.length}</span>
-        </span>
-      }
-    >
+  const body = (
+    <>
       <div className="min-w-0 space-y-1">
         {items.map((ex) => (
           <div key={ex.id} className="group flex items-center gap-2 rounded-md border px-2 py-1.5">
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{ex.method}</span>
             <span
               className={cn(
-                "shrink-0 font-mono text-xs font-semibold tabular-nums",
+                "shrink-0 font-mono font-semibold text-xs tabular-nums",
                 ex.status >= 500
                   ? "text-red-500"
                   : ex.status >= 400
@@ -462,7 +456,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
             </span>
             <button
               type="button"
-              className="min-w-0 flex-1 truncate text-left font-mono text-xs text-muted-foreground hover:text-primary hover:underline"
+              className="min-w-0 flex-1 truncate text-left font-mono text-muted-foreground text-xs hover:text-primary hover:underline"
               title={t("findings.jumpTrafficHint")}
               onClick={() => openPacket(ex.id)}
             >
@@ -477,7 +471,7 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
             <button
               type="button"
               aria-label={t("findings.unlinkTraffic")}
-              className="shrink-0 rounded p-1 text-destructive opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10"
+              className="shrink-0 rounded p-1 text-destructive opacity-0 transition hover:bg-destructive/10 group-hover:opacity-100"
               onClick={() => unlink(ex)}
             >
               <Trash2Icon className="size-3.5" />
@@ -486,6 +480,20 @@ function TrafficLinksSection({ nodeId }: { nodeId: string }) {
         ))}
       </div>
       <CapturedTrafficViewer id={shot?.id ?? null} onClose={() => setShot(null)} />
+    </>
+  );
+  if (bare) return body;
+  return (
+    <Section
+      label={
+        <span className="inline-flex items-center gap-1.5">
+          <Link2Icon className="size-3.5" />
+          {t("findings.linkedTraffic")}
+          <span className="tabular-nums">· {items.length}</span>
+        </span>
+      }
+    >
+      {body}
     </Section>
   );
 }
@@ -498,10 +506,13 @@ function ReproductionSection({
   nodeId,
   repro,
   blocks,
+  /** true = 标题由外层 ReaderSection 提供，本组件只渲染内容，避免标题出现两次。 */
+  bare = false,
 }: {
   nodeId: string;
   repro: Reproduction | null;
   blocks: { type: string; content: string }[];
+  bare?: boolean;
 }) {
   const [items, setItems] = React.useState<FindingEvidenceItem[]>([]);
   const [lightbox, setLightbox] = React.useState<string | null>(null);
@@ -528,8 +539,8 @@ function ReproductionSection({
   const steps = repro?.steps ?? [];
   const hasStructured = steps.length > 0 || !!repro?.entry_point;
 
-  return (
-    <Section label={t("findings.testProcess")}>
+  const inner = (
+    <>
       <div className="min-w-0 space-y-3">
         {hasStructured ? (
           <>
@@ -546,7 +557,7 @@ function ReproductionSection({
                   <div className="mt-1">
                     <span className="text-muted-foreground">{t("findings.reproPrereq")}：</span>
                     <ul className="ml-4 list-disc break-words">
-                      {repro!.prerequisites!.map((p, i) => (
+                      {repro?.prerequisites?.map((p, i) => (
                         <li key={i}>{p}</li>
                       ))}
                     </ul>
@@ -561,10 +572,10 @@ function ReproductionSection({
               return (
                 <div key={n} className="rounded-md border px-3 py-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary tabular-nums">
+                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-primary text-xs tabular-nums">
                       {t("findings.reproStep")} {n}
                     </span>
-                    {desc && <span className="min-w-0 flex-1 text-sm break-words">{desc}</span>}
+                    {desc && <span className="min-w-0 flex-1 break-words text-sm">{desc}</span>}
                     {st.exchange_id && (
                       <Button
                         variant="ghost"
@@ -579,16 +590,16 @@ function ReproductionSection({
                   </div>
                   {/* 关键请求/响应（agent 记录的标准 HTTP 报文关键部分）；完整流量包靠步骤头部「查看流量包」跳转。 */}
                   {st.request?.trim() && (
-                    <pre className="mt-1.5 max-w-full min-w-0 overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+                    <pre className="mt-1.5 min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted px-3 py-2 font-mono text-xs">
                       {st.request}
                     </pre>
                   )}
                   {st.response?.trim() && (
                     <>
-                      <div className="mt-1.5 text-xs font-medium text-muted-foreground">
+                      <div className="mt-1.5 font-medium text-muted-foreground text-xs">
                         {t("findings.reproResponse")}
                       </div>
-                      <pre className="mt-0.5 max-w-full min-w-0 overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap">
+                      <pre className="mt-0.5 min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted px-3 py-2 font-mono text-xs">
                         {st.response}
                       </pre>
                     </>
@@ -609,13 +620,13 @@ function ReproductionSection({
               );
             })}
             {repro?.provenance && (
-              <p className="text-xs text-muted-foreground break-words">
+              <p className="break-words text-muted-foreground text-xs">
                 {t("findings.reproProvenance")}：{repro.provenance}
               </p>
             )}
             {/* 概览/未归属证据 */}
             <div className="rounded-md border border-dashed px-3 py-2">
-              <div className="mb-1 text-xs font-medium text-muted-foreground">{t("findings.reproOverviewShots")}</div>
+              <div className="mb-1 font-medium text-muted-foreground text-xs">{t("findings.reproOverviewShots")}</div>
               <EvidenceStrip
                 nodeId={nodeId}
                 stepIndex={0}
@@ -634,12 +645,12 @@ function ReproductionSection({
                   b.type === "code" ? (
                     <pre
                       key={i}
-                      className="max-w-full min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap"
+                      className="min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 font-mono text-xs"
                     >
                       {b.content}
                     </pre>
                   ) : (
-                    <p key={i} className="text-sm leading-relaxed break-words">
+                    <p key={i} className="break-words text-sm leading-relaxed">
                       {b.content}
                     </p>
                   ),
@@ -647,7 +658,7 @@ function ReproductionSection({
               </div>
             )}
             <div className="rounded-md border border-dashed px-3 py-2">
-              <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <div className="mb-1 inline-flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
                 <ImagePlusIcon className="size-3.5" />
                 {t("findings.evidenceShots")}
               </div>
@@ -684,8 +695,10 @@ function ReproductionSection({
           </button>
         </div>
       )}
-    </Section>
+    </>
   );
+  // bare 模式（外层已有标题）只返回内容；否则自己套一层 Section 标题。
+  return bare ? inner : <Section label={t("findings.testProcess")}>{inner}</Section>;
 }
 
 // EvidenceStrip 是一个步骤（或概览区）下的证据截图条：缩略图 + 图注(失焦存) + 删除 + 上传(绑定 stepIndex)。
@@ -782,8 +795,6 @@ function EvidenceStrip({
             src={it.url}
             alt={it.evidence.caption || "evidence"}
             className="h-24 w-full cursor-zoom-in bg-muted object-cover"
-            role="button"
-            tabIndex={0}
             aria-label={it.evidence.caption || "evidence"}
             onClick={() => onZoom(it.url)}
             onKeyDown={(e) => {
@@ -797,7 +808,7 @@ function EvidenceStrip({
           <button
             type="button"
             aria-label={t("findings.deleteShot")}
-            className="absolute top-1 right-1 rounded bg-background/80 p-1 text-destructive opacity-0 shadow-sm transition group-hover:opacity-100 hover:bg-background"
+            className="absolute top-1 right-1 rounded bg-background/80 p-1 text-destructive opacity-0 shadow-sm transition hover:bg-background group-hover:opacity-100"
             onClick={() => remove(it)}
           >
             <Trash2Icon className="size-3.5" />
@@ -816,7 +827,6 @@ function EvidenceStrip({
       {/* 可点击/拖拽/粘贴 的上传区：点"选择文件"开文件框；聚焦此区后 Ctrl/Cmd+V 粘贴截图；或直接拖图进来 */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: focusable paste/drop zone */}
       <div
-        tabIndex={0}
         onPaste={onPaste}
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
@@ -844,7 +854,7 @@ function EvidenceStrip({
 function Section({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-w-0 space-y-2">
-      <div className="flex items-center gap-2 border-b border-border/60 pb-1 text-sm font-semibold tracking-tight text-foreground">
+      <div className="flex items-center gap-2 border-border/60 border-b pb-1 font-semibold text-foreground text-sm tracking-tight">
         <span className="h-3.5 w-1 rounded-full bg-primary/70" />
         {label}
       </div>

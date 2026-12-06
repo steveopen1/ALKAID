@@ -76,7 +76,15 @@ function FindingDetailInner() {
   const backHref = contextTaskId ? `/function/tasks/detail?id=${contextTaskId}&tab=findings` : "/function/findings";
   const [finding, setFinding] = React.useState<Finding | null>(null);
   const [loaded, setLoaded] = React.useState(false);
-  const [tab, setTab] = React.useState("overview");
+  // 初始 tab 支持从 URL 带过来（列表/报告/大屏跳转直接落到指定视图）。
+  // 只白名单接受已知值，防止 `?tab=<乱填>` 落进一个没有任何内容的空白 tab。
+  const initialTab = React.useMemo(() => {
+    const raw = searchParams.get("tab") ?? "";
+    return raw === "lineage" || raw === "evidence" || raw === "overview" ? raw : "overview";
+    // searchParams 变化时不该重置用户已切换的 tab，所以只取首次值。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [tab, setTab] = React.useState(initialTab);
   const loadSeq = React.useRef(0);
   const [reportGenerating, setReportGenerating] = React.useState(false);
   const [autoChatOpen, setAutoChatOpen] = React.useState(false);
