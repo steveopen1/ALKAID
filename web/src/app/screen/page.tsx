@@ -191,36 +191,67 @@ export default function ScreenPage() {
     tone: SEV_TONE[s],
   }));
 
-  const galaxyItems: GalaxyItem[] = React.useMemo(
-    () =>
-      galaxyTasks.map((t, i) => {
-        const bundle = bundles.find((b) => b.task.id === t.id);
-        // 资产 → 行星：用 policy.assets（id → 名称）里真实存在的资产，最多 12 个。
-        const assets = Object.values(bundle?.policy?.assets ?? {}).filter(Boolean) as string[];
-        const running = (bundle?.policy?.intents ?? []).filter((x) => x.state === "running").length;
-        return {
-          id: t.id,
-          label: taskLabel(t),
-          status: t.status,
-          findings: findings.filter((f) => String(f.task_id) === String(t.id)).length,
-          hue: [
-            "#7dd3fc",
-            "#a78bfa",
-            "#5eead4",
-            "#fca5a5",
-            "#fcd34d",
-            "#93c5fd",
-            "#f0abfc",
-            "#86efac",
-            "#fda4af",
-            "#c4b5fd",
-          ][i % 10],
-          assets,
-          running,
-        };
-      }),
-    [galaxyTasks, findings, bundles],
-  );
+  // ---- 项目规模分 -------------------------------------------------------
+  //
+  // 星系大小必须反映项目体量，否则十颗一样大的球看不出"哪个项目更重"。
+  // 用五个真实指标加权，再取对数压缩（各指标量级差异很大：资产几十个、
+  // 发现几百条，不压缩会被单一指标主导）：
+  //   资产 35% · 运行时长 25% · 意图 15% · 事实 15% · 发现 10%
+  // 结果归一到 0..1，所有项目中最小的约 0.05、最大的 1.0。
+  const galaxyItems: GalaxyItem[] = React.useMemo(() => {
+    const raw = galaxyTasks.map((t) => {
+      const bundle = bundles.find((b) => b.task.id === t.id);
+      const assets = Object.values(bundle?.policy?.assets ?? {}).filter(Boolean) as string[];
+      const intents = (bundle?.policy?.intents ?? []).length;
+      const running = (bundle?.policy?.intents ?? []).filter((x) => x.state === "running").length;
+      const facts = (bundle?.nodes ?? []).length;
+      const findingCount = findings.filter((f) => String(f.task_id) === String(t.id)).length;
+      // run_seconds 是后端算的有效运行时长；未结束的任务也已有累计值。
+      const hours = Math.max(0, (t.run_seconds ?? 0) / 3600);
+      return { t, bundle, assets, intents, running, facts, findingCount, hours };
+    });
+
+    const lg = (v: number, base: number) => Math.log10(1 + Math.max(0, v)) / Math.log10(1 + base);
+    const scores = raw.map(
+      (r) =>
+        lg(r.assets.length, 40) * 0.35 +
+        lg(r.hours, 48) * 0.25 +
+        lg(r.intents, 30) * 0.15 +
+        lg(r.facts, 200) * 0.15 +
+        lg(r.findingCount, 80) * 0.1,
+    );
+    const max = Math.max(...scores, 0.0001);
+
+    return raw.map((r, i) => ({
+      id: r.t.id,
+      label: taskLabel(r.t),
+      status: r.t.status,
+      findings: r.findingCount,
+      hue: [
+        "#7dd3fc",
+        "#a78bfa",
+        "#5eead4",
+        "#fca5a5",
+        "#fcd34d",
+        "#93c5fd",
+        "#f0abfc",
+        "#86efac",
+        "#fda4af",
+        "#c4b5fd",
+      ][i % 10],
+      assets: r.assets,
+      running: r.running,
+      // 下限 0.06：再小的项目也要看得见；上限 1.0。
+      scale: Math.max(0.06, scores[i] / max),
+      stats: {
+        assets: r.assets.length,
+        intents: r.intents,
+        facts: r.facts,
+        findings: r.findingCount,
+        hours: Math.round(r.hours * 10) / 10,
+      },
+    }));
+  }, [galaxyTasks, findings, bundles]);
 
   const selected = bundles.find((b) => b.task.id === selectedId) ?? null;
   const clock = new Date(now).toLocaleTimeString("zh-CN", { hour12: false });

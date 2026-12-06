@@ -36,6 +36,13 @@ export type GalaxyItem = {
   assets: string[];
   /** 运行中的意图数（决定是否叠加实时攻击特效）。 */
   running: number;
+  /**
+   * 项目规模分（0..1）：由资产数、运行时长、意图数、事实数、发现数综合计算。
+   * 决定星系的视觉大小——真实系统里项目体量差别很大，不该每颗都一样大。
+   */
+  scale: number;
+  /** 参与计算的原始指标，详情面板展示用。 */
+  stats: { assets: number; intents: number; facts: number; findings: number; hours: number };
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -141,6 +148,8 @@ type Planet = {
   kind: "asset" | "intent";
 };
 
+type GalaxyMorph = "spiral" | "barred" | "elliptical" | "irregular";
+
 type Galaxy = {
   id: string;
   hue: string;
@@ -162,6 +171,8 @@ type Galaxy = {
   m32: number;
   m33: number;
   tilt: number;
+  /** 星系形态（旋涡/棒旋/椭圆/不规则）。 */
+  morph: GalaxyMorph;
   stars: Star[];
   clouds: Cloud[];
   radius: number;
@@ -176,6 +187,12 @@ type Galaxy = {
   fade: number;
   halo: HTMLCanvasElement;
   core: HTMLCanvasElement;
+  /**
+   * 预渲染的「正面星图」：把该星系所有星点/星云/核球一次性画进一张离屏画布。
+   * 渲染时每帧只做一次 drawImage（旋转+压扁），而不是几千次 fillRect——
+   * 这样星点能带柔光、彼此叠加成连续的雾带，而不是硬边方块点阵。
+   */
+  sprite: HTMLCanvasElement;
 };
 
 type LabelSlot = {
@@ -295,51 +312,79 @@ function tiltMatrix(tilt: number, yaw: number, roll: number): number[] {
  * 让后排（z 更小）在画面上抬高，形成纵深层次。
  */
 /**
- * 星系站位：屏幕空间内的「抖动网格」。
+ * 星系站位：带尺寸约束的随机散布（尺寸感知的泊松盘采样）。
  *
- * 在屏幕上按网格分配槽位，可以严格保证最小间距，不会出现两颗星系叠在一起；
- * 再给每个槽位加固定比例的抖动（不超过半个槽距），打破行列对齐的机械感。
- * 最后按相机俯角反算世界坐标，让投影结果就是设计好的分布。
+ * 之前用「行装箱」排布，结果天然把人排成两排，一股传送带感——这正是画面
+ * 显得"工整"的根本原因，调参数救不回来。现在换成真正的随机散布：
  *
- * 反算依据（yaw≈0）：screen_x ∝ world.x，screen_y ∝ world.z · sin(pitch)。
+ *   1. 按尺寸从大到小依次落位（大星系先占位，避免被小星系挤到角落）；
+ *   2. 每个星系在画幅内随机撒点，要求与已落位的星系不重叠（含间距系数）；
+ *   3. 撒 200 次都不行的话，退而求其次选「最不挤」的那个点；
+ *   4. 轻微向中心加权，让分布有疏密、不是均匀噪声。
+ *
+ * 这是真实的星系群分布方式：位置无规律、间距由各自体量决定。
  */
-const SCREEN_KX = 56; // 世界单位 → 屏幕横向可视半宽（留足盘径的余量）
-const SCREEN_KY = 26; // 世界单位 → 屏幕纵向可视半高
-function layoutOf(index: number, total: number): { x: number; y: number; z: number } {
-  const n = Math.max(1, total);
-  // 9 个以内横排 5 个，10~12 个横排 6 个；列数固定后槽位分布可预测。
-  // 5 个以内一行排完；6~10 用 5 列；11 个以上用 6 列。
-  let cols = 5;
-  if (n <= 5) cols = n;
-  else if (n > 10) cols = 6;
-  const rows = Math.max(1, Math.ceil(n / cols));
-  const rnd = mulberry32(7919 + index * 131 + n * 17);
+function solveLayout(
+  items: GalaxyItem[],
+  radii: number[],
+  view: { w: number; h: number },
+): Array<{ x: number; y: number }> {
+  const focal = view.h / 2 / Math.tan(FOV / 2);
+  const pxPerUnit = focal / HOME_DIST;
+  const pr = radii.map((r) => r * pxPerUnit);
 
-  // 蛇形填格：奇数行反向，避免编号相邻的项目在画面上也挨在一起。
-  const row = Math.floor(index / cols);
-  const rawCol = index % cols;
-  const _col = row % 2 === 0 ? rawCol : cols - 1 - rawCol;
+  const halfW = Math.max(40, view.w / 2 - 26);
+  const halfH = Math.max(30, view.h / 2 - 30);
+  const rnd = mulberry32(9137 + items.length * 131);
+  const placed: Array<{ x: number; y: number; r: number }> = [];
+  const out: Array<{ x: number; y: number }> = new Array(items.length);
 
-  // 关键：最后一行可能没填满，这时按「该行实际数量」居中，
-  // 否则空缺槽位会把这一行整体推向一侧（之前最底部那颗就被挤出画幅）。
-  const rowStart = row * cols;
-  const rowCount = Math.min(cols, n - rowStart);
-  const rowCol = row % 2 === 0 ? rawCol : rowCount - 1 - rawCol;
+  // 大星系优先落位。
+  const order = items.map((_, i) => i).sort((a, b) => pr[b] - pr[a]);
 
-  const nx = rowCount === 1 ? 0 : (rowCol / (rowCount - 1) - 0.5) * 2 * 0.86;
-  const ny = rows === 1 ? 0 : (row / (rows - 1) - 0.5) * 2 * 0.62;
-  // 抖动上限取半个槽距的 50%，打散对齐又不破坏间距。
-  const jx = rowCount === 1 ? 0 : (rnd() - 0.5) * (1.72 / Math.max(1, rowCount - 1)) * 0.5;
-  const jy = rows === 1 ? 0 : (rnd() - 0.5) * (1.24 / Math.max(1, rows - 1)) * 0.5;
+  for (const i of order) {
+    const r = pr[i];
+    const limX = Math.max(0, halfW - r);
+    const limY = Math.max(0, halfH - r * 0.68);
+    let best: { x: number; y: number } | null = null;
+    let bestClear = -Infinity;
 
-  // 纵向用世界 y 表达（只影响屏幕高度、几乎不影响景深），
-  // 横向用 x，z 只做一点点前后错落 —— 这样每颗星系的投影尺寸接近，
-  // 不会出现「下排又远又小、还被画幅下沿切掉」的情况。
-  return {
-    x: (nx + jx) * SCREEN_KX,
-    y: (ny + jy) * SCREEN_KY,
-    z: (rnd() - 0.5) * 16,
-  };
+    for (let attempt = 0; attempt < 240; attempt++) {
+      // 向中心加权：sqrt(rand) 让点更偏向外围，避免全堆在中心。
+      const spread = Math.sqrt(rnd());
+      const ang = rnd() * Math.PI * 2;
+      // 前 60 次偏向中心，之后放开到全画幅，形成疏密层次。
+      const bias = attempt < 60 ? 0.72 : 1;
+      const x = Math.cos(ang) * spread * limX * bias;
+      const y = Math.sin(ang) * spread * limY * bias;
+
+      let clear = Infinity;
+      for (const q of placed) {
+        // 盘面是扁的：纵向间距按 0.7 折算
+        const dx = x - q.x;
+        const dy = (y - q.y) / 0.7;
+        const d = Math.hypot(dx, dy) - (r + q.r) * 1.14;
+        if (d < clear) clear = d;
+      }
+      if (clear === Infinity) clear = 9999;
+
+      if (clear >= 0) {
+        best = { x, y };
+        break;
+      }
+      if (clear > bestClear) {
+        bestClear = clear;
+        best = { x, y };
+      }
+    }
+
+    const spot = best ?? { x: 0, y: 0 };
+    placed.push({ x: spot.x, y: spot.y, r });
+    out[i] = spot;
+  }
+
+  // 整组略下移：上方留出顶部指标卡的空间，视觉重心才在画布中央。
+  return out.map((p) => ({ x: p.x / pxPerUnit, y: (-p.y + 14) / pxPerUnit }));
 }
 
 /**
@@ -379,111 +424,362 @@ function buildPlanets(item: GalaxyItem, index: number): Planet[] {
   return planets;
 }
 
-function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: HTMLCanvasElement[]): Galaxy {
-  const rnd = mulberry32(seedOf(`${item.id}:${item.hue}`));
-  // 每个星系一套独立的形态参数。之前所有星系共用 2 臂 / 1.15 圈 / 同一盘径，
-  // 十颗星看起来像同一个模子盖出来的；这里让臂数、缠绕、盘径、松散度、
-  // 盘厚、核球大小各自浮动，才有"这是不同的星系"的观感。
-  const branches = rnd() < 0.28 ? 3 : 2;
-  const turns = 0.85 + rnd() * 0.75;
-  const radius = 7.4 + rnd() * 2.6;
-  const looseness = 0.75 + rnd() * 0.85; // 旋臂越散，越像"絮状"星系
-  const diskThick = 0.55 + rnd() * 0.9; // 盘面厚度（侧视时的"鼓"）
-  const diskCount = Math.round(2400 + rnd() * 2000);
-  const bulgeCount = Math.round(180 + rnd() * 260);
-  const bulgeSize = 2.2 + rnd() * 1.5;
+/**
+ * 形态分配：按项目规模排名轮转，而不是纯随机。
+ *
+ * 纯随机的问题：规模最大的三四颗可能恰好都抽到 spiral，画面上最显眼的
+ * 几颗就长得一模一样，"一个模子"的感觉主要来自这里。改成按排名轮转后，
+ * 大星系一定分属不同形态；小星系再用随机填充剩下的位置。
+ */
+const MORPH_CYCLE: GalaxyMorph[] = ["spiral", "barred", "elliptical", "irregular", "spiral", "barred"];
+function pickMorph(item: GalaxyItem, rank: number, total: number): GalaxyMorph {
+  // 按规模降序的排名：前几名强制轮转，保证形态不重复。
+  if (rank < MORPH_CYCLE.length && total > 3) return MORPH_CYCLE[rank];
+  const rnd = mulberry32(seedOf(`morph:${item.id}`));
+  return MORPH_CYCLE[Math.floor(rnd() * MORPH_CYCLE.length)];
+}
 
+/**
+ * 预着色的柔光星点缓存：按颜色量化分桶。
+ * 逐帧画几千个渐变太慢，预生成 8×8×8 = 512 个小贴图，之后只 drawImage。
+ */
+const COLOR_DOT_CACHE = new Map<string, HTMLCanvasElement>();
+function colorDot(r: number, g: number, b: number): HTMLCanvasElement {
+  const key = `${Math.round(r * 7)}-${Math.round(g * 7)}-${Math.round(b * 7)}`;
+  const hit = COLOR_DOT_CACHE.get(key);
+  if (hit) return hit;
+  const size = 32;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const [R, G, B] = key.split("-").map((v) => Math.round((Number(v) / 7) * 255));
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, `rgba(${R},${G},${B},1)`);
+    grad.addColorStop(0.24, `rgba(${R},${G},${B},0.6)`);
+    grad.addColorStop(0.58, `rgba(${R},${G},${B},0.16)`);
+    grad.addColorStop(1, `rgba(${R},${G},${B},0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  COLOR_DOT_CACHE.set(key, c);
+  return c;
+}
+
+const CLOUD_TEX: HTMLCanvasElement[] = [];
+function cloudTexture(i: number, hue: string): HTMLCanvasElement {
+  const idx = i % 4;
+  if (CLOUD_TEX[idx]) return CLOUD_TEX[idx];
+  const size = 192;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const [r, g, b] = hexRgb(hue);
+    const R = Math.round(r * 255);
+    const G = Math.round(g * 255);
+    const B = Math.round(b * 255);
+    const rnd = mulberry32(7331 + idx * 977);
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 56; k++) {
+      const a = rnd() * Math.PI * 2;
+      const rr = rnd() ** 0.7 * size * 0.28;
+      const x = size / 2 + Math.cos(a) * rr;
+      const y = size / 2 + Math.sin(a) * rr * 0.75;
+      const rad = 10 + rnd() * 30;
+      const alpha = 0.04 + rnd() * 0.09;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      grad.addColorStop(0, `rgba(${R},${G},${B},${alpha.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  CLOUD_TEX[idx] = c;
+  return c;
+}
+
+/**
+ * 把整个星系画成一张「正面星图」。
+ *
+ * 为什么必须预渲染：逐帧画几千个星点只能用 fillRect（硬边方块），旋臂会变成
+ * 点阵虚线——这正是之前"很丑"的根源。离屏画布上可以放心用柔光贴图叠加，
+ * 星点自然融成连续的星云带；每帧再整张旋转，视觉上等价于星点自转。
+ */
+function renderSprite(g: Galaxy): HTMLCanvasElement {
+  const SIZE = 760;
+  const c = document.createElement("canvas");
+  c.width = c.height = SIZE;
+  const ctx = c.getContext("2d");
+  if (!ctx) return c;
+
+  const cx = SIZE / 2;
+  // 星图要覆盖 2.4 倍半径（星云会外溢到盘面之外）
+  const k = SIZE / (g.radius * 2.4);
+  ctx.globalCompositeOperation = "lighter";
+
+  // 星云底雾
+  for (const cl of g.clouds) {
+    const tex = cloudTexture(cl.tex, g.hue);
+    const sz = cl.scale * k;
+    if (sz < 2) continue;
+    ctx.save();
+    ctx.globalAlpha = cl.alpha * 2.2;
+    ctx.translate(cx + cl.x * k, cx + cl.z * k);
+    ctx.rotate(cl.rotation);
+    ctx.drawImage(tex, -sz / 2, -sz / 2, sz, sz * 0.8);
+    ctx.restore();
+  }
+
+  // 星点：先在独立层上画，再整体做一次高斯模糊后叠加。
+  //
+  // 为什么要多这一步：单点无论怎么加，只要直径是有限像素，放大看永远是
+  // 「一颗颗」；真实星系的观感来自大量点光源在光学系统里弥散、彼此连成
+  // 连续亮带。这里用「画散点 + 整体模糊」模拟这个过程，一遍即可。
+  const layer = document.createElement("canvas");
+  layer.width = layer.height = SIZE;
+  const lctx = layer.getContext("2d");
+  if (lctx) {
+    lctx.globalCompositeOperation = "lighter";
+    for (const s of g.stars) {
+      const px = cx + Math.cos(s.angle) * s.r * k;
+      const py = cx + Math.sin(s.angle) * s.r * k + s.y * k;
+      // 星点直径压小（0.9~2.6px@760），模糊后自然铺开成雾。
+      const d = Math.max(1.1, s.size * 1.5);
+      lctx.globalAlpha = 0.2 + Math.min(0.4, s.size * 0.16);
+      lctx.drawImage(colorDot(s.cr, s.cg, s.cb), px - d, py - d, d * 2, d * 2);
+    }
+    lctx.globalAlpha = 1;
+
+    // 两遍不同尺度的模糊：小模糊保留星点细节，大模糊拉出雾状外延。
+    ctx.save();
+    ctx.filter = "blur(1.6px)";
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(layer, 0, 0);
+    ctx.filter = "blur(7px)";
+    ctx.globalAlpha = 0.5;
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // 核球：中心暖白强光
+  const coreR = Math.max(6, g.radius * 0.5 * k);
+  const grad = ctx.createRadialGradient(cx, cx, 0, cx, cx, coreR);
+  grad.addColorStop(0, "rgba(255,252,240,0.98)");
+  grad.addColorStop(0.18, "rgba(255,238,205,0.62)");
+  grad.addColorStop(0.5, "rgba(255,214,160,0.18)");
+  grad.addColorStop(1, "rgba(255,190,120,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cx, coreR, 0, Math.PI * 2);
+  ctx.fill();
+
+  return c;
+}
+
+function buildGalaxy(
+  item: GalaxyItem,
+  index: number,
+  textures: HTMLCanvasElement[],
+  rank: number,
+  total: number,
+): Galaxy {
+  const rnd = mulberry32(seedOf(`${item.id}:${item.hue}`));
+  const morph = pickMorph(item, rank, total);
+
+  // 盘径 = 基准 × 规模系数：项目越大盘面越大。
+  // 标准差不要拉太开：下限 0.95 倍保证小项目仍能看清形态，上限约 2.4 倍。
+  const radius = (7.0 + rnd() * 1.6) * (0.95 + item.scale * 1.45);
+  const looseness = 0.7 + rnd() * 1.0;
+  const diskThick = 0.5 + rnd() * 1.0;
+  const sizeFactor = 0.45 + item.scale * 1.3;
   const [ar, ag, ab] = hexRgb(item.hue);
   const stars: Star[] = [];
 
-  // 盘面：82% 落在旋臂上，18% 作为场星，避免旋臂过于「干净」。
-  for (let i = 0; i < diskCount; i++) {
-    const r = rnd() ** 0.62 * radius;
-    const t = r / radius;
-    const onArm = rnd() > 0.3;
-    const branchAngle = onArm ? ((i % branches) / branches) * Math.PI * 2 : rnd() * Math.PI * 2;
-    const spinAngle = onArm ? t * Math.PI * 2 * turns : 0;
-    const jitter = onArm ? (rnd() - 0.5) * (0.12 + 0.3 * (1 - t)) * looseness : (rnd() - 0.5) * (1.4 + looseness);
+  const pushStar = (r: number, angle: number, y: number, c: [number, number, number], size: number) => {
+    stars.push({
+      r,
+      angle,
+      y,
+      cr: clamp(c[0], 0, 1),
+      cg: clamp(c[1], 0, 1),
+      cb: clamp(c[2], 0, 1),
+      size,
+      twinkle: rnd() * Math.PI * 2,
+    });
+  };
 
+  // 颜色：中心暖白 → 外围项目主色
+  const hueAt = (t: number, bright: number): [number, number, number] => {
+    const roll = rnd();
     let cr = 1 + (ar - 1) * t;
     let cg = 0.95 + (ag - 0.95) * t;
     let cb = 0.84 + (ab - 0.84) * t;
-    const roll = rnd();
-    if (roll < 0.055) {
+    if (roll < 0.05) {
       cr = 1.0;
-      cg = 0.62;
-      cb = 0.78;
-    } else if (roll < 0.11) {
-      cr = 0.64;
-      cg = 0.89;
+      cg = 0.6;
+      cb = 0.76;
+    } else if (roll < 0.1) {
+      cr = 0.62;
+      cg = 0.88;
       cb = 1.0;
     }
-    const bright = 0.72 + rnd() * 0.4;
+    return [cr * bright, cg * bright, cb * bright];
+  };
 
-    stars.push({
-      r,
-      angle: branchAngle + spinAngle + jitter,
-      y: (rnd() - 0.5) * (0.38 * (1 - t * 0.55) + 0.08) * diskThick,
-      cr: clamp(cr * bright, 0, 1),
-      cg: clamp(cg * bright, 0, 1),
-      cb: clamp(cb * bright, 0, 1),
-      size: 0.35 + rnd() ** 3 * 1.55,
-      twinkle: rnd() * Math.PI * 2,
+  if (morph === "spiral" || morph === "barred") {
+    // 旋涡 / 棒旋：旋臂是「有宽度的带」，抖动随半径放大（真实星系就是这样）。
+    let branches = 2;
+    if (morph !== "barred" && rnd() < 0.3) branches = 3;
+    const turns = 0.8 + rnd() * 0.85;
+    const diskCount = Math.round((7000 + rnd() * 4500) * sizeFactor);
+    const barLen = morph === "barred" ? radius * (0.22 + rnd() * 0.12) : 0;
+
+    for (let i = 0; i < diskCount; i++) {
+      // 棒旋的外臂从棒的末端起旋，所以 r 从 barLen 起步。
+      const r = barLen + rnd() ** 0.55 * (radius - barLen);
+      const t = r / radius;
+      const onArm = rnd() > 0.22;
+      const branchAngle = onArm ? ((i % branches) / branches) * Math.PI * 2 : rnd() * Math.PI * 2;
+      const spinAngle = onArm ? ((t - barLen / radius) / (1 - barLen / radius)) * Math.PI * 2 * turns : 0;
+      const jitter = onArm ? (rnd() - 0.5) * (0.18 + 0.4 * t) * looseness : (rnd() - 0.5) * (1.6 + looseness);
+
+      pushStar(
+        r,
+        branchAngle + spinAngle + jitter,
+        (rnd() - 0.5) * (0.34 * (1 - t * 0.5) + 0.08) * diskThick,
+        hueAt(t, 0.72 + rnd() * 0.4),
+        0.75 + rnd() ** 2.2 * 2.4,
+      );
+    }
+
+    // 棒旋的亮棒：沿一条直线密集排布
+    if (morph === "barred" && barLen > 0) {
+      const barCount = Math.round(1600 * sizeFactor);
+      const barAngle = rnd() * Math.PI * 2;
+      for (let i = 0; i < barCount; i++) {
+        const along = (rnd() - 0.5) * 2 * barLen;
+        const across = (rnd() - 0.5) * barLen * 0.5;
+        const rr = Math.hypot(along, across);
+        pushStar(
+          rr,
+          barAngle + Math.atan2(across, along),
+          (rnd() - 0.5) * 0.3,
+          hueAt(0.15, 0.85 + rnd() * 0.3),
+          0.8 + rnd() * 1.8,
+        );
+      }
+    }
+  } else if (morph === "elliptical") {
+    // 椭圆星系：没有旋臂，球/椭球内按高斯分布撒星，中心极亮。
+    const count = Math.round((5000 + rnd() * 3200) * sizeFactor);
+    const flat = 0.55 + rnd() * 0.3; // 扁率
+    for (let i = 0; i < count; i++) {
+      // 三次方根保证体积均匀，但视觉上中心更亮（投影叠加）
+      const rr = rnd() ** 1.8 * radius;
+      const theta = rnd() * Math.PI * 2;
+      const u = rnd() * 2 - 1;
+      const ring = Math.sqrt(1 - u * u);
+      pushStar(
+        Math.hypot(Math.cos(theta) * ring * rr, u * rr * flat),
+        Math.atan2(u * rr * flat, Math.cos(theta) * ring * rr),
+        (rnd() - 0.5) * rr * 0.2,
+        hueAt((rr / radius) * 0.7, 0.8 + rnd() * 0.35),
+        0.85 + rnd() ** 2 * 2.2,
+      );
+    }
+  } else {
+    // 不规则星系：几团星云状团块 + 散落星点，形状完全不规则。
+    const clumps = 3 + Math.floor(rnd() * 3);
+    const centers = Array.from({ length: clumps }, () => {
+      const a = rnd() * Math.PI * 2;
+      const rr = (0.15 + rnd() * 0.75) * radius;
+      return { x: Math.cos(a) * rr, y: Math.sin(a) * rr * 0.8, spread: radius * (0.18 + rnd() * 0.3) };
     });
+    const count = Math.round((4600 + rnd() * 3000) * sizeFactor);
+    for (let i = 0; i < count; i++) {
+      const c = centers[i % clumps];
+      // 团块内高斯散布
+      const gx = (rnd() + rnd() + rnd() - 1.5) * c.spread * 0.9;
+      const gy = (rnd() + rnd() + rnd() - 1.5) * c.spread * 0.6;
+      const x = c.x + gx;
+      const y = c.y + gy;
+      const rr = Math.hypot(x, y);
+      pushStar(
+        rr,
+        Math.atan2(y, x),
+        (rnd() - 0.5) * radius * 0.16,
+        hueAt(0.35 + rnd() * 0.5, 0.7 + rnd() * 0.45),
+        0.8 + rnd() ** 1.8 * 2.4,
+      );
+    }
   }
 
-  // 核球：球体内采样并压扁，向中心聚集。
+  // 核球：所有形态都有，规模越大越亮越散。
+  const bulgeSize = (1.8 + rnd() * 1.2) * (0.7 + item.scale * 0.4);
+  const bulgeCount = Math.round((900 + rnd() * 900) * sizeFactor);
   for (let i = 0; i < bulgeCount; i++) {
-    const r = rnd() ** 2.1 * bulgeSize;
+    const rr = rnd() ** 2.1 * bulgeSize;
     const theta = rnd() * Math.PI * 2;
     const u = rnd() * 2 - 1;
     const ring = Math.sqrt(1 - u * u);
     const warm = 0.82 + rnd() * 0.18;
-    stars.push({
-      r: Math.cos(theta) * ring * r,
-      angle: Math.atan2(u * r * 0.52, Math.cos(theta) * ring * r),
-      y: u * r * 0.52,
-      cr: clamp(1.0 * warm, 0, 1),
-      cg: clamp(0.9 * warm, 0, 1),
-      cb: clamp(0.74 * warm, 0, 1),
-      size: 0.35 + rnd() * 0.85,
-      twinkle: rnd() * Math.PI * 2,
-    });
+    pushStar(
+      Math.hypot(Math.cos(theta) * ring * rr, u * rr * 0.5),
+      Math.atan2(u * rr * 0.5, Math.cos(theta) * ring * rr),
+      u * rr * 0.2,
+      [1.0 * warm, 0.9 * warm, 0.74 * warm],
+      0.85 + rnd() * 1.6,
+    );
   }
 
-  // 星云片：沿盘面撒几片柔光团。
+  // 星云片：椭圆星系不需要（本来就是一团光），其余形态铺出"雾"。
   const clouds: Cloud[] = [];
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2 + rnd() * 0.8;
-    const rr = 2.6 + rnd() * 4.8;
-    clouds.push({
-      x: Math.cos(a) * rr,
-      z: Math.sin(a) * rr,
-      y: (rnd() - 0.5) * 0.6,
-      scale: 5.5 + rnd() * 5.5,
-      rotation: rnd() * Math.PI,
-      alpha: 0.11 + rnd() * 0.1,
-      tex: (index + k) % Math.max(1, textures.length),
-    });
+  if (morph !== "elliptical") {
+    const cloudCount = morph === "irregular" ? 10 : 13;
+    for (let k = 0; k < cloudCount; k++) {
+      const inner = k < cloudCount * 0.4;
+      const a = (k / cloudCount) * Math.PI * 2 * 2.1 + rnd() * 0.9;
+      const rr = inner ? 1.0 + rnd() * 2.2 : radius * (0.3 + rnd() * 0.62);
+      clouds.push({
+        x: Math.cos(a) * rr,
+        z: Math.sin(a) * rr,
+        y: (rnd() - 0.5) * 0.8,
+        scale: (inner ? 4.0 : 6.0) + rnd() * 6.0,
+        rotation: rnd() * Math.PI,
+        alpha: (inner ? 0.18 : 0.12) + rnd() * 0.1,
+        tex: (index + k) % Math.max(1, textures.length),
+      });
+    }
   }
 
-  // 倾角：盘面接近水平，靠相机俯角统一提供立体感；留一点随机让各星系的
-  // 椭圆长短轴比例不完全一致（太一致会像复制粘贴）。
-  const tilt = (rnd() - 0.5) * 0.24;
+  // 倾角：椭圆星系近乎正圆（各向同性），盘状星系给不同的倾斜/滚转。
+  let tilt = 0;
+  let roll = 0;
+  if (morph === "spiral" || morph === "barred") {
+    tilt = (rnd() - 0.5) * 0.3;
+    roll = (rnd() - 0.5) * 1.1;
+  } else if (morph === "irregular") {
+    tilt = (rnd() - 0.5) * 0.5;
+    roll = (rnd() - 0.5) * 1.4;
+  }
   const yaw = rnd() * Math.PI * 2;
-  const roll = (rnd() - 0.5) * 0.9; // 绕视线方向的小角度滚动
   const [m11, m12, m13, m21, m22, m23, m31, m32, m33] = tiltMatrix(tilt, yaw, roll);
 
-  const home = layoutOf(index, total);
-  return {
+  const galaxy: Galaxy = {
     id: item.id,
     hue: item.hue,
     label: item.label,
     status: item.status,
     findings: item.findings,
-    px: home.x,
-    py: home.y,
-    pz: home.z,
+    morph,
+    // 位置由 solveLayout 统一求解后写入（见 rebuild）。
+    px: 0,
+    py: 0,
+    pz: 0,
     m11,
     m12,
     m13,
@@ -499,12 +795,15 @@ function buildGalaxy(item: GalaxyItem, index: number, total: number, textures: H
     radius,
     planets: buildPlanets(item, index),
     running: item.running,
-    spin: (0.055 + rnd() * 0.05) * (rnd() > 0.5 ? 1 : -1),
+    spin: (0.045 + rnd() * 0.06) * (rnd() > 0.5 ? 1 : -1),
     labelAbove: true,
     fade: 1,
     halo: glowSprite(item.hue, 1),
     core: glowSprite("#fff3dd", 1),
+    sprite: null as unknown as HTMLCanvasElement,
   };
+  galaxy.sprite = renderSprite(galaxy);
+  return galaxy;
 }
 
 /* ------------------------------------------------------------------ */
@@ -682,7 +981,8 @@ export function GalaxyField({
     targetCenter: { x: 0, y: 0, z: 0 },
     dist: HOME_DIST,
     targetDist: HOME_DIST,
-    yaw: 0.55,
+    // 布局是在「相机正对」的假设下算的，yaw 必须从 0 起（拖拽可改）。
+    yaw: 0,
     pitch: HOME_PITCH,
     targetPitch: HOME_PITCH,
   });
@@ -706,7 +1006,32 @@ export function GalaxyField({
     if (texturesRef.current.length === 0) {
       texturesRef.current = PALETTE.slice(0, 5).map((c, i) => nebulaSprite(1337 + i * 97, c));
     }
-    galaxiesRef.current = list.map((item, i) => buildGalaxy(item, i, list.length, texturesRef.current));
+    // 按规模降序算排名：大星系优先分到不同形态，避免最显眼的几颗长得一样。
+    const rankOf = new Map<string, number>();
+    for (const [r, item] of [...list].sort((a, b) => b.scale - a.scale).entries()) {
+      rankOf.set(item.id, r);
+    }
+    const built = list.map((item, i) =>
+      buildGalaxy(item, i, texturesRef.current, rankOf.get(item.id) ?? i, list.length),
+    );
+    // 先按「视觉半径」求解不重叠的站位，再写回世界坐标。
+    const spots = solveLayout(
+      list,
+      built.map((g) => g.radius),
+      {
+        w: sizeRef.current.w || 1600,
+        h: sizeRef.current.h || 605,
+      },
+    );
+    built.forEach((g, i) => {
+      g.px = spots[i].x;
+      g.py = spots[i].y;
+      // z 必须为 0：布局是在屏幕空间按像素算的，一旦有景深差异，
+      // 近处星系会被投影放大、位置外移，算好的「不越界」就失效了
+      // （实测就是最右侧那颗被画幅切掉）。层次感改由尺寸差异承担。
+      g.pz = 0;
+    });
+    galaxiesRef.current = built;
 
     const host = labelHostRef.current;
     if (!host) return;
@@ -985,57 +1310,25 @@ export function GalaxyField({
         // 星系晕
         const haloScale = g.radius * 2.8 * k;
         if (haloScale > 4) {
-          ctx.globalAlpha = 0.26 * g.fade;
+          ctx.globalAlpha = 0.34 * g.fade;
           ctx.drawImage(g.halo, gp.x - haloScale, gp.y - haloScale, haloScale * 2, haloScale * 2);
           ctx.globalAlpha = 1;
         }
 
-        // 星云（先铺底，星点压在上面）
-        for (const cl of g.clouds) {
-          const wx = g.m11 * cl.x + g.m12 * cl.y + g.m13 * cl.z;
-          const wy = g.m21 * cl.x + g.m22 * cl.y + g.m23 * cl.z;
-          const wz = g.m31 * cl.x + g.m32 * cl.y + g.m33 * cl.z;
-          const p = project(g.px + wx, g.py + wy, g.pz + wz, basis, size.w, size.h);
-          if (!p) continue;
-          const sz = cl.scale * 2.4 * k;
-          if (sz < 8) continue;
-          const tex = texturesRef.current[cl.tex];
-          if (!tex) continue;
-          ctx.save();
-          ctx.globalAlpha = cl.alpha * 0.85 * g.fade * Math.min(1, 300 / p.z);
-          ctx.translate(p.x, p.y);
-          ctx.rotate(cl.rotation + time * 0.015);
-          ctx.drawImage(tex, -sz / 2, -sz / 2, sz, sz * 0.7);
-          ctx.restore();
-        }
-
-        // 星点：旋臂图案整体刚性旋转 + 极轻的差速剪切 + 倾角 + 透视。
+        // 星系主体：整张预渲染星图，按自转角旋转、按盘面倾角压扁后一次画出。
         //
-        // 注意这里必须是「刚性」旋转：如果角速度随半径变化（差的差速自转），
-        // 各半径处的旋臂相位会被逐渐抹平，几秒后画面就退化成同心圆环。
-        // 真实星系的旋臂是密度波图案，整体以自己的角速度转，所以用同一个
-        // spin 值，只叠一个很小的 shear 项保留一点「缠绕」的手感。
-        const spin = g.spin;
-        for (const s of g.stars) {
-          const theta = s.angle + time * spin + (time * 0.012) / (1 + s.r * 0.6);
-          const cos = Math.cos(theta);
-          const sin = Math.sin(theta);
-          const lx = cos * s.r;
-          const lz = sin * s.r;
-          const ly = s.y;
-          const wx = g.m11 * lx + g.m12 * ly + g.m13 * lz;
-          const wy = g.m21 * lx + g.m22 * ly + g.m23 * lz;
-          const wz = g.m31 * lx + g.m32 * ly + g.m33 * lz;
-          const p = project(g.px + wx, g.py + wy, g.pz + wz, basis, size.w, size.h);
-          if (!p) continue;
-          const twinkle = 0.86 + 0.14 * Math.sin(time * 1.4 + s.twinkle);
-          const a = Math.min(1, 320 / p.z) * twinkle * g.fade * 0.72;
-          if (a < 0.02) continue;
-          // 星点直径控制在 0.5~1.7px：太大会变成「串珠」，太小又会闪烁丢失。
-          // 随 k 的平方根轻微缩放，缩放视角时仍保持合理的颗粒感。
-          const sz = clamp(s.size * 0.95 * Math.sqrt(k / 8), 0.6, 1.9);
-          ctx.fillStyle = `rgba(${Math.round(s.cr * 255)},${Math.round(s.cg * 255)},${Math.round(s.cb * 255)},${a.toFixed(3)})`;
-          ctx.fillRect(p.x, p.y, sz, sz);
+        // 自转用「旋转整张图」表达：预渲染时星点已在正面排好，整图旋转等价于
+        // 全部星点绕中心转，而且不会因为逐点重算出现相位漂移。
+        const spriteR = g.radius * 1.2 * k;
+        if (spriteR > 2) {
+          ctx.save();
+          ctx.globalAlpha = g.fade;
+          ctx.translate(gp.x, gp.y);
+          // 盘面的透视压扁：相机俯角越大，盘面看起来越扁
+          ctx.scale(1, Math.max(0.16, Math.sin(HOME_PITCH) * 0.92));
+          ctx.rotate(time * g.spin);
+          ctx.drawImage(g.sprite, -spriteR, -spriteR, spriteR * 2, spriteR * 2);
+          ctx.restore();
         }
 
         // 实时攻击特效：任务在跑时，从核球向"战位"行星连续发射能量弹，
@@ -1218,14 +1511,6 @@ export function GalaxyField({
           }
         }
 
-        // 核球亮核
-        const coreScale = g.radius * 0.42 * k;
-        if (coreScale > 2) {
-          ctx.globalAlpha = 0.2 * g.fade;
-          ctx.drawImage(g.core, gp.x - coreScale, gp.y - coreScale, coreScale * 2, coreScale * 2);
-          ctx.globalAlpha = 1;
-        }
-
         // 标签位置先记下来，整轮画完后再统一避让（见下方 layoutLabels）
         const el = labelElsRef.current.get(g.id);
         if (el) {
@@ -1234,8 +1519,9 @@ export function GalaxyField({
             el.style.opacity = "0";
             continue;
           }
-          // gap 必须大于星系投影半径（盘面是扁的，纵向用半径的 0.75 倍即可贴边）
-          const gap = Math.max(16, g.radius * k * 0.98);
+          // 盘面在屏幕上被俯角压扁（约 sin(pitch)），纵向半径只有 radius*k*0.48；
+          // 这里留 0.6 倍作为「刚好贴在盘面上方」的距离。
+          const gap = Math.max(14, g.radius * k * 0.6);
           pending.push({
             el,
             x: gp.x,
