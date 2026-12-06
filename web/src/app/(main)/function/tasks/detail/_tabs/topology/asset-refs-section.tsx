@@ -73,18 +73,18 @@ function RefList({ title, items }: { title: string; items: CoverageAssetRef[] })
   if (items.length === 0) return null;
   return (
     <div>
-      <h4 className="text-muted-foreground mb-1 text-xs font-medium">
+      <h4 className="mb-1 font-medium text-muted-foreground text-xs">
         {title}（{items.length}）
       </h4>
       <div className="flex flex-col gap-1">
         {items.map((r) => (
           <div
             key={`${r.kind}-${r.id}`}
-            className="bg-muted/50 flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 text-xs"
+            className="flex flex-wrap items-start gap-2 rounded-md bg-muted/50 px-2 py-1.5 text-xs"
           >
-            <span className="text-muted-foreground shrink-0 font-mono">#{r.id}</span>
-            {r.state && <span className="text-muted-foreground shrink-0">{r.state}</span>}
-            <span className="text-foreground min-w-32 flex-1 break-words">{r.summary || "—"}</span>
+            <span className="shrink-0 font-mono text-muted-foreground">#{r.id}</span>
+            {r.state && <span className="shrink-0 text-muted-foreground">{r.state}</span>}
+            <span className="w-0 min-w-32 flex-1 text-foreground [overflow-wrap:anywhere]">{r.summary || "—"}</span>
             {r.inherited && r.source_task_id && (
               <Badge variant="outline" className="shrink-0">
                 来源 #{r.source_task_id} · 只读
@@ -113,7 +113,7 @@ export function AssetRefsSection({ refs }: { refs: CoverageAssetRefs | null }) {
 /** 折叠展示的原始 JSON 块。 */
 export function RawJSON({ value }: { value: unknown }) {
   return (
-    <pre className="bg-muted/50 text-foreground max-w-full overflow-hidden rounded-md border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
+    <pre className="max-h-64 max-w-full overflow-auto whitespace-pre-wrap rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed [overflow-wrap:anywhere]">
       {JSON.stringify(value, null, 2)}
     </pre>
   );

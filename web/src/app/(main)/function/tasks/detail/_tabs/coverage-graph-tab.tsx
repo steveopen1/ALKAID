@@ -526,10 +526,16 @@ function nodeStroke(d: G6NodeDatum, pal: GraphPalette): string {
 // ---------------------------------------------------------------------------
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   if (children === undefined || children === null || children === "") return null;
+  // overflow-wrap:anywhere 而不是 break-words：URL/路径这类"无空格长串"
+  // 在 break-words 下不会被断开，会直接撑破抽屉（实测溢出 94px）。
   return (
     <div className="flex items-start gap-3 py-1 text-sm">
       <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words text-foreground">{children}</span>
+      {/* w-0 是关键：flex 子项的 min-width 默认是 min-content，
+          URL 这种"最长的不可断片段"的 min-content 就等于整串宽度，
+          单靠 min-w-0 + overflow-wrap 仍会被撑破。w-0 把 flex-basis 归零，
+          宽度完全由容器决定，断行才真正生效。 */}
+      <span className="w-0 min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{children}</span>
     </div>
   );
 }
@@ -559,9 +565,13 @@ function AssetSheet({
                 >
                   <Icon className="size-4 text-white" />
                 </span>
-                <div className="min-w-0">
+                {/* min-w-0 + flex-1：让这个块在 flex 里可以被压缩，
+                    否则长 URL 会把整个 header 撑出抽屉宽度。
+                    span 必须 block：truncate 只对块级元素生效，inline 上完全无效
+                    （这就是 URL 溢出右边界的直接原因）。 */}
+                <div className="min-w-0 flex-1">
                   <SheetTitle className="leading-tight">{meta.label}</SheetTitle>
-                  <span className="truncate font-mono text-muted-foreground text-xs" title={node.label}>
+                  <span className="block truncate font-mono text-muted-foreground text-xs" title={node.label}>
                     {node.label}
                   </span>
                 </div>
@@ -604,7 +614,10 @@ function AssetSheet({
                 )}
                 <section className="border-t pt-3">
                   <h4 className="mb-1.5 font-medium text-muted-foreground text-xs">原始数据</h4>
-                  <pre className="max-w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
+                  {/* 原始 JSON 用 break-words 而不是 break-all：
+                      break-all 会把 URL/路径从任意字符处劈开（`getSupp` / `plierUser...`），
+                      看起来像数据损坏。break-words 只在必要处断，长 token 保持完整。 */}
+                  <pre className="max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
                     {raw}
                   </pre>
                 </section>
@@ -636,7 +649,7 @@ function FoldSheet({
         {fold && meta && Icon && (
           <>
             <SheetHeader className="border-b p-4">
-              <SheetTitle className="text-base">
+              <SheetTitle className="break-words text-base">
                 未展示的{meta.label}（{fold.hidden.length}）
               </SheetTitle>
               <p className="text-muted-foreground text-xs">已测优先展示。点「展示更多」把下一批拉进图里。</p>

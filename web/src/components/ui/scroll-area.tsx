@@ -20,9 +20,17 @@ function ScrollArea({
       className={cn("relative", className)}
       {...props}
     >
+      {/* Radix 的 Viewport 内部包了一层 `display:table` 的 div，宽度取内容的
+          min-content —— 当内容里有 URL/路径这类"不可断的长串"时（抽屉里的资产
+          URL 就是），这一层会被撑到比容器还宽，表现是内容溢出抽屉右边界
+          （实测溢出 94~110px）。
+
+          `[&>div]:!block` 把那一层从 table 改成 block：
+          block 的宽度由父级决定，长串才会在容器内换行而不是撑开容器。
+          全局改在这里，所有用 ScrollArea 的抽屉/面板一并受益。 */}
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 [&>div]:!block [&>div]:!w-full"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
