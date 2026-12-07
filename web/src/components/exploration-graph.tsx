@@ -45,6 +45,7 @@ import {
 
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { WorkerBadge } from "@/components/worker-badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { type Tone, toneClasses } from "@/lib/status";
@@ -567,7 +568,7 @@ function NodeDetailSheet({
                     <span className="tabular-nums">{node.priority}</span>
                   </DetailRow>
                   <DetailRow label="来源">
-                    <span className="font-mono text-xs">{node.origin}</span>
+                    <WorkerBadge worker={node.origin} />
                   </DetailRow>
                   {node.inherited && node.source_task_id && (
                     <DetailRow label="来源任务">
