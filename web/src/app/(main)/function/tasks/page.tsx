@@ -62,7 +62,6 @@ import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-ed
 import { DistributionBar, RankBars, type VizTone } from "@/components/biz-viz";
 import { DateSelect } from "@/components/date-select";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
-import { PageHeader } from "@/components/page-header";
 import { RefreshingBar } from "@/components/loading-indicator";
 // 【二开·P-TPL·U2】起
 import { PlannerTemplateControls, WorkerTemplateControls } from "@/components/prompt-template-controls";
@@ -968,7 +967,6 @@ export default function TasksPage() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-4">
-      <PageHeader title="任务" description="授权目标的探索任务与归档" />
       <TabsList>
         <TabsTrigger value="current">当前任务</TabsTrigger>
         <TabsTrigger value="archived">已归档</TabsTrigger>
