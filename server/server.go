@@ -103,6 +103,9 @@ type Server struct {
 	// concurrent messages don't corrupt the shared exp<id>-main transcript.
 	chatMu   sync.Mutex
 	chatBusy map[string]bool
+	// 站点图标后台扫描：同一时刻只跑一轮，避免用户连点「扫描」把目标站点打爆。
+	iconScanMu      sync.Mutex
+	iconScanRunning bool
 	// chatReasoning 保存"正在流式输出、尚未落库"的推理增量（key=convBusyKey）。
 	// 对话轮询接口把它作为 reasoning 字段返回，前端据此实时显示"正在思考…"；
 	// 一旦 Thinking 段落 flush 成 activity（或工具/文本/结果开始），就清空。
@@ -1089,6 +1092,9 @@ func (s *Server) Handler() http.Handler {
 	// 字面量段优先于 {id} 通配，不会与单条资产路由冲突。
 	mux.HandleFunc("GET /api/assets/ids", s.assetIDs)
 	mux.HandleFunc("GET /api/assets/counts", s.assetCounts)
+	mux.HandleFunc("GET /api/asset-icons", s.listAssetIcons)
+	mux.HandleFunc("POST /api/asset-icons/scan", s.scanAssetIcons)
+	mux.HandleFunc("GET /api/asset-icons/{host}", s.assetIconImage)
 	// 资产图谱上下级（root_domain → subdomain → IP → service → endpoint）。
 	// 放在字面量路由之后、{id} 通配之前不影响匹配（Go 1.22 mux 按具体度选）。
 	mux.HandleFunc("GET /api/assets/{id}/neighbors", s.assetNeighbors)
@@ -4334,8 +4340,8 @@ func (s *Server) settingsPayload() map[string]any {
 		"auth_trusted_proxies": trustedProxiesSetting(s.m.pg),
 		// 平台拦截（deny / 审批未通过 / 已取消）反馈给模型的提醒模板。
 		// 空 = 内置默认；变量见 guard.RenderBlockMessage。
-		"intercept_block_message":          s.interceptBlockMessage(),
-		"intercept_traffic_evidence":       s.m.pg.GetBool(settingInterceptTrafficEvidence, true),
+		"intercept_block_message":    s.interceptBlockMessage(),
+		"intercept_traffic_evidence": s.m.pg.GetBool(settingInterceptTrafficEvidence, true),
 	}
 }
 
@@ -4441,8 +4447,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// null = 不改，"" = 清空（回到「不采信转发头」）。
 		TrustedProxies *string `json:"auth_trusted_proxies"`
 		// 平台拦截提醒模板（null=不改，""=回到内置默认）与流量证据开关。
-		InterceptBlockMessage     *string `json:"intercept_block_message"`
-		InterceptTrafficEvidence  *bool   `json:"intercept_traffic_evidence"`
+		InterceptBlockMessage    *string `json:"intercept_block_message"`
+		InterceptTrafficEvidence *bool   `json:"intercept_traffic_evidence"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		if maxBytesExceeded(err) {

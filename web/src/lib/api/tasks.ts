@@ -31,6 +31,7 @@ import type {
   ArchiveBatchItem,
   Asset,
   AssetHostRow,
+  AssetIconItem,
   AssetInterceptRule,
   AssetInterceptRuleInput,
   Audit,
@@ -571,6 +572,15 @@ export const tasksApi = {
     }>(`/assets/${encodeURIComponent(String(id))}/neighbors?depth=${depth}`),
   assetCounts: (taskId = "") =>
     get<Record<string, number>>(`/assets/counts${taskId ? `?task_id=${encodeURIComponent(taskId)}` : ""}`),
+  // 站点图标：后台主动抓取 + 按 host 读取缓存图片。
+  assetIcons: () =>
+    get<{ items: AssetIconItem[]; scanning: boolean }>("/asset-icons").then((r) => ({
+      items: arr(r.items),
+      scanning: !!r.scanning,
+    })),
+  scanAssetIcons: () => post<{ started: boolean; reason?: string }>("/asset-icons/scan", {}),
+  assetIconUrl: (host: string, fetchedAt = "") =>
+    `/api/asset-icons/${encodeURIComponent(host)}${fetchedAt ? `?v=${encodeURIComponent(fetchedAt)}` : ""}`,
   // assetIds 返回当前筛选命中的全部资产 id（不分页），供「全选全部筛选结果」使用。
   // 资产列表是服务端分页，表头勾选框只能覆盖当前页；跨页批量删除需要全量 id。
   assetIds: (opts: { type?: string; dsl?: string; companyId?: string; taskId?: string } = {}) => {

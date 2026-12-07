@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
-import type { AssetHostRow, Finding, Severity } from "@/lib/types";
+import type { AssetHostRow, AssetIconItem, Finding, Severity } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const severityText: Record<Severity, string> = { critical: "严重", high: "高危", medium: "中危", low: "低危" };
@@ -26,6 +26,24 @@ const severityClass: Record<Severity, string> = {
   medium: "bg-yellow-500 text-black",
   low: "bg-slate-500 text-white",
 };
+
+function HostFavicon({ host, icon }: { host?: string; icon?: AssetIconItem }) {
+  const [failed, setFailed] = useState(false);
+  if (!host) return null;
+  if (icon?.has_icon && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={api.assetIconUrl(icon.host, icon.fetched_at)}
+        alt=""
+        className="size-4 shrink-0 rounded-sm"
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return <Globe className="size-3.5 shrink-0 text-muted-foreground/60" />;
+}
 
 export function HostAssets({
   rows,
@@ -41,6 +59,27 @@ export function HostAssets({
   const [findingTotal, setFindingTotal] = useState(0);
   const [loadingFindings, setLoadingFindings] = useState(false);
   const [error, setError] = useState("");
+  const [icons, setIcons] = useState<Record<string, AssetIconItem>>({});
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .assetIcons()
+        .then((r) => {
+          if (!alive) return;
+          setIcons(Object.fromEntries(r.items.map((item) => [item.host.toLowerCase(), item])));
+        })
+        .catch(() => {
+          // 图标只是装饰；失败不影响资产表格。
+        });
+    void load();
+    const timer = setInterval(load, 20000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!selected) {
@@ -104,7 +143,11 @@ export function HostAssets({
                     {showCompany ? company : ""}
                   </td>
                   <td className="overflow-hidden px-4 py-3">
-                    <span className="group flex items-center gap-1">
+                    <span className="group flex items-center gap-1.5">
+                      <HostFavicon
+                        host={row.root_domain || row.ip}
+                        icon={icons[(row.root_domain || row.ip || "").toLowerCase()]}
+                      />
                       <span className="truncate">{row.root_domain || "—"}</span>
                       <InlineCopy text={row.root_domain} label="复制主域名" />
                     </span>

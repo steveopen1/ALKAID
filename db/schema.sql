@@ -2281,3 +2281,19 @@ CREATE TABLE IF NOT EXISTS task_strategy_state (
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stall_review_mode TEXT NOT NULL DEFAULT '';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stall_min_minutes INT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS stall_min_rounds INT NOT NULL DEFAULT 0;
+
+-- 站点图标：后台抓取的 favicon（按 host/根域名缓存），资产模块「站点图标」视图使用。
+CREATE TABLE IF NOT EXISTS site_icons (
+    host          TEXT PRIMARY KEY,
+    root_domain   TEXT NOT NULL DEFAULT '',
+    page_url      TEXT NOT NULL DEFAULT '',
+    icon_url      TEXT NOT NULL DEFAULT '',
+    content_type  TEXT NOT NULL DEFAULT '',
+    data          BYTEA,
+    status        TEXT NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending','fetching','success','error')),
+    error         TEXT NOT NULL DEFAULT '',
+    fetched_at    TIMESTAMPTZ,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_site_icons_status ON site_icons(status);

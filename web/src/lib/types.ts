@@ -270,6 +270,20 @@ export interface AssetHostService {
   method?: string;
 }
 
+export interface AssetIconItem {
+  host: string;
+  root_domain?: string;
+  assets: number;
+  /** pending | fetching | success | error */
+  status: string;
+  content_type?: string;
+  icon_url?: string;
+  page_url?: string;
+  error?: string;
+  fetched_at?: string;
+  has_icon: boolean;
+}
+
 export interface AssetHostRow {
   key: string;
   company_id?: number;

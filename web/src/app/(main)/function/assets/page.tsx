@@ -14,13 +14,17 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrowIcon,
   ArrowUpNarrowWideIcon,
+  Building2Icon,
   BuildingIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   GlobeIcon,
+  ImageIcon,
   KeyRoundIcon,
+  LayoutDashboardIcon,
   LayoutTemplateIcon,
   LinkIcon,
+  ListTreeIcon,
   type LucideIcon,
   NetworkIcon,
   RefreshCwIcon,
@@ -81,7 +85,10 @@ import { parseCompanyScopeText } from "@/lib/company-scope";
 import type { Asset, AssetHostRow, Company, CompanyScopeRule } from "@/lib/types";
 import { cn, statusTone } from "@/lib/utils";
 
+import { AssetsOverview } from "./_components/assets-overview";
+import type { AssetView } from "./_components/asset-view";
 import { HostAssets } from "./_components/host-assets";
+import { SiteIcons } from "./_components/site-icons";
 
 const METHOD_COLOR: Record<string, string> = {
   GET: "bg-emerald-100 text-emerald-700",
@@ -146,6 +153,7 @@ function AssetsContent() {
           return;
         }
         setAssetTarget({ id: asset.id, type: asset.type });
+        setView("inventory");
         setTab(asset.type);
         setPage(0);
         setIntelligenceAsset(null);
@@ -162,8 +170,10 @@ function AssetsContent() {
   const [total, setTotal] = React.useState(0);
   const [companies, setCompanies] = React.useState<Company[]>([]);
   const [counts, setCounts] = React.useState<Record<string, number>>({});
+  const [view, setView] = React.useState<AssetView>("overview");
   const [tab, setTab] = React.useState("host");
   const [query, setQuery] = React.useState("");
+  const hostQueryRef = React.useRef<string | null>(null);
   // 排序：资产量大（生产库 725+），只有「最近出现」一种顺序时很难定位目标。
   // 字段名与后端白名单一致（db.ParseAssetSort），未知值后端会回落默认值。
   const [sortField, setSortField] = React.useState("last_seen");
@@ -333,7 +343,9 @@ function AssetsContent() {
   // Reset query + page + selection when switching tabs
   // biome-ignore lint/correctness/useExhaustiveDependencies: tab changes intentionally reset tab-local controls.
   React.useEffect(() => {
-    setQuery(assetTarget?.type === tab ? `id==${assetTarget.id}` : "");
+    const pendingHostQuery = hostQueryRef.current;
+    hostQueryRef.current = null;
+    setQuery(pendingHostQuery ?? (assetTarget?.type === tab ? `id==${assetTarget.id}` : ""));
     setDslError("");
     setSelected(new Set());
     setRows([]);
@@ -352,6 +364,7 @@ function AssetsContent() {
   // Server-side paginated page loader for the active data tab (company tab excluded).
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is an explicit manual-reload trigger.
   React.useEffect(() => {
+    if (view !== "inventory" && view !== "companies") return;
     if (tab === "company") return;
     const request = ++assetsRequestRef.current;
     const dsl = query.trim();
@@ -410,7 +423,7 @@ function AssetsContent() {
       clearTimeout(tid);
       if (assetsRequestRef.current === request) assetsRequestRef.current++;
     };
-  }, [tab, page, size, query, refreshKey, sortField, sortOrder]);
+  }, [view, tab, page, size, query, refreshKey, sortField, sortOrder]);
 
   React.useEffect(() => {
     if (tab === "company") return;
@@ -427,7 +440,11 @@ function AssetsContent() {
   const companyName = (id?: number) => (id ? (companyById.get(id) ?? "") : "");
 
   const tabCounts: Record<string, number> = { ...counts, company: companies.length };
-  const totalAssets = Object.values(counts).reduce((a, b) => a + b, 0);
+  // 只累加资产类型；host 是聚合视图的计数，混进来会重复统计。
+  const totalAssets = ["root_domain", "ip", "subdomain", "app", "service", "endpoint"].reduce(
+    (sum, key) => sum + (counts[key] ?? 0),
+    0,
+  );
 
   // 资产类型分布的图段。类型键是后端枚举（root_domain/ip/...），这里映射成
   // 中文标签 + 语义色；按数量降序，让「最大的测试面」排在最前。
@@ -449,7 +466,7 @@ function AssetsContent() {
       endpoint: "slate",
     };
     return Object.entries(counts)
-      .filter(([, n]) => n > 0)
+      .filter(([key, n]) => n > 0 && Boolean(LABEL[key]))
       .sort((a, b) => b[1] - a[1])
       .map(([k, n]) => ({ label: LABEL[k] ?? k, value: n, tone: TONE[k] ?? "slate" }));
   }, [counts]);
@@ -469,7 +486,36 @@ function AssetsContent() {
     />
   );
 
-  // 资产页没有标题行：类型 Tabs 就是导航，操作条与它同一行右对齐。
+  const changeView = React.useCallback(
+    (next: AssetView) => {
+      setView(next);
+      if (next === "companies") setTab("company");
+      else if (next === "inventory" && tab === "company") setTab("host");
+    },
+    [tab],
+  );
+
+  const openHost = React.useCallback(
+    (host: string) => {
+      const q = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ? `ip=${host}` : `domain=${host}`;
+      setView("inventory");
+      if (tab === "host") setQuery(q);
+      else {
+        hostQueryRef.current = q;
+        setTab("host");
+      }
+    },
+    [tab],
+  );
+
+  const viewTabs: { key: AssetView; label: string; icon: LucideIcon; count?: number }[] = [
+    { key: "overview", label: "概览", icon: LayoutDashboardIcon },
+    { key: "inventory", label: "资产清单", icon: ListTreeIcon, count: totalAssets },
+    { key: "icons", label: "站点图标", icon: ImageIcon },
+    { key: "companies", label: "企业", icon: Building2Icon, count: companies.length },
+  ];
+
+  // 资产页没有标题行：视图切换就是页面第一行，操作条与它同一行右对齐。
   const assetActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {tab !== "company" ? (
@@ -559,416 +605,594 @@ function AssetsContent() {
         </DialogContent>
       </Dialog>
 
-      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 overflow-x-auto overflow-y-hidden">
-            <TabsList variant="default">
-              {TABS.map((t) => (
-                <TabsTrigger key={t.key} value={t.key}>
-                  <t.icon className="size-3.5" />
-                  {t.label}
-                  <span className="ml-1 tabular-nums text-muted-foreground">{tabCounts[t.key]}</span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          {assetActions}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/20 p-1">
+          {viewTabs.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => changeView(item.key)}
+                className={cn(
+                  "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
+                  active
+                    ? "bg-background font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" />
+                {item.label}
+                {typeof item.count === "number" && (
+                  <span className="text-[10px] text-muted-foreground tabular-nums">{item.count}</span>
+                )}
+              </button>
+            );
+          })}
         </div>
+        {view === "inventory" || view === "companies" ? (
+          assetActions
+        ) : (
+          <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
+            <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} /> 刷新
+          </Button>
+        )}
+      </div>
 
-        {/* 资产类型分布：放在 Tabs 之外，所有类型页共享。
+      {view === "overview" && (
+        <AssetsOverview
+          counts={counts}
+          companies={companies}
+          segments={assetSegments}
+          onView={changeView}
+          onOpenHost={openHost}
+        />
+      )}
+      {view === "icons" && <SiteIcons onOpenHost={openHost} />}
+
+      {(view === "inventory" || view === "companies") && (
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-4">
+          {view === "inventory" && (
+            <div className="min-w-0 overflow-x-auto overflow-y-hidden">
+              <TabsList variant="default">
+                {TABS.filter((t) => t.key !== "company").map((t) => (
+                  <TabsTrigger key={t.key} value={t.key}>
+                    <t.icon className="size-3.5" />
+                    {t.label}
+                    <span className="ml-1 tabular-nums text-muted-foreground">{tabCounts[t.key]}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          )}
+
+          {/* 资产类型分布：放在 Tabs 之外，所有类型页共享。
             此前只有页头一行「共 N 项资产」，看不出构成 —— 850 个接口与 12 个应用
             是完全不同的测试面，混在一个总数里没有决策价值。 */}
-        {assetSegments.length > 0 && (
-          <Card className="shrink-0 py-3">
-            <CardContent className="px-4">
-              <DistributionBar
-                segments={assetSegments}
-                title="资产类型分布"
-                // 下钻：点类型 → 切到对应 Tab（该类型就是主视图，不另做筛选）。
-                onSelect={(label) => {
-                  const byLabel: Record<string, string> = {
-                    根域名: "root_domain",
-                    子域名: "subdomain",
-                    IP: "ip",
-                    服务: "service",
-                    应用: "app",
-                    接口: "endpoint",
-                  };
-                  const key = byLabel[label];
-                  if (key) setTab(key);
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
+          {view === "inventory" && assetSegments.length > 0 && (
+            <Card className="shrink-0 py-3">
+              <CardContent className="px-4">
+                <DistributionBar
+                  segments={assetSegments}
+                  title="资产类型分布"
+                  // 下钻：点类型 → 切到对应 Tab（该类型就是主视图，不另做筛选）。
+                  onSelect={(label) => {
+                    const byLabel: Record<string, string> = {
+                      根域名: "root_domain",
+                      子域名: "subdomain",
+                      IP: "ip",
+                      服务: "service",
+                      应用: "app",
+                      接口: "endpoint",
+                    };
+                    const key = byLabel[label];
+                    if (key) setTab(key);
+                  }}
+                />
+              </CardContent>
+            </Card>
+          )}
 
-        {/* 企业 */}
-        <TabsContent value="company" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
-            <div className="min-h-0 flex-1 overflow-auto">
-              <Table>
-                <TableHeader className="sticky top-0 z-10 bg-card">
-                  <TableRow>
-                    <TableHead>企业</TableHead>
-                    <TableHead className="w-24 text-right">资产数</TableHead>
-                    <TableHead>资产范围</TableHead>
-                    <TableHead className="w-36 text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {companies.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <CompanyAvatar name={c.name} logo={c.logo} />
-                          <span className="font-medium">{c.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums text-sm">{c.asset_count}</TableCell>
-                      <TableCell>
-                        {c.scope?.length ? (
-                          <div className="flex flex-wrap gap-1">
-                            {c.scope.map((s, i) => (
-                              <Badge key={i} variant="secondary" className="font-mono text-xs">
-                                {s.raw}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">未设置范围</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <EditScopeDialog company={c} onSaved={refresh} />
-                          <AppendScopeDialog company={c} onSaved={refresh} />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => {
-                              setCompanyDeleteTarget(c);
-                              setCompanyDeleteAssets(false);
-                            }}
-                            aria-label={`删除企业 ${c.name}`}
-                          >
-                            <Trash2Icon className="size-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {companies.length === 0 && (
+          {/* 企业 */}
+          <TabsContent value="company" className="mt-0 flex min-h-0 flex-1 flex-col">
+            <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
+              <div className="min-h-0 flex-1 overflow-auto">
+                <Table>
+                  <TableHeader className="sticky top-0 z-10 bg-card">
                     <TableRow>
-                      <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
-                        还没有企业。点击右上角「新增企业」并填写资产范围，系统会自动认领命中的资产。
-                      </TableCell>
+                      <TableHead>企业</TableHead>
+                      <TableHead className="w-24 text-right">资产数</TableHead>
+                      <TableHead>资产范围</TableHead>
+                      <TableHead className="w-36 text-right">操作</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
-        </TabsContent>
+                  </TableHeader>
+                  <TableBody>
+                    {companies.map((c) => (
+                      <TableRow key={c.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <CompanyAvatar name={c.name} logo={c.logo} />
+                            <span className="font-medium">{c.name}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-sm">{c.asset_count}</TableCell>
+                        <TableCell>
+                          {c.scope?.length ? (
+                            <div className="flex flex-wrap gap-1">
+                              {c.scope.map((s, i) => (
+                                <Badge key={i} variant="secondary" className="font-mono text-xs">
+                                  {s.raw}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">未设置范围</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <EditScopeDialog company={c} onSaved={refresh} />
+                            <AppendScopeDialog company={c} onSaved={refresh} />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => {
+                                setCompanyDeleteTarget(c);
+                                setCompanyDeleteAssets(false);
+                              }}
+                              aria-label={`删除企业 ${c.name}`}
+                            >
+                              <Trash2Icon className="size-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {companies.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
+                          还没有企业。点击右上角「新增企业」并填写资产范围，系统会自动认领命中的资产。
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </TabsContent>
 
-        {/* 根域名 */}
-        <TabsContent value="root_domain" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <AssetCard
-            cols={["", "域名", "ICP 备案", "归属企业", ""]}
-            loaded={loaded}
-            loading={loading}
-            total={total}
-            page={page}
-            size={size}
-            onSize={setSize}
-            onPage={setPage}
-            rows={currentRows}
-            selected={selected}
-            onToggleAll={(ids) => toggleSelectAll(ids)}
-            onSelectAllMatching={selectAllMatching}
-            selectingAllMatching={selectingAllMatching}
-            onClearSelection={clearSelection}
-            hasAnyFilter={hasAnyFilter}
-            onClearFilters={onClearFilters}
-          >
-            {slice(tabData("root_domain")).map((a) => (
-              <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
-                <TableCell className="w-8 pr-0">
-                  <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
-                </TableCell>
-                <TableCell className="overflow-hidden font-mono text-xs font-medium">
-                  <span className="group flex items-center gap-1">
-                    <span className="truncate">{a.domain}</span>
-                    <InlineCopy text={a.domain} label="复制域名" />
-                  </span>
-                </TableCell>
-                <TableCell className="text-xs">{a.icp || "—"}</TableCell>
-                <TableCell className="text-xs">
-                  {companyName(a.company_id) || <span className="text-muted-foreground">未归属</span>}
-                </TableCell>
-                <TableCell className="w-8 pl-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => openDelete([a.id])}
-                    aria-label={`删除资产 ${a.domain || a.id}`}
-                  >
-                    <Trash2Icon className="size-3.5" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </AssetCard>
-        </TabsContent>
-
-        {/* IP */}
-        <TabsContent value="ip" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <AssetCard
-            cols={["", "IP", "C段", "绑定域名", "开放端口", ""]}
-            loaded={loaded}
-            loading={loading}
-            total={total}
-            page={page}
-            size={size}
-            onSize={setSize}
-            onPage={setPage}
-            rows={currentRows}
-            selected={selected}
-            onToggleAll={(ids) => toggleSelectAll(ids)}
-            onSelectAllMatching={selectAllMatching}
-            selectingAllMatching={selectingAllMatching}
-            onClearSelection={clearSelection}
-            hasAnyFilter={hasAnyFilter}
-            onClearFilters={onClearFilters}
-          >
-            {slice(tabData("ip")).map((a) => (
-              <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
-                <TableCell className="w-8 pr-0">
-                  <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
-                </TableCell>
-                <TableCell className="overflow-hidden font-mono text-xs font-medium">
-                  <span className="group flex items-center gap-1">
-                    <span className="truncate">{a.ip}</span>
-                    <InlineCopy text={a.ip} label="复制 IP" />
-                  </span>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{a.c_segment || "—"}</TableCell>
-                <TableCell>
-                  <Chips items={a.bound_domains ?? []} mono />
-                </TableCell>
-                <TableCell>
-                  <Chips
-                    items={(a.open_ports ?? []).map((p) => (p.service ? `${p.port}/${p.service}` : String(p.port)))}
-                    mono
-                  />
-                </TableCell>
-                <TableCell className="w-8 pl-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => openDelete([a.id])}
-                    aria-label={`删除资产 ${a.ip || a.id}`}
-                  >
-                    <Trash2Icon className="size-3.5" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </AssetCard>
-        </TabsContent>
-
-        {/* 子域名 */}
-        <TabsContent value="subdomain" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <AssetCard
-            cols={["", "域名", "根域名", "解析类型", "解析值", ""]}
-            loaded={loaded}
-            loading={loading}
-            total={total}
-            page={page}
-            size={size}
-            onSize={setSize}
-            onPage={setPage}
-            rows={currentRows}
-            selected={selected}
-            onToggleAll={(ids) => toggleSelectAll(ids)}
-            onSelectAllMatching={selectAllMatching}
-            selectingAllMatching={selectingAllMatching}
-            onClearSelection={clearSelection}
-            hasAnyFilter={hasAnyFilter}
-            onClearFilters={onClearFilters}
-          >
-            {slice(tabData("subdomain")).map((a) => (
-              <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
-                <TableCell className="w-8 pr-0">
-                  <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
-                </TableCell>
-                <TableCell className="overflow-hidden font-mono text-xs font-medium">
-                  <span className="group flex items-center gap-1">
-                    <span className="truncate">{a.domain}</span>
-                    <InlineCopy text={a.domain} label="复制域名" />
-                  </span>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{a.root_domain || "—"}</TableCell>
-                <TableCell className="text-xs">{a.record_type || "—"}</TableCell>
-                <TableCell className="max-w-xs truncate font-mono text-xs">
-                  {(Array.isArray(a.record_value) ? a.record_value.join(", ") : a.record_value) || "—"}
-                </TableCell>
-                <TableCell className="w-8 pl-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => openDelete([a.id])}
-                    aria-label={`删除资产 ${a.domain || a.id}`}
-                  >
-                    <Trash2Icon className="size-3.5" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </AssetCard>
-        </TabsContent>
-
-        {/* 应用 */}
-        <TabsContent value="app" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <AssetCard
-            cols={["", "应用名", "Bundle ID", "分类", "ICP 备案", ""]}
-            loaded={loaded}
-            loading={loading}
-            total={total}
-            page={page}
-            size={size}
-            onSize={setSize}
-            onPage={setPage}
-            rows={currentRows}
-            selected={selected}
-            onToggleAll={(ids) => toggleSelectAll(ids)}
-            onSelectAllMatching={selectAllMatching}
-            selectingAllMatching={selectingAllMatching}
-            onClearSelection={clearSelection}
-            hasAnyFilter={hasAnyFilter}
-            onClearFilters={onClearFilters}
-          >
-            {slice(tabData("app")).map((a) => (
-              <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
-                <TableCell className="w-8 pr-0">
-                  <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
-                </TableCell>
-                <TableCell className="text-xs font-medium">{a.app_name || "—"}</TableCell>
-                <TableCell className="font-mono text-xs">{a.bundle_id || "—"}</TableCell>
-                <TableCell className="text-xs">{a.category || "—"}</TableCell>
-                <TableCell className="text-xs">{a.app_icp || "—"}</TableCell>
-                <TableCell className="w-8 pl-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => openDelete([a.id])}
-                    aria-label={`删除资产 ${a.app_name || a.id}`}
-                  >
-                    <Trash2Icon className="size-3.5" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </AssetCard>
-        </TabsContent>
-
-        {/* 服务 */}
-        <TabsContent value="service" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <AssetCard
-            cols={["", "服务", "域名", "IP", "端口", "状态码", "标题", "指纹", "认证", ""]}
-            loaded={loaded}
-            loading={loading}
-            total={total}
-            page={page}
-            size={size}
-            onSize={setSize}
-            onPage={setPage}
-            rows={currentRows}
-            selected={selected}
-            onToggleAll={(ids) => toggleSelectAll(ids)}
-            onSelectAllMatching={selectAllMatching}
-            selectingAllMatching={selectingAllMatching}
-            onClearSelection={clearSelection}
-            hasAnyFilter={hasAnyFilter}
-            onClearFilters={onClearFilters}
-          >
-            {slice(tabData("service")).map((a) => {
-              const isHttp = a.service_type === "http";
-              const svc = a.service_name || (isHttp ? "http" : "") || a.service_type || "";
-              let domainCell: React.ReactNode = "—";
-              if (isHttp && a.url) {
-                domainCell = (
-                  <a
-                    href={a.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    {a.domain || a.url}
-                  </a>
-                );
-              } else if (a.domain) {
-                domainCell = a.domain;
-              }
-              return (
+          {/* 根域名 */}
+          <TabsContent value="root_domain" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <AssetCard
+              cols={["", "域名", "ICP 备案", "归属企业", ""]}
+              loaded={loaded}
+              loading={loading}
+              total={total}
+              page={page}
+              size={size}
+              onSize={setSize}
+              onPage={setPage}
+              rows={currentRows}
+              selected={selected}
+              onToggleAll={(ids) => toggleSelectAll(ids)}
+              onSelectAllMatching={selectAllMatching}
+              selectingAllMatching={selectingAllMatching}
+              onClearSelection={clearSelection}
+              hasAnyFilter={hasAnyFilter}
+              onClearFilters={onClearFilters}
+            >
+              {slice(tabData("root_domain")).map((a) => (
                 <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
                   <TableCell className="w-8 pr-0">
                     <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                   </TableCell>
-                  <TableCell className="text-xs">
-                    <Badge variant={isHttp ? "default" : "secondary"} className="font-mono text-[10px]">
-                      {svc || "—"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-[14rem] overflow-hidden font-mono text-xs" title={a.domain || a.url}>
-                    {domainCell}
-                  </TableCell>
-                  <TableCell className="overflow-hidden font-mono text-xs">
+                  <TableCell className="overflow-hidden font-mono text-xs font-medium">
                     <span className="group flex items-center gap-1">
-                      <span className="truncate">{a.ip || "—"}</span>
+                      <span className="truncate">{a.domain}</span>
+                      <InlineCopy text={a.domain} label="复制域名" />
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-xs">{a.icp || "—"}</TableCell>
+                  <TableCell className="text-xs">
+                    {companyName(a.company_id) || <span className="text-muted-foreground">未归属</span>}
+                  </TableCell>
+                  <TableCell className="w-8 pl-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      onClick={() => openDelete([a.id])}
+                      aria-label={`删除资产 ${a.domain || a.id}`}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </AssetCard>
+          </TabsContent>
+
+          {/* IP */}
+          <TabsContent value="ip" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <AssetCard
+              cols={["", "IP", "C段", "绑定域名", "开放端口", ""]}
+              loaded={loaded}
+              loading={loading}
+              total={total}
+              page={page}
+              size={size}
+              onSize={setSize}
+              onPage={setPage}
+              rows={currentRows}
+              selected={selected}
+              onToggleAll={(ids) => toggleSelectAll(ids)}
+              onSelectAllMatching={selectAllMatching}
+              selectingAllMatching={selectingAllMatching}
+              onClearSelection={clearSelection}
+              hasAnyFilter={hasAnyFilter}
+              onClearFilters={onClearFilters}
+            >
+              {slice(tabData("ip")).map((a) => (
+                <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
+                  <TableCell className="w-8 pr-0">
+                    <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
+                  </TableCell>
+                  <TableCell className="overflow-hidden font-mono text-xs font-medium">
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{a.ip}</span>
                       <InlineCopy text={a.ip} label="复制 IP" />
                     </span>
                   </TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">{a.port || "—"}</TableCell>
+                  <TableCell className="font-mono text-xs">{a.c_segment || "—"}</TableCell>
                   <TableCell>
-                    {a.status_code != null ? (
-                      <span className={cn("font-mono text-xs font-semibold tabular-nums", statusTone(a.status_code))}>
-                        {a.status_code}
+                    <Chips items={a.bound_domains ?? []} mono />
+                  </TableCell>
+                  <TableCell>
+                    <Chips
+                      items={(a.open_ports ?? []).map((p) => (p.service ? `${p.port}/${p.service}` : String(p.port)))}
+                      mono
+                    />
+                  </TableCell>
+                  <TableCell className="w-8 pl-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      onClick={() => openDelete([a.id])}
+                      aria-label={`删除资产 ${a.ip || a.id}`}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </AssetCard>
+          </TabsContent>
+
+          {/* 子域名 */}
+          <TabsContent value="subdomain" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <AssetCard
+              cols={["", "域名", "根域名", "解析类型", "解析值", ""]}
+              loaded={loaded}
+              loading={loading}
+              total={total}
+              page={page}
+              size={size}
+              onSize={setSize}
+              onPage={setPage}
+              rows={currentRows}
+              selected={selected}
+              onToggleAll={(ids) => toggleSelectAll(ids)}
+              onSelectAllMatching={selectAllMatching}
+              selectingAllMatching={selectingAllMatching}
+              onClearSelection={clearSelection}
+              hasAnyFilter={hasAnyFilter}
+              onClearFilters={onClearFilters}
+            >
+              {slice(tabData("subdomain")).map((a) => (
+                <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
+                  <TableCell className="w-8 pr-0">
+                    <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
+                  </TableCell>
+                  <TableCell className="overflow-hidden font-mono text-xs font-medium">
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{a.domain}</span>
+                      <InlineCopy text={a.domain} label="复制域名" />
+                    </span>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">{a.root_domain || "—"}</TableCell>
+                  <TableCell className="text-xs">{a.record_type || "—"}</TableCell>
+                  <TableCell className="max-w-xs truncate font-mono text-xs">
+                    {(Array.isArray(a.record_value) ? a.record_value.join(", ") : a.record_value) || "—"}
+                  </TableCell>
+                  <TableCell className="w-8 pl-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      onClick={() => openDelete([a.id])}
+                      aria-label={`删除资产 ${a.domain || a.id}`}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </AssetCard>
+          </TabsContent>
+
+          {/* 应用 */}
+          <TabsContent value="app" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <AssetCard
+              cols={["", "应用名", "Bundle ID", "分类", "ICP 备案", ""]}
+              loaded={loaded}
+              loading={loading}
+              total={total}
+              page={page}
+              size={size}
+              onSize={setSize}
+              onPage={setPage}
+              rows={currentRows}
+              selected={selected}
+              onToggleAll={(ids) => toggleSelectAll(ids)}
+              onSelectAllMatching={selectAllMatching}
+              selectingAllMatching={selectingAllMatching}
+              onClearSelection={clearSelection}
+              hasAnyFilter={hasAnyFilter}
+              onClearFilters={onClearFilters}
+            >
+              {slice(tabData("app")).map((a) => (
+                <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
+                  <TableCell className="w-8 pr-0">
+                    <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
+                  </TableCell>
+                  <TableCell className="text-xs font-medium">{a.app_name || "—"}</TableCell>
+                  <TableCell className="font-mono text-xs">{a.bundle_id || "—"}</TableCell>
+                  <TableCell className="text-xs">{a.category || "—"}</TableCell>
+                  <TableCell className="text-xs">{a.app_icp || "—"}</TableCell>
+                  <TableCell className="w-8 pl-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      onClick={() => openDelete([a.id])}
+                      aria-label={`删除资产 ${a.app_name || a.id}`}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </AssetCard>
+          </TabsContent>
+
+          {/* 服务 */}
+          <TabsContent value="service" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <AssetCard
+              cols={["", "服务", "域名", "IP", "端口", "状态码", "标题", "指纹", "认证", ""]}
+              loaded={loaded}
+              loading={loading}
+              total={total}
+              page={page}
+              size={size}
+              onSize={setSize}
+              onPage={setPage}
+              rows={currentRows}
+              selected={selected}
+              onToggleAll={(ids) => toggleSelectAll(ids)}
+              onSelectAllMatching={selectAllMatching}
+              selectingAllMatching={selectingAllMatching}
+              onClearSelection={clearSelection}
+              hasAnyFilter={hasAnyFilter}
+              onClearFilters={onClearFilters}
+            >
+              {slice(tabData("service")).map((a) => {
+                const isHttp = a.service_type === "http";
+                const svc = a.service_name || (isHttp ? "http" : "") || a.service_type || "";
+                let domainCell: React.ReactNode = "—";
+                if (isHttp && a.url) {
+                  domainCell = (
+                    <a
+                      href={a.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      {a.domain || a.url}
+                    </a>
+                  );
+                } else if (a.domain) {
+                  domainCell = a.domain;
+                }
+                return (
+                  <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
+                    <TableCell className="w-8 pr-0">
+                      <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <Badge variant={isHttp ? "default" : "secondary"} className="font-mono text-[10px]">
+                        {svc || "—"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-w-[14rem] overflow-hidden font-mono text-xs" title={a.domain || a.url}>
+                      {domainCell}
+                    </TableCell>
+                    <TableCell className="overflow-hidden font-mono text-xs">
+                      <span className="group flex items-center gap-1">
+                        <span className="truncate">{a.ip || "—"}</span>
+                        <InlineCopy text={a.ip} label="复制 IP" />
                       </span>
-                    ) : (
-                      "—"
-                    )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{a.port || "—"}</TableCell>
+                    <TableCell>
+                      {a.status_code != null ? (
+                        <span className={cn("font-mono text-xs font-semibold tabular-nums", statusTone(a.status_code))}>
+                          {a.status_code}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-[12rem] truncate text-xs" title={a.page_title}>
+                      {a.page_title || "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Chips items={a.technologies ?? []} />
+                    </TableCell>
+                    <TableCell>
+                      {(a.auth ?? []).length === 0 ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : (
+                        (a.auth ?? []).map((authItem, i) => {
+                          const item = authItem as Record<string, string>;
+                          const label = item.type || item.username || "认证";
+                          return (
+                            <span key={i} className="inline-flex items-center gap-1 text-xs">
+                              <KeyRoundIcon className="size-3 text-muted-foreground" />
+                              <span className="font-mono">{label}</span>
+                            </span>
+                          );
+                        })
+                      )}
+                    </TableCell>
+                    <TableCell className="w-8 pl-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 text-muted-foreground hover:text-destructive"
+                        onClick={() => openDelete([a.id])}
+                        aria-label={`删除资产 ${a.url || a.id}`}
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </AssetCard>
+          </TabsContent>
+
+          {/* 宿主：同一页面内的六列投影和发现列表 */}
+          <TabsContent value="host" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <Card className="relative flex min-h-0 flex-1 flex-col overflow-auto py-0">
+              {/* 切筛选条件时的后台刷新指示：内容保持可见（不闪成「加载中…」），
+                顶部一条进度线告诉用户「在更新」。 */}
+              <RefreshingBar active={loading && loaded} />
+              <div className="min-h-0 flex-1 overflow-auto p-4">
+                {loaded && hostRows.length === 0 ? (
+                  <PageEmpty
+                    icon={<NetworkIcon className="size-4" />}
+                    title="还没有资产"
+                    hint="资产会在任务执行时自动登记；也可以通过批量导入补进来。"
+                  />
+                ) : !loaded ? (
+                  /* 骨架代替「加载中…」纯文字：文字态加载是整屏空白 + 一行灰字，
+                   骨架能让版面在等待时就"定型"，加载完不跳。 */
+                  <PageSkeleton shape="table" rows={10} />
+                ) : (
+                  <HostAssets rows={hostRows} selectedKey={selectedHostKey} onSelect={setSelectedHostKey} />
+                )}
+              </div>
+              {total > 0 && (
+                <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
+                  <Select value={String(size)} onValueChange={(value) => setSize(Number(value))}>
+                    <SelectTrigger size="sm" className="h-7 w-24">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {PAGE_SIZES.map((n) => (
+                          <SelectItem key={n} value={String(n)}>
+                            {n} / 页
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <span className="tabular-nums">
+                    {page * size + 1}–{Math.min((page + 1) * size, total)} / {total}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="size-7"
+                      disabled={page <= 0}
+                      onClick={() => setPage((value) => Math.max(0, value - 1))}
+                      aria-label="上一页"
+                    >
+                      <ChevronLeftIcon />
+                    </Button>
+                    <span className="tabular-nums">
+                      {page + 1} / {Math.max(1, Math.ceil(total / size))}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="size-7"
+                      disabled={page + 1 >= Math.ceil(total / size)}
+                      onClick={() => setPage((value) => value + 1)}
+                      aria-label="下一页"
+                    >
+                      <ChevronRightIcon />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Card>
+          </TabsContent>
+
+          {/* 接口 */}
+          <TabsContent value="endpoint" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
+            {searchBox}
+            <AssetCard
+              cols={["", "方法", "完整地址", "参数", ""]}
+              loaded={loaded}
+              loading={loading}
+              total={total}
+              page={page}
+              size={size}
+              onSize={setSize}
+              onPage={setPage}
+              rows={currentRows}
+              selected={selected}
+              onToggleAll={(ids) => toggleSelectAll(ids)}
+              onSelectAllMatching={selectAllMatching}
+              selectingAllMatching={selectingAllMatching}
+              onClearSelection={clearSelection}
+              hasAnyFilter={hasAnyFilter}
+              onClearFilters={onClearFilters}
+            >
+              {slice(tabData("endpoint")).map((a) => (
+                <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
+                  <TableCell className="w-8 pr-0">
+                    <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                   </TableCell>
-                  <TableCell className="max-w-[12rem] truncate text-xs" title={a.page_title}>
-                    {a.page_title || "—"}
+                  <TableCell className="w-16">
+                    <MethodBadge method={a.method || ""} />
+                  </TableCell>
+                  <TableCell className="max-w-sm overflow-hidden font-mono text-xs" title={a.url}>
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{a.url || "—"}</span>
+                      <InlineCopy text={a.url} label="复制地址" />
+                    </span>
                   </TableCell>
                   <TableCell>
-                    <Chips items={a.technologies ?? []} />
-                  </TableCell>
-                  <TableCell>
-                    {(a.auth ?? []).length === 0 ? (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    ) : (
-                      (a.auth ?? []).map((authItem, i) => {
-                        const item = authItem as Record<string, string>;
-                        const label = item.type || item.username || "认证";
-                        return (
-                          <span key={i} className="inline-flex items-center gap-1 text-xs">
-                            <KeyRoundIcon className="size-3 text-muted-foreground" />
-                            <span className="font-mono">{label}</span>
-                          </span>
-                        );
-                      })
-                    )}
+                    <Chips
+                      items={(a.params ?? []).map((p) => {
+                        const item = p as Record<string, string>;
+                        return item.name ? `${item.name}(${item.location || "?"})` : "?";
+                      })}
+                      mono
+                    />
                   </TableCell>
                   <TableCell className="w-8 pl-0">
                     <Button
@@ -982,142 +1206,11 @@ function AssetsContent() {
                     </Button>
                   </TableCell>
                 </TableRow>
-              );
-            })}
-          </AssetCard>
-        </TabsContent>
-
-        {/* 宿主：同一页面内的六列投影和发现列表 */}
-        <TabsContent value="host" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <Card className="relative flex min-h-0 flex-1 flex-col overflow-auto py-0">
-            {/* 切筛选条件时的后台刷新指示：内容保持可见（不闪成「加载中…」），
-                顶部一条进度线告诉用户「在更新」。 */}
-            <RefreshingBar active={loading && loaded} />
-            <div className="min-h-0 flex-1 overflow-auto p-4">
-              {loaded && hostRows.length === 0 ? (
-                <PageEmpty
-                  icon={<NetworkIcon className="size-4" />}
-                  title="还没有资产"
-                  hint="资产会在任务执行时自动登记；也可以通过批量导入补进来。"
-                />
-              ) : !loaded ? (
-                /* 骨架代替「加载中…」纯文字：文字态加载是整屏空白 + 一行灰字，
-                   骨架能让版面在等待时就"定型"，加载完不跳。 */
-                <PageSkeleton shape="table" rows={10} />
-              ) : (
-                <HostAssets rows={hostRows} selectedKey={selectedHostKey} onSelect={setSelectedHostKey} />
-              )}
-            </div>
-            {total > 0 && (
-              <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-                <Select value={String(size)} onValueChange={(value) => setSize(Number(value))}>
-                  <SelectTrigger size="sm" className="h-7 w-24">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {PAGE_SIZES.map((n) => (
-                        <SelectItem key={n} value={String(n)}>
-                          {n} / 页
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <span className="tabular-nums">
-                  {page * size + 1}–{Math.min((page + 1) * size, total)} / {total}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="size-7"
-                    disabled={page <= 0}
-                    onClick={() => setPage((value) => Math.max(0, value - 1))}
-                    aria-label="上一页"
-                  >
-                    <ChevronLeftIcon />
-                  </Button>
-                  <span className="tabular-nums">
-                    {page + 1} / {Math.max(1, Math.ceil(total / size))}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="size-7"
-                    disabled={page + 1 >= Math.ceil(total / size)}
-                    onClick={() => setPage((value) => value + 1)}
-                    aria-label="下一页"
-                  >
-                    <ChevronRightIcon />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </Card>
-        </TabsContent>
-
-        {/* 接口 */}
-        <TabsContent value="endpoint" className="mt-0 flex min-h-0 flex-1 flex-col gap-2">
-          {searchBox}
-          <AssetCard
-            cols={["", "方法", "完整地址", "参数", ""]}
-            loaded={loaded}
-            loading={loading}
-            total={total}
-            page={page}
-            size={size}
-            onSize={setSize}
-            onPage={setPage}
-            rows={currentRows}
-            selected={selected}
-            onToggleAll={(ids) => toggleSelectAll(ids)}
-            onSelectAllMatching={selectAllMatching}
-            selectingAllMatching={selectingAllMatching}
-            onClearSelection={clearSelection}
-            hasAnyFilter={hasAnyFilter}
-            onClearFilters={onClearFilters}
-          >
-            {slice(tabData("endpoint")).map((a) => (
-              <TableRow key={a.id} className={selected.has(a.id) ? "bg-muted/40" : undefined}>
-                <TableCell className="w-8 pr-0">
-                  <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
-                </TableCell>
-                <TableCell className="w-16">
-                  <MethodBadge method={a.method || ""} />
-                </TableCell>
-                <TableCell className="max-w-sm overflow-hidden font-mono text-xs" title={a.url}>
-                  <span className="group flex items-center gap-1">
-                    <span className="truncate">{a.url || "—"}</span>
-                    <InlineCopy text={a.url} label="复制地址" />
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <Chips
-                    items={(a.params ?? []).map((p) => {
-                      const item = p as Record<string, string>;
-                      return item.name ? `${item.name}(${item.location || "?"})` : "?";
-                    })}
-                    mono
-                  />
-                </TableCell>
-                <TableCell className="w-8 pl-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => openDelete([a.id])}
-                    aria-label={`删除资产 ${a.url || a.id}`}
-                  >
-                    <Trash2Icon className="size-3.5" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </AssetCard>
-        </TabsContent>
-      </Tabs>
+              ))}
+            </AssetCard>
+          </TabsContent>
+        </Tabs>
+      )}
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
