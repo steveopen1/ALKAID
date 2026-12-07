@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { FindingAttackTree } from "@/components/finding-attack-tree";
+import { FindingChainGraph } from "@/components/finding-chain-graph";
 import { Markdown } from "@/components/markdown";
 import { Transcript } from "@/components/transcript";
 import { Badge } from "@/components/ui/badge";
@@ -248,8 +248,8 @@ export function FindingForensicsPanel({
                   <span className="ml-auto text-[10px] text-muted-foreground">起点 → 目标 → 意图 → 事实 → 漏洞</span>
                 </button>
                 {showTree && (
-                  <div className="max-h-[46vh] overflow-y-auto border-t px-2 py-2">
-                    <FindingAttackTree findingId={findingId} />
+                  <div className="border-t p-2">
+                    <FindingChainGraph findingId={findingId} />
                   </div>
                 )}
               </section>
@@ -294,8 +294,8 @@ export function FindingForensicsPanel({
                   <span className="ml-auto text-[10px] text-muted-foreground">起点 → 目标 → 意图 → 事实 → 漏洞</span>
                 </button>
                 {showTree && (
-                  <div className="max-h-[46vh] overflow-y-auto border-t px-2 py-2">
-                    <FindingAttackTree findingId={findingId} />
+                  <div className="border-t p-2">
+                    <FindingChainGraph findingId={findingId} />
                   </div>
                 )}
               </section>
