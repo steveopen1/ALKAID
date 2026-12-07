@@ -7,11 +7,14 @@
 
 import { useEffect, useState } from "react";
 
-import { Globe, Loader2, RotateCcw } from "lucide-react";
+import Link from "next/link";
+
+import { Globe, Loader2 } from "lucide-react";
 
 import { InlineCopy } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
 import type { AssetHostRow, Finding, Severity } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -69,12 +72,12 @@ export function HostAssets({
         <table className="w-full min-w-[1120px] table-fixed text-sm">
           <thead className="bg-muted/40">
             <tr className="border-b text-left">
-              <th className="w-[96px] px-4 py-3 font-medium whitespace-nowrap">企业</th>
-              <th className="w-[170px] px-4 py-3 font-medium whitespace-nowrap">主域名</th>
-              <th className="w-[230px] px-4 py-3 font-medium whitespace-nowrap">子域名</th>
-              <th className="w-[140px] px-4 py-3 font-medium whitespace-nowrap">IP</th>
-              <th className="px-4 py-3 font-medium whitespace-nowrap">应用 / 服务 / 接口</th>
-              <th className="w-[200px] px-4 py-3 text-right font-medium whitespace-nowrap">发现数</th>
+              <th className="w-[96px] whitespace-nowrap px-4 py-3 font-medium">企业</th>
+              <th className="w-[170px] whitespace-nowrap px-4 py-3 font-medium">主域名</th>
+              <th className="w-[230px] whitespace-nowrap px-4 py-3 font-medium">子域名</th>
+              <th className="w-[140px] whitespace-nowrap px-4 py-3 font-medium">IP</th>
+              <th className="whitespace-nowrap px-4 py-3 font-medium">应用 / 服务 / 接口</th>
+              <th className="w-[200px] whitespace-nowrap px-4 py-3 text-right font-medium">发现数</th>
             </tr>
           </thead>
           <tbody>
@@ -97,7 +100,9 @@ export function HostAssets({
                     }
                   }}
                 >
-                  <td className="truncate px-4 py-3 font-medium" title={company}>{showCompany ? company : ""}</td>
+                  <td className="truncate px-4 py-3 font-medium" title={company}>
+                    {showCompany ? company : ""}
+                  </td>
                   <td className="overflow-hidden px-4 py-3">
                     <span className="group flex items-center gap-1">
                       <span className="truncate">{row.root_domain || "—"}</span>
@@ -110,7 +115,7 @@ export function HostAssets({
                       <InlineCopy text={primarySubdomain} label="复制子域名" />
                     </span>
                     {row.subdomains.length > 1 && (
-                      <span className="ml-2 text-xs text-muted-foreground" title={row.subdomains.slice(1).join("\n")}>
+                      <span className="ml-2 text-muted-foreground text-xs" title={row.subdomains.slice(1).join("\n")}>
                         +{row.subdomains.length - 1} 其他
                       </span>
                     )}
@@ -125,7 +130,7 @@ export function HostAssets({
                     <div className="truncate" title={row.services.map((service) => service.label).join("\n")}>
                       {row.services[0]?.label || "—"}
                       {row.services.length > 1 && (
-                        <span className="ml-2 text-xs text-muted-foreground">+{row.services.length - 1}</span>
+                        <span className="ml-2 text-muted-foreground text-xs">+{row.services.length - 1}</span>
                       )}
                     </div>
                   </td>
@@ -145,57 +150,77 @@ export function HostAssets({
         </table>
       </div>
 
-      {selected && (
-        <section className="rounded-md border">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-medium">
-                <Globe className="size-4" />
-                {selected.ip} 的发现
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {selected.root_domain || "裸 IP"} · {findingTotal} 条
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => onSelect(null)}>
-              <RotateCcw className="size-4" />
-              取消筛选
-            </Button>
-          </div>
-          {loadingFindings ? (
-            <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              加载发现…
-            </div>
-          ) : error ? (
-            <div className="p-4 text-sm text-destructive">{error}</div>
-          ) : findings.length === 0 ? (
-            <div className="p-6 text-sm text-muted-foreground">该宿主暂无发现。</div>
-          ) : (
-            <div className="divide-y">
-              {findings.map((finding) => (
-                <article key={finding.id} className="grid gap-2 px-4 py-3 md:grid-cols-[minmax(3.5rem,auto)_minmax(0,1fr)_auto] md:items-start">
-                  {/* shrink-0 + whitespace-nowrap：严重度徽章不能被压窄。
-                      此前 grid 的 auto 列在窄容器里会被挤到极窄，徽章内文字
-                      被迫逐字换行，把标题列也带成一行一个字。 */}
-                  <Badge className={cn("shrink-0 self-start whitespace-nowrap", severityClass[finding.severity])}>
-                    {severityText[finding.severity]}
-                  </Badge>
-                  <div className="min-w-0">
-                    <div className="font-medium break-words">{finding.name || finding.vulnclass}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {finding.vulnclass} · {finding.summary || "暂无摘要"}
-                    </div>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {finding.task_description || `任务 #${finding.task_id || "—"}`}
+      {/* 宿主发现：改为右侧抽屉。
+          之前是内嵌在表格下方的一段，三列 grid 在窄容器里会把正文列压成 0
+          （任务描述常是一整条 URL，auto 列按 max-content 撑到上千像素），
+          表现就是正文逐字竖排。抽屉里单列堆叠，不存在列宽竞争。 */}
+      <Sheet open={selected !== null} onOpenChange={(open) => !open && onSelect(null)}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-xl">
+          {selected && (
+            <>
+              <SheetHeader className="border-b p-4 pr-12">
+                <SheetTitle className="flex items-center gap-2 text-sm">
+                  <Globe className="size-4 shrink-0" />
+                  <span className="min-w-0 truncate">{selected.ip} 的发现</span>
+                  <span className="shrink-0 font-normal text-muted-foreground text-xs tabular-nums">
+                    {findingTotal} 条
                   </span>
-                </article>
-              ))}
-            </div>
+                </SheetTitle>
+                <SheetDescription className="truncate text-xs">{selected.root_domain || "裸 IP"}</SheetDescription>
+              </SheetHeader>
+
+              <ScrollArea className="min-h-0 flex-1">
+                {loadingFindings ? (
+                  <div className="flex items-center gap-2 p-6 text-muted-foreground text-sm">
+                    <Loader2 className="size-4 animate-spin" />
+                    加载发现…
+                  </div>
+                ) : error ? (
+                  <div className="p-4 text-destructive text-sm">{error}</div>
+                ) : findings.length === 0 ? (
+                  <div className="p-6 text-muted-foreground text-sm">该宿主暂无发现。</div>
+                ) : (
+                  <div className="flex flex-col gap-2 p-3">
+                    {findings.map((finding) => (
+                      <article key={finding.id} className="rounded-md border px-3 py-2.5">
+                        <div className="flex items-start gap-2">
+                          <Badge
+                            className={cn("shrink-0 self-start whitespace-nowrap", severityClass[finding.severity])}
+                          >
+                            {severityText[finding.severity]}
+                          </Badge>
+                          <Link
+                            href={`/function/findings/detail/?id=${finding.id}`}
+                            className="min-w-0 flex-1 font-medium text-sm leading-snug [overflow-wrap:anywhere] hover:text-primary hover:underline"
+                            title={finding.name || finding.vulnclass}
+                          >
+                            {finding.name || finding.vulnclass}
+                          </Link>
+                        </div>
+                        {/* 摘要里常带长 URL：anywhere 才能在抽屉宽度内正常折行 */}
+                        <p className="mt-1 line-clamp-4 text-muted-foreground text-xs leading-relaxed [overflow-wrap:anywhere]">
+                          {finding.summary || "暂无摘要"}
+                        </p>
+                        <div className="mt-1.5 flex items-center gap-2 text-[10px] text-muted-foreground/70">
+                          <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono">{finding.vulnclass}</span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {finding.task_description || `任务 #${finding.task_id || "—"}`}
+                          </span>
+                        </div>
+                      </article>
+                    ))}
+                    {findingTotal > findings.length && (
+                      <p className="py-1 text-center text-[11px] text-muted-foreground">
+                        仅显示前 {findings.length} 条，共 {findingTotal} 条
+                      </p>
+                    )}
+                  </div>
+                )}
+              </ScrollArea>
+            </>
           )}
-        </section>
-      )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
