@@ -18,7 +18,6 @@ import {
   ArrowLeftIcon,
   BrainIcon,
   CheckIcon,
-  ChevronDownIcon,
   CircleAlertIcon,
   Loader2Icon,
   PauseIcon,
@@ -58,7 +57,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { defaultTabFor } from "@/lib/task-detail-tab";
-import type { LLMProfile, Task, TaskNode, TaskTimer } from "@/lib/types";
+import type { LLMProfile, Task, TaskTimer } from "@/lib/types";
 import { cn, fmtDuration } from "@/lib/utils";
 
 import { AssetsTab } from "./_tabs/assets-tab";
@@ -81,42 +80,6 @@ import { WorkbenchTab } from "./_tabs/workbench-tab";
 //   产出 —— "跑出了什么、交付什么"（资产、漏洞、覆盖、审批、报告）
 //   配置 —— "怎么调"（任务级配置）
 // 平铺时一行放不下且顺序读不出逻辑；分组后横向溢出消失，也给了用户心理地图。
-/**
- * MarqueeText：一行文本，超出宽度时缓慢横向往复滚动。
- * 位移量与时长按实际溢出像素计算，短文本不滚（less motion，more readable）。
- */
-function MarqueeText({ text }: { text: string }) {
-  const ref = React.useRef<HTMLSpanElement | null>(null);
-  const [shift, setShift] = React.useState(0);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const overflow = el.scrollWidth - el.clientWidth;
-      setShift(overflow > 4 ? -overflow : 0);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <span
-      ref={ref}
-      className="intent-marquee block truncate text-foreground/90"
-      style={
-        {
-          "--intent-shift": `${shift}px`,
-          "--intent-dur": `${Math.min(40, Math.max(12, Math.abs(shift) / 22))}s`,
-        } as React.CSSProperties
-      }
-      title={text}
-    >
-      {text}
-    </span>
-  );
-}
-
 /**
  * pauseReasonLabel 把后端的暂停原因键名翻成人话。
  * 之前直接把 paused_by_user 这种键名甩给用户看，既不像中文也不解释发生了什么。
@@ -347,14 +310,12 @@ function TaskDetailInner() {
   const [archiving, setArchiving] = React.useState(false);
   // 态势摘要需要「当前意图」与「覆盖度」两个额外信号。
   // 只取摘要字段（不拉全量节点），失败时静默降级 —— 摘要不该拖住页面。
-  const [currentIntent, setCurrentIntent] = React.useState("");
   const [coveragePct, setCoveragePct] = React.useState<number | null>(null);
   const [nowSec, setNowSec] = React.useState(() => Math.floor(Date.now() / 1000));
   // 切标签时把内容区滚回顶部。
   // 之前只有 router.replace({scroll:false})，Next 不改滚动位置，
   // 于是从「会话」滚到 1200px 再切「流量」会落在半空、看不到表头。
   // 注意：只响应用户切 tab；同一 tab 内的轮询刷新不能碰滚动位置（否则又变成"被弹回去"）。
-  const [intentExpanded, setIntentExpanded] = React.useState(false);
   const contentRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     // 真正的滚动容器是外层 SidebarInset 的 <main>，不是这个内容 div。
@@ -403,25 +364,8 @@ function TaskDetailInner() {
     const loadDigest = async () => {
       if (document.hidden) return;
       try {
-        const [intents, coverage] = await Promise.all([
-          api.intents(id).catch(() => [] as TaskNode[]),
-          api.taskCoverage(id).catch(() => null),
-        ]);
+        const coverage = await api.taskCoverage(id).catch(() => null);
         if (!alive) return;
-        // 「当前意图」优先取 running，其次取最新的 open；同一条数据也在播报板里，
-        // 这里只取一句摘要，不做任何聚合。
-        const running = intents.find((n) => n.state === "running");
-        const pick = running ?? intents.filter((n) => n.state === "open").at(-1);
-        let title = "";
-        if (pick?.payload) {
-          try {
-            const parsed = JSON.parse(pick.payload) as { summary?: string };
-            title = (parsed.summary ?? "").trim();
-          } catch {
-            title = pick.payload.trim();
-          }
-        }
-        setCurrentIntent((prev) => (prev === title ? prev : title));
         if (coverage?.enabled && typeof coverage.pct === "number") {
           // 后端 pct 是 0–1 的小数（overview-tab 里也是 *100 用的）。
           const rounded = Math.round(coverage.pct * 100);
@@ -676,6 +620,52 @@ function TaskDetailInner() {
                 <span className="truncate">{pauseReasonLabel(task.pause_reason ?? "")}</span>
               </span>
             )}
+            {/* 态势摘要并进标题行：已跑 / 目标 / 覆盖 / 定时。
+                原来这些信息占一整条带边框的横条，右侧还要塞当前意图；
+                标题右侧本来就是空的，并进来后少一行、也去掉重复的状态徽标。 */}
+            <span className="hidden min-w-0 items-center gap-2 text-[11px] text-muted-foreground xl:flex">
+              {runSeconds > 0 && (
+                <span className="shrink-0">
+                  已跑 <span className="font-medium text-foreground tabular-nums">{fmtDuration(runSeconds)}</span>
+                </span>
+              )}
+              {(task.goals_total ?? 0) > 0 && (
+                <>
+                  <span className="shrink-0 text-border">|</span>
+                  <span className="shrink-0">
+                    目标{" "}
+                    <span className="text-foreground tabular-nums">
+                      {task.goals_met ?? 0}/{task.goals_total}
+                    </span>
+                  </span>
+                </>
+              )}
+              {coveragePct !== null && (
+                <>
+                  <span className="shrink-0 text-border">|</span>
+                  <span className="shrink-0">
+                    覆盖 <span className="text-foreground tabular-nums">{coveragePct}%</span>
+                  </span>
+                </>
+              )}
+              {taskTimer?.scheduled_at && taskTimer.action && (
+                <>
+                  <span className="shrink-0 text-border">|</span>
+                  <span
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1",
+                      taskTimer.action === "pause"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-emerald-600 dark:text-emerald-400",
+                    )}
+                    title="任务配置 → 定时开关 里可修改或取消"
+                  >
+                    <AlarmClockIcon className="size-3" />
+                    {formatRemaining(taskTimer.remaining_seconds)}后{taskTimer.action === "pause" ? "关闭" : "开启"}
+                  </span>
+                </>
+              )}
+            </span>
           </div>
           <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs sm:inline">
             {task.id}
@@ -734,95 +724,6 @@ function TaskDetailInner() {
           )}
         </div>
         <p className="truncate text-muted-foreground text-xs">{task.goal}</p>
-        {/* 态势摘要：进页面第一眼回答「在干什么、跑到哪」。
-            数据都来自已加载的 task + 两条轻量接口，没有额外聚合。 */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/30 px-3 py-1.5 text-xs">
-          <span className="text-muted-foreground/70">当前态势</span>
-          <StatusBadge domain={terminal ? "task" : "engine"} value={terminal ? task.status : engineMode} dot />
-          {runSeconds > 0 && (
-            <>
-              <span className="text-muted-foreground/40">|</span>
-              <span className="text-muted-foreground">
-                已跑 <span className="text-foreground tabular-nums">{fmtDuration(runSeconds)}</span>
-              </span>
-            </>
-          )}
-          {typeof task.goals_total === "number" && task.goals_total > 0 && (
-            <>
-              <span className="text-muted-foreground/40">|</span>
-              <span className="text-muted-foreground">
-                目标{" "}
-                <span className="text-foreground tabular-nums">
-                  {task.goals_met ?? 0}/{task.goals_total}
-                </span>
-              </span>
-            </>
-          )}
-          {coveragePct !== null && (
-            <>
-              <span className="text-muted-foreground/40">|</span>
-              <span className="text-muted-foreground">
-                覆盖 <span className="text-foreground tabular-nums">{coveragePct}%</span>
-              </span>
-            </>
-          )}
-          {/* 定时开关的倒计时。只在设了定时时出现，不占常态版面。
-              放这里是因为用户会反复回看"还有多久"，不该只藏在配置页里。 */}
-          {taskTimer?.scheduled_at && taskTimer.action && (
-            <>
-              <span className="text-muted-foreground/40">|</span>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1",
-                  taskTimer.action === "pause"
-                    ? "text-amber-600 dark:text-amber-400"
-                    : "text-emerald-600 dark:text-emerald-400",
-                )}
-                title="任务配置 → 定时开关 里可修改或取消"
-              >
-                <AlarmClockIcon className="size-3" />
-                {formatRemaining(taskTimer.remaining_seconds)}后{taskTimer.action === "pause" ? "关闭" : "开启"}
-              </span>
-            </>
-          )}
-          {/* 当前意图内联在摘要行末：不单独占一行，只在真的跑（或有意图）时出现。
-              点「意图」展开看全文，收起时是一行走马灯。 */}
-          {currentIntent && (
-            <span className="ml-auto flex min-w-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setIntentExpanded((v) => !v)}
-                aria-expanded={intentExpanded}
-                className={cn(
-                  "shrink-0 rounded px-1 text-muted-foreground hover:text-foreground",
-                  intentRunning && "text-primary/80",
-                )}
-                title={intentRunning ? "任务正在执行此意图，点击查看全文" : "点击查看意图全文"}
-              >
-                意图{intentRunning ? " · 执行中" : ""}
-              </button>
-              {!intentExpanded && (
-                <span className="min-w-0 max-w-[38ch] overflow-hidden text-foreground/60">
-                  <MarqueeText text={currentIntent} />
-                </span>
-              )}
-              <ChevronDownIcon
-                className={cn(
-                  "size-3 shrink-0 text-muted-foreground transition-transform",
-                  intentExpanded && "rotate-180",
-                )}
-              />
-            </span>
-          )}
-        </div>
-        {/* 展开态：意图全文单独一行（只在用户主动展开时出现，收起时不占高度） */}
-        {currentIntent && intentExpanded && (
-          <div className="rounded-md border border-border bg-muted/20 px-3 py-2 text-xs">
-            <p className="whitespace-pre-wrap text-foreground/90 leading-relaxed [overflow-wrap:anywhere]">
-              {currentIntent}
-            </p>
-          </div>
-        )}
         {task.paused && task.pause_reason && !simplePause && (
           <div className="flex flex-wrap items-center gap-2 text-amber-600 text-xs">
             <span>暂停原因：{pauseReasonLabel(task.pause_reason)}</span>
