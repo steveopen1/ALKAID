@@ -180,10 +180,10 @@ export function TopNav({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
               href={module.href}
               prefetch={false}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[13px] transition-colors",
+                "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 text-[13px] transition-colors",
                 on
-                  ? "border-border/70 bg-accent/70 font-medium text-accent-foreground"
-                  : "border-transparent text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               )}
               aria-current={on ? "page" : undefined}
             >

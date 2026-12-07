@@ -65,8 +65,8 @@ function LocalLinks({
                     "flex h-9 items-center gap-2.5 rounded-md text-sm transition-colors",
                     collapsed ? "justify-center px-0" : "px-2.5",
                     on
-                      ? "bg-accent/70 font-medium text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                      : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                   )}
                 >
                   {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : <span className="size-4" />}
@@ -93,8 +93,8 @@ function LocalLinks({
                         className={cn(
                           "flex h-9 items-center justify-center rounded-md transition-colors",
                           on
-                            ? "bg-accent/70 text-accent-foreground"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         )}
                       >
                         {ChildIcon ? <ChildIcon className="size-4" aria-hidden="true" /> : null}
@@ -125,8 +125,8 @@ function LocalLinks({
                         className={cn(
                           "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors",
                           on
-                            ? "bg-accent/70 font-medium text-accent-foreground"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         )}
                       >
                         {ChildIcon ? <ChildIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
@@ -258,8 +258,8 @@ export function ModuleRail({
                       className={cn(
                         "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
                         on
-                          ? "bg-accent/70 font-medium text-accent-foreground"
-                          : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                          : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       )}
                     >
                       <Icon className="size-4 shrink-0" />
