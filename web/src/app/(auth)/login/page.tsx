@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -45,7 +46,6 @@ export default function LoginPage() {
     const el = termsBodyRef.current;
     if (el && el.scrollHeight <= el.clientHeight + 8) setReadToEnd(true);
   }, [termsOpen]);
-
 
   // 会话过期（任意接口 401 后跳转过来）时给一句明确解释：否则用户只会看到
   // 一个空登录框，误以为是被踢下线或系统故障。
@@ -111,7 +111,7 @@ export default function LoginPage() {
           原来这里是 bg-primary 整块铺色：--primary 是品牌交互色（#5ca6ff），
           只适合按钮/链接这种小面积，铺满三分之一屏就是一块刺眼的高饱和蓝。
           改成主题的深空底色，让 logo 与圆环自己成为焦点。 */}
-      <div className="login-brand-panel hidden flex-col items-center justify-center p-12 text-center lg:flex lg:w-1/3">
+      <div className="login-brand-panel relative hidden flex-col items-center justify-center border-white/[0.05] p-12 text-center lg:flex lg:w-1/3 lg:border-r">
         <div className="relative flex items-center justify-center">
           {[320, 240, 160].map((size) => (
             <div
@@ -123,55 +123,114 @@ export default function LoginPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="ALKAID" width={160} height={160} className="relative drop-shadow-2xl" />
         </div>
+        <p className="absolute bottom-10 font-mono text-[10px] tracking-[0.34em] text-muted-foreground/40 uppercase">
+          Autonomous · Recon · Evidence
+        </p>
       </div>
 
-      {/* Right panel */}
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
-          <div className="space-y-4 text-center">
-            <h2 className="text-2xl font-medium tracking-tight">登录</h2>
-            <p className="mx-auto max-w-xl text-muted-foreground">欢迎回来，请输入密码以继续使用 ALKAID</p>
+      {/* Right panel —— 与左侧同一套深空语言：
+          不再用不透明 bg-background 把全局 Abyss 背景盖死，改成半透明玻璃面板；
+          背后叠极淡的网格与同心环，让右侧像"控制台"而不是一块空白。 */}
+      <div className="relative flex w-full items-center justify-center overflow-hidden bg-background/30 p-6 backdrop-blur-[2px] sm:p-8 lg:w-2/3 lg:border-l lg:border-white/[0.06]">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute -top-52 right-[-12%] size-[560px] rounded-full bg-cyan-500/[0.10] blur-[130px]" />
+          <div className="absolute bottom-[-32%] left-[4%] size-[460px] rounded-full bg-blue-600/[0.09] blur-[140px]" />
+          <div
+            className="absolute inset-0 opacity-[0.13] [mask-image:radial-gradient(ellipse_at_center,black_18%,transparent_72%)]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(100,116,139,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(100,116,139,0.16) 1px, transparent 1px)",
+              backgroundSize: "72px 72px",
+            }}
+          />
+          <div className="absolute top-1/2 right-[-230px] size-[620px] -translate-y-1/2 rounded-full border border-white/[0.06]" />
+          <div className="absolute top-1/2 right-[-135px] size-[440px] -translate-y-1/2 rounded-full border border-white/[0.055]" />
+          <div className="absolute top-1/2 right-[-40px] size-[260px] -translate-y-1/2 rounded-full border border-cyan-400/[0.09]" />
+        </div>
+
+        <div className="relative w-full max-w-[420px]">
+          <div className="rounded-2xl border border-border/70 bg-card/80 p-7 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.35)] ring-1 ring-black/[0.02] backdrop-blur-xl dark:border-white/[0.08] dark:bg-card/55 dark:shadow-[0_24px_90px_-24px_rgba(2,8,20,0.9)] dark:ring-white/[0.03] sm:p-9">
+            <div className="mb-7 text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/[0.06] px-2.5 py-1 font-medium text-[10px] text-cyan-700 tracking-[0.16em] uppercase dark:border-cyan-400/20 dark:text-cyan-300">
+                <span className="relative flex size-1.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-cyan-400/60" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-cyan-400" />
+                </span>
+                ALKAID · Secure Console
+              </div>
+              <h2 className="mt-4 font-semibold text-2xl tracking-tight">登录</h2>
+              <p className="mt-1.5 text-muted-foreground text-sm">输入访问密码，进入自主渗透控制台</p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="username">用户名</Label>
+                <Input
+                  id="username"
+                  value="ALKAID"
+                  readOnly
+                  className="h-10 border-border bg-background/70 font-mono tracking-[0.08em] text-foreground/80 shadow-none dark:border-white/10 dark:bg-white/[0.03]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">密码</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="请输入密码"
+                  autoFocus
+                  autoComplete="current-password"
+                  className="h-10 border-border bg-background/70 shadow-none transition-colors focus-visible:border-cyan-400/50 focus-visible:ring-2 focus-visible:ring-cyan-400/15 dark:border-white/10 dark:bg-white/[0.03]"
+                />
+              </div>
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="agree-terms"
+                  checked={agreed}
+                  onCheckedChange={(v) => setAgreed(v === true)}
+                  className="mt-0.5"
+                />
+                <Label htmlFor="agree-terms" className="font-normal text-muted-foreground text-sm leading-relaxed">
+                  我已阅读并同意
+                  <button
+                    type="button"
+                    onClick={() => setTermsOpen(true)}
+                    className="mx-0.5 font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    《使用须知》
+                  </button>
+                </Label>
+              </div>
+              {error && (
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-destructive text-xs">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
+                </div>
+              )}
+              <Button
+                type="submit"
+                className={cn(
+                  "h-10 w-full font-medium tracking-wide",
+                  password && agreed && !loading
+                    ? "border-transparent bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_10px_30px_-10px_rgba(34,211,238,0.55)] hover:brightness-110"
+                    : "border border-border bg-muted/60 text-muted-foreground shadow-none hover:bg-muted/60 disabled:opacity-100 dark:border-white/10 dark:bg-white/[0.05] dark:hover:bg-white/[0.05]",
+                )}
+                disabled={loading || !password || !agreed}
+              >
+                {loading ? "登录中…" : "登录"}
+              </Button>
+            </form>
+
+            <div className="mt-7 flex items-center justify-between gap-3 border-t border-border/60 pt-4 dark:border-white/[0.06] text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="size-3.5 text-emerald-500/80 dark:text-emerald-400/80" />
+                本地部署 · 数据不出域
+              </span>
+              <span className="font-mono tracking-wider opacity-60">JWT · HS256</span>
+            </div>
           </div>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="username">用户名</Label>
-              <Input id="username" value="ALKAID" readOnly className="bg-muted text-muted-foreground" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">密码</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="请输入密码"
-                autoFocus
-                autoComplete="current-password"
-              />
-            </div>
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="agree-terms"
-                checked={agreed}
-                onCheckedChange={(v) => setAgreed(v === true)}
-                className="mt-0.5"
-              />
-              <Label htmlFor="agree-terms" className="text-sm font-normal leading-relaxed text-muted-foreground">
-                我已阅读并同意
-                <button
-                  type="button"
-                  onClick={() => setTermsOpen(true)}
-                  className="mx-0.5 font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  《使用须知》
-                </button>
-              </Label>
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
-              {loading ? "登录中..." : "登录"}
-            </Button>
-          </form>
         </div>
       </div>
 
