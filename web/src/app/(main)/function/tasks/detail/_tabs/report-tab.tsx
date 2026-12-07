@@ -167,8 +167,11 @@ export function ReportTab({ taskId }: { taskId: string }) {
   // useMemo 避免每次渲染重扫全文。
   const parsed = React.useMemo(() => parseReport(report), [report]);
 
+  // 用 xl 而不是 lg：这一层里面还嵌着报告阅读器的列表列。
+  // 1024px 下两层固定列叠加会把正文区压到 2px（实测标题逐字竖排），
+  // 所以 1024 先上下堆叠，1280 起才并排。
   return (
-    <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="grid gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
       {/* ── 左栏：生成参数 + 章节 ── */}
       <div className="flex flex-col gap-3">
         <Card>

@@ -196,8 +196,9 @@ export function ReportReader({ parsed }: { parsed: ParsedReport }) {
     return <Markdown text={parsed.raw} />;
   }
 
+  // 与外层参数栏叠加时 1024px 放不下两列固定宽度，改用 xl 断点。
   return (
-    <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="grid gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
       {/* ── 左侧：发现列表 ── */}
       <div className="flex min-h-0 flex-col gap-2">
         <div className="relative">
