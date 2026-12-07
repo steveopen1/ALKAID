@@ -109,7 +109,7 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog() {
+export function SearchDialog({ variant = "default" }: { variant?: "default" | "bar" | "icon" }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [entities, setEntities] = React.useState<SearchItem[]>([]);
@@ -295,17 +295,43 @@ export function SearchDialog() {
 
   return (
     <>
-      <Button
-        onClick={() => handleOpenChange(true)}
-        variant="link"
-        className="px-0! font-normal text-muted-foreground hover:no-underline"
-      >
-        <Search data-icon="inline-start" />
-        搜索
-        <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1 text-[10px] font-medium">
-          <span className="text-xs">⌘</span>K
-        </kbd>
-      </Button>
+      {variant === "icon" ? (
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          onClick={() => handleOpenChange(true)}
+          aria-label="全局搜索"
+          title="全局搜索（⌘K）"
+        >
+          <Search className="size-4" />
+        </Button>
+      ) : variant === "bar" ? (
+        <button
+          type="button"
+          onClick={() => handleOpenChange(true)}
+          className="flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 text-muted-foreground text-sm transition-colors hover:bg-muted/45 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          aria-label="全局搜索"
+        >
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-left">搜索任务、发现、资产…</span>
+          <kbd className="inline-flex h-5 shrink-0 select-none items-center gap-0.5 rounded border bg-background/60 px-1 font-medium text-[10px]">
+            <span className="text-xs">⌘</span>K
+          </kbd>
+        </button>
+      ) : (
+        <Button
+          onClick={() => handleOpenChange(true)}
+          variant="link"
+          className="px-0! font-normal text-muted-foreground hover:no-underline"
+        >
+          <Search data-icon="inline-start" />
+          搜索
+          <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1 text-[10px] font-medium">
+            <span className="text-xs">⌘</span>K
+          </kbd>
+        </Button>
+      )}
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
           <CommandInput placeholder="搜索任务、发现、资产…" value={query} onValueChange={setQuery} />

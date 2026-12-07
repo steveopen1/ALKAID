@@ -128,12 +128,50 @@ function IpValue({ label, check }: { label: string; check: EgressCheck | undefin
   );
 }
 
-export function EgressIpNavbar() {
+export function EgressIpNavbar({ compact = false }: { compact?: boolean } = {}) {
   const { enabled, report, error, isLoading, probeEgress, dismiss } = useEgressIp();
   if (!enabled) return null;
 
   const direct = report?.checks.find((check) => check.key === "direct");
   const global = report?.checks.find((check) => check.key === "global");
+  if (compact) {
+    // 顶栏空间有限：只露直达出口，代理/结果详情放到 title 里；刷新与关闭保留。
+    return (
+      <div
+        className="flex h-9 items-center gap-2 rounded-lg border border-border/70 bg-muted/25 px-2.5 text-xs"
+        role="status"
+        aria-live="polite"
+        title={report ? `直连 IP：${checkMessage(direct)} · 全局代理：${checkMessage(global)}` : undefined}
+      >
+        <Globe2Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {isLoading ? (
+          <Loader2Icon className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
+        ) : error ? (
+          <span className="max-w-40 truncate text-destructive" title={error}>
+            探测失败
+          </span>
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="text-muted-foreground">直达</span>
+            <span className="max-w-36 truncate font-mono text-foreground/85">{checkMessage(direct)}</span>
+          </span>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => void probeEgress()}
+          disabled={isLoading}
+          aria-label="刷新出口 IP"
+        >
+          <RefreshCwIcon className={cn("size-3", isLoading && "animate-spin")} aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon-xs" onClick={() => void dismiss()} aria-label="关闭出口 IP 显示">
+          <XIcon className="size-3" aria-hidden="true" />
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 items-center justify-center gap-2 text-xs" role="status" aria-live="polite">
       <Globe2Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

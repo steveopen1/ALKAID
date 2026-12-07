@@ -766,3 +766,18 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   backdrop-filter: blur(12px) saturate(1.1);
   -webkit-backdrop-filter: blur(12px) saturate(1.1);
 }
+
+/* ═══ 新外壳（顶部全局导航 + 模块局部栏）的玻璃面板 ═══
+   沿用旧 [data-slot="sidebar-inset"] 的材质：同族半透 + 两束极淡光池，
+   让背板的拓扑网格从面板下透上来；否则新外壳会把 Abyss 背板整块盖住。 */
+.dark[data-theme-preset="abyss"] .app-glass-panel,
+.dark[data-theme-preset="abyss"] .app-glass-rail {
+  background-color: rgba(38, 48, 68, 0.5);
+  background-image:
+    radial-gradient(1100px 620px at 74% -12%, rgba(188, 196, 214, 0.05), transparent 62%),
+    radial-gradient(900px 560px at 6% 108%, rgba(148, 156, 174, 0.036), transparent 60%);
+  background-attachment: fixed;
+}
+.dark[data-theme-preset="abyss"] .app-glass-rail {
+  background-color: rgba(34, 43, 61, 0.48);
+}
