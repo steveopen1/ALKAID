@@ -15,6 +15,7 @@ import { BellRingIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon, Set
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
   type GlobalModule,
@@ -27,6 +28,55 @@ import {
 
 function isLink(item: LocalNavItem): item is LocalNavLink {
   return "url" in item;
+}
+
+/**
+ * PendingApprovalBadge：审批记录上的待处理数。
+ *
+ * 旧侧栏在「拦截审批」上挂了这个红色计数，新导航迁移时漏掉了；
+ * 审批是低频但需要及时处理的入口，不能只靠进入页面才发现。
+ * 共用旧的 /api/intercept/pending 轮询（5s），收起成图标栏时退化成红点。
+ */
+function PendingApprovalBadge({ collapsed }: { collapsed: boolean }) {
+  const [count, setCount] = React.useState(0);
+
+  React.useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .interceptPending()
+        .then((list) => {
+          if (alive) setCount(Array.isArray(list) ? list.length : 0);
+        })
+        .catch(() => {
+          // 失败保留上一次计数，下一轮重试。
+        });
+    void load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  if (count <= 0) return null;
+  if (collapsed) {
+    return (
+      <span
+        className="absolute top-1 right-1 size-1.5 rounded-full bg-rose-500"
+        title={`${count} 条待审批`}
+        aria-label={`${count} 条待审批`}
+      />
+    );
+  }
+  return (
+    <span
+      className="ml-auto shrink-0 rounded-full bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-500 tabular-nums"
+      title={`${count} 条待审批`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
 }
 
 function LocalLinks({
@@ -71,6 +121,7 @@ function LocalLinks({
                 >
                   {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : <span className="size-4" />}
                   {!collapsed && <span className="min-w-0 flex-1 truncate">{item.title}</span>}
+                  {item.id === "approvals" && <PendingApprovalBadge collapsed={collapsed} />}
                 </Link>
               );
             }
@@ -170,6 +221,7 @@ export function ModuleRail({
   module,
   variant = "inset",
   desktopHidden = false,
+  width = 232,
   collapsed,
   onToggleCollapsed,
   onImmersive,
@@ -180,6 +232,8 @@ export function ModuleRail({
   variant?: "inset" | "sidebar" | "floating";
   /** 抽屉折叠后隐藏桌面侧栏，但保留移动端 Sheet。 */
   desktopHidden?: boolean;
+  /** 展开态宽度（可拖拽调整）。 */
+  width?: number;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onImmersive: () => void;
@@ -201,8 +255,9 @@ export function ModuleRail({
             : variant === "floating"
               ? "rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_26px_58px_-24px_rgba(0,0,0,0.92)]"
               : "rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_44px_-28px_rgba(0,0,0,0.8)]",
-          collapsed ? "w-14" : "w-[232px]",
+          collapsed ? "w-14" : "",
         )}
+        style={collapsed ? undefined : { width }}
         aria-label={`${headerLabel}导航`}
       >
         <div className={cn("flex h-12 shrink-0 items-center gap-2", collapsed ? "justify-center px-1" : "px-3")}>

@@ -23,11 +23,15 @@ import { ModuleRail } from "./module-rail";
 import { TopNav } from "./top-nav";
 
 const RAIL_COLLAPSED_KEY = "alkaid_rail_collapsed";
+const RAIL_WIDTH_KEY = "alkaid_rail_width";
+const RAIL_WIDTH_MIN = 200;
+const RAIL_WIDTH_MAX = 320;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const activeModule = moduleForPath(pathname);
   const [railCollapsed, setRailCollapsed] = React.useState(false);
+  const [railWidth, setRailWidth] = React.useState(232);
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const [immersive, setImmersive] = React.useState(false);
   const [navHidden, setNavHidden] = React.useState(false);
@@ -39,8 +43,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     try {
       setRailCollapsed(window.localStorage.getItem(RAIL_COLLAPSED_KEY) === "1");
+      const savedWidth = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
+      if (Number.isFinite(savedWidth) && savedWidth >= RAIL_WIDTH_MIN && savedWidth <= RAIL_WIDTH_MAX) {
+        setRailWidth(savedWidth);
+      }
     } catch {
-      // 隐私模式禁用 storage 时保持默认展开。
+      // 隐私模式禁用 storage 时保持默认。
     }
   }, []);
 
@@ -55,6 +63,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  // 拖拽调整局部侧栏宽度（旧侧栏的 SidebarResizer 能力，迁移时补回）。
+  const startRailResize = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = railWidth;
+      const clamp = (value: number) => Math.min(RAIL_WIDTH_MAX, Math.max(RAIL_WIDTH_MIN, value));
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+      const move = (ev: PointerEvent) => setRailWidth(clamp(startWidth + ev.clientX - startX));
+      const up = () => {
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", up);
+        setRailWidth((value) => {
+          try {
+            window.localStorage.setItem(RAIL_WIDTH_KEY, String(value));
+          } catch {
+            // 忽略 storage 写入失败。
+          }
+          return value;
+        });
+      };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", up);
+    },
+    [railWidth],
+  );
 
   // 路由变化后收起移动端抽屉，避免停留在旧页面的导航上。
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname 是关闭抽屉的触发条件。
@@ -105,6 +144,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // ⇧F 沉浸模式。在输入框里不拦截，避免影响正常输入大写 F。
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // ⌘B / Ctrl+B：与旧 SidebarProvider 一致，收起/展开当前模块侧栏。
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        toggleRail();
+        return;
+      }
       if (event.key !== "F" && event.key !== "f") return;
       if (!event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
@@ -115,17 +160,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [toggleRail]);
 
   return (
     <EgressIpProvider>
       <div className="flex h-svh min-h-0 flex-col overflow-hidden">
         {!immersive && !navHidden && (
-          <TopNav
-            onOpenMobileNav={() => setMobileNavOpen(true)}
-            railHidden={railHidden}
-            onExpandRail={toggleRail}
-          />
+          <TopNav onOpenMobileNav={() => setMobileNavOpen(true)} railHidden={railHidden} onExpandRail={toggleRail} />
         )}
         <div className={cn("flex min-h-0 flex-1", immersive ? "" : rowClass)}>
           {!immersive && (
@@ -133,6 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               module={activeModule}
               variant={sidebarVariant}
               desktopHidden={railHidden}
+              width={railWidth}
               collapsed={railCollapsed && !offcanvas}
               onToggleCollapsed={toggleRail}
               onImmersive={() => {
@@ -141,6 +183,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               mobileOpen={mobileNavOpen}
               onMobileOpenChange={setMobileNavOpen}
+            />
+          )}
+          {!immersive && !railHidden && !railCollapsed && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整侧栏宽度"
+              onPointerDown={startRailResize}
+              className="hidden w-1.5 shrink-0 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/25 md:block"
             />
           )}
           <div className={cn("relative flex min-w-0 flex-1 flex-col", !immersive && panelClass)}>

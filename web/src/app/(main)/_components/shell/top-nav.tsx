@@ -27,9 +27,11 @@ import {
   Maximize2Icon,
   MenuIcon,
   PanelLeftOpenIcon,
+  ShieldAlertIcon,
 } from "lucide-react";
 
 import { EgressIpNavbar } from "@/app/(main)/_components/egress-ip-banner";
+import { LiveClock } from "@/app/(main)/_components/live-clock";
 import { SearchDialog } from "@/app/(main)/_components/sidebar/search-dialog";
 import { ThemeSwitcher } from "@/app/(main)/_components/sidebar/theme-switcher";
 import { UpdateBadge } from "@/app/(main)/_components/update-badge";
@@ -50,16 +52,53 @@ import { AppearanceControls } from "./appearance-controls";
 import { UserMenu } from "./user-menu";
 
 function NotificationMenu() {
+  const [pending, setPending] = React.useState(0);
+
+  // 待审批数同时出现在左栏「审批记录」和这里：审批是低频但需要及时处理的
+  // 入口，顶栏铃铛是全局可见的兜底提醒（旧侧栏也有这个计数）。
+  React.useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .interceptPending()
+        .then((list) => {
+          if (alive) setPending(Array.isArray(list) ? list.length : 0);
+        })
+        .catch(() => {
+          // 失败保留上一次计数。
+        });
+    void load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="通知" title="通知">
+        <Button variant="ghost" size="icon-sm" aria-label="通知" title="通知" className="relative">
           <BellIcon className="size-4" />
+          {pending > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-medium text-white tabular-nums">
+              {pending > 99 ? "99+" : pending}
+            </span>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel>通知</DropdownMenuLabel>
-        <div className="px-3 pt-1 pb-4 text-center text-muted-foreground text-xs">暂无新通知</div>
+        {pending > 0 ? (
+          <DropdownMenuItem asChild>
+            <Link href="/function/tasks/approvals">
+              <ShieldAlertIcon />
+              {pending} 条待审批
+            </Link>
+          </DropdownMenuItem>
+        ) : (
+          <div className="px-3 pt-1 pb-4 text-center text-muted-foreground text-xs">暂无新通知</div>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/system/notify">
@@ -91,8 +130,16 @@ function HelpMenu({ version }: { version: string }) {
             <Maximize2Icon className="size-3.5" />
             <kbd className="rounded border bg-muted px-1">⇧F</kbd> 沉浸模式
           </span>
+          <span className="flex items-center gap-2">
+            <KeyboardIcon className="size-3.5" />
+            <kbd className="rounded border bg-muted px-1">⌘B</kbd> 收起/展开侧栏
+          </span>
         </div>
         <DropdownMenuSeparator />
+        <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-muted-foreground text-xs">
+          <span>当前时间</span>
+          <LiveClock className="hidden border-0 bg-transparent px-0 py-0 text-[11px] sm:inline-flex" />
+        </div>
         <DropdownMenuItem disabled className="text-muted-foreground">
           <InfoIcon />
           版本 {version || "dev"}

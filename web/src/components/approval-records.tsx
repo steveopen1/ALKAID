@@ -92,15 +92,18 @@ function agentLabel(row: InterceptApprovalRow) {
   const labels: Record<string, string> = {
     auto: "自动 Agent",
     mainagent: "主 Agent",
-    planner: "规划 Agent",
-    worker: "执行器",
+    planner: "规划 Planner",
+    worker: "工程师",
     reporter: "报告编写",
     retester: "复测 Agent",
     pentest: "渗透测试 Agent",
   };
   if (key && labels[key]) return labels[key];
   const raw = (row.agent_name || "").trim();
-  if (/^work#\d+(?:\s|$)/i.test(raw)) return "执行器";
+  if (/^work#\d+(?:\s|$)/i.test(raw)) {
+    const intent = raw.match(/#(\d+)\s*$/);
+    return intent ? `工程师 #${intent[1]}` : "工程师";
+  }
   const rawKey = raw.toLowerCase();
   if (labels[rawKey]) return labels[rawKey];
   return raw || "未知 Agent";
@@ -161,7 +164,10 @@ function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; show
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {decisionSource === "fallback" ? (
-        <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
+        <Badge
+          variant="outline"
+          className="border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
+        >
           <ShieldCheckIcon />
           模型兜底放行
         </Badge>
@@ -747,7 +753,10 @@ function ApprovalTable({
     const target = e.target as HTMLElement | null;
     if (
       target &&
-      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
     ) {
       return;
     }
@@ -994,23 +1003,20 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       .catch(() => {});
   }, []);
 
-  const changeRetention = React.useCallback(
-    async (days: number) => {
-      setRetentionBusy(true);
-      try {
-        await api.setSettings({ intercept_retention_days: days });
-        setRetentionDays(days);
-        toast.success(
-          days === 0 ? "已设为永久保留审批记录" : `保留 ${days} 天，超期的已决策记录将被自动清理（待审批永不清）`,
-        );
-      } catch (e) {
-        toast.error(`设置保留天数失败：${(e as Error).message}`);
-      } finally {
-        setRetentionBusy(false);
-      }
-    },
-    [],
-  );
+  const changeRetention = React.useCallback(async (days: number) => {
+    setRetentionBusy(true);
+    try {
+      await api.setSettings({ intercept_retention_days: days });
+      setRetentionDays(days);
+      toast.success(
+        days === 0 ? "已设为永久保留审批记录" : `保留 ${days} 天，超期的已决策记录将被自动清理（待审批永不清）`,
+      );
+    } catch (e) {
+      toast.error(`设置保留天数失败：${(e as Error).message}`);
+    } finally {
+      setRetentionBusy(false);
+    }
+  }, []);
 
   const toggleFallback = React.useCallback(
     async (v: boolean) => {
@@ -1231,296 +1237,300 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           单独渲染会在运行时报错、整页白屏 —— 这里用受控 Tabs + 条件渲染，
           不需要 TabsContent（三个分支各自是整块视图，不适合常驻 DOM）。 */}
       <Tabs value={topTab} onValueChange={(v) => setTopTab(v as typeof topTab)} className="gap-4">
-      <div className="no-scrollbar -mb-1 min-w-0 overflow-x-auto">
-        <TabsList variant="default" className="min-w-max">
-          <TabsTrigger value="summary">命中汇总</TabsTrigger>
-          <TabsTrigger value="pending">
-            待处理
-            {pending.length > 0 && (
-              <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
-                {pending.length > 99 ? "99+" : pending.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="records">全部记录</TabsTrigger>
-        </TabsList>
-      </div>
-      {/* ── 命中汇总 ── */}
-      {topTab === "summary" ? (
-      <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-xs">按最近命中时间与命中次数排序：判断哪条规则实际在挡，哪条已经形同虚设。</p>
+        <div className="no-scrollbar -mb-1 min-w-0 overflow-x-auto">
+          <TabsList variant="default" className="min-w-max">
+            <TabsTrigger value="summary">命中汇总</TabsTrigger>
+            <TabsTrigger value="pending">
+              待处理
+              {pending.length > 0 && (
+                <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
+                  {pending.length > 99 ? "99+" : pending.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="records">全部记录</TabsTrigger>
+          </TabsList>
+        </div>
+        {/* ── 命中汇总 ── */}
+        {topTab === "summary" ? (
+          <div className="flex flex-col gap-4">
+            <p className="text-muted-foreground text-xs">
+              按最近命中时间与命中次数排序：判断哪条规则实际在挡，哪条已经形同虚设。
+            </p>
 
-      {/* 拦截画像：状态构成 + 哪些工具最常被拦 + 拦截量随时间。
+            {/* 拦截画像：状态构成 + 哪些工具最常被拦 + 拦截量随时间。
           这三块回答的是「规则在拦什么」，规则命中表回答的是「哪条规则在挡」，
           两者互补 —— 前者是业务视角，后者是配置视角。 */}
-      {(viz.byStatus.length > 0 || viz.byTool.length > 0 || viz.daily.length > 0) && (
-        <div className="grid gap-3 lg:grid-cols-3">
-          <Card className="py-3">
-            <CardContent className="px-4">
-              <DistributionBar
-                segments={viz.byStatus.map((x) => ({
-                  label: STATUS_LABEL[x.status] ?? x.status,
-                  value: x.count,
-                  tone: STATUS_TONE[x.status] ?? "slate",
-                }))}
-                title="处置状态"
-              />
-            </CardContent>
-          </Card>
-          <Card className="py-3">
-            <CardContent className="px-4">
-              <RankBars
-                rows={viz.byTool.map((x) => ({ label: x.tool_name, value: x.total, tone: "amber" as VizTone }))}
-                title="最常被拦的工具 Top 6"
-                limit={6}
-                valueSuffix=" 次"
-              />
-            </CardContent>
-          </Card>
-          <Card className="py-3">
-            <CardContent className="px-4">
-              <MiniTrend
-                points={viz.daily.map((d) => ({ label: d.day, value: d.count }))}
-                title="近 14 天拦截量"
-                tone="amber"
-                height={44}
-                valueSuffix=" 次"
-              />
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            {(viz.byStatus.length > 0 || viz.byTool.length > 0 || viz.daily.length > 0) && (
+              <div className="grid gap-3 lg:grid-cols-3">
+                <Card className="py-3">
+                  <CardContent className="px-4">
+                    <DistributionBar
+                      segments={viz.byStatus.map((x) => ({
+                        label: STATUS_LABEL[x.status] ?? x.status,
+                        value: x.count,
+                        tone: STATUS_TONE[x.status] ?? "slate",
+                      }))}
+                      title="处置状态"
+                    />
+                  </CardContent>
+                </Card>
+                <Card className="py-3">
+                  <CardContent className="px-4">
+                    <RankBars
+                      rows={viz.byTool.map((x) => ({ label: x.tool_name, value: x.total, tone: "amber" as VizTone }))}
+                      title="最常被拦的工具 Top 6"
+                      limit={6}
+                      valueSuffix=" 次"
+                    />
+                  </CardContent>
+                </Card>
+                <Card className="py-3">
+                  <CardContent className="px-4">
+                    <MiniTrend
+                      points={viz.daily.map((d) => ({ label: d.day, value: d.count }))}
+                      title="近 14 天拦截量"
+                      tone="amber"
+                      height={44}
+                      valueSuffix=" 次"
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+            )}
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
-        </Alert>
-      ) : null}
-      {ruleStats.length ? (
-        <section className="rounded-xl border">
-          <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
-            <ShieldAlertIcon className="size-4" />
-            规则命中（{ruleStats.length} 条规则）
-            <span className="text-muted-foreground text-xs">按命中次数排序，据此判断哪条规则在挡</span>
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
+              </Alert>
+            ) : null}
+            {ruleStats.length ? (
+              <section className="rounded-xl border">
+                <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
+                  <ShieldAlertIcon className="size-4" />
+                  规则命中（{ruleStats.length} 条规则）
+                  <span className="text-muted-foreground text-xs">按命中次数排序，据此判断哪条规则在挡</span>
+                </div>
+                <Table aria-label="规则命中统计">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>规则</TableHead>
+                      <TableHead className="w-20 text-right">命中</TableHead>
+                      <TableHead className="w-20 text-right">拒绝</TableHead>
+                      <TableHead className="w-20 text-right">允许</TableHead>
+                      <TableHead className="hidden w-20 text-right sm:table-cell">待审</TableHead>
+                      <TableHead className="hidden w-20 text-right md:table-cell">超时</TableHead>
+                      <TableHead className="hidden w-36 lg:table-cell">最近命中</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {ruleStats.map((r) => (
+                      <TableRow key={`${r.rule_id}-${r.rule_name}`}>
+                        <TableCell className="truncate">
+                          {r.rule_name || <span className="text-muted-foreground">（规则已删除或人工直决）</span>}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{r.total}</TableCell>
+                        <TableCell className="text-right tabular-nums text-red-600">{r.denied}</TableCell>
+                        <TableCell className="text-right tabular-nums text-emerald-600">{r.allowed}</TableCell>
+                        <TableCell className="hidden text-right tabular-nums sm:table-cell">{r.pending}</TableCell>
+                        <TableCell className="hidden text-right tabular-nums md:table-cell">{r.timedout}</TableCell>
+                        <TableCell className="hidden text-muted-foreground lg:table-cell">
+                          {r.last_at ? new Date(r.last_at).toLocaleString() : "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </section>
+            ) : (
+              <section className="text-muted-foreground rounded-xl border px-4 py-10 text-center text-sm">
+                暂无命中记录。规则被触发过之后，这里会按规则汇总命中数。
+              </section>
+            )}
           </div>
-          <Table aria-label="规则命中统计">
-            <TableHeader>
-              <TableRow>
-                <TableHead>规则</TableHead>
-                <TableHead className="w-20 text-right">命中</TableHead>
-                <TableHead className="w-20 text-right">拒绝</TableHead>
-                <TableHead className="w-20 text-right">允许</TableHead>
-                <TableHead className="hidden w-20 text-right sm:table-cell">待审</TableHead>
-                <TableHead className="hidden w-20 text-right md:table-cell">超时</TableHead>
-                <TableHead className="hidden w-36 lg:table-cell">最近命中</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ruleStats.map((r) => (
-                <TableRow key={`${r.rule_id}-${r.rule_name}`}>
-                  <TableCell className="truncate">
-                    {r.rule_name || <span className="text-muted-foreground">（规则已删除或人工直决）</span>}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">{r.total}</TableCell>
-                  <TableCell className="text-right tabular-nums text-red-600">{r.denied}</TableCell>
-                  <TableCell className="text-right tabular-nums text-emerald-600">{r.allowed}</TableCell>
-                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{r.pending}</TableCell>
-                  <TableCell className="hidden text-right tabular-nums md:table-cell">{r.timedout}</TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">
-                    {r.last_at ? new Date(r.last_at).toLocaleString() : "—"}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </section>
-      ) : (
-        <section className="text-muted-foreground rounded-xl border px-4 py-10 text-center text-sm">
-          暂无命中记录。规则被触发过之后，这里会按规则汇总命中数。
-        </section>
-      )}
-      </div>
-      ) : null}
+        ) : null}
 
-      {/* ── 待处理 ── */}
-      {topTab === "pending" ? (
-      <div className="flex flex-col gap-4">
-      {pendingError ? (
-        <Alert variant="destructive">
-          <AlertDescription>待审批加载失败：{pendingError}。请点击刷新重试。</AlertDescription>
-        </Alert>
-      ) : null}
-      {pending.length ? (
-        <section className="rounded-xl border">
-          <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
-            <ShieldAlertIcon className="size-4" />
-            待处理（{pending.length}）<span className="text-muted-foreground text-xs">展开后允许或拒绝</span>
-            <span className="ml-auto text-muted-foreground text-xs">J/K 移动 · Enter 展开</span>
+        {/* ── 待处理 ── */}
+        {topTab === "pending" ? (
+          <div className="flex flex-col gap-4">
+            {pendingError ? (
+              <Alert variant="destructive">
+                <AlertDescription>待审批加载失败：{pendingError}。请点击刷新重试。</AlertDescription>
+              </Alert>
+            ) : null}
+            {pending.length ? (
+              <section className="rounded-xl border">
+                <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
+                  <ShieldAlertIcon className="size-4" />
+                  待处理（{pending.length}）<span className="text-muted-foreground text-xs">展开后允许或拒绝</span>
+                  <span className="ml-auto text-muted-foreground text-xs">J/K 移动 · Enter 展开</span>
+                </div>
+                <ApprovalTable rows={pending} busy={deciding} decide={decide} revision={revision} label="待处理审批" />
+              </section>
+            ) : (
+              <section className="text-muted-foreground rounded-xl border px-4 py-10 text-center text-sm">
+                当前没有待处理的审批请求。
+              </section>
+            )}
           </div>
-          <ApprovalTable rows={pending} busy={deciding} decide={decide} revision={revision} label="待处理审批" />
-        </section>
-      ) : (
-        <section className="text-muted-foreground rounded-xl border px-4 py-10 text-center text-sm">
-          当前没有待处理的审批请求。
-        </section>
-      )}
-      </div>
-      ) : null}
+        ) : null}
 
-      {/* ── 全部记录 ── */}
-      {topTab === "records" ? (
-      <div className="flex flex-col gap-4">
-      <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label="审批记录筛选">
-                <Field className="w-full sm:min-w-80 sm:flex-1">
-                  <FieldLabel htmlFor={`${filterID}-search`}>搜索审批内容</FieldLabel>
-                  <div className="flex gap-2">
-                    <div className="relative min-w-0 flex-1">
-                      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        id={`${filterID}-search`}
-                        className="pl-8"
-                        value={searchText}
-                        maxLength={200}
-                        placeholder="编号、标题、URL、命令或脚本内容"
-                        onChange={(event) => setSearchText(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            submitSearch();
-                          }
-                        }}
-                      />
-                    </div>
-                    <Button type="button" variant="outline" onClick={submitSearch}>
-                      搜索
-                    </Button>
+        {/* ── 全部记录 ── */}
+        {topTab === "records" ? (
+          <div className="flex flex-col gap-4">
+            <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label="审批记录筛选">
+              <Field className="w-full sm:min-w-80 sm:flex-1">
+                <FieldLabel htmlFor={`${filterID}-search`}>搜索审批内容</FieldLabel>
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id={`${filterID}-search`}
+                      className="pl-8"
+                      value={searchText}
+                      maxLength={200}
+                      placeholder="编号、标题、URL、命令或脚本内容"
+                      onChange={(event) => setSearchText(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          submitSearch();
+                        }
+                      }}
+                    />
                   </div>
-                </Field>
-                <Field className="w-full sm:w-40">
-                  <FieldLabel>审批时间从</FieldLabel>
-                  <DateSelect
-                    value={fromDate}
-                    onValueChange={(value) => changeDate("from", value)}
-                    optional
-                    placeholder="选择开始日期"
-                    aria-label="审批时间从"
-                  />
-                </Field>
-                <Field className="w-full sm:w-40">
-                  <FieldLabel>审批时间至</FieldLabel>
-                  <DateSelect
-                    value={toDate}
-                    onValueChange={(value) => changeDate("to", value)}
-                    optional
-                    placeholder="选择结束日期"
-                    aria-label="审批时间至"
-                  />
-                </Field>
-                <Field className="w-full sm:w-40">
-                  <FieldLabel htmlFor={`${filterID}-status`}>审批状态</FieldLabel>
-                  <Select
-                    value={filter.status ?? "all"}
-                    onValueChange={(value) =>
-                      changeFilter({
-                        ...filter,
-                        status: value === "all" ? undefined : (value as InterceptApprovalFilter["status"]),
-                      })
-                    }
-                  >
-                    <SelectTrigger id={`${filterID}-status`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="all">全部状态</SelectItem>
-                        <SelectItem value="denied">已拒绝</SelectItem>
-                        <SelectItem value="pending">待审批</SelectItem>
-                        <SelectItem value="allowed">已允许</SelectItem>
-                        <SelectItem value="timeout">已超时</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field className="w-full sm:w-40">
-                  <FieldLabel htmlFor={`${filterID}-source`}>判定来源</FieldLabel>
-                  <Select
-                    value={filter.decision_source ?? "all"}
-                    onValueChange={(value) =>
-                      changeFilter({
-                        ...filter,
-                        decision_source: value === "all" ? undefined : (value as InterceptApprovalFilter["decision_source"]),
-                      })
-                    }
-                  >
-                    <SelectTrigger id={`${filterID}-source`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="all">全部来源</SelectItem>
-                        <SelectItem value="model">模型判定</SelectItem>
-                        <SelectItem value="rule">规则判定</SelectItem>
-                        <SelectItem value="manual">人工判定</SelectItem>
-                        <SelectItem value="unknown">来源未知</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                {filtered ? (
-                  <Button variant="ghost" size="sm" onClick={() => changeFilter({})}>
-                    清除筛选
+                  <Button type="button" variant="outline" onClick={submitSearch}>
+                    搜索
                   </Button>
+                </div>
+              </Field>
+              <Field className="w-full sm:w-40">
+                <FieldLabel>审批时间从</FieldLabel>
+                <DateSelect
+                  value={fromDate}
+                  onValueChange={(value) => changeDate("from", value)}
+                  optional
+                  placeholder="选择开始日期"
+                  aria-label="审批时间从"
+                />
+              </Field>
+              <Field className="w-full sm:w-40">
+                <FieldLabel>审批时间至</FieldLabel>
+                <DateSelect
+                  value={toDate}
+                  onValueChange={(value) => changeDate("to", value)}
+                  optional
+                  placeholder="选择结束日期"
+                  aria-label="审批时间至"
+                />
+              </Field>
+              <Field className="w-full sm:w-40">
+                <FieldLabel htmlFor={`${filterID}-status`}>审批状态</FieldLabel>
+                <Select
+                  value={filter.status ?? "all"}
+                  onValueChange={(value) =>
+                    changeFilter({
+                      ...filter,
+                      status: value === "all" ? undefined : (value as InterceptApprovalFilter["status"]),
+                    })
+                  }
+                >
+                  <SelectTrigger id={`${filterID}-status`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="all">全部状态</SelectItem>
+                      <SelectItem value="denied">已拒绝</SelectItem>
+                      <SelectItem value="pending">待审批</SelectItem>
+                      <SelectItem value="allowed">已允许</SelectItem>
+                      <SelectItem value="timeout">已超时</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field className="w-full sm:w-40">
+                <FieldLabel htmlFor={`${filterID}-source`}>判定来源</FieldLabel>
+                <Select
+                  value={filter.decision_source ?? "all"}
+                  onValueChange={(value) =>
+                    changeFilter({
+                      ...filter,
+                      decision_source:
+                        value === "all" ? undefined : (value as InterceptApprovalFilter["decision_source"]),
+                    })
+                  }
+                >
+                  <SelectTrigger id={`${filterID}-source`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="all">全部来源</SelectItem>
+                      <SelectItem value="model">模型判定</SelectItem>
+                      <SelectItem value="rule">规则判定</SelectItem>
+                      <SelectItem value="manual">人工判定</SelectItem>
+                      <SelectItem value="unknown">来源未知</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {filtered ? (
+                <Button variant="ghost" size="sm" onClick={() => changeFilter({})}>
+                  清除筛选
+                </Button>
+              ) : null}
+            </FieldGroup>
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
+              </Alert>
+            ) : null}
+            <section className="rounded-xl border">
+              <div className="border-b px-4 py-3 font-medium text-sm">
+                {filtered ? "筛选结果" : "全部记录"}（{total}）
+                {filter.q ? (
+                  <span className="ml-2 break-all font-normal text-muted-foreground text-xs">搜索：{filter.q}</span>
                 ) : null}
-              </FieldGroup>{error ? (
-        <Alert variant="destructive">
-          <AlertDescription>记录加载失败：{error}。请点击刷新重试。</AlertDescription>
-        </Alert>
-      ) : null}
-      <section className="rounded-xl border">
-        <div className="border-b px-4 py-3 font-medium text-sm">
-          {filtered ? "筛选结果" : "全部记录"}（{total}）
-          {filter.q ? (
-            <span className="ml-2 break-all font-normal text-muted-foreground text-xs">搜索：{filter.q}</span>
-          ) : null}
-        </div>
-        {loading ? (
-          <div className="flex flex-col gap-3 p-4">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+              </div>
+              {loading ? (
+                <div className="flex flex-col gap-3 p-4">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : null}
+              {!loading && !rows.length && !error ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <ClipboardListIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>{filtered ? "没有符合筛选条件的审批记录" : "暂无审批记录"}</EmptyTitle>
+                    <EmptyDescription>
+                      {filtered
+                        ? "请调整审批状态或判定来源，或清除筛选查看全部记录。"
+                        : "规则或模型作出审批决定后，记录将显示在这里。"}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : null}
+              {rows.length ? (
+                <ApprovalTable rows={rows} busy={deciding} decide={decide} revision={revision} label="审批记录列表" />
+              ) : null}
+              {!loading && !error ? (
+                <TablePagination
+                  page={page}
+                  pageSize={pageSize}
+                  total={total}
+                  onPageChange={setPage}
+                  onPageSizeChange={changePageSize}
+                  pageSizeOptions={[10, 20, 50]}
+                />
+              ) : null}
+            </section>
           </div>
         ) : null}
-        {!loading && !rows.length && !error ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ClipboardListIcon />
-              </EmptyMedia>
-              <EmptyTitle>{filtered ? "没有符合筛选条件的审批记录" : "暂无审批记录"}</EmptyTitle>
-              <EmptyDescription>
-                {filtered
-                  ? "请调整审批状态或判定来源，或清除筛选查看全部记录。"
-                  : "规则或模型作出审批决定后，记录将显示在这里。"}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : null}
-        {rows.length ? (
-          <ApprovalTable rows={rows} busy={deciding} decide={decide} revision={revision} label="审批记录列表" />
-        ) : null}
-        {!loading && !error ? (
-          <TablePagination
-            page={page}
-            pageSize={pageSize}
-            total={total}
-            onPageChange={setPage}
-            onPageSizeChange={changePageSize}
-            pageSizeOptions={[10, 20, 50]}
-          />
-        ) : null}
-      </section>
-      </div>
-      ) : null}
       </Tabs>
     </div>
   );
