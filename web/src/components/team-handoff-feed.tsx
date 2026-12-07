@@ -39,6 +39,7 @@ import {
   WrenchIcon,
 } from "lucide-react";
 
+import { EngineerAvatar } from "@/components/engineer-avatar";
 import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,7 +78,7 @@ const AGENTS: Record<TeamAgentKey, AgentMeta> = {
     tone: "bg-amber-500/15 text-amber-600 dark:text-amber-300",
   },
   worker: {
-    name: "Worker",
+    name: "工程师",
     short: "W",
     icon: TerminalIcon,
     tone: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
@@ -123,7 +124,12 @@ function agentOf(a: Activity): TeamAgentKey {
 }
 
 const agentLabel = (agent: TeamAgentKey, intentId?: string) =>
-  agent === "worker" && intentId ? `Worker #${intentId}` : AGENTS[agent].name;
+  agent === "worker" && intentId ? `工程师 #${intentId}` : AGENTS[agent].name;
+
+/** 头像 seed：角色固定一张脸，Worker 按 intent id 稳定分配不同工程师。 */
+export function teamAvatarSeed(agent: TeamAgentKey, intentId?: string): string {
+  return agent === "worker" && intentId ? `worker-${intentId}` : `agent-${agent}`;
+}
 
 // ── 条目模型 ────────────────────────────────────────────────────────────────────
 
@@ -453,22 +459,14 @@ function fmtFullTime(ts: string): string {
 }
 
 function Avatar({ agent, intentId }: { agent: TeamAgentKey; intentId?: string }) {
-  const meta = AGENTS[agent];
-  const Icon = meta.icon;
   return (
-    <span
-      className={cn(
-        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full font-medium text-[10px]",
-        meta.tone,
-      )}
+    <EngineerAvatar
+      seed={teamAvatarSeed(agent, intentId)}
+      role={agent}
+      size={28}
       title={agentLabel(agent, intentId)}
-    >
-      {agent === "worker" && intentId ? (
-        <span className="tabular-nums">#{intentId}</span>
-      ) : (
-        <Icon className="size-3.5" />
-      )}
-    </span>
+      className="mt-0.5"
+    />
   );
 }
 
@@ -673,6 +671,12 @@ function HandoffCard({
       )}
     >
       <div className="flex flex-wrap items-center gap-1.5">
+        <EngineerAvatar
+          seed={teamAvatarSeed("worker", entry.intentId)}
+          role="worker"
+          size={22}
+          title={`工程师 #${entry.intentId}`}
+        />
         <ArrowLeftRightIcon
           className={cn(
             "size-3.5 shrink-0",
@@ -687,7 +691,7 @@ function HandoffCard({
         >
           工作交接{!entry.ok && "（中断）"}
         </span>
-        <span className="text-[10px] text-muted-foreground">Worker #{entry.intentId} → 规划 Planner</span>
+        <span className="text-[10px] text-muted-foreground">工程师 #{entry.intentId} → 规划 Planner</span>
         <span className="ml-auto text-[10px] text-muted-foreground">{fmtClock(entry.ts)}</span>
       </div>
       {intentTitle && (
@@ -773,7 +777,7 @@ export function TeamHandoffFeed({
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
           <p className="text-[17px] text-muted-foreground">还没有团队协作记录</p>
           <p className="max-w-md text-xs text-muted-foreground/70">
-            主 Agent 派出探索方向、Worker 执行并交接、规划者复盘的过程会在这里按时间汇成一条团队流。
+            主 Agent 派出探索方向、工程师执行并交接、规划者复盘的过程会在这里按时间汇成一条团队流。
           </p>
         </div>
       ) : (
@@ -851,7 +855,7 @@ function UserEntry({
     <div ref={ref} className="flex w-full min-w-0 justify-end gap-2">
       <div className="flex min-w-0 max-w-[86%] flex-col items-end gap-1">
         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          {entry.intentId && <span>→ Worker #{entry.intentId}</span>}
+          {entry.intentId && <span>→ 工程师 #{entry.intentId}</span>}
           <span>你</span>
           <span title={fmtFullTime(entry.ts)}>{fmtClock(entry.ts)}</span>
         </div>
@@ -931,7 +935,7 @@ function InterceptEntry({
         <CircleAlertIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
         <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">请求确认</span>
         <span className="text-[10px] text-muted-foreground">
-          {entry.intentId ? `Worker #${entry.intentId}` : "主 Agent"}
+          {entry.intentId ? `工程师 #${entry.intentId}` : "主 Agent"}
         </span>
         <span className="ml-auto text-[10px] text-muted-foreground">{fmtClock(entry.ts)}</span>
       </div>

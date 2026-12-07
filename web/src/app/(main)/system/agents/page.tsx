@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { AgentEditor } from "@/components/agent-editor";
 import { ClickableRow } from "@/components/clickable-row";
+import { EngineerAvatar, type EngineerRole } from "@/components/engineer-avatar";
 // 【二开·P-TPL·U8】起
 import { PlannerTemplateManager, WorkerTemplateManager } from "@/components/prompt-template-manager";
 import {
@@ -55,6 +56,33 @@ import type { Agent } from "@/lib/types";
 // 功能介绍：AgentGridCard 加 onOpenPlannerTemplates 可选属性——仅 planner 瓦片传入，
 //           在统计行渲染「提示词：模板库 →」chip，点击打开 planner模板管理 Sheet（U8-c）
 // 二开日期：2026-10-21
+// Agent 瓦片头像：四个内建角色沿用会话页的固定面孔（主控/规划/审核/执行），
+// 其余 Agent 按 key 生成不同工程师——否则 14 张卡片全是同一个头像，读者分不清。
+const CORE_AGENT_ROLE: Record<string, EngineerRole> = {
+  mainagent: "main",
+  planner: "planner",
+  review: "review",
+  worker: "worker",
+};
+
+// 与会话页/团队流共用 seed：同一个内建 Agent 在各处是同一张脸。
+const CORE_AGENT_SEED: Record<string, string> = {
+  mainagent: "main",
+  planner: "planner",
+  review: "review",
+  worker: "worker",
+};
+
+function agentAvatarRole(key: string): EngineerRole {
+  if (CORE_AGENT_ROLE[key]) return CORE_AGENT_ROLE[key];
+  const k = key.toLowerCase();
+  if (k.includes("goal") || k.includes("plan")) return "planner";
+  if (k.includes("review") || k.includes("retest") || k.includes("dispatch")) return "review";
+  if (k.includes("main") || k.includes("report")) return "main";
+  if (k.includes("asset") || k.includes("tool") || k.includes("trace") || k.includes("credential")) return "system";
+  return "worker";
+}
+
 // AgentGridCard is one clickable tile opening the agent's editor drawer. Custom
 // (non-builtin) agents get a delete button.
 function AgentGridCard({
@@ -83,7 +111,13 @@ function AgentGridCard({
     <div className="hover:border-primary/50 group relative flex flex-col gap-2 rounded-lg border p-4 transition-colors">
       <button type="button" onClick={onOpen} className="flex flex-col gap-2 text-left">
         <div className="flex flex-wrap items-center gap-2">
-          <Bot className="text-muted-foreground size-4" />
+          <EngineerAvatar
+            seed={`agent-${CORE_AGENT_SEED[agent.key] ?? agent.key}`}
+            role={agentAvatarRole(agent.key)}
+            size={22}
+            variant={!CORE_AGENT_ROLE[agent.key]}
+            title={agent.name}
+          />
           <span className="text-sm font-medium">{agent.name}</span>
           <span className="text-muted-foreground font-mono text-xs">{agent.key}</span>
           {agent.builtin ? (
