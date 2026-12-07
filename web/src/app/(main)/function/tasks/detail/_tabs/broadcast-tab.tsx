@@ -42,6 +42,9 @@ import { taskAssetTypeLabel } from "@/lib/task-assets";
 import type { Edge, ExploreKind, FindingAsset, NewAssetType, TaskNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { EngineerAvatar } from "@/components/engineer-avatar";
+import { workerRoleInfo } from "@/lib/worker-role";
+
 import { BroadcastTimeline } from "./broadcast-timeline";
 
 const PAGE_SIZES = [20, 50, 100];
@@ -51,6 +54,16 @@ type KindMeta = { label: string; icon: LucideIcon; dot: string; chip: string };
 
 // 播报板自己的展示元数据。刻意不复用探索链路图那份:图是拓扑视角(节点卡片、连线配色),
 // 播报是流水视角(时间轴行),两边的信息密度和配色需求不同,各自演进更省事。
+function OriginBadge({ origin, compact = false }: { origin?: string; compact?: boolean }) {
+  const info = workerRoleInfo(origin || "system");
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <EngineerAvatar seed={info.seed} role={info.role} size={compact ? 16 : 18} title={info.label} />
+      <span className="truncate text-muted-foreground text-xs">{info.label}</span>
+    </span>
+  );
+}
+
 const KIND_META: Record<string, KindMeta> = {
   begin: {
     label: "起点",
@@ -347,7 +360,7 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground text-xs">
         <span>类型 {meta.label}</span>
-        <span>来源 {node.origin || "system"}</span>
+        <span>来源 {workerRoleInfo(node.origin || "system").label}</span>
         <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString("zh-CN")}</span>
       </div>
       <p className="line-clamp-4 text-xs [overflow-wrap:anywhere]">{summary || "（无摘要）"}</p>
@@ -479,7 +492,9 @@ function BroadcastRow({
                   新
                 </span>
               )}
-              <span className="ml-auto shrink-0 text-muted-foreground text-xs">{node.origin || "system"}</span>
+              <span className="ml-auto shrink-0">
+                <OriginBadge origin={node.origin} compact />
+              </span>
             </div>
             {/* 主线一句 + 结构化要点。展开态显示完整原文，收起态只留可扫读的骨架。 */}
             {open ? (
@@ -523,7 +538,7 @@ function BroadcastRow({
                 节点 <code className="font-mono">#{node.id}</code>
               </span>
               <span>类型 {meta.label}</span>
-              <span>来源 {node.origin || "system"}</span>
+              <span>来源 {workerRoleInfo(node.origin || "system").label}</span>
               <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString("zh-CN")}</span>
             </div>
             {node.state === "deleted" && node.delete_reason && (

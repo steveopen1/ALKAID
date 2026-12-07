@@ -27,6 +27,15 @@ export function workerRoleInfo(worker: string, intentId?: string | number | null
   if (worker === "review") {
     return { role: "review", label: "审核 Review", seed: "agent-review" };
   }
+  if (worker === "goals") {
+    return { role: "planner", label: "规划 Planner", seed: "agent-planner" };
+  }
+  if (worker === "human") {
+    return { role: "main", label: "人工", seed: "agent-human" };
+  }
+  if (worker === "compactor") {
+    return { role: "system", label: "上下文压缩", seed: "agent-compactor" };
+  }
   if (worker === "system" || worker === "guard") {
     return { role: "system", label: "系统", seed: "agent-system" };
   }

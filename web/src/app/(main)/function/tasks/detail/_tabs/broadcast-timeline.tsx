@@ -16,9 +16,11 @@ import * as React from "react";
 import { InfoIcon, Loader2Icon, MousePointerClickIcon } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { EngineerAvatar } from "@/components/engineer-avatar";
 import { api } from "@/lib/api";
 import type { ExplorationTimeline, ExploreKind, TaskNode, TimelineBucket, TimelinePoint } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { workerRoleInfo } from "@/lib/worker-role";
 
 const POLL_MS = 10000;
 
@@ -46,22 +48,6 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 const KIND_ORDER: ExploreKind[] = ["goal", "intent", "fact", "finding", "hint", "digest"];
-
-// 执行者的显示名。origin 是后端写入的真实身份（planner/work#N/compactor/human/system），
-// 不认识的保持原样——猜错比不猜更糟。
-function originLabel(origin: string): { name: string; hint?: string } {
-  if (!origin) return { name: "system" };
-  if (origin === "planner") return { name: "规划 Planner", hint: "planner" };
-  if (origin === "mainagent") return { name: "主 Agent", hint: "mainagent" };
-  if (origin === "review") return { name: "审核 Review", hint: "review" };
-  if (origin === "compactor") return { name: "compactor", hint: "压缩" };
-  if (origin === "human") return { name: "human", hint: "人工" };
-  if (origin === "system") return { name: "system", hint: "系统" };
-  if (origin === "goals") return { name: "goals", hint: "目标维护" };
-  const m = origin.match(/^work#(\d+)$/);
-  if (m) return { name: `工程师 #${m[1]}`, hint: `work#${m[1]}` };
-  return { name: origin };
-}
 
 const clockFmt = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit",
@@ -300,7 +286,9 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
   const lanes = React.useMemo(() => {
     const by = new Map<string, TimelinePoint[]>();
     for (const p of points) {
-      const key = p.origin || "system";
+      // goals 是 Goal Agent 的目标拆解，和 planner 是同一个人；合并成一条泳道，
+      // 避免时间轴上出现两行都叫「规划 Planner」。
+      const key = p.origin === "goals" ? "planner" : p.origin || "system";
       const list = by.get(key);
       if (list) list.push(p);
       else by.set(key, [p]);
@@ -453,12 +441,15 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
             {/* 泳道 */}
             <div className="mt-1 flex flex-col">
               {lanes.map((lane) => {
-                const { name, hint } = originLabel(lane.origin);
+                const info = workerRoleInfo(lane.origin);
                 return (
                   <div key={lane.origin} className="group flex items-center border-t border-border/40 first:border-t-0">
-                    <div className="flex w-[5.5rem] shrink-0 items-center gap-1 py-2 pl-0.5 text-xs">
-                      <span className="truncate font-medium">{name}</span>
-                      {hint && <span className="shrink-0 text-[10px] text-muted-foreground">{hint}</span>}
+                    <div
+                      className="flex w-[7.5rem] shrink-0 items-center gap-1.5 py-2 pl-0.5 text-xs"
+                      title={lane.origin}
+                    >
+                      <EngineerAvatar seed={info.seed} role={info.role} size={18} title={info.label} />
+                      <span className="truncate font-medium">{info.label}</span>
                     </div>
                     <div className="relative min-w-0 flex-1 py-1" style={{ height: 38 }}>
                       {/* 刻度竖线：也按真实位置画，和上面的标签、下面的点共用同一套坐标 */}
@@ -498,7 +489,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
                               title={
                                 multi
                                   ? `${dots.length} 条事件（${new Date(t).toLocaleString("zh-CN")}）· 点击看最新一条`
-                                  : `${KIND_LABEL[newest.type] ?? newest.type} · ${newest.title || `#${newest.id}`}\n${hhmm(t)} · ${name}`
+                                  : `${KIND_LABEL[newest.type] ?? newest.type} · ${newest.title || `#${newest.id}`}\n${hhmm(t)} · ${info.label}`
                               }
                               aria-label={
                                 multi
@@ -667,7 +658,7 @@ function SelectedDetail({
   onClose: () => void;
 }) {
   const t = Date.parse(point.ts);
-  const { name } = originLabel(point.origin);
+  const info = workerRoleInfo(point.origin);
   const summary = detail ? payloadSummary(detail) : "";
 
   return (
@@ -692,7 +683,10 @@ function SelectedDetail({
 
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
         <span>{hhmm(t)}</span>
-        <span>{name}</span>
+        <span className="inline-flex items-center gap-1.5">
+          <EngineerAvatar seed={info.seed} role={info.role} size={16} title={info.label} />
+          {info.label}
+        </span>
         {point.priority > 0 && <span>P{point.priority}</span>}
         {point.severity && <span>{severityLabel(point.severity)}</span>}
       </div>
