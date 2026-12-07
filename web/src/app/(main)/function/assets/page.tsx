@@ -33,7 +33,6 @@ import { DistributionBar, type VizTone } from "@/components/biz-viz";
 import { AssetDslSearch } from "@/components/asset-dsl-search";
 import { InlineCopy } from "@/components/copy-button";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
-import { PageHeader } from "@/components/page-header";
 import { IntelligencePanel } from "@/components/intelligence-panel";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { ScopeTextEditor } from "@/components/scope-text-editor";
@@ -470,6 +469,67 @@ function AssetsContent() {
     />
   );
 
+  // 资产页没有标题行：类型 Tabs 就是导航，操作条与它同一行右对齐。
+  const assetActions = (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {tab !== "company" ? (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={selected.size !== 1}
+          title="选择一项资产查看关联情报"
+          onClick={() => setIntelligenceAsset(Array.from(selected)[0])}
+        >
+          关联情报
+        </Button>
+      ) : null}
+      {selected.size > 0 && (
+        <Button variant="destructive" size="sm" onClick={() => openDelete(Array.from(selected) as number[])}>
+          <Trash2Icon className="size-3.5" /> 删除已选 ({selected.size})
+        </Button>
+      )}
+      {/* 排序：资产量大，只有「最近出现」一种顺序时很难定位目标。
+                  字段白名单由后端 db.ParseAssetSort 兜底校验。 */}
+      <Select
+        value={sortField}
+        onValueChange={(value) => {
+          setSortField(value);
+          // 换字段时保持方向语义：名称按升序更自然，其余按降序。
+          setSortOrder(value === "name" ? "asc" : "desc");
+        }}
+      >
+        <SelectTrigger size="sm" className="w-32 shrink-0" aria-label="排序字段">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="last_seen">最近出现</SelectItem>
+          <SelectItem value="created_at">发现时间</SelectItem>
+          <SelectItem value="name">名称</SelectItem>
+          <SelectItem value="status_code">状态码</SelectItem>
+          <SelectItem value="content_length">响应大小</SelectItem>
+        </SelectContent>
+      </Select>
+      <Button
+        variant="outline"
+        size="sm"
+        className="shrink-0"
+        onClick={() => setSortOrder((o) => (o === "desc" ? "asc" : "desc"))}
+        title={sortOrder === "desc" ? "当前：降序，点击切换为升序" : "当前：升序，点击切换为降序"}
+      >
+        {sortOrder === "desc" ? (
+          <ArrowDownWideNarrowIcon className="size-3.5" />
+        ) : (
+          <ArrowUpNarrowWideIcon className="size-3.5" />
+        )}
+        {sortOrder === "desc" ? "降序" : "升序"}
+      </Button>
+      <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
+        <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} /> 刷新
+      </Button>
+      <CompanyDialog onSaved={refresh} />
+    </div>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {assetTargetError ? (
@@ -498,85 +558,21 @@ function AssetsContent() {
           ) : null}
         </DialogContent>
       </Dialog>
-      <PageHeader
-        title="资产"
-        description={
-          <>
-            共 <span className="tabular-nums">{totalAssets}</span> 项资产
-          </>
-        }
-        actions={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-          {tab !== "company" ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={selected.size !== 1}
-              title="选择一项资产查看关联情报"
-              onClick={() => setIntelligenceAsset(Array.from(selected)[0])}
-            >
-              关联情报
-            </Button>
-          ) : null}
-          {selected.size > 0 && (
-            <Button variant="destructive" size="sm" onClick={() => openDelete(Array.from(selected) as number[])}>
-              <Trash2Icon className="size-3.5" /> 删除已选 ({selected.size})
-            </Button>
-          )}
-          {/* 排序：资产量大，只有「最近出现」一种顺序时很难定位目标。
-              字段白名单由后端 db.ParseAssetSort 兜底校验。 */}
-          <Select
-            value={sortField}
-            onValueChange={(value) => {
-              setSortField(value);
-              // 换字段时保持方向语义：名称按升序更自然，其余按降序。
-              setSortOrder(value === "name" ? "asc" : "desc");
-            }}
-          >
-            <SelectTrigger size="sm" className="w-32 shrink-0" aria-label="排序字段">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="last_seen">最近出现</SelectItem>
-              <SelectItem value="created_at">发现时间</SelectItem>
-              <SelectItem value="name">名称</SelectItem>
-              <SelectItem value="status_code">状态码</SelectItem>
-              <SelectItem value="content_length">响应大小</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            onClick={() => setSortOrder((o) => (o === "desc" ? "asc" : "desc"))}
-            title={sortOrder === "desc" ? "当前：降序，点击切换为升序" : "当前：升序，点击切换为降序"}
-          >
-            {sortOrder === "desc" ? (
-              <ArrowDownWideNarrowIcon className="size-3.5" />
-            ) : (
-              <ArrowUpNarrowWideIcon className="size-3.5" />
-            )}
-            {sortOrder === "desc" ? "降序" : "升序"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
-            <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} /> 刷新
-          </Button>
-            <CompanyDialog onSaved={refresh} />
-          </div>
-        }
-      />
 
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="overflow-x-auto overflow-y-hidden">
-          <TabsList variant="default">
-            {TABS.map((t) => (
-              <TabsTrigger key={t.key} value={t.key}>
-                <t.icon className="size-3.5" />
-                {t.label}
-                <span className="ml-1 tabular-nums text-muted-foreground">{tabCounts[t.key]}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 overflow-x-auto overflow-y-hidden">
+            <TabsList variant="default">
+              {TABS.map((t) => (
+                <TabsTrigger key={t.key} value={t.key}>
+                  <t.icon className="size-3.5" />
+                  {t.label}
+                  <span className="ml-1 tabular-nums text-muted-foreground">{tabCounts[t.key]}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          {assetActions}
         </div>
 
         {/* 资产类型分布：放在 Tabs 之外，所有类型页共享。
@@ -702,7 +698,10 @@ function AssetsContent() {
                   <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                 </TableCell>
                 <TableCell className="overflow-hidden font-mono text-xs font-medium">
-                  <span className="group flex items-center gap-1"><span className="truncate">{a.domain}</span><InlineCopy text={a.domain} label="复制域名" /></span>
+                  <span className="group flex items-center gap-1">
+                    <span className="truncate">{a.domain}</span>
+                    <InlineCopy text={a.domain} label="复制域名" />
+                  </span>
                 </TableCell>
                 <TableCell className="text-xs">{a.icp || "—"}</TableCell>
                 <TableCell className="text-xs">
@@ -751,7 +750,10 @@ function AssetsContent() {
                   <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                 </TableCell>
                 <TableCell className="overflow-hidden font-mono text-xs font-medium">
-                  <span className="group flex items-center gap-1"><span className="truncate">{a.ip}</span><InlineCopy text={a.ip} label="复制 IP" /></span>
+                  <span className="group flex items-center gap-1">
+                    <span className="truncate">{a.ip}</span>
+                    <InlineCopy text={a.ip} label="复制 IP" />
+                  </span>
                 </TableCell>
                 <TableCell className="font-mono text-xs">{a.c_segment || "—"}</TableCell>
                 <TableCell>
@@ -806,7 +808,10 @@ function AssetsContent() {
                   <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleSelect(a.id)} />
                 </TableCell>
                 <TableCell className="overflow-hidden font-mono text-xs font-medium">
-                  <span className="group flex items-center gap-1"><span className="truncate">{a.domain}</span><InlineCopy text={a.domain} label="复制域名" /></span>
+                  <span className="group flex items-center gap-1">
+                    <span className="truncate">{a.domain}</span>
+                    <InlineCopy text={a.domain} label="复制域名" />
+                  </span>
                 </TableCell>
                 <TableCell className="font-mono text-xs">{a.root_domain || "—"}</TableCell>
                 <TableCell className="text-xs">{a.record_type || "—"}</TableCell>
@@ -928,7 +933,10 @@ function AssetsContent() {
                     {domainCell}
                   </TableCell>
                   <TableCell className="overflow-hidden font-mono text-xs">
-                    <span className="group flex items-center gap-1"><span className="truncate">{a.ip || "—"}</span><InlineCopy text={a.ip} label="复制 IP" /></span>
+                    <span className="group flex items-center gap-1">
+                      <span className="truncate">{a.ip || "—"}</span>
+                      <InlineCopy text={a.ip} label="复制 IP" />
+                    </span>
                   </TableCell>
                   <TableCell className="font-mono text-xs tabular-nums">{a.port || "—"}</TableCell>
                   <TableCell>
@@ -1080,7 +1088,10 @@ function AssetsContent() {
                   <MethodBadge method={a.method || ""} />
                 </TableCell>
                 <TableCell className="max-w-sm overflow-hidden font-mono text-xs" title={a.url}>
-                  <span className="group flex items-center gap-1"><span className="truncate">{a.url || "—"}</span><InlineCopy text={a.url} label="复制地址" /></span>
+                  <span className="group flex items-center gap-1">
+                    <span className="truncate">{a.url || "—"}</span>
+                    <InlineCopy text={a.url} label="复制地址" />
+                  </span>
                 </TableCell>
                 <TableCell>
                   <Chips
