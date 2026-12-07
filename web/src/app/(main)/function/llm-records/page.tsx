@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { WorkerBadge } from "@/components/worker-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -463,7 +464,7 @@ export default function LLMRecordsPage() {
                 <TableRow>
                   <TableHead className="w-[130px]">时间</TableHead>
                   <TableHead className="w-[60px]">任务</TableHead>
-                  <TableHead className="w-[90px]">工作节点</TableHead>
+                  <TableHead className="w-[90px]">执行者</TableHead>
                   <TableHead className="w-[100px]">模型配置</TableHead>
                   <TableHead className="w-[140px]">模型</TableHead>
                   <TableHead className="w-[70px]">延迟</TableHead>
@@ -502,9 +503,7 @@ export default function LLMRecordsPage() {
                         {rec.task_id ? `#${rec.task_id}` : "-"}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs font-mono">
-                          {rec.worker || "-"}
-                        </Badge>
+                        <WorkerBadge worker={rec.worker} />
                       </TableCell>
                       <TableCell>
                         <span className="text-xs">{rec.profile_name || "-"}</span>

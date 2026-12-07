@@ -16,6 +16,7 @@ import { RankBars, type VizTone } from "@/components/biz-viz";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { TablePagination } from "@/components/table-pagination";
 import { Badge } from "@/components/ui/badge";
+import { WorkerBadge } from "@/components/worker-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -56,7 +57,7 @@ const CMD_MAX_LEN = 80;
 const CMD_COLUMNS: TableColumn[] = [
   { key: "time", label: "时间", width: 130, min: 110 },
   { key: "task", label: "任务", width: 70, min: 56 },
-  { key: "worker", label: "工作节点", width: 110, min: 80 },
+  { key: "worker", label: "执行者", width: 120, min: 96 },
   { key: "tool", label: "工具", width: 120, min: 80 },
   { key: "input", label: "输入", width: 420, min: 160 },
   { key: "status", label: "状态", width: 80, min: 60 },
@@ -230,8 +231,8 @@ export default function CommandsPage() {
                 }}
               />
               <p className="text-muted-foreground mt-2 text-[10px]">
-                总计 {statsTotal} 次调用，其中 {statsErrors} 次出错
-                （{statsTotal > 0 ? Math.round((statsErrors / statsTotal) * 100) : 0}%）
+                总计 {statsTotal} 次调用，其中 {statsErrors} 次出错 （
+                {statsTotal > 0 ? Math.round((statsErrors / statsTotal) * 100) : 0}%）
               </p>
             </CardContent>
           </Card>
@@ -297,9 +298,7 @@ export default function CommandsPage() {
                       )}
                       {!cols.hidden.has("worker") && (
                         <TableCell className="overflow-hidden">
-                          <Badge variant="outline" className="max-w-full truncate font-mono text-xs">
-                            {cmd.worker || "-"}
-                          </Badge>
+                          <WorkerBadge worker={cmd.worker} />
                         </TableCell>
                       )}
                       {!cols.hidden.has("tool") && (
@@ -430,9 +429,7 @@ export default function CommandsPage() {
                   <Badge variant="outline" className="text-xs font-mono">
                     #{selected.exploration_id}
                   </Badge>
-                  <Badge variant="outline" className="text-xs font-mono">
-                    {selected.worker || "-"}
-                  </Badge>
+                  <WorkerBadge worker={selected.worker} />
                   <Badge variant="secondary" className="text-xs font-mono">
                     {selected.tool || "-"}
                   </Badge>
