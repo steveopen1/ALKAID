@@ -13,15 +13,25 @@
 
 import * as React from "react";
 
-import { BrainIcon, HistoryIcon, Loader2Icon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  BrainIcon,
+  ChevronDownIcon,
+  HistoryIcon,
+  ListTreeIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { FindingAttackTree } from "@/components/finding-attack-tree";
 import { Markdown } from "@/components/markdown";
+import { Transcript } from "@/components/transcript";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
-import type { FindingForensics } from "@/lib/types";
+import type { Activity, FindingForensics } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function fmtTime(iso?: string | null): string {
@@ -50,6 +60,11 @@ export function FindingForensicsPanel({
   const [item, setItem] = React.useState<FindingForensics | null>(null);
   const [loaded, setLoaded] = React.useState(false);
   const [starting, setStarting] = React.useState(false);
+  // 实时处理流：还原中逐步出现的思考/工具调用，让用户看到 agent 在做什么。
+  const [live, setLive] = React.useState<Activity[]>([]);
+  const [liveCursor, setLiveCursor] = React.useState(0);
+  const [showStream, setShowStream] = React.useState(true);
+  const [showTree, setShowTree] = React.useState(false);
 
   const load = React.useCallback(() => {
     return api
@@ -66,6 +81,8 @@ export function FindingForensicsPanel({
   React.useEffect(() => {
     if (!open) return;
     setLoaded(false);
+    setShowStream(true);
+    setShowTree(false);
     void load();
   }, [open, load]);
 
@@ -76,6 +93,36 @@ export function FindingForensicsPanel({
     const timer = setInterval(() => void load(), 3000);
     return () => clearInterval(timer);
   }, [open, active, load]);
+
+  // 增量拉取执行活动：只有真正产生新记录时才 setState，避免每 1.5s 重渲染整棵树。
+  React.useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    let cursor = 0;
+    setLive([]);
+    setLiveCursor(0);
+    const tick = async () => {
+      try {
+        const r = await api.findingForensicsActivities(findingId, cursor);
+        if (!alive || r.items.length === 0) return;
+        cursor = r.cursor;
+        setLiveCursor(r.cursor);
+        setLive((prev) => {
+          const seen = new Set(prev.map((a) => a.seq));
+          const merged = [...prev, ...r.items.filter((a) => !seen.has(a.seq))];
+          return merged;
+        });
+      } catch {
+        // 流式读取失败不阻塞状态轮询。
+      }
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), 1500);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [open, findingId]);
 
   const start = async () => {
     setStarting(true);
@@ -151,7 +198,61 @@ export function FindingForensicsPanel({
                 <span className="font-medium">正在还原攻击现场…</span>
                 <span className="text-muted-foreground">会依次梳理链路、命令、意图与成因，通常需要 1–3 分钟</span>
               </div>
-              <p className="text-muted-foreground text-xs">开始于 {fmtTime(item.started_at || item.created_at)}</p>
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                <span>开始于 {fmtTime(item.started_at || item.created_at)}</span>
+                {liveCursor > 0 && <span className="tabular-nums">已产生 {live.length} 条处理记录</span>}
+              </div>
+
+              {/* 实时处理流：思考 / 工具调用 / 输出逐步出现，可展开收起。 */}
+              <section className="rounded-lg border">
+                <button
+                  type="button"
+                  onClick={() => setShowStream((v) => !v)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-accent/40"
+                  aria-expanded={showStream}
+                >
+                  <ChevronDownIcon
+                    className={cn("size-3.5 text-muted-foreground transition-transform", !showStream && "-rotate-90")}
+                  />
+                  <span className="font-medium">实时处理流</span>
+                  <span className="text-muted-foreground tabular-nums">{live.length} 条</span>
+                  <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-primary/80">
+                    <span className="size-1 animate-pulse rounded-full bg-primary" />
+                    实时
+                  </span>
+                </button>
+                {showStream && (
+                  <div className="max-h-[42vh] overflow-y-auto border-t px-3 py-2">
+                    {live.length === 0 ? (
+                      <p className="py-2 text-muted-foreground text-xs">等待 agent 读取上下文…</p>
+                    ) : (
+                      <Transcript activity={live} live chat taskId={undefined} />
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {/* 细化攻击链路（思维导图）：与链路图同源，按层次缩进展示。 */}
+              <section className="rounded-lg border">
+                <button
+                  type="button"
+                  onClick={() => setShowTree((v) => !v)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-accent/40"
+                  aria-expanded={showTree}
+                >
+                  <ChevronDownIcon
+                    className={cn("size-3.5 text-muted-foreground transition-transform", !showTree && "-rotate-90")}
+                  />
+                  <ListTreeIcon className="size-3.5 text-muted-foreground" />
+                  <span className="font-medium">细化攻击链路</span>
+                  <span className="ml-auto text-[10px] text-muted-foreground">起点 → 目标 → 意图 → 事实 → 漏洞</span>
+                </button>
+                {showTree && (
+                  <div className="max-h-[46vh] overflow-y-auto border-t px-2 py-2">
+                    <FindingAttackTree findingId={findingId} />
+                  </div>
+                )}
+              </section>
             </div>
           ) : item.status === "failed" ? (
             <div className="flex flex-col gap-3">
@@ -177,6 +278,27 @@ export function FindingForensicsPanel({
               ) : (
                 <p className="text-muted-foreground text-sm">报告为空。</p>
               )}
+
+              <section className="rounded-lg border">
+                <button
+                  type="button"
+                  onClick={() => setShowTree((v) => !v)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-accent/40"
+                  aria-expanded={showTree}
+                >
+                  <ChevronDownIcon
+                    className={cn("size-3.5 text-muted-foreground transition-transform", !showTree && "-rotate-90")}
+                  />
+                  <ListTreeIcon className="size-3.5 text-muted-foreground" />
+                  <span className="font-medium">细化攻击链路</span>
+                  <span className="ml-auto text-[10px] text-muted-foreground">起点 → 目标 → 意图 → 事实 → 漏洞</span>
+                </button>
+                {showTree && (
+                  <div className="max-h-[46vh] overflow-y-auto border-t px-2 py-2">
+                    <FindingAttackTree findingId={findingId} />
+                  </div>
+                )}
+              </section>
             </div>
           )}
         </div>

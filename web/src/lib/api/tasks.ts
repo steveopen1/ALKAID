@@ -783,6 +783,11 @@ export const tasksApi = {
     get<{ forensics: FindingForensics | null }>(`/exploration/findings/${encodeURIComponent(id)}/forensics`).then(
       (r) => r.forensics ?? null,
     ),
+  // 还原会话的执行活动（增量）：前端实时处理流用。
+  findingForensicsActivities: (id: string, since = 0, limit = 300) =>
+    get<{ items: Activity[]; cursor: number; status: string }>(
+      `/exploration/findings/${encodeURIComponent(id)}/forensics/activities?since=${since}&limit=${limit}`,
+    ).then((r) => ({ items: arr(r.items), cursor: r.cursor ?? 0, status: r.status ?? "" })),
   startFindingForensics: (id: string, notes = "") =>
     post<{ forensics: FindingForensics; created: boolean }>(
       `/exploration/findings/${encodeURIComponent(id)}/forensics`,

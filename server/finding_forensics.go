@@ -13,9 +13,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -45,6 +47,40 @@ func (s *Server) getFindingForensics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"forensics": item})
+}
+
+// findingForensicsActivities 返回还原会话的执行活动（增量），供前端实时处理流。
+func (s *Server) findingForensicsActivities(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, 400, "漏洞 id 无效")
+		return
+	}
+	item, err := pg.LatestFindingForensics(id)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	if item == nil || item.ConversationID == nil {
+		writeJSON(w, 200, map[string]any{"items": []any{}, "cursor": 0, "status": ""})
+		return
+	}
+	since := int64(atoiDefault(r.URL.Query().Get("since"), 0))
+	limit := atoiDefault(r.URL.Query().Get("limit"), 300)
+	items, cursor, err := pg.FindingForensicsActivities(*item.ConversationID, since, limit)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"items":  activityDTOs(items),
+		"cursor": cursor,
+		"status": item.Status,
+	})
 }
 
 func (s *Server) listActiveFindingForensics(w http.ResponseWriter, r *http.Request) {
@@ -161,8 +197,10 @@ func (s *Server) findingForensicsTools() []actool.CoreTool {
 				if item == nil {
 					return actool.Errorf("当前会话未关联还原记录，请从漏洞详情发起还原"), nil
 				}
-				// snapshot 直接展开到顶层，模型读起来更直接（无需二次解包）。
-				return jsonResult(map[string]any{"forensics": item, "snapshot": item.Snapshot})
+				// 工具输出有 30k 字符上限；直接把原始 JSON 塞进去会被截断，
+				// 模型只能再去工作目录翻文件（实测白跑 20 多轮）。
+				// 这里在服务端把快照压成一份紧凑的 Markdown 证据摘要。
+				return actool.Text(forensicsDigest(item.Snapshot)), nil
 			}),
 		wrTool("record_finding_forensics_report", "为当前还原会话保存唯一一份复盘报告；summary 为一句话结论，report 为完整 Markdown。",
 			objSchema(map[string]any{
@@ -237,4 +275,158 @@ ON CONFLICT (key) DO UPDATE SET value='true'`, flag); err != nil {
 	}
 	log.Printf("[forensics] 已种子攻击现场还原 agent 与工具")
 	return nil
+}
+
+// forensicsDigest 把快照 JSON 压成一份紧凑 Markdown 证据摘要。
+// 目标：控制在 10–15KB，让模型一次读完就能写报告，不必再去读文件。
+func forensicsDigest(raw json.RawMessage) string {
+	var snap struct {
+		Finding struct {
+			ID       int64  `json:"id"`
+			Name     string `json:"name"`
+			Severity string `json:"severity"`
+			Status   string `json:"status"`
+			Summary  string `json:"summary"`
+			Evidence string `json:"evidence"`
+			Report   string `json:"report"`
+			NodeID   *int64 `json:"node_id"`
+			TaskID   *int64 `json:"task_id"`
+			Worker   string `json:"worker"`
+		} `json:"finding"`
+		Assets []struct {
+			Type      string `json:"type"`
+			Domain    string `json:"domain"`
+			IP        string `json:"ip"`
+			Port      *int   `json:"port"`
+			URL       string `json:"url"`
+			AppName   string `json:"app_name"`
+			PageTitle string `json:"page_title"`
+		} `json:"assets"`
+		Nodes []struct {
+			ID      int64  `json:"id"`
+			Type    string `json:"type"`
+			State   string `json:"state"`
+			Origin  string `json:"origin"`
+			TS      string `json:"ts"`
+			Summary string `json:"summary"`
+		} `json:"lineage_nodes"`
+		Acts []struct {
+			ID      int64  `json:"id"`
+			NodeID  *int64 `json:"node_id"`
+			Worker  string `json:"worker"`
+			Kind    string `json:"kind"`
+			Tool    string `json:"tool"`
+			IsError bool   `json:"is_error"`
+			Summary string `json:"summary"`
+			TS      string `json:"created_at"`
+		} `json:"lineage_activities"`
+		Constraints []struct {
+			Kind string `json:"kind"`
+			Text string `json:"text"`
+		} `json:"constraints"`
+	}
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		return "（快照解析失败）"
+	}
+	var b strings.Builder
+	f := snap.Finding
+	fmt.Fprintf(&b, "# 漏洞 #%d %s\n", f.ID, f.Name)
+	fmt.Fprintf(&b, "- 严重度：%s ｜ 状态：%s ｜ 发现者：%s\n", f.Severity, f.Status, orDash(f.Worker))
+	if f.NodeID != nil {
+		fmt.Fprintf(&b, "- 漏洞节点：#%d\n", *f.NodeID)
+	}
+	if f.TaskID != nil {
+		fmt.Fprintf(&b, "- 所属任务：#%d\n", *f.TaskID)
+	}
+	if strings.TrimSpace(f.Summary) != "" {
+		fmt.Fprintf(&b, "\n## 漏洞摘要\n%s\n", clip(f.Summary, 1200))
+	}
+	if strings.TrimSpace(f.Evidence) != "" {
+		fmt.Fprintf(&b, "\n## 证据 / PoC\n```\n%s\n```\n", clip(f.Evidence, 1500))
+	}
+	if strings.TrimSpace(f.Report) != "" {
+		fmt.Fprintf(&b, "\n## 原报告摘录\n%s\n", clip(f.Report, 2000))
+	}
+	if len(snap.Assets) > 0 {
+		b.WriteString("\n## 关联资产\n")
+		for i, a := range snap.Assets {
+			if i >= 8 {
+				break
+			}
+			label := firstNonEmpty(a.URL, a.Domain, a.IP, a.AppName, a.PageTitle, a.Type)
+			fmt.Fprintf(&b, "- [%s] %s\n", a.Type, clip(label, 160))
+		}
+	}
+	if len(snap.Nodes) > 0 {
+		b.WriteString("\n## 祖先链路（起点 → 目标 → 意图 → 事实 → 漏洞）\n")
+		for i, n := range snap.Nodes {
+			if i >= 40 {
+				break
+			}
+			fmt.Fprintf(&b, "- #%d [%s/%s] %s ｜ %s ｜ %s\n", n.ID, n.Type, n.State, orDash(n.Origin), clip(n.Summary, 150), shortTime(n.TS))
+		}
+	}
+	if len(snap.Acts) > 0 {
+		b.WriteString("\n## 关键执行活动（最近 40 条，倒序）\n")
+		for i, a := range snap.Acts {
+			if i >= 40 {
+				break
+			}
+			errTag := ""
+			if a.IsError {
+				errTag = " ✕"
+			}
+			fmt.Fprintf(&b, "- #%d node=%s %s/%s%s %s ｜ %s\n", a.ID, idOrDash(a.NodeID), orDash(a.Worker), orDash(a.Kind), errTag, shortTime(a.TS), clip(a.Summary, 130))
+		}
+	}
+	if len(snap.Constraints) > 0 {
+		b.WriteString("\n## 任务约束\n")
+		for i, c := range snap.Constraints {
+			if i >= 12 {
+				break
+			}
+			fmt.Fprintf(&b, "- %s：%s\n", c.Kind, clip(c.Text, 140))
+		}
+	}
+	b.WriteString("\n（以上即全部可用证据；请直接撰写复盘报告，不要再去工作目录查找文件。）\n")
+	return b.String()
+}
+
+func clip(s string, max int) string {
+	s = strings.TrimSpace(strings.ReplaceAll(s, "\r", ""))
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
+}
+
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "-"
+	}
+	return s
+}
+
+func idOrDash(id *int64) string {
+	if id == nil {
+		return "-"
+	}
+	return strconv.FormatInt(*id, 10)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func shortTime(iso string) string {
+	if len(iso) >= 16 {
+		return iso[:16]
+	}
+	return iso
 }

@@ -108,8 +108,8 @@ jsonb_build_object(
   'finding', jsonb_build_object(
      'id', f.id, 'name', COALESCE(NULLIF(f.name,''), f.vulnclass), 'vulnclass', f.vulnclass,
      'severity', f.severity, 'status', f.status, 'summary', f.summary,
-     'evidence', left(COALESCE(f.evidence,''), 4000),
-     'report', left(COALESCE(f.report,''), 8000),
+     'evidence', left(COALESCE(f.evidence,''), 1500),
+     'report', left(COALESCE(f.report,''), 2500),
      'node_id', f.node_id, 'task_id', f.task_id, 'worker', f.worker, 'created_at', f.created_at),
   'assets', COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'id', a.id, 'type', a.type, 'domain', a.domain, 'ip', a.ip, 'port', a.port,
@@ -126,11 +126,15 @@ jsonb_build_object(
     SELECT jsonb_agg(jsonb_build_object(
         'id', n.id, 'type', n.kind, 'state', n.state, 'priority', n.priority,
         'origin', n.origin, 'ts', n.created_at,
-        'summary', left(COALESCE(n.payload->>'summary', n.payload->>'text', n.payload->>'reason', ''), 600))
+        'summary', left(COALESCE(n.payload->>'summary', n.payload->>'text', n.payload->>'reason', ''), 200))
       ORDER BY n.id)
-    FROM exploration_nodes n
-    WHERE n.exploration_id = (SELECT exploration_id FROM tasks WHERE id=f.task_id)
-      AND n.id IN (SELECT id FROM anc)
+    FROM (
+      SELECT * FROM exploration_nodes
+      WHERE exploration_id = (SELECT exploration_id FROM tasks WHERE id=f.task_id)
+        AND id IN (SELECT id FROM anc)
+      ORDER BY id DESC
+      LIMIT 40
+    ) n
   ), '[]'::jsonb),
   'lineage_activities', COALESCE((
     WITH RECURSIVE anc(id) AS (
@@ -141,13 +145,13 @@ jsonb_build_object(
     )
     SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id)
     FROM (
-      SELECT id, node_id, worker, kind, tool, is_error, left(summary, 240) AS summary, created_at
+      SELECT id, node_id, worker, kind, tool, is_error, left(summary, 120) AS summary, created_at
       FROM activity
       WHERE exploration_id = (SELECT exploration_id FROM tasks WHERE id=f.task_id)
         AND node_id IN (SELECT id FROM anc)
-        AND kind IN ('tool_use','tool_result','thinking','text','result')
+        AND kind IN ('tool_use','result')
       ORDER BY id DESC
-      LIMIT 150
+      LIMIT 40
     ) a
   ), '[]'::jsonb),
   'constraints', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', c.kind, 'text', c.text, 'origin', c.origin))
@@ -256,4 +260,33 @@ WHERE status IN ('pending','running')`)
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// FindingForensicsActivities 读取一次还原会话的执行活动（增量）。
+// 前端用它做「实时处理流」：思考、工具调用、输出摘要逐步出现，而不是只有一根进度条。
+func (d *DB) FindingForensicsActivities(convID, sinceID int64, limit int) ([]Activity, int64, error) {
+	if limit <= 0 {
+		limit = 300
+	}
+	const cols = `id, COALESCE(worker,''), COALESCE(kind,''), COALESCE(tool,''), COALESCE(tool_use_id,''), is_error, COALESCE(summary,''), created_at, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens`
+	rows, err := d.Query(`SELECT `+cols+`
+FROM conversation_activities WHERE conversation_id=$1 AND id>$2 ORDER BY id LIMIT $3`, convID, sinceID, limit)
+	if err != nil {
+		return nil, sinceID, err
+	}
+	defer rows.Close()
+	out := []Activity{}
+	cursor := sinceID
+	for rows.Next() {
+		var a Activity
+		if err := rows.Scan(&a.ID, &a.Worker, &a.Kind, &a.Tool, &a.ToolUseID, &a.IsError, &a.Summary, &a.CreatedAt,
+			&a.InputTokens, &a.OutputTokens, &a.CacheReadTokens, &a.CacheWriteTokens); err != nil {
+			return nil, sinceID, err
+		}
+		if a.ID > cursor {
+			cursor = a.ID
+		}
+		out = append(out, a)
+	}
+	return out, cursor, rows.Err()
 }
