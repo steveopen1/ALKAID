@@ -15,6 +15,7 @@ import { Minimize2Icon } from "lucide-react";
 
 import { EgressIpProvider } from "@/app/(main)/_components/egress-ip-banner";
 import { cn } from "@/lib/utils";
+import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 import { moduleForPath } from "@/navigation/sidebar/global-nav";
 
 import { MainContent } from "../main-content";
@@ -29,6 +30,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [railCollapsed, setRailCollapsed] = React.useState(false);
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const [immersive, setImmersive] = React.useState(false);
+  const [navHidden, setNavHidden] = React.useState(false);
+  const sidebarVariant = usePreferencesStore((s) => s.sidebarVariant);
+  const sidebarCollapsible = usePreferencesStore((s) => s.sidebarCollapsible);
+  const navbarStyle = usePreferencesStore((s) => s.navbarStyle);
 
   // 折叠状态放 localStorage：不同模块之间保持一致，刷新不跳。
   React.useEffect(() => {
@@ -55,7 +60,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname 是关闭抽屉的触发条件。
   React.useEffect(() => {
     setMobileNavOpen(false);
+    setNavHidden(false);
   }, [pathname]);
+
+  // 顶栏行为「随滚动」：下滚隐藏、上滚出现。吸顶模式始终显示。
+  // 内容区的滚动容器是 #main-content（全出血详情页自身不滚动，保持不变）。
+  React.useEffect(() => {
+    if (navbarStyle !== "scroll" || immersive) {
+      setNavHidden(false);
+      return;
+    }
+    let last = 0;
+    let frame = 0;
+    const el = document.getElementById("main-content");
+    if (!el) return;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const y = el.scrollTop;
+        if (y > 32 && y > last + 2) setNavHidden(true);
+        else if (y < last - 2) setNavHidden(false);
+        last = y;
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [navbarStyle, pathname, immersive]);
+
+  const offcanvas = sidebarCollapsible === "offcanvas";
+  const railHidden = railCollapsed && offcanvas;
+  const rowClass =
+    sidebarVariant === "sidebar" ? "gap-0 p-0" : sidebarVariant === "floating" ? "gap-3 p-3" : "gap-2 p-2";
+  const panelClass =
+    sidebarVariant === "sidebar"
+      ? "app-glass-panel overflow-hidden rounded-none border-0 shadow-none backdrop-blur-[6px]"
+      : sidebarVariant === "floating"
+        ? "app-glass-panel overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_28px_64px_-24px_rgba(0,0,0,0.92)] backdrop-blur-[6px] dark:border-white/[0.06]"
+        : "app-glass-panel overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_22px_52px_-26px_rgba(0,0,0,0.85)] backdrop-blur-[6px] dark:border-white/[0.06]";
 
   // ⇧F 沉浸模式。在输入框里不拦截，避免影响正常输入大写 F。
   React.useEffect(() => {
@@ -75,12 +120,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <EgressIpProvider>
       <div className="flex h-svh min-h-0 flex-col overflow-hidden">
-        {!immersive && <TopNav onOpenMobileNav={() => setMobileNavOpen(true)} />}
-        <div className={cn("flex min-h-0 flex-1", immersive ? "" : "gap-2 p-2")}>
+        {!immersive && !navHidden && (
+          <TopNav
+            onOpenMobileNav={() => setMobileNavOpen(true)}
+            railHidden={railHidden}
+            onExpandRail={toggleRail}
+          />
+        )}
+        <div className={cn("flex min-h-0 flex-1", immersive ? "" : rowClass)}>
           {!immersive && (
             <ModuleRail
               module={activeModule}
-              collapsed={railCollapsed}
+              variant={sidebarVariant}
+              desktopHidden={railHidden}
+              collapsed={railCollapsed && !offcanvas}
               onToggleCollapsed={toggleRail}
               onImmersive={() => {
                 setMobileNavOpen(false);
@@ -90,13 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onMobileOpenChange={setMobileNavOpen}
             />
           )}
-          <div
-            className={cn(
-              "relative flex min-w-0 flex-1 flex-col",
-              !immersive &&
-                "app-glass-panel overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_22px_52px_-26px_rgba(0,0,0,0.85)] backdrop-blur-[6px] dark:border-white/[0.06]",
-            )}
-          >
+          <div className={cn("relative flex min-w-0 flex-1 flex-col", !immersive && panelClass)}>
             {immersive && (
               <button
                 type="button"

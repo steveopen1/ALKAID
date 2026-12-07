@@ -168,6 +168,8 @@ function ImmersiveButton({ collapsed, onImmersive }: { collapsed: boolean; onImm
 
 export function ModuleRail({
   module,
+  variant = "inset",
+  desktopHidden = false,
   collapsed,
   onToggleCollapsed,
   onImmersive,
@@ -175,6 +177,9 @@ export function ModuleRail({
   onMobileOpenChange,
 }: {
   module?: GlobalModule;
+  variant?: "inset" | "sidebar" | "floating";
+  /** 抽屉折叠后隐藏桌面侧栏，但保留移动端 Sheet。 */
+  desktopHidden?: boolean;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onImmersive: () => void;
@@ -189,7 +194,13 @@ export function ModuleRail({
       {/* 桌面局部侧栏 */}
       <aside
         className={cn(
-          "app-glass-rail hidden shrink-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-sidebar/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_44px_-28px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-[width] duration-200 md:flex dark:border-white/[0.06]",
+          "app-glass-rail shrink-0 flex-col overflow-hidden border border-border/70 bg-sidebar/45 backdrop-blur-xl transition-[width] duration-200 dark:border-white/[0.06]",
+          desktopHidden ? "hidden" : "hidden md:flex",
+          variant === "sidebar"
+            ? "rounded-none border-y-0 border-l-0 shadow-none"
+            : variant === "floating"
+              ? "rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_26px_58px_-24px_rgba(0,0,0,0.92)]"
+              : "rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_44px_-28px_rgba(0,0,0,0.8)]",
           collapsed ? "w-14" : "w-[232px]",
         )}
         aria-label={`${headerLabel}导航`}

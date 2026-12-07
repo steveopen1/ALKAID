@@ -26,6 +26,7 @@ import {
   LayoutGridIcon,
   Maximize2Icon,
   MenuIcon,
+  PanelLeftOpenIcon,
 } from "lucide-react";
 
 import { EgressIpNavbar } from "@/app/(main)/_components/egress-ip-banner";
@@ -136,7 +137,16 @@ function ModuleSwitcher({ activeLabel }: { activeLabel?: string }) {
   );
 }
 
-export function TopNav({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
+export function TopNav({
+  onOpenMobileNav,
+  railHidden = false,
+  onExpandRail,
+}: {
+  onOpenMobileNav: () => void;
+  /** 抽屉折叠后局部侧栏已隐藏，在顶栏提供恢复入口。 */
+  railHidden?: boolean;
+  onExpandRail?: () => void;
+}) {
   const pathname = usePathname();
   const active = moduleForPath(pathname);
   const [version, setVersion] = React.useState("");
@@ -160,6 +170,19 @@ export function TopNav({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
       >
         <MenuIcon className="size-4" />
       </Button>
+
+      {railHidden && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="hidden md:inline-flex"
+          onClick={onExpandRail}
+          aria-label="展开侧栏"
+          title="展开侧栏"
+        >
+          <PanelLeftOpenIcon className="size-4" />
+        </Button>
+      )}
 
       <Link prefetch={false} href="/dashboard" className="flex shrink-0 items-center gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
