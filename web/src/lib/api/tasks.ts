@@ -66,6 +66,7 @@ import type {
   FindingDeepenResponse,
   FindingDetailResp,
   FindingEvidenceItem,
+  FindingForensics,
   FindingGroupsPage,
   FindingQuery,
   FindingRetest,
@@ -777,6 +778,16 @@ export const tasksApi = {
     ),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
+  // 攻击现场还原：读取最近一次（含报告）/ 发起一次（有进行中则复用）。
+  findingForensics: (id: string) =>
+    get<{ forensics: FindingForensics | null }>(`/exploration/findings/${encodeURIComponent(id)}/forensics`).then(
+      (r) => r.forensics ?? null,
+    ),
+  startFindingForensics: (id: string, notes = "") =>
+    post<{ forensics: FindingForensics; created: boolean }>(
+      `/exploration/findings/${encodeURIComponent(id)}/forensics`,
+      { notes },
+    ),
   startFindingRetest: (id: string, notes: string) =>
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,

@@ -633,6 +633,19 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 			_, _ = s.m.pg.Exec(`UPDATE finding_case_review_runs SET state=$2,error=$3 WHERE conversation_id=$1 AND state='running'`, c.ID, state, reason)
 		}()
 	}
+	if c.AgentKey == db.FindingForensicsAgentKey {
+		// 与复测同理：运行结束时收尾，避免状态永远停在 running。
+		// 报告未写入 → 记为失败并写明原因；已写入则只补 finished_at。
+		defer func() {
+			reason := finishReason
+			if ctx.Err() != nil {
+				reason = "还原已停止或服务已关闭"
+			}
+			if err := s.m.pg.FinishFindingForensics(c.ID, finishStatus, reason); err != nil {
+				log.Printf("[conv %d] finish forensics: %v", c.ID, err)
+			}
+		}()
+	}
 	if c.AgentKey == db.FindingRetestAgentKey {
 		// Read without the run cancellation so an immediate stop still seals pending.
 		r, err := s.m.pg.FindingRetestForConversation(context.Background(), c.ID)

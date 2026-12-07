@@ -270,6 +270,21 @@ export interface AssetHostService {
   method?: string;
 }
 
+export interface FindingForensics {
+  id: number;
+  finding_id: number;
+  conversation_id?: number | null;
+  /** pending | running | done | failed */
+  status: string;
+  summary: string;
+  /** 完整 Markdown 复盘，仅详情接口返回。 */
+  report?: string;
+  error: string;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
 export interface AssetIconItem {
   host: string;
   root_domain?: string;

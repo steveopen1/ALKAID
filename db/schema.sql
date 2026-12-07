@@ -2297,3 +2297,21 @@ CREATE TABLE IF NOT EXISTS site_icons (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_site_icons_status ON site_icons(status);
+
+-- 漏洞攻击现场还原：一次还原一份 Markdown 复盘，按漏洞缓存复用。
+CREATE TABLE IF NOT EXISTS finding_forensics (
+    id              BIGSERIAL PRIMARY KEY,
+    finding_id      BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    conversation_id BIGINT REFERENCES conversations(id) ON DELETE SET NULL,
+    status          TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending','running','done','failed')),
+    summary         TEXT NOT NULL DEFAULT '',
+    report          TEXT NOT NULL DEFAULT '',
+    error           TEXT NOT NULL DEFAULT '',
+    snapshot        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at      TIMESTAMPTZ,
+    finished_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_finding_forensics_finding ON finding_forensics(finding_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_finding_forensics_status ON finding_forensics(status);

@@ -349,6 +349,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// 【二开·P-REVIEW·D9】止
 		s.seedOrchestrationTools()      // P2 跨任务编排工具 seed 进 tools 表(可按 agent 绑定)
 		s.backfillTaskDispatchTargets() // 旧内网任务按 description 中 finding #N / finding_id=N 回填资产去重目标
+		if err := s.seedFindingForensics(); err != nil {
+			log.Printf("[forensics] seed: %v", err)
+		}
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
 		}
@@ -1155,6 +1158,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/retests", s.listFindingRetests)
 	mux.HandleFunc("GET /api/exploration/findings/retests/active", s.listActiveFindingRetests)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/retests", s.startFindingRetest)
+	// 攻击现场还原：一次还原一份 Markdown 复盘，按漏洞缓存复用。
+	mux.HandleFunc("GET /api/exploration/findings/forensics/active", s.listActiveFindingForensics)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/forensics", s.getFindingForensics)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/forensics", s.startFindingForensics)
 	mux.HandleFunc("PATCH /api/exploration/findings/{id}", s.patchFinding)
 	mux.HandleFunc("DELETE /api/exploration/findings/{id}", s.deleteFinding)
 	mux.HandleFunc("GET /api/exploration/intents", s.intents)

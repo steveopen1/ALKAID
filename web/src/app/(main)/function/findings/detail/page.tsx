@@ -11,12 +11,22 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { ArrowLeftIcon, ArrowUpRightIcon, BotIcon, FileTextIcon, Loader2Icon, ShieldAlertIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  BotIcon,
+  BrainIcon,
+  FileTextIcon,
+  Loader2Icon,
+  ShieldAlertIcon,
+  SparklesIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/copy-button";
 import { FindingAutoChat } from "@/components/finding-auto-chat";
 import { FindingDetail } from "@/components/finding-detail";
+import { FindingForensicsPanel } from "@/components/finding-forensics-panel";
 import { FindingReproductionPanel } from "@/components/finding-reproduction-panel";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
@@ -74,6 +84,23 @@ function FindingDetailInner() {
   const contextTaskId = searchParams.get("context_task") ?? "";
   const backHref = contextTaskId ? `/function/tasks/detail?id=${contextTaskId}&tab=findings` : "/function/findings";
   const [finding, setFinding] = React.useState<Finding | null>(null);
+  const [forensicsOpen, setForensicsOpen] = React.useState(false);
+  // 只用于按钮文案（有缓存 = 查看攻击链路）；实际数据由抽屉自己拉。
+  const [forensicsReady, setForensicsReady] = React.useState(false);
+  React.useEffect(() => {
+    let alive = true;
+    api
+      .findingForensics(id)
+      .then((value) => {
+        if (alive) setForensicsReady(value?.status === "done");
+      })
+      .catch(() => {
+        // 仅用于按钮文案；失败时保持「还原攻击现场」。
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
   const [loaded, setLoaded] = React.useState(false);
   // 初始 tab 支持从 URL 带过来（列表/报告/大屏跳转直接落到指定视图）。
   // 只白名单接受已知值，防止 `?tab=<乱填>` 落进一个没有任何内容的空白 tab。
@@ -191,7 +218,7 @@ function FindingDetailInner() {
         {/* Sticky header */}
         <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
           <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="ghost" size="icon" className="size-7">
+            <Button asChild variant="ghost" size="icon" className="size-7">
               <Link href={backHref}>
                 <ArrowLeftIcon />
               </Link>
@@ -461,10 +488,28 @@ function FindingDetailInner() {
           </TabsContent>
 
           <TabsContent value="lineage" className="mt-0">
-            <FindingLineageView findingId={finding.id} />
+            <div className="flex flex-col gap-3">
+              {/* 攻击现场还原的入口：链路图是简化版，这里给"完整复盘"。
+                  已有缓存时文案变成「查看攻击链路」，点开就是报告。 */}
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 px-3 py-2">
+                <BrainIcon className="size-4 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-xs">攻击现场还原</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    复盘发现步骤、命令、意图来源与代码成因，生成可学习的完整报告
+                  </p>
+                </div>
+                <Button size="sm" onClick={() => setForensicsOpen(true)}>
+                  <SparklesIcon data-icon="inline-start" />
+                  {forensicsReady ? "查看攻击链路" : "还原攻击现场"}
+                </Button>
+              </div>
+              <FindingLineageView findingId={finding.id} />
+            </div>
           </TabsContent>
         </div>
       </Tabs>
+      <FindingForensicsPanel findingId={finding.id} open={forensicsOpen} onOpenChange={setForensicsOpen} />
       <FindingAutoChat findingId={finding.id} findingTitle={title} open={autoChatOpen} onOpenChange={setAutoChatOpen} />
       <FindingAutoChat
         findingId={finding.id}
