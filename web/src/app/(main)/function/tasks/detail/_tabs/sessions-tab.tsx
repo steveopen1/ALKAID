@@ -10,6 +10,7 @@
 import * as React from "react";
 
 import {
+  ArrowDownIcon,
   ArrowUpIcon,
   Bot,
   BrainIcon,
@@ -30,6 +31,7 @@ import {
   SquareIcon,
   Trash2Icon,
   UserIcon,
+  UsersRoundIcon,
   WifiOffIcon,
   XIcon,
   ZapOffIcon,
@@ -39,6 +41,7 @@ import { toast } from "sonner";
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
+import { TeamHandoffFeed, type TeamIntentInfo } from "@/components/team-handoff-feed";
 import { TodoPopover } from "@/components/todo-popover";
 import { Transcript } from "@/components/transcript";
 import {
@@ -253,6 +256,19 @@ const MAIN_SESSION: Session = {
   seg: 0,
 };
 
+// 团队交接：不是真实会话，而是把全任务活动流（session=team）折叠成一条
+// 按时间排序的团队流——谁的发言、哪次工作交接、派发了哪些探索方向。
+// 作为列表首项常驻，打开会话 tab 默认落在这里。
+const TEAM_ID = "s-team";
+const TEAM_SESSION: Session = {
+  id: TEAM_ID,
+  role: "team",
+  title: "团队交接 · 全员协作",
+  status: "running",
+  live: false,
+  last_activity: "",
+};
+
 // The planner session is, like the main-agent session, a fixed UI affordance with
 // no dedicated backend "sessions" endpoint — its transcript is every activity step
 // the planner emits (worker === "planner", which also carries the Goal Agent's
@@ -295,6 +311,7 @@ const REVIEW_SESSION: Session = {
 
 // keyForSession maps a UI Session → its stable store key (main:<seg> | plan | intent:<id>).
 function keyForSession(s: Session): string {
+  if (s.role === "team") return "team";
   if (s.role === "mainagent") return `main:${s.seg ?? 0}`;
   if (s.role === "planner") return "plan";
   if (s.role === "review") return "review"; // 【二开·P-INTENT·U3】审核会话独立 key
@@ -369,6 +386,8 @@ function SessionItem({
     <Trash2Icon className="size-3.5 text-destructive" />
   ) : s.role === "worker" ? (
     statusIcon(s.status)
+  ) : s.role === "team" ? (
+    <UsersRoundIcon className="size-3.5 text-primary" />
   ) : s.live ? (
     <Loader2Icon className="size-3.5 animate-spin text-blue-500" />
   ) : null;
@@ -539,10 +558,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
       clearInterval(t);
     };
   }, [taskId, reviewEnabled]);
-  const [selectedSessionId, setActiveId] = React.useState(MAIN_ID);
+  // 默认落在「团队交接」：打开会话 tab 先看主线（谁派单、谁交接了什么），
+  // 需要逐条执行记录时再从左侧切到具体 Agent 会话。
+  const [selectedSessionId, setActiveId] = React.useState(TEAM_ID);
   const [linkedSession, setLinkedSession] = React.useState<Session>();
   const hasRequestedSession = React.useRef(false);
-  hasRequestedSession.current = /^(intent:[1-9]\d*|main:\d+|plan)$/.test(requestedSession);
+  hasRequestedSession.current = /^(intent:[1-9]\d*|main:\d+|plan|team)$/.test(requestedSession);
   React.useEffect(() => {
     let session: Session | undefined;
     if (/^intent:[1-9]\d*$/.test(requestedSession)) {
@@ -560,6 +581,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
       const seg = Number(requestedSession.slice(5));
       session = { ...MAIN_SESSION, id: mainSessionId(seg), seg, title: mainSessionTitle(seg) };
     } else if (requestedSession === "plan") session = PLANNER_SESSION;
+    else if (requestedSession === "team") session = TEAM_SESSION;
     setLinkedSession(session);
     if (session) setActiveId(session.id);
   }, [requestedSession]);
@@ -973,7 +995,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     setSessionTokens({});
     setLLMResolutions(null);
     setSseLive(false);
-    if (!hasRequestedSession.current) setActiveId(MAIN_ID); // preserve an explicit session deep link
+    if (!hasRequestedSession.current) setActiveId(TEAM_ID); // preserve an explicit session deep link
     setMainSegs([{ seq: 0, created_at: "" }]);
     setCurrentSeg(0);
     snapshotRef.current = 0;
@@ -995,6 +1017,9 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
             const k = sessionKeyOf(a);
             if (!buckets[k]) buckets[k] = emptyState();
             buckets[k].items.push(a);
+            // 团队流与单会话共用同一份快照：MOCK 下也把每条活动并进 team。
+            if (!buckets.team) buckets.team = emptyState();
+            buckets.team.items.push(a);
           }
           for (const k of Object.keys(buckets)) {
             const st = buckets[k];
@@ -1006,12 +1031,14 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
           }
           buckets[mainSessionKey(0)] ??= { ...emptyState(), loaded: true };
           buckets.system ??= { ...emptyState(), loaded: true };
+          buckets.team ??= { ...emptyState(), loaded: true };
           setStore(buckets);
         })
         .catch(() =>
           setStore({
             [mainSessionKey(0)]: { ...emptyState(), loaded: true },
             system: { ...emptyState(), loaded: true },
+            team: { ...emptyState(), loaded: true },
           }),
         );
       return () => {
@@ -1035,7 +1062,8 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
         bootKey = mainSessionKey(ms.current);
         if (bootKey !== mainSessionKey(0)) loadingKeysRef.current.delete(mainSessionKey(0));
         loadingKeysRef.current.add(bootKey);
-        if (!hasRequestedSession.current) setActiveId(mainSessionId(ms.current));
+        // 默认进团队交接；只有 URL 明确指定了 main:/plan/intent: 才跳到对应会话。
+        if (!hasRequestedSession.current) setActiveId(TEAM_ID);
         patchStore(bootKey, (s) => ({ ...s, loading: true }));
         return api.activityHistory(taskId, bootKey, 0, PAGE);
       })
@@ -1089,6 +1117,39 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
           }
           const k = sessionKeyOf(a);
           setStore((prev) => {
+            // 团队流：除了写入命中会话，还要把同一条帧并进 team。
+            // usage 只对单会话的 token 计数有意义，团队流用任务总计，故跳过。
+            const withTeam = (next: SessionStore): SessionStore => {
+              if (k === "team") return next;
+              const curT = next.team ?? emptyState();
+              const activeT = activeKeyRef.current === "team";
+              if (a.kind === "usage") {
+                return { ...next, team: { ...curT, lastTs: a.ts, unread: activeT ? 0 : curT.unread + 1 } };
+              }
+              if (!curT.loaded && !curT.loading && !activeT) {
+                return { ...next, team: { ...curT, lastTs: a.ts, unread: curT.unread + 1 } };
+              }
+              let itemsT = mergeBySeq(curT.items, [a]);
+              let hasMoreT = curT.hasMore;
+              let earliestT = curT.earliestSeq;
+              // 只读当前 team 页时才裁；用户向上翻历史时不裁，避免打断阅读。
+              if ((!activeT || atBottomRef.current) && itemsT.length > MAX_KEEP) {
+                itemsT = itemsT.slice(itemsT.length - MAX_KEEP);
+                hasMoreT = true;
+                earliestT = itemsT[0].seq;
+              }
+              return {
+                ...next,
+                team: {
+                  ...curT,
+                  items: itemsT,
+                  lastTs: a.ts,
+                  unread: activeT ? 0 : curT.unread + 1,
+                  hasMore: hasMoreT,
+                  earliestSeq: earliestT,
+                },
+              };
+            };
             const cur = prev[k] ?? emptyState();
             const activeK = activeKeyRef.current;
             // Merge into sessions that are loaded, actively loading, or the current
@@ -1098,10 +1159,10 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
             if (!cur.loaded && !cur.loading && k !== activeK) {
               const accountingItems =
                 a.kind === "usage" || a.kind === "result" ? mergeBySeq(cur.items, [a]).slice(-4) : cur.items;
-              return {
+              return withTeam({
                 ...prev,
                 [k]: { ...cur, items: accountingItems, lastTs: a.ts, unread: cur.unread + 1 },
-              };
+              });
             }
             let items = mergeBySeq(cur.items, [a]);
             // Memory bound: trim oldest when over cap (older re-fetched on scroll-up),
@@ -1115,7 +1176,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
               earliestSeq = items[0].seq;
             }
             const unread = k === activeK ? 0 : cur.unread + 1;
-            return { ...prev, [k]: { ...cur, items, lastTs: a.ts, unread, hasMore, earliestSeq } };
+            return withTeam({ ...prev, [k]: { ...cur, items, lastTs: a.ts, unread, hasMore, earliestSeq } });
           });
         };
       })
@@ -1260,6 +1321,21 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     return map;
   }, [allIntents]);
 
+  // 团队流里的「派发探索方向」与「工作交接」要引用意图标题/状态：由任务图谱提供。
+  // inherited 意图属于来源任务，不进入本任务的时间线。
+  const teamIntents = React.useMemo<TeamIntentInfo[]>(
+    () =>
+      allIntents
+        .filter((n) => !n.inherited)
+        .map((n) => ({
+          id: n.id,
+          title: sessionMeta.get(n.id)?.title ?? `Intent ${n.id}`,
+          state: n.state,
+          ts: n.ts,
+        })),
+    [allIntents, sessionMeta],
+  );
+
   // Returns true if any pending intercept belongs to this session.
   // Worker agent_name format: "work#N · #intentID". Main/planner match by role key.
   const hasPendingForSession = React.useCallback(
@@ -1291,6 +1367,43 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   const currentMainKey = mainSessionKey(currentSeg);
   const plannerLive = recentLive("plan");
   const reviewLive = recentLive("review"); // 【二开·P-INTENT·U3】审核会话活跃判定（近 30s 内有 review 活动即亮灯）
+  const teamLive = recentLive("team"); // 团队流：任一 Agent 近 30s 有活动即亮灯
+  const teamSession = React.useMemo<Session>(() => ({ ...TEAM_SESSION, live: teamLive }), [teamLive]);
+  // 左栏团队条目上的概览：交接次数取 Worker 的 result 行，执行条数取 tool_use 行。
+  const teamFeedItems = store.team?.items ?? [];
+  const teamStats = React.useMemo(() => {
+    let handoffs = 0;
+    let tools = 0;
+    for (const a of teamFeedItems) {
+      if (a.kind === "result" && a.intent_id) handoffs += 1;
+      else if (a.kind === "tool_use") tools += 1;
+    }
+    return { handoffs, tools, dispatch: allIntents.filter((n) => !n.inherited).length };
+  }, [teamFeedItems, allIntents]);
+
+  // 团队流里的「查看」：把 session key 映射回左栏会话 id，切过去看完整执行记录。
+  const openTeamSession = React.useCallback(
+    (key: string) => {
+      approvalFocus.close();
+      if (key === "plan") {
+        setActiveId(PLANNER_ID);
+      } else if (key === "review") {
+        setActiveId(REVIEW_ID);
+      } else if (key.startsWith("main:")) {
+        setActiveId(mainSessionId(Number(key.slice(5)) || 0));
+      } else if (key.startsWith("intent:")) {
+        setActiveId(key.slice(7));
+      } else {
+        setActiveId(TEAM_ID);
+      }
+      setListOpen(false);
+    },
+    [approvalFocus],
+  );
+  const fetchActivityDetail = React.useCallback(
+    (seq: number) => api.activityDetail(seq, taskId).then((r) => r.detail ?? ""),
+    [taskId],
+  );
 
   // Which main segment is streaming RIGHT NOW. A main turn is serialized per task, so at
   // most one segment is live. Gate on the real running flag (sending / mainChatRunning)
@@ -1335,6 +1448,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   const sessions = React.useMemo(() => {
     // 【二开·P-INTENT·U3】REVIEW_SESSION 并入（紧随 PLANNER_SESSION）
     const items = [
+      teamSession, // 团队交接：全任务聚合流，列表首项
       ...mainSessions,
       { ...PLANNER_SESSION, live: plannerLive },
       { ...REVIEW_SESSION, live: reviewLive },
@@ -1345,6 +1459,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     if (located && !items.some((s) => s.id === located.id)) items.push(located);
     return items;
   }, [
+    teamSession,
     mainSessions,
     workerSessions,
     plannerLive,
@@ -1372,6 +1487,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
         : null,
   );
   const isMain = active.role === "mainagent";
+  const isTeam = active.role === "team";
   const isPlanner = active.role === "planner";
   const isReview = active.role === "review"; // 【二开·P-INTENT·U3】审核会话布尔判定
   const isSystem = active.role === "system";
@@ -1385,7 +1501,11 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   const activeLast = activeItems[activeItems.length - 1];
   const activeSettled =
     !!activeLast && (activeLast.kind === "result" || (activeLast.kind === "text" && activeLast.is_error));
-  const mainBusy = isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
+  // 团队流的输入框同样发给主 Agent（任务协派），busy 只看主 Agent 是否在跑：
+  // 团队流的"最后一条"可能是任意 Worker 的记录，不能拿它判断主 Agent 是否结束。
+  const mainBusy = isTeam
+    ? sending || (mainChatRunning ?? recentLive(currentMainKey))
+    : isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
   // 折叠态（手机端）标题栏要替代整张列表：显示当前会话名 + 其它会话的未读合计，
   // 否则收起后既不知道自己在看哪个会话，也看不到别处有新消息。
   const activeDisplayTitle = (active.role === "worker" ? sessionMeta.get(active.id)?.title : "") || active.title;
@@ -1443,6 +1563,8 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     // same SSE stream (worker="mainagent") as every agent step — no client-side
     // optimistic echo, hence no fabricated seq that could collide with real DB ids.
     if (isMain) return items;
+    // 团队交接：直接渲染全任务活动流，由 TeamHandoffFeed 负责折叠。
+    if (isTeam) return items;
     if (isPlanner || isSystem) return items;
     // Worker session: the intent leads the transcript as a right-aligned "user"-style
     // message (the task handed to this worker), followed by its execution steps.
@@ -1459,6 +1581,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     return [intentMsg, ...items];
   }, [
     isMain,
+    isTeam,
     isPlanner,
     isSystem,
     activeState,
@@ -1519,6 +1642,22 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
         activeTokens.cache_write_tokens >
       0,
   };
+  // 团队流跨所有 Agent：per-session 的 token 聚合没有意义，直接用任务总计。
+  const headerTokens =
+    isTeam && taskTokens
+      ? {
+          i: taskTokens.input_tokens,
+          o: taskTokens.output_tokens,
+          cr: taskTokens.cache_read_tokens,
+          any:
+            taskTokens.input_tokens +
+              taskTokens.output_tokens +
+              taskTokens.cache_read_tokens +
+              taskTokens.cache_write_tokens >
+            0,
+        }
+      : tokenTotal;
+  const headerTokenSrc = isTeam && taskTokens ? taskTokens : activeTokens;
 
   // Run duration = span from this session's first step to its last (for a live
   // session, "now" so it ticks up — the 1.5s setTick above re-renders it).
@@ -1538,6 +1677,9 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
 
   // ---- transcript auto-scroll (open → bottom; stick to bottom unless scrolled up) ----
   const contentRef = React.useRef<HTMLDivElement | null>(null);
+  // 团队流：用户向上翻看历史时来了新记录，提示「有新进展 · 回到最新」。
+  const [pendingNew, setPendingNew] = React.useState(false);
+  const teamSeenRef = React.useRef(0);
   const viewport = React.useCallback(
     () => (contentRef.current?.closest('[data-slot="scroll-area-viewport"]') as HTMLElement | null) ?? null,
     [],
@@ -1549,6 +1691,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     const onScroll = () => {
       if (approvalFocus.state && !focusHistory.ready) return;
       atBottomRef.current = vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 60;
+      if (atBottomRef.current) setPendingNew(false);
       if (vp.scrollTop <= 80) loadEarlier(activeKeyRef.current, viewport); // near top → older page
     };
     vp.addEventListener("scroll", onScroll, { passive: true });
@@ -1570,6 +1713,23 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     const vp = viewport();
     if (vp) vp.scrollTop = vp.scrollHeight;
   }, [activity, viewport, approvalFocus.state]);
+  // 团队流的新记录：如果用户已经向上翻（不在底部），不强行拉回，只提示。
+  const teamItemCount = store.team?.items.length ?? 0;
+  React.useEffect(() => {
+    if (!isTeam) {
+      setPendingNew(false);
+      teamSeenRef.current = teamItemCount;
+      return;
+    }
+    if (teamItemCount > teamSeenRef.current && !atBottomRef.current) setPendingNew(true);
+    teamSeenRef.current = teamItemCount;
+  }, [isTeam, teamItemCount]);
+  function scrollToLatest() {
+    const vp = viewport();
+    if (vp) vp.scrollTo({ top: vp.scrollHeight, behavior: "smooth" });
+    atBottomRef.current = true;
+    setPendingNew(false);
+  }
   // Lazy detail loads (AnswerBlock / ToolBlock / Markdown) grow the content AFTER the
   // activity array settles, WITHOUT changing its reference — so the layout effects
   // above never re-fire and a freshly opened session would leave its last message
@@ -1611,7 +1771,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     setSending(true);
     chatStatusRequestRef.current++;
     api
-      .chat(text, taskId, atts.length > 0 ? atts : undefined, active.seg ?? 0)
+      .chat(text, taskId, atts.length > 0 ? atts : undefined, isTeam ? currentSeg : (active.seg ?? 0))
       .then(({ mode }) => {
         chatStatusRequestRef.current++;
         setMainChatRunning(mode === "llm");
@@ -1658,7 +1818,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   // What the transcript pane should show for the active session.
   const showLoader = !activeState || (activeState.loading && !activeState.loaded);
   const resolutionForSession = (session: Session): TaskLLMResolution | undefined => {
-    if (!llmResolutions || session.inherited || session.role === "system") return undefined;
+    if (!llmResolutions || session.inherited || session.role === "system" || session.role === "team") return undefined;
     if (session.role === "mainagent") return llmResolutions.mainagent;
     if (session.role === "planner") return llmResolutions.planner;
     return llmResolutions.worker;
@@ -1773,6 +1933,48 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
             )}
           >
             <div className="flex w-full flex-col gap-3 p-2">
+              {/* 团队交接：全任务聚合流，列表置顶。它不是真实会话，而是把主 Agent /
+                  Planner / 审核 / 全部 Worker 的记录按时间汇成一条团队流。 */}
+              <button
+                type="button"
+                onClick={() => {
+                  approvalFocus.close();
+                  setActiveId(TEAM_ID);
+                  setListOpen(false);
+                }}
+                aria-pressed={activeId === TEAM_ID}
+                className={cn(
+                  "flex w-full min-w-0 flex-col gap-1 rounded-lg border px-2.5 py-2 text-left transition-colors",
+                  activeId === TEAM_ID
+                    ? "border-primary/60 bg-primary/10 ring-1 ring-primary/15"
+                    : "border-border/70 hover:bg-accent/50",
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <UsersRoundIcon className="size-3.5 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1 truncate font-medium text-sm">团队交接</span>
+                  {teamSession.live && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                      <span className="size-1 animate-pulse rounded-full bg-blue-500" />
+                      实时
+                    </span>
+                  )}
+                  {activeId !== TEAM_ID && (store.team?.unread ?? 0) > 0 && (
+                    <span className="inline-flex min-w-4 shrink-0 items-center justify-center rounded-full bg-blue-500/15 px-1 text-[10px] font-medium tabular-nums text-blue-600 dark:text-blue-400">
+                      {(store.team?.unread ?? 0) > 99 ? "99+" : store.team?.unread}
+                    </span>
+                  )}
+                </span>
+                <span className="flex min-w-0 items-center gap-1 pl-5 text-[10px] text-muted-foreground tabular-nums">
+                  <span className="shrink-0">{teamStats.handoffs} 次交接</span>
+                  <span className="shrink-0">·</span>
+                  <span className="shrink-0">{teamStats.tools} 条执行</span>
+                  <span className="ml-auto min-w-0 truncate">
+                    {teamStats.dispatch > 0 ? `${teamStats.dispatch} 个方向` : "全员协作"}
+                  </span>
+                </span>
+              </button>
+
               {(["mainagent", "planner", "review", "system", "worker"] as const).map((role) => {
                 // 【二开·P-INTENT·U3】审核插在规划之后
                 const items = grouped[role];
@@ -1866,7 +2068,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
           }
           placeholder={isMain ? "询问当前任务上下文…" : "询问当前 Worker 上下文…"}
         >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f7fa] dark:bg-background">
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f7fa] dark:bg-background">
             {/* 【二开·P-INTENT·U3】起 —— 审核会话内容区整体由 ReviewPanel 接管（消息流+确认卡+composer 全在面板内） */}
             {isReview ? (
               <ReviewPanel taskId={taskId} />
@@ -1878,7 +2080,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                     const meta = isWorker ? sessionMeta.get(active.id) : undefined;
                     // Worker: the intent moved into the transcript as a message, so the
                     // header shows a stable generic label (intent JSON stays on hover).
-                    const title = isWorker ? "Worker 执行会话" : active.title;
+                    const title = isWorker ? "Worker 执行会话" : isTeam ? "团队交接" : active.title;
                     const titleEl = <span className="min-w-0 truncate text-sm font-medium">{title}</span>;
                     return meta?.json ? (
                       <Tooltip>
@@ -1924,38 +2126,38 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                       实时
                     </span>
                   )}
-                  {activeState?.hasMore && (
+                  {activeState?.hasMore && !isTeam && (
                     <span className="text-[10px] text-muted-foreground" title="向上滚动加载更早历史">
                       ↑ 更早历史
                     </span>
                   )}
                   <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground max-sm:w-full max-sm:flex-wrap">
-                    {tokenTotal.any && (
+                    {headerTokens.any && (
                       <Tooltip>
                         {/* 手机端用短标签（入/缓/出）：长标签会把这一行撑成两行，进一步压缩记录区。 */}
                         <TooltipTrigger asChild>
                           <span className="inline-flex min-w-0 items-center">
                             <TokenMetrics
-                              input={tokenTotal.i}
-                              cache={tokenTotal.cr}
-                              output={tokenTotal.o}
+                              input={headerTokens.i}
+                              cache={headerTokens.cr}
+                              output={headerTokens.o}
                               labels="short"
                               className="sm:hidden"
                             />
                             <TokenMetrics
-                              input={tokenTotal.i}
-                              cache={tokenTotal.cr}
-                              output={tokenTotal.o}
+                              input={headerTokens.i}
+                              cache={headerTokens.cr}
+                              output={headerTokens.o}
                               labels="long"
                               className="max-sm:hidden"
                             />
                           </span>
                         </TooltipTrigger>
                         <TooltipContent>
-                          输入 {activeTokens.input_tokens.toLocaleString()} · 输出{" "}
-                          {activeTokens.output_tokens.toLocaleString()} · 缓存读取{" "}
-                          {activeTokens.cache_read_tokens.toLocaleString()} · 缓存写入{" "}
-                          {activeTokens.cache_write_tokens.toLocaleString()}
+                          输入 {headerTokenSrc.input_tokens.toLocaleString()} · 输出{" "}
+                          {headerTokenSrc.output_tokens.toLocaleString()} · 缓存读取{" "}
+                          {headerTokenSrc.cache_read_tokens.toLocaleString()} · 缓存写入{" "}
+                          {headerTokenSrc.cache_write_tokens.toLocaleString()}
                         </TooltipContent>
                       </Tooltip>
                     )}
@@ -1965,7 +2167,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         {fmtDuration(runDuration / 1000)}
                       </span>
                     )}
-                    {isMain && <span>可交互</span>}
+                    {(isMain || isTeam) && <span>{isTeam ? "可协派" : "可交互"}</span>}
                   </div>
                 </div>
                 {(() => {
@@ -2032,6 +2234,18 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                           重试
                         </Button>
                       </div>
+                    ) : isTeam ? (
+                      <TeamHandoffFeed
+                        items={activity}
+                        intents={teamIntents}
+                        loading={false}
+                        hasMore={!!activeState?.hasMore}
+                        loadingMore={!!activeState?.loadingMore}
+                        onLoadEarlier={() => loadEarlier(activeKey, viewport)}
+                        onOpenSession={openTeamSession}
+                        intentTitleOf={(id) => sessionMeta.get(id)?.title ?? ""}
+                        getDetail={fetchActivityDetail}
+                      />
                     ) : activity.length ? (
                       <Transcript
                         activity={activity}
@@ -2054,7 +2268,19 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                     )}
                   </div>
                 </ScrollArea>
-                {isMain ? (
+                {/* 团队流：向上翻看历史时来了新记录 → 提示回到最新（不强行拉回） */}
+                {isTeam && pendingNew && (
+                  <button
+                    type="button"
+                    onClick={scrollToLatest}
+                    className="absolute bottom-24 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-[11px] font-medium shadow-md transition-colors hover:bg-accent"
+                  >
+                    <span className="size-1.5 animate-pulse rounded-full bg-blue-500" />
+                    有新进展 · 回到最新
+                    <ArrowDownIcon className="size-3" />
+                  </button>
+                )}
+                {isMain || isTeam ? (
                   // 与对话页一致：composer 是浮起的圆角白卡（22px），发送键 40px 圆形。
                   <div className="px-4 pb-3">
                     {attachments.length > 0 && (
@@ -2095,12 +2321,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                     <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
                       <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
                         <Bot className="size-3.5" />
-                        {isMain ? "主 Agent" : "Worker"}
+                        {isTeam ? "任务协派" : isMain ? "主 Agent" : "Worker"}
                       </span>
                       <span className="h-4 w-px bg-border" />
                       <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
                         <RadioIcon className="size-3.5" />
-                        {mainBusy ? "运行中" : "可交互"}
+                        {mainBusy ? "运行中" : isTeam ? "可协派" : "可交互"}
                       </span>
                     </div>
                     <InputGroup
@@ -2117,9 +2343,13 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                       <MentionTextarea
                         inputGroup
                         rows={1}
-                        aria-label="给主 Agent 发消息"
+                        aria-label={isTeam ? "给团队补充要求" : "给主 Agent 发消息"}
                         placeholder={
-                          mainBusy ? "主 Agent 正在运行，可输入 /btw 提问…" : "给主 Agent 发消息，@ 引用漏洞、资产等…"
+                          isTeam
+                            ? "补充要求，或 @ 团队成员…"
+                            : mainBusy
+                              ? "主 Agent 正在运行，可输入 /btw 提问…"
+                              : "给主 Agent 发消息，@ 引用漏洞、资产等…"
                         }
                         value={input}
                         disabled={sending}

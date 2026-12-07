@@ -995,7 +995,7 @@ export interface LogLine {
   text: string;
 }
 
-export type SessionRole = "mainagent" | "planner" | "worker" | "system" | "review"; // 【二开·P-INTENT·U5】加 review（审核会话角色，U3）
+export type SessionRole = "team" | "mainagent" | "planner" | "worker" | "system" | "review"; // team = 团队交接聚合视图（非真实会话）
 export type SessionStatus = "running" | "paused" | "done" | "blocked" | "exhausted" | "pending" | "stopped" | "deleted";
 
 // Daily token aggregate bucket (GET /api/tokens/daily).

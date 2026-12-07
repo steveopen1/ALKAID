@@ -1703,17 +1703,23 @@ func (s *ExplorationStore) ActivityListForTerminalIntent(nodeID, sinceID int64, 
 //   - Worker != ""  → filter by worker name (Plan = "planner").
 //     Goal Agent 的第 0 轮拆解也以 worker="planner" 落库，故 Plan 会话完整覆盖 Goal+Planner。
 //   - NodeID != nil → a Worker session, filtered by node_id (= intent id).
+//   - All == true   → the unified team feed: every agent's rows in one chronological
+//     stream (the 团队交接 view). usage/thinking rows stay in; the UI drops them.
 //
-// A zero value (all empty) matches the whole task (no session filter).
+// A zero value (all empty) also matches the whole task, so existing callers that omit
+// the session keep working; All merely makes that intent explicit and future-proof.
 type ActivitySessionFilter struct {
 	Worker  string
 	NodeID  *int64
 	Main    bool // main-agent session
 	MainSeg *int // segment for the main session (nil == current, resolved by caller; 0 == original)
+	All     bool // whole-task team feed
 }
 
 func (f ActivitySessionFilter) cond(argStart int) (string, []any) {
 	switch {
+	case f.All:
+		return "", nil
 	case f.NodeID != nil:
 		return fmt.Sprintf(" AND node_id=$%d", argStart), []any{*f.NodeID}
 	case f.Main:
