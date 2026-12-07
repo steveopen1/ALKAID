@@ -9,6 +9,7 @@ import * as React from "react";
 
 import { AtSignIcon, ChevronRightIcon, Loader2Icon, XIcon } from "lucide-react";
 
+import { EngineerAvatar, type EngineerRole } from "@/components/engineer-avatar";
 import { Badge } from "@/components/ui/badge";
 import { InputGroupTextarea } from "@/components/ui/input-group";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -36,12 +37,34 @@ const MENTION_GROUP: Record<string, string> = {
   company: "组织",
 };
 
+/**
+ * MentionMember：可 @ 的团队成员（主 Agent / 规划 / 审核 / 各位工程师）。
+ *
+ * 为什么不在后端 mention 接口里加一类：
+ *   团队成员是任务运行时的 UI 概念（Worker 由 intent 动态产生），后端
+ *   chat_mentions 查的是漏洞/资产等持久记录。团队名单在会话页已经有完整数据，
+ *   直接本地过滤即可，@ 成员的令牌就是纯文本 `@工程师 #2038`——主 Agent 读得懂，
+ *   也不会污染"引用记录"的 token 解析。
+ */
+export type MentionMember = {
+  id: string;
+  /** 头像 seed，与团队流/左栏一致。 */
+  seed: string;
+  role: EngineerRole;
+  label: string;
+  description: string;
+  /** Agent 清单里的自定义 Agent 需要生成不同的脸。 */
+  variant?: boolean;
+};
+
 type Props = Omit<React.ComponentProps<"textarea">, "value" | "onChange" | "ref"> & {
   value: string;
   onValueChange: (value: string) => void;
   inputGroup?: boolean;
   /** 当前输入框的语义：咨询=主 Agent 对话；交接=给具体执行器发指令。 */
   mode?: "consult" | "handoff";
+  /** 可 @ 的团队成员；不传则只提供漏洞/资产等记录引用。 */
+  members?: MentionMember[];
 };
 
 export function MentionTextarea({
@@ -51,6 +74,7 @@ export function MentionTextarea({
   className,
   inputGroup,
   mode = "consult",
+  members,
   disabled,
   ...props
 }: Props) {
@@ -81,8 +105,45 @@ export function MentionTextarea({
   const nextCursor = result?.key === requestKey ? result.next_cursor : undefined;
   const loadingMore = result?.key === requestKey && result.loadingMore;
   const pageError = result?.key === requestKey ? result.pageError : undefined;
-  const count = categories.length || items.length;
+  // 团队成员按 label/描述本地过滤：@ 一开就能看到"主 Agent/规划/审核/工程师"，
+  // 输入"工程"或"2038"也能立刻缩小到对应的人。
+  const memberMatches = React.useMemo(() => {
+    const list = members ?? [];
+    const q = search.query.trim().toLowerCase();
+    if (!list.length || !q) return list;
+    return list.filter((m) => `${m.label} ${m.description}`.toLowerCase().includes(q));
+  }, [members, search.query]);
+  // 统一下拉候选：团队成员在前，记录分类/记录在后；键盘与点击共用一套 index。
+  type MentionOption =
+    | { key: string; type: "member"; member: MentionMember }
+    | { key: string; type: "category"; kind: (typeof mentionKinds)[number] }
+    | { key: string; type: "item"; item: ChatMention };
+  const options = React.useMemo<MentionOption[]>(() => {
+    const memberOptions: MentionOption[] = memberMatches.map((member) => ({
+      key: `member:${member.id}`,
+      type: "member",
+      member,
+    }));
+    if (categories.length) {
+      return [
+        ...memberOptions,
+        ...categories.map((kind) => ({ key: `kind:${kind.kind}`, type: "category" as const, kind })),
+      ];
+    }
+    return [
+      ...memberOptions,
+      ...items.map((item) => ({ key: `${item.kind}:${item.id}`, type: "item" as const, item })),
+    ];
+  }, [memberMatches, categories, items]);
+  const count = options.length;
   const selected = selectedMentions(value);
+
+  // 下拉里的分组标题：团队成员 / 记录大类 / 具体记录类型。
+  function optionGroup(option: MentionOption): string {
+    if (option.type === "member") return "团队成员";
+    if (option.type === "category") return MENTION_GROUP[option.kind.kind] ?? "其他";
+    return mentionKinds.find((kind) => kind.kind === option.item.kind)?.label ?? option.item.kind;
+  }
 
   React.useEffect(() => {
     if (!requestKey) return;
@@ -173,8 +234,11 @@ export function MentionTextarea({
   }
 
   function choose(index: number) {
-    if (categories[index]) replaceActive(`@${categories[index].label} `, false);
-    else if (items[index]) replaceActive(`${mentionToken(items[index])} `, true);
+    const option = options[index];
+    if (!option) return;
+    if (option.type === "member") replaceActive(`@${option.member.label} `, true);
+    else if (option.type === "category") replaceActive(`@${option.kind.label} `, false);
+    else replaceActive(`${mentionToken(option.item)} `, true);
   }
 
   function keyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -258,11 +322,15 @@ export function MentionTextarea({
           onInteractOutside={(event) => {
             if (event.target === textarea.current) event.preventDefault();
           }}
-          aria-label="选择引用记录"
+          aria-label="选择团队成员或引用记录"
         >
           <div className="flex items-center justify-between px-2 py-1 text-muted-foreground text-xs">
             <span>
-              {mode === "handoff" ? "工作交接 · 引用记录" : "咨询 · 引用记录"}
+              {mode === "handoff"
+                ? "工作交接 · 引用记录"
+                : members?.length
+                  ? "咨询 · @ 团队成员或引用记录"
+                  : "咨询 · 引用记录"}
               {categories.length
                 ? ""
                 : ` · 搜索${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "全部记录"}`}
@@ -279,82 +347,83 @@ export function MentionTextarea({
               if (list.scrollHeight - list.scrollTop - list.clientHeight < 64) loadMore();
             }}
           >
-            {categories.map((kind, index) => {
-              const group = MENTION_GROUP[kind.kind] ?? "其他";
-              const prev = index > 0 ? MENTION_GROUP[categories[index - 1].kind] : "";
+            {options.map((option, index) => {
+              const group = optionGroup(option);
+              const prev = index > 0 ? optionGroup(options[index - 1]) : "";
               return (
-              <React.Fragment key={kind.kind}>
-              {group !== prev && (
-                <div className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-medium">{group}</div>
-              )}
-              <button
-                key={kind.kind}
-                id={`${listId}-${index}`}
-                type="button"
-                role="option"
-                aria-selected={activeIndex === index}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent",
-                  activeIndex === index && "bg-accent",
-                )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                <AtSignIcon className="size-4 text-muted-foreground" />
-                <span>{kind.label}</span>
-                <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
-              </button>
-              </React.Fragment>
-              );
-            })}
-            {!categories.length && loading && (
-              <div role="status" className="flex items-center gap-2 p-3 text-muted-foreground text-sm">
-                <Loader2Icon className="size-4 animate-spin" />
-                搜索中…
-              </div>
-            )}
-            {!categories.length && !loading && error && (
-              <div role="alert" className="p-3 text-destructive text-sm">
-                搜索失败：{error}。请重新输入重试。
-              </div>
-            )}
-            {!categories.length && !loading && !error && !items.length && (
-              <div role="status" className="p-3 text-muted-foreground text-sm">
-                没有匹配记录，请更换名称、地址或 ID
-              </div>
-            )}
-            {items.map((item, index) => {
-              const label = mentionKinds.find((kind) => kind.kind === item.kind)?.label ?? item.kind;
-              const prevLabel =
-                index > 0
-                  ? (mentionKinds.find((kind) => kind.kind === items[index - 1].kind)?.label ?? items[index - 1].kind)
-                  : "";
-              return (
-              <React.Fragment key={`${item.kind}:${item.id}`}>
-              {label !== prevLabel && (
-                <div className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-medium">{label}</div>
-              )}
-              <button
-                key={`${item.kind}:${item.id}`}
-                id={`${listId}-${index}`}
-                type="button"
-                role="option"
-                aria-selected={activeIndex === index}
-                className={cn(
-                  "flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent",
-                  activeIndex === index && "bg-accent",
-                )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                <span className="flex w-full items-center gap-2">
-                  <Badge variant="outline">{mentionKinds.find((kind) => kind.kind === item.kind)?.label}</Badge>
-                  <span className="truncate text-sm">{item.label}</span>
-                  <span className="ml-auto shrink-0 text-muted-foreground text-xs">#{item.id}</span>
-                </span>
-                <span className="w-full truncate text-muted-foreground text-xs">{item.description}</span>
-              </button>
-              </React.Fragment>
+                <React.Fragment key={option.key}>
+                  {group !== prev && (
+                    <div className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-medium">{group}</div>
+                  )}
+                  {option.type === "member" ? (
+                    <button
+                      id={`${listId}-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={activeIndex === index}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent",
+                        activeIndex === index && "bg-accent",
+                      )}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => choose(index)}
+                    >
+                      <EngineerAvatar
+                        seed={option.member.seed}
+                        role={option.member.role}
+                        size={20}
+                        variant={option.member.variant}
+                        title={option.member.label}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">{option.member.label}</span>
+                        <span className="block truncate text-muted-foreground text-xs">
+                          {option.member.description}
+                        </span>
+                      </span>
+                      <AtSignIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    </button>
+                  ) : option.type === "category" ? (
+                    <button
+                      id={`${listId}-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={activeIndex === index}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent",
+                        activeIndex === index && "bg-accent",
+                      )}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => choose(index)}
+                    >
+                      <AtSignIcon className="size-4 text-muted-foreground" />
+                      <span>{option.kind.label}</span>
+                      <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
+                    </button>
+                  ) : (
+                    <button
+                      id={`${listId}-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={activeIndex === index}
+                      className={cn(
+                        "flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent",
+                        activeIndex === index && "bg-accent",
+                      )}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => choose(index)}
+                    >
+                      <span className="flex w-full items-center gap-2">
+                        <Badge variant="outline">
+                          {mentionKinds.find((kind) => kind.kind === option.item.kind)?.label}
+                        </Badge>
+                        <span className="truncate text-sm">{option.item.label}</span>
+                        <span className="ml-auto shrink-0 text-muted-foreground text-xs">#{option.item.id}</span>
+                      </span>
+                      <span className="w-full truncate text-muted-foreground text-xs">{option.item.description}</span>
+                    </button>
+                  )}
+                </React.Fragment>
               );
             })}
           </div>

@@ -36,7 +36,7 @@ import { toast } from "sonner";
 
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
 import { EngineerAvatar, type EngineerRole } from "@/components/engineer-avatar";
-import { MentionTextarea } from "@/components/mention-textarea";
+import { MentionTextarea, type MentionMember } from "@/components/mention-textarea";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { TeamHandoffFeed, type TeamIntentInfo } from "@/components/team-handoff-feed";
 import { TodoPopover } from "@/components/todo-popover";
@@ -1363,6 +1363,26 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     [allIntents, sessionMeta],
   );
 
+  // @ 团队成员候选：主 Agent / 规划 / 审核 + 最近的工程师。
+  // 只取最近 30 个工程师：下拉是"点名"用的，不是任务全量列表；更早的可以在左栏点开。
+  const mentionMembers = React.useMemo<MentionMember[]>(() => {
+    const list: MentionMember[] = [
+      { id: "main", seed: "agent-main", role: "main", label: "主 Agent", description: "人机接口 · 接收补充要求并调度" },
+      { id: "planner", seed: "agent-planner", role: "planner", label: "规划 Planner", description: "态势研判 · 派发探索方向" },
+      { id: "review", seed: "agent-review", role: "review", label: "审核 Review", description: "意图把关 · 质量复核" },
+    ];
+    for (const node of allIntents.filter((n) => !n.inherited && n.state !== "deleted").slice(0, 30)) {
+      list.push({
+        id: `worker-${node.id}`,
+        seed: `worker-${node.id}`,
+        role: "worker",
+        label: `工程师 #${node.id}`,
+        description: sessionMeta.get(node.id)?.title ?? "执行中的探索意图",
+      });
+    }
+    return list;
+  }, [allIntents, sessionMeta]);
+
   // Returns true if any pending intercept belongs to this session.
   // Worker agent_name format: "work#N · #intentID". Main/planner match by role key.
   const hasPendingForSession = React.useCallback(
@@ -2384,13 +2404,14 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                       <MentionTextarea
                         inputGroup
                         rows={1}
+                        members={mentionMembers}
                         aria-label={isTeam ? "给团队补充要求" : "给主 Agent 发消息"}
                         placeholder={
                           isTeam
                             ? "补充要求，或 @ 团队成员…"
                             : mainBusy
                               ? "主 Agent 正在运行，可输入 /btw 提问…"
-                              : "给主 Agent 发消息，@ 引用漏洞、资产等…"
+                              : "给主 Agent 发消息，@ 成员、漏洞、资产等…"
                         }
                         value={input}
                         disabled={sending}
