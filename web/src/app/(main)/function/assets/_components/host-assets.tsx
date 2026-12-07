@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { Globe, Loader2 } from "lucide-react";
+import { ChevronRight, Globe, Loader2 } from "lucide-react";
 
 import { InlineCopy } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
@@ -105,92 +105,107 @@ export function HostAssets({
   }, [selected]);
 
   let previousCompany = "";
+
   return (
-    <div className="space-y-4">
-      <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[1120px] table-fixed text-sm">
-          <thead className="bg-muted/40">
-            <tr className="border-b text-left">
-              <th className="w-[96px] whitespace-nowrap px-4 py-3 font-medium">企业</th>
-              <th className="w-[170px] whitespace-nowrap px-4 py-3 font-medium">主域名</th>
-              <th className="w-[230px] whitespace-nowrap px-4 py-3 font-medium">子域名</th>
-              <th className="w-[140px] whitespace-nowrap px-4 py-3 font-medium">IP</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">应用 / 服务 / 接口</th>
-              <th className="w-[200px] whitespace-nowrap px-4 py-3 text-right font-medium">发现数</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const company = row.company_name || "未归属";
-              const showCompany = company !== previousCompany;
-              previousCompany = company;
-              const primarySubdomain = row.subdomains[0] ?? "";
-              return (
-                <tr
-                  key={row.key}
-                  tabIndex={0}
-                  aria-pressed={selectedKey === row.key}
-                  className={`cursor-pointer border-b outline-none transition-colors last:border-0 focus-visible:ring-2 focus-visible:ring-ring ${selectedKey === row.key ? "bg-muted" : "hover:bg-muted/40"}`}
-                  onClick={() => onSelect(selectedKey === row.key ? null : row.key)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onSelect(selectedKey === row.key ? null : row.key);
-                    }
-                  }}
-                >
-                  <td className="truncate px-4 py-3 font-medium" title={company}>
-                    {showCompany ? company : ""}
-                  </td>
-                  <td className="overflow-hidden px-4 py-3">
-                    <span className="group flex items-center gap-1.5">
-                      <HostFavicon
-                        host={row.root_domain || row.ip}
-                        icon={icons[(row.root_domain || row.ip || "").toLowerCase()]}
-                      />
-                      <span className="truncate">{row.root_domain || "—"}</span>
-                      <InlineCopy text={row.root_domain} label="复制主域名" />
-                    </span>
-                  </td>
-                  <td className="overflow-hidden px-4 py-3">
-                    <span className="group flex items-center gap-1">
-                      <span className="truncate">{primarySubdomain || "—"}</span>
-                      <InlineCopy text={primarySubdomain} label="复制子域名" />
-                    </span>
-                    {row.subdomains.length > 1 && (
-                      <span className="ml-2 text-muted-foreground text-xs" title={row.subdomains.slice(1).join("\n")}>
-                        +{row.subdomains.length - 1} 其他
-                      </span>
-                    )}
-                  </td>
-                  <td className="overflow-hidden px-4 py-3 font-mono text-xs">
-                    <span className="group flex items-center gap-1">
-                      <span className="truncate">{row.ip || "—"}</span>
-                      <InlineCopy text={row.ip} label="复制 IP" />
-                    </span>
-                  </td>
-                  <td className="max-w-[360px] px-4 py-3">
-                    <div className="truncate" title={row.services.map((service) => service.label).join("\n")}>
-                      {row.services[0]?.label || "—"}
-                      {row.services.length > 1 && (
-                        <span className="ml-2 text-muted-foreground text-xs">+{row.services.length - 1}</span>
+    <div className="space-y-2">
+      {/* 紧凑单行清单：一行 = 一个 host。参考 NextAssets 的资产中心，
+          只保留「能决定要不要点进去」的信息：图标 + 域名、IP、服务数、
+          漏洞分布；其余细节放进右侧抽屉。 */}
+      <div className="overflow-hidden rounded-lg border">
+        <div className="hidden items-center gap-3 border-b bg-muted/30 px-3 py-2 text-[11px] font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]">
+          <span>站点</span>
+          <span>IP</span>
+          <span className="hidden xl:block">服务 / 接口</span>
+          <span className="text-right">漏洞</span>
+        </div>
+        <div className="divide-y">
+          {rows.map((row) => {
+            const company = row.company_name || "未归属";
+            const showCompany = company !== previousCompany;
+            previousCompany = company;
+            const primarySubdomain = row.subdomains[0] ?? "";
+            const active = selectedKey === row.key;
+            return (
+              <button
+                key={row.key}
+                type="button"
+                onClick={() => onSelect(active ? null : row.key)}
+                aria-pressed={active}
+                className={cn(
+                  "grid w-full min-w-0 grid-cols-1 items-center gap-x-3 gap-y-1 px-3 py-2 text-left transition-colors md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto]",
+                  active ? "bg-primary/[0.06]" : "hover:bg-accent/40",
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <HostFavicon
+                    host={row.root_domain || row.ip}
+                    icon={icons[(row.root_domain || row.ip || "").toLowerCase()]}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-baseline gap-1.5">
+                      <span className="truncate font-medium text-sm">{row.root_domain || row.ip || "—"}</span>
+                      {showCompany && company !== "未归属" && (
+                        <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                          {company}
+                        </span>
                       )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {row.critical > 0 && <Badge className="bg-red-600 text-white">严 {row.critical}</Badge>}
-                      {row.high > 0 && <Badge className="bg-orange-500 text-white">高 {row.high}</Badge>}
-                      {row.medium > 0 && <Badge className="bg-yellow-500 text-black">中 {row.medium}</Badge>}
-                      {row.low > 0 && <Badge className="bg-slate-500 text-white">低 {row.low}</Badge>}
-                      <span className="ml-1 font-medium">{row.finding_count}</span>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                      {primarySubdomain && <span className="truncate">{primarySubdomain}</span>}
+                      {row.subdomains.length > 1 && <span className="shrink-0">+{row.subdomains.length - 1}</span>}
+                    </span>
+                  </span>
+                </span>
+
+                <span className="min-w-0 truncate font-mono text-xs text-muted-foreground md:text-foreground/80">
+                  {row.ip || "—"}
+                </span>
+
+                <span className="hidden min-w-0 flex-wrap items-center gap-1 xl:flex">
+                  {row.services.slice(0, 2).map((service) => (
+                    <span
+                      key={service.asset_id}
+                      className="max-w-[16rem] truncate rounded border border-border/60 bg-background/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                      title={service.label}
+                    >
+                      {service.label}
+                    </span>
+                  ))}
+                  {row.services.length > 2 && (
+                    <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                      +{row.services.length - 2}
+                    </span>
+                  )}
+                  {row.services.length === 0 && <span className="text-[10px] text-muted-foreground">—</span>}
+                </span>
+
+                <span className="flex shrink-0 items-center justify-end gap-1">
+                  {row.critical > 0 && (
+                    <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-medium text-[10px] text-rose-500">
+                      严 {row.critical}
+                    </span>
+                  )}
+                  {row.high > 0 && (
+                    <span className="rounded bg-orange-500/15 px-1.5 py-0.5 font-medium text-[10px] text-orange-500">
+                      高 {row.high}
+                    </span>
+                  )}
+                  {row.medium > 0 && (
+                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-medium text-[10px] text-amber-500">
+                      中 {row.medium}
+                    </span>
+                  )}
+                  {row.low > 0 && (
+                    <span className="rounded bg-slate-500/15 px-1.5 py-0.5 font-medium text-[10px] text-slate-400">
+                      低 {row.low}
+                    </span>
+                  )}
+                  <ChevronRight className={cn("size-3.5 text-muted-foreground/50", active && "text-primary")} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 宿主发现：改为右侧抽屉。

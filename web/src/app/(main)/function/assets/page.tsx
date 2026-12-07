@@ -33,12 +33,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { DistributionBar, type VizTone } from "@/components/biz-viz";
 import { AssetDslSearch } from "@/components/asset-dsl-search";
+import type { VizTone } from "@/components/biz-viz";
 import { InlineCopy } from "@/components/copy-button";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { IntelligencePanel } from "@/components/intelligence-panel";
 import { RefreshingBar } from "@/components/loading-indicator";
+import { PageEmpty, PageSkeleton } from "@/components/page-state";
 import { ScopeTextEditor } from "@/components/scope-text-editor";
 import { SelectAllControl } from "@/components/select-all-control";
 import {
@@ -54,7 +55,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -79,14 +80,13 @@ import {
 } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageEmpty, PageSkeleton } from "@/components/page-state";
 import { api } from "@/lib/api";
 import { parseCompanyScopeText } from "@/lib/company-scope";
 import type { Asset, AssetHostRow, Company, CompanyScopeRule } from "@/lib/types";
 import { cn, statusTone } from "@/lib/utils";
 
-import { AssetsOverview } from "./_components/assets-overview";
 import type { AssetView } from "./_components/asset-view";
+import { AssetsOverview } from "./_components/assets-overview";
 import { HostAssets } from "./_components/host-assets";
 import { SiteIcons } from "./_components/site-icons";
 
@@ -653,45 +653,42 @@ function AssetsContent() {
 
       {(view === "inventory" || view === "companies") && (
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-4">
+          {/* 类型筛选：一行统计胶囊同时承担「看构成」和「切类型」。
+              原来这里是 Tabs + 一条资产类型分布条，两行讲同一件事；
+              NextAssets 的做法是把数量直接放进可点的胶囊里。 */}
           {view === "inventory" && (
-            <div className="min-w-0 overflow-x-auto overflow-y-hidden">
-              <TabsList variant="default">
-                {TABS.filter((t) => t.key !== "company").map((t) => (
-                  <TabsTrigger key={t.key} value={t.key}>
-                    <t.icon className="size-3.5" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {TABS.filter((t) => t.key !== "company").map((t) => {
+                const Icon = t.icon;
+                const active = tab === t.key;
+                const count = tabCounts[t.key] ?? 0;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setTab(t.key)}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors",
+                      active
+                        ? "border-primary/40 bg-primary/10 font-medium text-foreground"
+                        : "border-border/60 bg-card/40 text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    )}
+                  >
+                    <Icon className={cn("size-3.5", active ? "text-primary" : "text-muted-foreground/70")} />
                     {t.label}
-                    <span className="ml-1 tabular-nums text-muted-foreground">{tabCounts[t.key]}</span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                        active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
-
-          {/* 资产类型分布：放在 Tabs 之外，所有类型页共享。
-            此前只有页头一行「共 N 项资产」，看不出构成 —— 850 个接口与 12 个应用
-            是完全不同的测试面，混在一个总数里没有决策价值。 */}
-          {view === "inventory" && assetSegments.length > 0 && (
-            <Card className="shrink-0 py-3">
-              <CardContent className="px-4">
-                <DistributionBar
-                  segments={assetSegments}
-                  title="资产类型分布"
-                  // 下钻：点类型 → 切到对应 Tab（该类型就是主视图，不另做筛选）。
-                  onSelect={(label) => {
-                    const byLabel: Record<string, string> = {
-                      根域名: "root_domain",
-                      子域名: "subdomain",
-                      IP: "ip",
-                      服务: "service",
-                      应用: "app",
-                      接口: "endpoint",
-                    };
-                    const key = byLabel[label];
-                    if (key) setTab(key);
-                  }}
-                />
-              </CardContent>
-            </Card>
           )}
 
           {/* 企业 */}
