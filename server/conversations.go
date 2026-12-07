@@ -327,7 +327,9 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 	q := r.URL.Query()
 	limit := atoiDefault(q.Get("limit"), 200)
 	s.chatMu.Lock()
-	running := s.chatBusy[s.convBusyKey(c.ID)]
+	busyKey := s.convBusyKey(c.ID)
+	running := s.chatBusy[busyKey]
+	reasoning := s.chatReasoning[busyKey]
 	s.chatMu.Unlock()
 
 	// Incremental tail: ?since=N returns steps after id N (ASC) — used by the live
@@ -339,7 +341,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 			writeErrRedacted(w, 500, err.Error())
 			return
 		}
-		writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": false})
+		writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": false, "reasoning": reasoning})
 		return
 	}
 
@@ -356,7 +358,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 	if n := len(items); n > 0 {
 		cursor = items[n-1].ID
 	}
-	writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": hasMore})
+	writeJSON(w, 200, map[string]any{"items": activityDTOs(items), "cursor": cursor, "running": running, "hasMore": hasMore, "reasoning": reasoning})
 }
 
 // pgConversationMsgDetail lazily returns one step's full detail blob.
@@ -586,6 +588,8 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 			xlog.Errorf("[conv %d] agent turn PANIC (agent=%s): %v\n%s", c.ID, c.AgentKey, r, debug.Stack())
 		}
 	}()
+	s.clearConvReasoning(busyKey)
+	defer s.clearConvReasoning(busyKey)
 	defer func() {
 		cancel(agent.AbortChatTurnFinished)
 		s.chatMu.Lock()
@@ -682,10 +686,18 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 		if _, err := pg.AppendConvActivity(c.ID, rec); err != nil {
 			log.Printf("[conv %d] append activity failed: %v", c.ID, err)
 		}
+		// Thinking 已 flush 成活动（或工具/文本/结果开始）：实时推理面板可以收起，
+		// 接下来由 Transcript 里的完整推理块接管。
+		switch rec.Kind {
+		case "thinking", "tool_use", "text", "result":
+			s.clearConvReasoning(busyKey)
+		}
 	}
 	// On a manual stop ctx is cancelled; Chat already emits a clean "已手动停止"
 	// step, so skip the raw-error entry — only surface genuine failures.
-	if _, err := ca.Chat(ctx, c.AgentKey, sessionID, msg, maxTurns, maxDuration, webSearch, emit); err != nil {
+	if _, err := ca.ChatWithReasoning(ctx, c.AgentKey, sessionID, msg, maxTurns, maxDuration, webSearch, emit, func(delta string) {
+		s.appendConvReasoning(busyKey, delta)
+	}); err != nil {
 		finishReason = err.Error()
 		if ctx.Err() == nil {
 			_, _ = pg.AppendConvActivity(c.ID, db.Activity{Worker: c.AgentKey, Kind: "text", IsError: true,
@@ -1015,4 +1027,35 @@ func firstLine(s string, max int) string {
 		s = string([]rune(s)[:max]) + "…"
 	}
 	return s
+}
+
+
+// appendConvReasoning 累积尚未落库的推理增量，供对话轮询实时展示。
+func (s *Server) appendConvReasoning(key, delta string) {
+	if delta == "" {
+		return
+	}
+	s.chatMu.Lock()
+	if s.chatReasoning == nil {
+		s.chatReasoning = map[string]string{}
+	}
+	buf := s.chatReasoning[key] + delta
+	// 推理链可能很长；只保留最近 128KB 供实时展示（落库的完整内容不受影响）。
+	const maxLiveReasoning = 128 << 10
+	if len(buf) > maxLiveReasoning {
+		cut := len(buf) - maxLiveReasoning
+		for cut < len(buf) && buf[cut]&0xC0 == 0x80 { // 不切断 UTF-8 多字节字符
+			cut++
+		}
+		buf = buf[cut:]
+	}
+	s.chatReasoning[key] = buf
+	s.chatMu.Unlock()
+}
+
+// clearConvReasoning 在一个推理段落落库后清空实时缓冲。
+func (s *Server) clearConvReasoning(key string) {
+	s.chatMu.Lock()
+	delete(s.chatReasoning, key)
+	s.chatMu.Unlock()
 }

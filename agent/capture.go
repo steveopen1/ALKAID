@@ -40,7 +40,11 @@ func captureRun(ctx context.Context, opts agentcore.Options, input string, emit 
 // captureRunSession is captureRun over an existing session, so a caller can run
 // multiple prompts on the SAME conversation (e.g. a settlement round that reuses
 // the worker's accumulated context after the main run hit max_turns).
-func captureRunSession(ctx context.Context, s *agentcore.Session, input string, emit func(db.Activity)) (string, harness.TerminalReason, error) {
+func captureRunSession(ctx context.Context, s *agentcore.Session, input string, emit func(db.Activity), onThinking ...func(string)) (string, harness.TerminalReason, error) {
+	var thinkingSink func(string)
+	if len(onThinking) > 0 {
+		thinkingSink = onThinking[0]
+	}
 	ctx, auditTrace := intercept.WithTrace(ctx, input, approvalHistory(s.Messages()))
 	defer auditTrace.Finish()
 	var reason harness.TerminalReason
@@ -120,6 +124,9 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 			addDelta("text", ev.Text)
 		case harness.KindThinking:
 			addDelta("thinking", ev.Text)
+			if thinkingSink != nil {
+				thinkingSink(ev.Text)
+			}
 		case harness.KindUsage:
 			// live cumulative token usage (per model turn). Emitted as a non-rendered
 			// "usage" activity carrying only the token fields; the UI uses the latest

@@ -13,6 +13,7 @@ import * as React from "react";
 import {
   ArrowUpIcon,
   Bot,
+  Brain,
   ChevronDownIcon,
   ChevronRightIcon,
   EyeIcon,
@@ -186,113 +187,130 @@ function Composer({
     //   下 = 工具条（模型选择 + 发送键右对齐）
     // 之前的形态是"边框卡里再套一个横条 + 输入框"，视觉上框套框、且底部模型行
     // 被一条 border-t 切开显得零碎。
-    <div className="px-4 pb-2">
-      <div data-composer className="mx-auto w-full max-w-4xl border-t border-border/50 pt-1.5">
-      {atts.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 px-4 pt-3">
-          {atts.map((a) => (
-            <div
-              key={a.path}
-              className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
-              title={a.path}
-            >
-              <PaperclipIcon className="size-3 shrink-0 text-primary" />
-              <span className="max-w-[160px] truncate">{a.name}</span>
-              <span className="text-muted-foreground">{fmtBytes(a.size)}</span>
-              {onRemoveAttachment && (
-                <button
-                  type="button"
-                  className="ml-0.5 text-muted-foreground hover:text-foreground"
-                  onClick={() => onRemoveAttachment(a.path)}
-                  title="移除"
-                >
-                  <XIcon className="size-3" />
-                </button>
-              )}
-            </div>
-          ))}
+    <div className="px-4 pb-3">
+      <div
+        data-composer
+        className="mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm"
+      >
+        {/* 上下文条：与任务会话面的 composer 同款；ChatView 没传 leftSlot 时
+            用「对话 + 可交互」兜底，避免只剩一个孤零零的输入框。 */}
+        <div className="flex min-w-0 items-center gap-2 border-b border-border/50 bg-muted/25 px-3 py-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground text-xs">
+            {leftSlot ?? (
+              <>
+                <Bot className="size-3.5 shrink-0" />
+                <span className="truncate">{running ? "Agent 正在回复" : "对话"}</span>
+              </>
+            )}
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            {running ? (
+              <>
+                <Loader2Icon className="size-3 animate-spin" />
+                运行中
+              </>
+            ) : (
+              "可交互"
+            )}
+          </span>
         </div>
-      )}
-      {/* 上下文条：与任务会话面同款浅色底 + 上圆角（由外层 overflow-hidden 实现）。 */}
-      {leftSlot ? (
-        <div className="flex flex-wrap items-center gap-1 px-3 pt-2">
-          {leftSlot}
-        </div>
-      ) : null}
-      <div className="flex items-end gap-1.5 px-2.5 pb-2 pt-1">
-        {onPickFiles && (
-          <>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                // FileList 与 input 元素活绑定:必须先快照成数组,再清空 value,
-                // 否则异步的 onPickFiles(比如草稿态要先建会话)恢复执行时会拿到空列表。
-                const picked = Array.from(e.target.files ?? []);
-                e.target.value = ""; // allow re-picking the same file
-                if (picked.length > 0) onPickFiles(picked);
-              }}
-            />
+        {atts.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-3 pt-2">
+            {atts.map((a) => (
+              <div
+                key={a.path}
+                className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
+                title={a.path}
+              >
+                <PaperclipIcon className="size-3 shrink-0 text-primary" />
+                <span className="max-w-[160px] truncate">{a.name}</span>
+                <span className="text-muted-foreground">{fmtBytes(a.size)}</span>
+                {onRemoveAttachment && (
+                  <button
+                    type="button"
+                    className="ml-0.5 text-muted-foreground hover:text-foreground"
+                    onClick={() => onRemoveAttachment(a.path)}
+                    title="移除"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex items-end gap-1.5 px-2.5 pb-2 pt-1">
+          {onPickFiles && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  // FileList 与 input 元素活绑定:必须先快照成数组,再清空 value,
+                  // 否则异步的 onPickFiles(比如草稿态要先建会话)恢复执行时会拿到空列表。
+                  const picked = Array.from(e.target.files ?? []);
+                  e.target.value = ""; // allow re-picking the same file
+                  if (picked.length > 0) onPickFiles(picked);
+                }}
+              />
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-9 shrink-0 rounded-full"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled || uploading}
+                title="上传文件"
+                aria-label="上传附件"
+              >
+                {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
+              </Button>
+            </>
+          )}
+          <MentionTextarea
+            className="max-h-40 min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-1.5 py-2 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+            rows={1}
+            placeholder={placeholder}
+            value={value}
+            disabled={disabled && !(running && allowBtw)}
+            onValueChange={onChange}
+            onKeyDown={onKeyDown}
+          />
+          {running && allowBtw && isBtwCommand(value) && (
+            <Button size="icon" onClick={onSend} aria-label="发送旁路问题" title="发送旁路问题">
+              <ArrowUpIcon />
+            </Button>
+          )}
+          {running ? (
+            // while a run is in flight the send button becomes a stop button —
+            // aborts just this session (the trigger queue keeps going).
             <Button
               size="icon"
-              variant="ghost"
-              className="size-9 shrink-0 rounded-full"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={disabled || uploading}
-              title="上传文件"
-              aria-label="上传附件"
+              variant="destructive"
+              className="size-10 shrink-0 rounded-full"
+              onClick={onStop}
+              disabled={stopDisabled}
+              title="停止本次运行"
             >
-              {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
+              <Square className="size-3.5 fill-current" />
             </Button>
-          </>
-        )}
-        <MentionTextarea
-          className="max-h-40 min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-1.5 py-2 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
-          rows={1}
-          placeholder={placeholder}
-          value={value}
-          disabled={disabled && !(running && allowBtw)}
-          onValueChange={onChange}
-          onKeyDown={onKeyDown}
-        />
-        {running && allowBtw && isBtwCommand(value) && (
-          <Button size="icon" onClick={onSend} aria-label="发送旁路问题" title="发送旁路问题">
-            <ArrowUpIcon />
-          </Button>
-        )}
-        {running ? (
-          // while a run is in flight the send button becomes a stop button —
-          // aborts just this session (the trigger queue keeps going).
-          <Button
-            size="icon"
-            variant="destructive"
-            className="size-10 shrink-0 rounded-full"
-            onClick={onStop}
-            disabled={stopDisabled}
-            title="停止本次运行"
-          >
-            <Square className="size-3.5 fill-current" />
-          </Button>
-        ) : (
-          <Button
-            size="icon"
-            className="size-10 shrink-0 rounded-full"
-            onClick={onSend}
-            disabled={disabled || (!value.trim() && atts.length === 0)}
-            title="发送消息"
-            aria-label="发送消息"
-          >
-            <ArrowUpIcon />
-          </Button>
-        )}
-      </div>
-      {footerSlot ? (
-        <div className="flex items-center justify-end px-3 pb-1.5 text-xs">
-          {footerSlot}
+          ) : (
+            <Button
+              size="icon"
+              className="size-10 shrink-0 rounded-full"
+              onClick={onSend}
+              disabled={disabled || (!value.trim() && atts.length === 0)}
+              title="发送消息"
+              aria-label="发送消息"
+            >
+              <ArrowUpIcon />
+            </Button>
+          )}
         </div>
-      ) : null}
+        {footerSlot ? (
+          <div className="flex min-w-0 items-center border-t border-border/50 px-2.5 py-1.5">{footerSlot}</div>
+        ) : null}
       </div>
     </div>
   );
@@ -379,7 +397,7 @@ function LLMProfileRow({
             ))}
         </PopoverContent>
       </Popover>
-      {rightSlot}
+      {rightSlot ? <span className="ml-auto flex shrink-0 items-center">{rightSlot}</span> : null}
     </div>
   );
 }
@@ -483,9 +501,25 @@ function DraftChat({
         <p className="text-muted-foreground max-w-xl text-[15px] sm:text-[17px]">
           写下测试目标或要查的问题，系统会自动执行相应的安全测试。
         </p>
-        {agent?.description && (
-          <p className="text-muted-foreground/70 max-w-md text-xs">当前 Agent：{agent.name}</p>
-        )}
+        {agent?.description && <p className="text-muted-foreground/70 max-w-md text-xs">当前 Agent：{agent.name}</p>}
+        {/* 起步建议：空态最容易卡在"不知道能问什么"，给四个任务原型，
+            点一下直接填进输入框，用户改两个字就能发。 */}
+        <div className="mt-2 flex max-w-2xl flex-wrap items-center justify-center gap-2">
+          {["对一个域名做资产测绘", "验证一个接口的未授权访问", "复现一个已确认的漏洞", "梳理目标的攻击面"].map(
+            (text) => (
+              <Button
+                key={text}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-muted-foreground text-xs"
+                onClick={() => setInput(text)}
+              >
+                {text}
+              </Button>
+            ),
+          )}
+        </div>
       </div>
 
       <Composer
@@ -497,15 +531,15 @@ function DraftChat({
         leftSlot={agentPicker}
         onPickFiles={pickFiles}
         uploading={uploading}
+        footerSlot={
+          <LLMProfileRow
+            profiles={profiles}
+            selected={llmProfileId}
+            onChange={setLlmProfileId}
+            disabled={sending || uploading}
+          />
+        }
       />
-      <div className="mx-auto w-full max-w-4xl px-1">
-        <LLMProfileRow
-          profiles={profiles}
-          selected={llmProfileId}
-          onChange={setLlmProfileId}
-          disabled={sending || uploading}
-        />
-      </div>
     </>
   );
 }
@@ -533,6 +567,9 @@ function ChatView({
   const approvalFocus = useApprovalFocus({ conversationId: conv.id });
   const [messages, setMessages] = React.useState<Activity[]>([]);
   const [running, setRunning] = React.useState(false);
+  // 尚未落库的推理增量：由轮询接口的 reasoning 字段带回来，实时展示"正在思考…"。
+  // 一旦思考段落落库（或工具/文本/结果开始），后端清空缓冲，这个面板自动消失。
+  const [liveReasoning, setLiveReasoning] = React.useState("");
   const [input, setInput] = React.useState(initial?.input ?? "");
   // 草稿保留：切换对话时没发出去的文字不应该丢。按会话 id 存本地，
   // 发空后自动删除；draft 创建会话时由 initial.input 优先。
@@ -606,6 +643,7 @@ function ChatView({
     setMessages([]);
     setHistoryLoaded(false);
     setRunning(false);
+    setLiveReasoning("");
     let live = true;
     api
       .conversationHistory(conv.id, 0, HISTORY_PAGE)
@@ -651,6 +689,7 @@ function ChatView({
         cursorRef.current = Math.max(cursorRef.current, r.cursor);
         keepPolling = r.running;
         setRunning(r.running);
+        setLiveReasoning(r.running ? r.reasoning : "");
         if (!r.running) onTitleMaybeChanged(); // first-turn auto-title landed
       } catch {
         /* transient — keep polling */
@@ -744,7 +783,7 @@ function ChatView({
     if (approvalFocus.state || !atBottomRef.current) return;
     const vp = viewport();
     if (vp) vp.scrollTop = vp.scrollHeight;
-  }, [messages, running, viewport, approvalFocus.state]);
+  }, [messages, running, liveReasoning, viewport, approvalFocus.state]);
 
   // Per-conversation token total, live — same accounting as the main-agent
   // console: completed runs' `result` sum + the in-progress run's latest `usage`.
@@ -885,6 +924,19 @@ function ChatView({
                 fetchDetail={fetchDetail}
                 focusedSeq={focusHistory.ready ? approvalFocus.state?.source?.seq : undefined}
               />
+              {liveReasoning && (
+                <div className="mt-2 rounded-lg border border-primary/20 bg-primary/[0.04] px-3 py-2.5">
+                  <div className="flex items-center gap-1.5 text-[11px] text-primary/90">
+                    <Brain className="size-3.5 animate-pulse" />
+                    <span className="font-medium">正在思考…</span>
+                    <span className="font-normal text-[10px] text-muted-foreground">实时推理</span>
+                  </div>
+                  <div className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap text-xs text-foreground/85 leading-relaxed [overflow-wrap:anywhere]">
+                    {liveReasoning}
+                    <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-foreground/60 align-middle" />
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -904,13 +956,15 @@ function ChatView({
         onPickFiles={pickFiles}
         onRemoveAttachment={(path) => setAttachments((p) => p.filter((x) => x.path !== path))}
         uploading={uploading}
-      />
-      <LLMProfileRow
-        profiles={profiles}
-        selected={currentProfileId}
-        onChange={changeProfile}
-        disabled={running || sending}
-        rightSlot={<TodoPopover seq={latestTodoSeq} fetchDetail={fetchDetail} />}
+        footerSlot={
+          <LLMProfileRow
+            profiles={profiles}
+            selected={currentProfileId}
+            onChange={changeProfile}
+            disabled={running || sending}
+            rightSlot={<TodoPopover seq={latestTodoSeq} fetchDetail={fetchDetail} />}
+          />
+        }
       />
     </SideQuestionWorkspace>
   );
@@ -1468,16 +1522,13 @@ export default function ChatPage() {
   const cancelRename = React.useCallback(() => setRenamingId(null), []);
 
   return (
-    <div
-      data-content-padding="false"
-      className="flex h-[calc(100svh-3rem)] min-w-0 flex-col overflow-hidden p-3 sm:p-4 md:h-[calc(100svh-4rem)] md:p-6"
-    >
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       {/* 会话页没有视觉标题（左列列表 + 右列对话本身就是内容），
           补 sr-only h1 让文档大纲与屏幕阅读器知道这是"对话"页。 */}
       <h1 className="sr-only">对话</h1>
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(10rem,15rem)_minmax(0,1fr)] gap-3 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-4">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(10rem,15rem)_minmax(0,1fr)] gap-2 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-0">
         {/* left: conversation list */}
-        <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
+        <div className="flex min-h-0 flex-col overflow-hidden border-b bg-muted/10 md:border-r md:border-b-0">
           <div className="flex flex-col gap-2 border-b p-2">
             <Button size="sm" className="w-full" onClick={() => selectConversation(null)}>
               <PlusIcon /> 新建对话
@@ -1639,7 +1690,7 @@ export default function ChatPage() {
         </div>
 
         {/* right: chat view —— 参考站主区是浅灰底，输入白卡浮在上面 */}
-        <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-[#f5f7fa] dark:bg-background">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
           {selected ? (
             <ChatView
               key={selected.id}

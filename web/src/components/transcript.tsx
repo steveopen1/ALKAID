@@ -11,6 +11,7 @@
 import * as React from "react";
 
 import {
+  Brain,
   CheckIcon,
   ChevronDown,
   ChevronRight,
@@ -497,12 +498,15 @@ function MessageBlock({
   group,
   getDetail,
   showWorker,
+  live = false,
 }: {
   group: Extract<Group, { type: "msg" }>;
   getDetail: (seq: number) => Promise<string>;
   showWorker?: boolean;
+  /** 这一组是否是正在流式输出的最后一组（用于自动展开推理过程）。 */
+  live?: boolean;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [override, setOverride] = React.useState<boolean | null>(null);
   const [detail, setDetail] = React.useState<string | null>(null);
   // like ToolBlock: keyed by the group's step seqs so streamed steps arriving
   // after an early expand re-fetch instead of being cached out.
@@ -511,12 +515,32 @@ function MessageBlock({
   const hasThinking = group.steps.some((s) => s.kind === "thinking");
   const isError = group.steps.some((s) => s.is_error);
   const body = (speak.length ? speak : group.steps).map((s) => s.summary).join("  ") || "…";
-  const Icon = isError ? Flag : MessageSquare;
+  // 流式中的推理：默认展开，让用户看到"正在思考…"与逐步增长的内容；
+  // 结束后自动收回原来的紧凑块（用户仍可手动展开看历史推理）。
+  const liveThinking = !!live && hasThinking && !isError;
+  const open = override ?? liveThinking;
+  const thinkingText = group.steps
+    .filter((s) => s.kind === "thinking")
+    .map((s) => s.summary)
+    .join("\n\n")
+    .trim();
+  const livePreview =
+    thinkingText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1) ?? "";
+  const Icon = isError ? Flag : liveThinking ? Brain : MessageSquare;
   const tone = isError ? "text-red-600 dark:text-red-400" : "text-foreground";
+
+  React.useEffect(() => {
+    if (!liveThinking) setOverride(null);
+  }, [liveThinking]);
 
   const detailKey = group.steps.map((s) => s.seq).join(",");
   React.useEffect(() => {
-    if (!open || loadedKey.current === detailKey) return;
+    // 流式期间直接渲染 summary 里的增量文本，不再逐帧拉 detail。
+    if (!open || liveThinking || loadedKey.current === detailKey) return;
     let live = true;
     void Promise.all(
       group.steps.map((s) =>
@@ -532,10 +556,10 @@ function MessageBlock({
     return () => {
       live = false;
     };
-  }, [open, detailKey, group.steps, getDetail]);
+  }, [open, liveThinking, detailKey, group.steps, getDetail]);
 
   function toggle() {
-    setOpen((o) => !o);
+    setOverride(!open);
   }
 
   return (
@@ -544,17 +568,50 @@ function MessageBlock({
         <span className="mt-0.5 text-muted-foreground">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <Icon className={"mt-0.5 size-3.5 shrink-0 " + tone} />
+        <Icon className={"mt-0.5 size-3.5 shrink-0 " + tone + (liveThinking ? " animate-pulse" : "")} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
         <span className={"min-w-0 flex-1 truncate " + tone}>
-          {body}
-          {hasThinking && <span className="ml-1 text-[10px] text-muted-foreground">· 含推理</span>}
+          {liveThinking ? (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="relative flex size-1.5 shrink-0">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/70" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
+              </span>
+              <span className="shrink-0 font-medium">正在思考…</span>
+              {livePreview && <span className="min-w-0 truncate font-normal text-muted-foreground">{livePreview}</span>}
+            </span>
+          ) : (
+            <>
+              {body}
+              {hasThinking && <span className="ml-1 text-[10px] text-muted-foreground">· 含推理</span>}
+            </>
+          )}
         </span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-xs leading-relaxed">
-          {detail ?? "加载中…"}
-        </pre>
+        <div
+          className={
+            "ml-7 mb-2 rounded-md border px-3 py-2 " +
+            (liveThinking ? "border-primary/20 bg-primary/[0.04]" : "border-border/60 bg-muted/40")
+          }
+        >
+          <div className="mb-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+            <Brain className="size-3" />
+            推理过程
+            {liveThinking && (
+              <span className="inline-flex items-center gap-1 text-primary/80">
+                <span className="size-1 animate-pulse rounded-full bg-primary" />
+                实时
+              </span>
+            )}
+          </div>
+          <div className="max-h-80 overflow-auto whitespace-pre-wrap text-xs text-foreground/85 leading-relaxed [overflow-wrap:anywhere]">
+            {liveThinking ? thinkingText || "正在等待推理内容…" : (detail ?? "加载中…")}
+            {liveThinking && (
+              <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-foreground/60 align-middle" />
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -695,12 +752,14 @@ function ExecView({
   chat,
   fetchDetail,
   focusedSeq,
+  live,
 }: {
   activity: Activity[];
   taskId?: string;
   chat?: boolean;
   fetchDetail?: (seq: number) => Promise<string>;
   focusedSeq?: number;
+  live?: boolean;
 }) {
   const showWorker = new Set(activity.map((a) => a.worker)).size > 1;
   // default detail fetcher: the task-scoped activity endpoint. The chat page passes
@@ -709,9 +768,10 @@ function ExecView({
     (seq: number) => (fetchDetail ? fetchDetail(seq) : api.activityDetail(seq, taskId).then((r) => r.detail ?? "")),
     [fetchDetail, taskId],
   );
+  const groups = groupSteps(activity, !!chat);
   return (
     <div className="flex flex-col">
-      {groupSteps(activity, !!chat).map((g) =>
+      {groups.map((g, index) =>
         g.type === "round" ? (
           <div key={"r" + g.key} className="my-2 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
             <span className="h-px flex-1 bg-border" />
@@ -733,7 +793,13 @@ function ExecView({
         ) : g.type === "intercept" ? (
           <InterceptCard key={"ic" + g.key} step={g.step} getDetail={getDetail} />
         ) : (
-          <MessageBlock key={"m" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />
+          <MessageBlock
+            key={"m" + g.key}
+            group={g}
+            getDetail={getDetail}
+            showWorker={showWorker}
+            live={!!live && index === groups.length - 1}
+          />
         ),
       )}
     </div>
@@ -779,7 +845,14 @@ export function Transcript({
       className="flex w-full min-w-0 max-w-full flex-col gap-1"
       style={focusPadding ? { paddingBlock: focusPadding } : undefined}
     >
-      <ExecView activity={activity} taskId={taskId} chat={chat} fetchDetail={fetchDetail} focusedSeq={focusedSeq} />
+      <ExecView
+        activity={activity}
+        taskId={taskId}
+        chat={chat}
+        fetchDetail={fetchDetail}
+        focusedSeq={focusedSeq}
+        live={live}
+      />
       {live && (
         <div className="flex items-center gap-2 pl-2 pt-1 text-xs text-muted-foreground">
           <span className="flex gap-1">

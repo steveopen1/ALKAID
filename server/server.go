@@ -103,6 +103,11 @@ type Server struct {
 	// concurrent messages don't corrupt the shared exp<id>-main transcript.
 	chatMu   sync.Mutex
 	chatBusy map[string]bool
+	// chatReasoning 保存"正在流式输出、尚未落库"的推理增量（key=convBusyKey）。
+	// 对话轮询接口把它作为 reasoning 字段返回，前端据此实时显示"正在思考…"；
+	// 一旦 Thinking 段落 flush 成 activity（或工具/文本/结果开始），就清空。
+	// 全部读写都在 chatMu 下，和 chatBusy 同一把锁，避免额外同步原语。
+	chatReasoning map[string]string
 	// 【二开·审核流 PR1/§2.6】reviewRunner 句柄：add_review_intent / update_intent 送审后
 	// 即时唤醒审核轮（原 60s ticker 唯一唤醒源退化为兜底）。
 	reviewRunner *ReviewRunner
@@ -206,7 +211,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, baseDir: keyDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{}, enrichJobs: map[int64]*enrichJob{}, reportJobs: map[string]*reportJob{}, loginLimiter: newLoginLimiter(),
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, baseDir: keyDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{}, chatReasoning: map[string]string{}, enrichJobs: map[int64]*enrichJob{}, reportJobs: map[string]*reportJob{}, loginLimiter: newLoginLimiter(),
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{}, proxyPoolWake: make(chan struct{}, 1), proxyPoolProbeSem: make(chan struct{}, proxyPoolMaxProbeConcurrency),
 		profChatAgents: map[int64]*agent.ChatAgent{},

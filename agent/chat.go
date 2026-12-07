@@ -110,6 +110,18 @@ type chatVars struct{ DataDir, Now string }
 // tool_use / tool_result / text / result), tagged with the agent key as the
 // worker lane.
 func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message string, maxTurns int, maxDuration time.Duration, webSearch bool, emit func(db.Activity)) (string, error) {
+	return c.chat(ctx, agentKey, sessionID, message, maxTurns, maxDuration, webSearch, emit, nil)
+}
+
+// ChatWithReasoning is Chat plus a sink receiving raw reasoning deltas as they
+// arrive. The deltas are also coalesced into the persisted thinking activity when
+// the segment ends; the sink is only for the live "正在思考…" panel, so it never
+// changes what is stored or how the model is called.
+func (c *ChatAgent) ChatWithReasoning(ctx context.Context, agentKey, sessionID, message string, maxTurns int, maxDuration time.Duration, webSearch bool, emit func(db.Activity), onThinking func(string)) (string, error) {
+	return c.chat(ctx, agentKey, sessionID, message, maxTurns, maxDuration, webSearch, emit, onThinking)
+}
+
+func (c *ChatAgent) chat(ctx context.Context, agentKey, sessionID, message string, maxTurns int, maxDuration time.Duration, webSearch bool, emit func(db.Activity), onThinking func(string)) (string, error) {
 	// gate the global web-search opts by this agent's own flag.
 	ws := c.webSearch
 	if !webSearch {
@@ -202,6 +214,6 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 			r.Worker = agentKey
 			emit(r)
 		}
-	})
+	}, onThinking)
 	return text, err
 }
