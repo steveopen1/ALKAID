@@ -51,13 +51,15 @@ const KIND_ORDER: ExploreKind[] = ["goal", "intent", "fact", "finding", "hint", 
 // 不认识的保持原样——猜错比不猜更糟。
 function originLabel(origin: string): { name: string; hint?: string } {
   if (!origin) return { name: "system" };
-  if (origin === "planner") return { name: "planner", hint: "规划" };
+  if (origin === "planner") return { name: "规划 Planner", hint: "planner" };
+  if (origin === "mainagent") return { name: "主 Agent", hint: "mainagent" };
+  if (origin === "review") return { name: "审核 Review", hint: "review" };
   if (origin === "compactor") return { name: "compactor", hint: "压缩" };
   if (origin === "human") return { name: "human", hint: "人工" };
   if (origin === "system") return { name: "system", hint: "系统" };
   if (origin === "goals") return { name: "goals", hint: "目标维护" };
   const m = origin.match(/^work#(\d+)$/);
-  if (m) return { name: `work#${m[1]}`, hint: "执行器" };
+  if (m) return { name: `工程师 #${m[1]}`, hint: `work#${m[1]}` };
   return { name: origin };
 }
 
@@ -94,8 +96,8 @@ function tickLabel(ts: number, stepMs: number): string {
 function niceTickMs(spanMs: number, targetTicks = 6): number {
   const raw = spanMs / targetTicks;
   const candidates = [
-    60_000, 120_000, 300_000, 600_000, 900_000, 1_800_000,
-    3_600_000, 7_200_000, 10_800_000, 21_600_000, 43_200_000, 86_400_000,
+    60_000, 120_000, 300_000, 600_000, 900_000, 1_800_000, 3_600_000, 7_200_000, 10_800_000, 21_600_000, 43_200_000,
+    86_400_000,
   ];
   for (const c of candidates) if (raw <= c) return c;
   return 86_400_000;
@@ -133,7 +135,7 @@ function clusterLane(
       last.dots.push(p);
       // 簇的位置取成员平均，视觉上落在这一小撮的正中间。
       last._px = (last._px * (last.dots.length - 1) + px) / last.dots.length;
-      last.left = ((last._px / TRACK_PX) * 100);
+      last.left = (last._px / TRACK_PX) * 100;
     } else {
       clusters.push({ left, dots: [p], _px: px });
     }
@@ -217,12 +219,7 @@ function LaneBars({
             }}
             aria-label={`${b.rows.length} 条事件`}
           >
-            <span
-              className={cn(
-                "block size-full rounded-t-sm",
-                KIND_DOT[b.dominant] ?? "bg-slate-500",
-              )}
-            />
+            <span className={cn("block size-full rounded-t-sm", KIND_DOT[b.dominant] ?? "bg-slate-500")} />
           </button>
         );
       })}
@@ -308,9 +305,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
       if (list) list.push(p);
       else by.set(key, [p]);
     }
-    return [...by.entries()]
-      .map(([origin, rows]) => ({ origin, rows }))
-      .sort((a, b) => b.rows.length - a.rows.length);
+    return [...by.entries()].map(([origin, rows]) => ({ origin, rows })).sort((a, b) => b.rows.length - a.rows.length);
   }, [points]);
 
   // 时间窗：取事件真实跨度并留 2% 边距，避免首尾点被裁在边框上。
@@ -343,10 +338,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
     return { step, at };
   }, [span]);
 
-  const selected = React.useMemo(
-    () => points.find((p) => p.id === selectedID) ?? null,
-    [points, selectedID],
-  );
+  const selected = React.useMemo(() => points.find((p) => p.id === selectedID) ?? null, [points, selectedID]);
 
   const toggleKind = (k: ExploreKind) =>
     setKinds((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
@@ -367,11 +359,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
           {kinds.length > 0 ? "当前筛选下没有事件。" : "这个任务还没有产生探索节点。"}
         </p>
         {kinds.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setKinds([])}
-            className="mt-2 text-xs text-primary hover:underline"
-          >
+          <button type="button" onClick={() => setKinds([])} className="mt-2 text-xs text-primary hover:underline">
             清除筛选
           </button>
         )}
@@ -419,7 +407,9 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
               live ? "border-border text-muted-foreground" : "border-transparent bg-muted text-foreground",
             )}
           >
-            <span className={cn("size-1.5 rounded-full", live ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground")} />
+            <span
+              className={cn("size-1.5 rounded-full", live ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground")}
+            />
             {live ? "实时" : "已暂停"}
           </button>
         </div>
@@ -465,10 +455,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
               {lanes.map((lane) => {
                 const { name, hint } = originLabel(lane.origin);
                 return (
-                  <div
-                    key={lane.origin}
-                    className="group flex items-center border-t border-border/40 first:border-t-0"
-                  >
+                  <div key={lane.origin} className="group flex items-center border-t border-border/40 first:border-t-0">
                     <div className="flex w-[5.5rem] shrink-0 items-center gap-1 py-2 pl-0.5 text-xs">
                       <span className="truncate font-medium">{name}</span>
                       {hint && <span className="shrink-0 text-[10px] text-muted-foreground">{hint}</span>}
@@ -501,8 +488,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
                           // 簇里多种类型时取占比最高的那种上色，和密度条同一套规则。
                           const tally: Record<string, number> = {};
                           for (const d of dots) tally[d.type] = (tally[d.type] ?? 0) + 1;
-                          const dominant =
-                            Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0] ?? newest.type;
+                          const dominant = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0] ?? newest.type;
                           const multi = dots.length > 1;
                           return (
                             <button
@@ -568,9 +554,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
               选中事件
             </div>
             {!selected ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                点击左侧任意圆点查看事件详情
-              </p>
+              <p className="py-6 text-center text-xs text-muted-foreground">点击左侧任意圆点查看事件详情</p>
             ) : (
               <SelectedDetail
                 point={selected}
@@ -610,8 +594,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
             <p className="flex gap-1.5">
               <InfoIcon className="mt-0.5 size-3 shrink-0" />
               <span>
-                一行是一个执行者（<code className="font-mono">origin</code> 字段），
-                横向是时间。空白 = 那段时间没干活。
+                一行是一个执行者（<code className="font-mono">origin</code> 字段）， 横向是时间。空白 = 那段时间没干活。
               </span>
             </p>
           </div>
@@ -627,9 +610,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
         {buckets.length > 0 && (
           <>
             <span className="text-border">·</span>
-            <span>
-              峰值 {Math.max(...buckets.map((b) => b.total))} 条 / 窗口
-            </span>
+            <span>峰值 {Math.max(...buckets.map((b) => b.total))} 条 / 窗口</span>
           </>
         )}
         <span className="text-border">·</span>
@@ -649,9 +630,7 @@ function DensityStrip({ buckets }: { buckets: TimelineBucket[] }) {
     <div className="mt-2 border-t pt-2">
       <div className="mb-1 flex items-baseline justify-between text-[10px] text-muted-foreground">
         <span>全部执行者合计</span>
-        <span className="tabular-nums">
-          峰值 {max} 条 / 窗口
-        </span>
+        <span className="tabular-nums">峰值 {max} 条 / 窗口</span>
       </div>
       <div className="flex h-10 items-end gap-[2px]">
         {buckets.map((b) => {
@@ -697,9 +676,7 @@ function SelectedDetail({
         <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", kindChip(point.type))}>
           {KIND_LABEL[point.type] ?? point.type}
         </span>
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-          #{point.id}
-        </code>
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">#{point.id}</code>
         <button
           type="button"
           onClick={onClose}
@@ -711,9 +688,7 @@ function SelectedDetail({
 
       {/* break-words 对连续串（URL/IP:port、JSON key）不生效，必须 break-all
           才能把长串压回栏内；否则整张卡会被撑宽并顶出横向滚动。 */}
-      <p className="text-xs leading-relaxed font-medium break-all">
-        {point.title || `节点 #${point.id}`}
-      </p>
+      <p className="text-xs leading-relaxed font-medium break-all">{point.title || `节点 #${point.id}`}</p>
 
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
         <span>{hhmm(t)}</span>

@@ -459,7 +459,7 @@ export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?:
             />
           </div>
           <div>
-            <div className="text-xs text-muted-foreground">运行中执行器</div>
+            <div className="text-xs text-muted-foreground">运行中工程师</div>
             <div className="mt-1 text-lg font-semibold tabular-nums">{running.length}</div>
           </div>
           <div>

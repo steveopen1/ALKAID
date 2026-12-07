@@ -30,6 +30,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { AnimatedNumber } from "@/components/animated-number";
 import { OnboardingChecklist } from "@/components/onboarding-checklist";
+import { EngineerAvatar } from "@/components/engineer-avatar";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +53,7 @@ import type {
   UsageStats,
 } from "@/lib/types";
 import { cn, fmtTokens } from "@/lib/utils";
+import { workerRoleInfo } from "@/lib/worker-role";
 import { cleanFindingText } from "@/lib/finding-text";
 import { vulnClassLabel } from "@/lib/vulnclass";
 
@@ -569,19 +571,6 @@ export default function DashboardPage() {
     if (a.kind === "tool_use") return a.tool ?? "工具调用";
     return KIND_LABELS[a.kind] ?? a.kind;
   }
-  function workerLabel(w: string): string {
-    if (w === "planner") return "规划器";
-    if (w === "mainagent") return "主控";
-    if (w.startsWith("worker")) return `执行器 ${w.replace(/^worker#?/, "")}`;
-    if (w.startsWith("work#")) return `执行器 ${w.replace(/^work#/, "")}`;
-    return w;
-  }
-
-  function workerBg(w: string): string {
-    if (w === "planner") return "bg-violet-500/10 text-violet-400 border-violet-500/20";
-    if (w === "mainagent") return "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
-    return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-  }
 
   // ── render ────────────────────────────────────────────────────────────────
 
@@ -633,7 +622,9 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <BugIcon className="size-3.5" /> 确认发现
             </div>
-            <div className="text-2xl font-semibold tabular-nums"><AnimatedNumber value={findings.length} /></div>
+            <div className="text-2xl font-semibold tabular-nums">
+              <AnimatedNumber value={findings.length} />
+            </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-xs">
             <span className="text-rose-500">严重 {findingsBySev.critical}</span>
@@ -649,9 +640,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ZapIcon className="size-3.5" /> 单位发现成本
             </div>
-            <div className="text-2xl font-semibold tabular-nums">
-              {cost.vulns > 0 ? fmtTokens(cost.perVuln) : "—"}
-            </div>
+            <div className="text-2xl font-semibold tabular-nums">{cost.vulns > 0 ? fmtTokens(cost.perVuln) : "—"}</div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-xs text-muted-foreground">
             <span>每漏洞 token</span>
@@ -666,7 +655,9 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <NetworkIcon className="size-3.5" /> 资产节点
             </div>
-            <div className="text-2xl font-semibold tabular-nums"><AnimatedNumber value={totalAssets} /></div>
+            <div className="text-2xl font-semibold tabular-nums">
+              <AnimatedNumber value={totalAssets} />
+            </div>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">跨任务共享</CardContent>
         </Card>
@@ -1005,13 +996,18 @@ export default function DashboardPage() {
             ) : (
               recentActivity.map((a) => (
                 <div key={a.seq} className="flex gap-2.5 py-2">
-                  <span
-                    className={cn(
-                      "shrink-0 self-start rounded border px-1.5 py-0.5 font-mono text-[10px]",
-                      workerBg(a.worker),
-                    )}
-                  >
-                    {workerLabel(a.worker)}
+                  <span className="flex w-24 shrink-0 items-start gap-1.5">
+                    {(() => {
+                      const info = workerRoleInfo(a.worker, a.intent_id);
+                      return (
+                        <>
+                          <EngineerAvatar seed={info.seed} role={info.role} size={18} title={info.label} />
+                          <span className="min-w-0 truncate pt-0.5 text-[10px] text-muted-foreground">
+                            {info.label}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-medium">{kindLabel(a)}</div>
@@ -1052,11 +1048,7 @@ export default function DashboardPage() {
             ) : (
               recentFindings.map((f) => (
                 <div key={f.id} className="flex items-start gap-2 py-2">
-                  <StatusBadge
-                    domain="severity"
-                    value={f.severity}
-                    className="mt-0.5 shrink-0 px-1.5 py-0 text-xs"
-                  />
+                  <StatusBadge domain="severity" value={f.severity} className="mt-0.5 shrink-0 px-1.5 py-0 text-xs" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs font-semibold">{vulnClassLabel(f.vulnclass)}</span>
@@ -1128,11 +1120,7 @@ export default function DashboardPage() {
                       <StatusBadge domain="task" value={t.status} dot className="px-1.5 py-0 text-xs" />
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge
-                        domain="engine"
-                        value={t.engine_mode ?? "idle"}
-                        className="px-1.5 py-0 text-xs"
-                      />
+                      <StatusBadge domain="engine" value={t.engine_mode ?? "idle"} className="px-1.5 py-0 text-xs" />
                     </td>
                     <td className="px-4 py-3">
                       {goalsPct !== null ? (

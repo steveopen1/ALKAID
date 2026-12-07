@@ -139,7 +139,9 @@ export function DistributionBar({
                 const content = (
                   <>
                     <span className={cn("size-1.5 rounded-sm", VIZ_TONE[s.tone].bar)} />
-                    <span className={cn("text-muted-foreground", onSelect && "group-hover/seg:text-foreground")}>{s.label}</span>
+                    <span className={cn("text-muted-foreground", onSelect && "group-hover/seg:text-foreground")}>
+                      {s.label}
+                    </span>
                     <span className="tabular-nums">{s.value}</span>
                     {sum > 0 && (
                       <span className="text-muted-foreground/60 tabular-nums">
@@ -302,7 +304,10 @@ export function MiniTrend({
         </div>
       ) : (
         <>
-          <div className="grid items-end gap-[2px]" style={{ height, gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+          <div
+            className="grid items-end gap-[2px]"
+            style={{ height, gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
+          >
             {points.map((p, i) => {
               const prev = compare?.[i]?.value;
               return (
@@ -346,7 +351,8 @@ export function MiniTrend({
               {points[0]?.label}
               {compare ? (
                 <span className="inline-flex items-center gap-1">
-                  <span className={cn("size-1.5 rounded-sm", VIZ_TONE[tone].bar)} />本期
+                  <span className={cn("size-1.5 rounded-sm", VIZ_TONE[tone].bar)} />
+                  本期
                   <span className="bg-muted-foreground/25 size-1.5 rounded-sm" />
                   {compareLabel}
                 </span>
@@ -365,10 +371,7 @@ export function MiniTrend({
 // 各模块的列表数据（findings / tasks / assets）都带时间戳，但接口不提供
 // 时序聚合。这里在前端按天/小时分桶 —— 单页数据量在数百到数千，前端聚合
 // 足够快，不值得为它加一个后端端点。
-export function bucketByDay(
-  items: { ts: string }[],
-  days = 14,
-): { label: string; value: number }[] {
+export function bucketByDay(items: { ts: string }[], days = 14): { label: string; value: number }[] {
   const now = new Date();
   const buckets = new Map<string, number>();
   for (let i = days - 1; i >= 0; i--) {
@@ -385,7 +388,6 @@ export function bucketByDay(
   }
   return [...buckets.entries()].map(([label, value]) => ({ label, value }));
 }
-
 
 // ── 商业可视化：光环进度 + 渐变面板 ──
 
@@ -495,14 +497,36 @@ export function GradientStat({
   hint,
   tone = "blue",
   icon,
+  compact = false,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
   tone?: VizTone;
   icon?: React.ReactNode;
+  /** 紧凑态：标签与数值同一行，整体更扁，适合工作台顶部的摘要条。 */
+  compact?: boolean;
 }) {
   const color = VIZ_TONE[tone].fill;
+  if (compact) {
+    return (
+      <div
+        className="min-w-0 rounded-md border px-2 py-1.5"
+        style={{
+          background: `linear-gradient(135deg, ${color}18, transparent 70%)`,
+          borderColor: `${color}2e`,
+        }}
+      >
+        <div className="flex min-w-0 items-baseline justify-between gap-2">
+          <span className="text-muted-foreground truncate text-[10px]">{label}</span>
+          <span className="shrink-0 font-semibold text-sm tabular-nums" style={{ color }}>
+            {value}
+          </span>
+        </div>
+        {hint ? <div className="text-muted-foreground/75 mt-0.5 truncate text-[9px]">{hint}</div> : null}
+      </div>
+    );
+  }
   return (
     <div
       className="rounded-lg border px-3 py-2.5"

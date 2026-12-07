@@ -11,8 +11,9 @@
 
 import * as React from "react";
 
-import { ActivityIcon, Bot, Compass, HardHatIcon, WrenchIcon } from "lucide-react";
+import { ActivityIcon, WrenchIcon } from "lucide-react";
 
+import { EngineerAvatar } from "@/components/engineer-avatar";
 import { InlineCopy } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,10 +22,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { api } from "@/lib/api";
 import type { Activity, CommandRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { workerRoleInfo } from "@/lib/worker-role";
 
 type Member = {
   key: string;
-  label: string;
+  /** 该 lane 最近一次活动对应的意图 id；有它才能和会话页的「工程师 #N」对齐。 */
+  intentId?: string;
   calls: number;
   errors: number;
   lastTs: number;
@@ -34,27 +37,13 @@ type Member = {
 };
 
 function isMemberKey(worker: string): boolean {
-  return worker === "planner" || worker === "mainagent" || worker.startsWith("work#") || worker.startsWith("worker");
-}
-
-function roleLabel(worker: string): string {
-  if (worker === "planner") return "规划器";
-  if (worker === "mainagent") return "主控";
-  if (worker.startsWith("work#")) return `执行器 ${worker.replace(/^work#/, "")}`;
-  if (worker.startsWith("worker")) return `执行器 ${worker.replace(/^worker#?/, "")}`;
-  return worker;
-}
-
-function roleIcon(worker: string) {
-  if (worker === "planner") return Compass;
-  if (worker === "mainagent") return Bot;
-  return HardHatIcon;
-}
-
-function roleTone(worker: string): string {
-  if (worker === "planner") return "bg-violet-500/10 text-violet-400 border-violet-500/20";
-  if (worker === "mainagent") return "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
-  return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+  return (
+    worker === "planner" ||
+    worker === "mainagent" ||
+    worker === "review" ||
+    worker.startsWith("work#") ||
+    worker.startsWith("worker")
+  );
 }
 
 function tsOf(v: string): number {
@@ -119,7 +108,6 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
           if (!m) {
             m = {
               key,
-              label: roleLabel(key),
               calls: 0,
               errors: 0,
               lastTs: 0,
@@ -135,6 +123,7 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
           // activity 里还混着 guard / scope_check 这类系统事件，它们不是执行成员。
           if (!isMemberKey(a.worker)) continue;
           const m = ensure(a.worker);
+          if (a.intent_id) m.intentId = a.intent_id;
           m.activities.push(a);
           const ts = tsOf(a.ts);
           if (ts > m.lastTs) m.lastTs = ts;
@@ -167,10 +156,8 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
             m.lastSummary = latestCmd.tool;
           }
         }
-        const order = (k: string) => (k === "planner" ? 0 : k === "mainagent" ? 1 : 2);
-        const list = [...byWorker.values()].sort(
-          (a, b) => order(a.key) - order(b.key) || b.lastTs - a.lastTs,
-        );
+        const order = (k: string) => (k === "planner" ? 0 : k === "mainagent" ? 1 : k === "review" ? 2 : 3);
+        const list = [...byWorker.values()].sort((a, b) => order(a.key) - order(b.key) || b.lastTs - a.lastTs);
         setMembers(list);
       } catch {
         // 失败保留上一次结果；下一次轮询重试。
@@ -209,7 +196,7 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
           ) : (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {members.map((m) => {
-                const Icon = roleIcon(m.key);
+                const info = workerRoleInfo(m.key, m.intentId);
                 const live = running && now - m.lastTs < 90_000;
                 return (
                   <button
@@ -217,19 +204,12 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
                     type="button"
                     onClick={() => setSelected(m)}
                     className="hover:bg-muted/40 flex min-w-[190px] max-w-[280px] items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors"
-                    title={`${m.label} · 最近 ${fmtRel(m.lastTs, now)}`}
+                    title={`${info.label} · 最近 ${fmtRel(m.lastTs, now)}`}
                   >
-                    <span
-                      className={cn(
-                        "flex size-8 shrink-0 items-center justify-center rounded-full border",
-                        roleTone(m.key),
-                      )}
-                    >
-                      <Icon className="size-4" />
-                    </span>
+                    <EngineerAvatar seed={info.seed} role={info.role} size={32} title={info.label} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
-                        <span className="text-xs font-medium">{m.label}</span>
+                        <span className="min-w-0 truncate text-xs font-medium">{info.label}</span>
                         <span
                           className={cn(
                             "size-1.5 rounded-full",
@@ -243,8 +223,7 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
                       </span>
                     </span>
                     <span className="text-muted-foreground shrink-0 text-right text-[11px] tabular-nums">
-                      {m.calls} 次
-                      {m.errors > 0 && <span className="block text-rose-400">失败 {m.errors}</span>}
+                      {m.calls} 次{m.errors > 0 && <span className="block text-rose-400">失败 {m.errors}</span>}
                     </span>
                   </button>
                 );
@@ -260,15 +239,19 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
             <>
               <SheetHeader className="border-b px-4 py-3">
                 <SheetTitle className="flex items-center gap-2">
-                  {React.createElement(roleIcon(selected.key), { className: "size-4 text-primary" })}
-                  {selected.label}
+                  <EngineerAvatar
+                    seed={workerRoleInfo(selected.key, selected.intentId).seed}
+                    role={workerRoleInfo(selected.key, selected.intentId).role}
+                    size={22}
+                    title={workerRoleInfo(selected.key, selected.intentId).label}
+                  />
+                  {workerRoleInfo(selected.key, selected.intentId).label}
                   <Badge variant="outline" className="font-mono text-[10px]">
                     {selected.key}
                   </Badge>
                 </SheetTitle>
                 <SheetDescription>
-                  工具调用 {selected.calls} 次 · 失败 {selected.errors} 次 · 最近活动{" "}
-                  {fmtRel(selected.lastTs, now)}
+                  工具调用 {selected.calls} 次 · 失败 {selected.errors} 次 · 最近活动 {fmtRel(selected.lastTs, now)}
                 </SheetDescription>
               </SheetHeader>
               <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
@@ -315,9 +298,7 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
                   <div className="flex flex-col divide-y rounded-md border">
                     {selected.activities.slice(0, 30).map((a) => (
                       <div key={a.seq} className="flex items-start gap-2 px-2.5 py-1.5 text-xs">
-                        <span className="text-muted-foreground shrink-0 text-[10px] tabular-nums">
-                          {fmtTime(a.ts)}
-                        </span>
+                        <span className="text-muted-foreground shrink-0 text-[10px] tabular-nums">{fmtTime(a.ts)}</span>
                         <span className="min-w-0 flex-1 truncate" title={a.summary}>
                           {a.summary || a.tool || a.kind}
                         </span>

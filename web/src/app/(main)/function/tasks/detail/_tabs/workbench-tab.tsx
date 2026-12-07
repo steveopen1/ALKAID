@@ -14,23 +14,17 @@ import * as React from "react";
 import { ChevronRightIcon, MessageSquareIcon } from "lucide-react";
 
 import { GlowPanel, GradientStat } from "@/components/biz-viz";
+import { EngineerAvatar } from "@/components/engineer-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import type { Task } from "@/lib/types";
 import type { Activity } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { workerRoleInfo } from "@/lib/worker-role";
 
 import { GraphTab } from "./graph-tab";
 import { WorkforceStrip } from "./workforce-strip";
-
-function workerLabel(w: string): string {
-  if (w === "planner") return "规划器";
-  if (w === "mainagent") return "主控";
-  if (w.startsWith("work#")) return `执行器 ${w.replace(/^work#/, "")}`;
-  if (w.startsWith("worker")) return `执行器 ${w.replace(/^worker#?/, "")}`;
-  return w;
-}
 
 function fmtRel(ts: number, now: number): string {
   if (!ts) return "—";
@@ -71,19 +65,23 @@ function LiveFeed({ taskId }: { taskId: string }) {
   }
   return (
     <div className="min-h-0 flex-1 divide-y overflow-auto">
-      {items.map((a) => (
-        <div key={a.seq} className="flex items-start gap-2 px-3 py-2 text-xs">
-          <span className="text-muted-foreground w-16 shrink-0 truncate text-[10px]">
-            {workerLabel(a.worker)}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 leading-snug">{a.summary || a.tool || a.kind}</span>
-          </span>
-          <span className="text-muted-foreground/70 shrink-0 text-[10px] tabular-nums">
-            {fmtRel(Date.parse(a.ts), now)}
-          </span>
-        </div>
-      ))}
+      {items.map((a) => {
+        const info = workerRoleInfo(a.worker, a.intent_id);
+        return (
+          <div key={a.seq} className="flex items-start gap-2 px-3 py-2 text-xs">
+            <span className="flex w-28 shrink-0 items-start gap-1.5">
+              <EngineerAvatar seed={info.seed} role={info.role} size={18} title={info.label} />
+              <span className="min-w-0 truncate text-[10px] text-muted-foreground">{info.label}</span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 leading-snug">{a.summary || a.tool || a.kind}</span>
+            </span>
+            <span className="text-muted-foreground/70 shrink-0 text-[10px] tabular-nums">
+              {fmtRel(Date.parse(a.ts), now)}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -93,7 +91,12 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
   const [rightW, setRightW] = React.useState(420);
   const dragRef = React.useRef(false);
   const [task, setTask] = React.useState<Task | null>(null);
-  const [coverage, setCoverage] = React.useState<{ enabled: boolean; pct: number | null; tested: number; denominator: number } | null>(null);
+  const [coverage, setCoverage] = React.useState<{
+    enabled: boolean;
+    pct: number | null;
+    tested: number;
+    denominator: number;
+  } | null>(null);
   const [runningIntents, setRunningIntents] = React.useState(0);
   const [openIntents, setOpenIntents] = React.useState(0);
 
@@ -158,69 +161,92 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
   const running = task?.status === "running";
   const goalsPct =
     task && (task.goals_total ?? 0) > 0 ? Math.round(((task.goals_met ?? 0) / (task.goals_total ?? 1)) * 100) : 0;
-  const coveragePct =
-    coverage?.enabled && coverage.pct != null ? Math.round(coverage.pct * 100) : null;
+  const coveragePct = coverage?.enabled && coverage.pct != null ? Math.round(coverage.pct * 100) : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <GlowPanel tone={running ? "emerald" : "blue"} className="shrink-0 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
+      <GlowPanel tone={running ? "emerald" : "blue"} className="shrink-0 p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <span
               className={cn(
-                "size-2 rounded-full",
-                running ? "animate-pulse bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]" : "bg-muted-foreground/40",
+                "size-1.5 rounded-full",
+                running
+                  ? "animate-pulse bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]"
+                  : "bg-muted-foreground/40",
               )}
             />
-            <span className="text-sm font-medium">{running ? "执行中" : "实时态势"}</span>
-            <span className="text-muted-foreground text-[10px]">15s 刷新</span>
+            <span className="font-medium text-xs">{running ? "执行中" : "实时态势"}</span>
+            <span className="text-muted-foreground text-[9px]">15s</span>
           </div>
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <GradientStat label="目标达成" value={`${goalsPct}%`} hint={`${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`} tone="emerald" />
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
             <GradientStat
+              compact
+              label="目标达成"
+              value={`${goalsPct}%`}
+              hint={`${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`}
+              tone="emerald"
+            />
+            <GradientStat
+              compact
               label="资产覆盖"
               value={coveragePct != null ? `${coveragePct}%` : "—"}
               hint={coverage?.enabled ? `已测 ${coverage.tested}/${coverage.denominator}` : "未启用"}
               tone="blue"
             />
-            <GradientStat label="运行中意图" value={runningIntents} hint={`待领 ${openIntents}`} tone="violet" />
-            <GradientStat label="任务状态" value={running ? "运行" : task?.status === "paused" ? "暂停" : "结束"} hint={`#${taskId}`} tone="amber" />
+            <GradientStat
+              compact
+              label="运行中意图"
+              value={runningIntents}
+              hint={`待领 ${openIntents}`}
+              tone="violet"
+            />
+            <GradientStat
+              compact
+              label="任务状态"
+              value={running ? "运行" : task?.status === "paused" ? "暂停" : "结束"}
+              hint={`#${taskId}`}
+              tone="amber"
+            />
           </div>
         </div>
       </GlowPanel>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-      {/* 路径画布 */}
-      <div className="min-h-[60vh] min-w-0 flex-1 overflow-hidden rounded-xl shadow-[0_0_45px_-18px_rgba(99,102,241,0.5)]">
-        <GraphTab taskId={taskId} />
-      </div>
+        {/* 路径画布 */}
+        <div className="min-h-[60vh] min-w-0 flex-1 overflow-hidden rounded-xl shadow-[0_0_45px_-18px_rgba(99,102,241,0.5)]">
+          <GraphTab taskId={taskId} />
+        </div>
 
-      {/* 拖拽分隔条 */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="调整工作台侧栏宽度"
-        onPointerDown={startDrag}
-        className="hover:bg-primary/30 hidden w-1.5 shrink-0 cursor-col-resize rounded-full bg-border/60 transition-colors lg:block"
-      />
+        {/* 拖拽分隔条 */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整工作台侧栏宽度"
+          onPointerDown={startDrag}
+          className="hover:bg-primary/30 hidden w-1.5 shrink-0 cursor-col-resize rounded-full bg-border/60 transition-colors lg:block"
+        />
 
-      {/* 右栏：成员 + 动态 */}
-      <div className="flex min-h-0 shrink-0 flex-col gap-3 lg:w-[var(--wb-right)]" style={{ ["--wb-right" as string]: `${rightW}px` }}>
-        <WorkforceStrip taskId={taskId} />
-        <Card className="flex min-h-0 flex-1 flex-col py-0">
-          <CardHeader className="flex-row items-center justify-between border-b py-2">
-            <CardTitle className="text-sm">实时动态</CardTitle>
-            <Button size="xs" variant="ghost" onClick={() => onOpenTab?.("sessions")}>
-              <MessageSquareIcon className="size-3.5" />
-              团队会话
-              <ChevronRightIcon className="size-3" />
-            </Button>
-          </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-            <LiveFeed taskId={taskId} />
-          </CardContent>
-        </Card>
-      </div>
+        {/* 右栏：成员 + 动态 */}
+        <div
+          className="flex min-h-0 shrink-0 flex-col gap-3 lg:w-[var(--wb-right)]"
+          style={{ ["--wb-right" as string]: `${rightW}px` }}
+        >
+          <WorkforceStrip taskId={taskId} />
+          <Card className="flex min-h-0 flex-1 flex-col py-0">
+            <CardHeader className="flex-row items-center justify-between border-b py-2">
+              <CardTitle className="text-sm">实时动态</CardTitle>
+              <Button size="xs" variant="ghost" onClick={() => onOpenTab?.("sessions")}>
+                <MessageSquareIcon className="size-3.5" />
+                团队会话
+                <ChevronRightIcon className="size-3" />
+              </Button>
+            </CardHeader>
+            <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+              <LiveFeed taskId={taskId} />
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
