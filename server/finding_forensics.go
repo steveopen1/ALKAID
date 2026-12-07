@@ -83,6 +83,40 @@ func (s *Server) findingForensicsActivities(w http.ResponseWriter, r *http.Reque
 	})
 }
 
+// findingChainDetail 返回「细化攻击链路」：链路节点 + 每个节点上的命令与输出。
+// 与 /lineage 的区别：那边只给拓扑，这边给"每一步是怎么打出来的"。
+func (s *Server) findingChainDetail(w http.ResponseWriter, r *http.Request) {
+	id := int64(atoiDefault(r.PathValue("id"), 0))
+	if id <= 0 {
+		writeErr(w, 400, "漏洞 id 无效")
+		return
+	}
+	f, err := s.m.pg.GetFinding(id)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	if f == nil {
+		writeErr(w, 404, "漏洞不存在")
+		return
+	}
+	if f.NodeID == nil || f.TaskID == nil {
+		writeJSON(w, 200, map[string]any{"steps": []any{}})
+		return
+	}
+	t := s.m.ResolveTask(i64s(*f.TaskID))
+	if t == nil {
+		writeJSON(w, 200, map[string]any{"steps": []any{}})
+		return
+	}
+	steps, err := t.Store.FindingChainDetail(*f.NodeID)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"steps": steps})
+}
+
 func (s *Server) listActiveFindingForensics(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {

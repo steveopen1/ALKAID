@@ -1,21 +1,22 @@
 /**
- * finding-attack-tree.tsx：漏洞攻击链路的「思维导图」视图。
+ * finding-attack-tree.tsx：漏洞攻击链路的「细化」视图。
  *
- * 为什么不用现有链路图画布：
- *   画布适合看全局拓扑，但在抽屉这种窄容器里节点会挤成一团；
- *   复盘要读的是「从起点一路分叉到漏洞」的层次关系，横向缩进的树更清楚。
+ * 与链路图 Tab 的分工（这是两者的本质区别）：
+ *   - 链路图画布：只给节点与边，回答「整体拓扑长什么样」；
+ *   - 这里：每个链路节点下挂着它当时真正执行过的命令与输出，回答
+ *     「这一步具体是怎么打出来的」——复盘要的是后者。
  *
- * 数据直接复用 api.findingLineage 的 nodes/edges（与链路图 Tab 同源），
- * 因此不需要新的后端接口。
+ * 因此数据源不同：这里用 /findings/{id}/chain（节点 + actions），
+ * 不是 /lineage（只有拓扑）。
  */
 "use client";
 
 import * as React from "react";
 
-import { ChevronRightIcon, Loader2Icon } from "lucide-react";
+import { ChevronRightIcon, Loader2Icon, TerminalIcon, WrenchIcon } from "lucide-react";
 
 import { api } from "@/lib/api";
-import type { Edge, TaskNode } from "@/lib/types";
+import type { ChainAction, ChainStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Kind = "begin" | "goal" | "intent" | "fact" | "finding" | "hint" | "digest";
@@ -30,86 +31,96 @@ const KIND_META: Record<Kind, { label: string; dot: string; text: string; bg: st
   digest: { label: "压缩", dot: "bg-teal-400", text: "text-teal-300", bg: "bg-teal-500/10" },
 };
 
-function kindOf(node: TaskNode): Kind {
-  if (node.type === "fact" && node.state === "origin") return "begin";
-  return (node.type as Kind) ?? "fact";
+function kindOf(step: ChainStep): Kind {
+  if (step.node_type === "fact" && step.node_state === "origin") return "begin";
+  return (step.node_type as Kind) ?? "fact";
 }
 
-function summaryOf(node: TaskNode): string {
-  const raw = node.payload ?? "";
-  if (!raw) return `节点 #${node.id}`;
+/** command 是原始 tool input（可能是 JSON），这里取出一行可读的命令。 */
+function commandPreview(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
   try {
-    const p = JSON.parse(raw) as Record<string, unknown>;
-    const text = (p.summary as string) || (p.text as string) || (p.reason as string) || (p.title as string) || "";
-    if (text) return text;
+    const obj = JSON.parse(text) as Record<string, unknown>;
+    if (typeof obj.command === "string") return obj.command;
+    if (typeof obj.path === "string") return String(obj.path);
+    if (typeof obj.url === "string") return String(obj.url);
+    const first = Object.values(obj).find((v) => typeof v === "string");
+    return typeof first === "string" ? first : JSON.stringify(obj);
   } catch {
-    // payload 不是 JSON：直接用原文
+    return text;
   }
-  return raw.trim();
 }
 
-type TreeNode = {
-  node: TaskNode;
-  children: TreeNode[];
-  /** 从根到这里的深度，用于缩进与连接线。 */
-  depth: number;
-};
+function ActionRow({ action }: { action: ChainAction }) {
+  const [open, setOpen] = React.useState(false);
+  const Icon = action.tool === "Bash" ? TerminalIcon : WrenchIcon;
+  const cmd = commandPreview(action.command);
+  const out = action.output.trim();
+  const hasOutput = out.length > 0;
 
-/** buildTree 把有向边折叠成树。图里可能有环/多父节点，这里以「首次到达」为准。 */
-function buildTree(nodes: TaskNode[], edges: Edge[]): TreeNode[] {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const childrenOf = new Map<string, string[]>();
-  const hasParent = new Set<string>();
-  for (const e of edges) {
-    if (!byId.has(e.src) || !byId.has(e.dst)) continue;
-    const list = childrenOf.get(e.src) ?? [];
-    if (!list.includes(e.dst)) list.push(e.dst);
-    childrenOf.set(e.src, list);
-    hasParent.add(e.dst);
-  }
-  const seen = new Set<string>();
-  const build = (id: string, depth: number): TreeNode | null => {
-    const node = byId.get(id);
-    if (!node || seen.has(id)) return null;
-    seen.add(id);
-    const children = (childrenOf.get(id) ?? [])
-      .map((child) => build(child, depth + 1))
-      .filter((item): item is TreeNode => item !== null);
-    return { node, children, depth };
-  };
-  const roots = nodes.filter((n) => !hasParent.has(n.id)).map((n) => n.id);
-  const rootsToUse = roots.length > 0 ? roots : nodes.slice(0, 1).map((n) => n.id);
-  return rootsToUse.map((id) => build(id, 0)).filter((item): item is TreeNode => item !== null);
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        onClick={() => hasOutput && setOpen((v) => !v)}
+        className={cn(
+          "flex w-full min-w-0 items-start gap-1.5 rounded px-1 py-1 text-left",
+          hasOutput ? "hover:bg-accent/40" : "cursor-default",
+        )}
+      >
+        <span className="mt-0.5 flex size-3 shrink-0 items-center justify-center">
+          {hasOutput ? (
+            <ChevronRightIcon
+              className={cn("size-2.5 text-muted-foreground transition-transform", open && "rotate-90")}
+            />
+          ) : (
+            <span className={cn("size-1 rounded-full", action.is_error ? "bg-rose-400" : "bg-emerald-400")} />
+          )}
+        </span>
+        <Icon className={cn("mt-0.5 size-3 shrink-0", action.is_error ? "text-rose-400" : "text-muted-foreground")} />
+        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{action.tool || action.kind}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-foreground/75" title={cmd}>
+          {cmd || "（无命令）"}
+        </span>
+        {action.is_error && <span className="shrink-0 text-[9px] text-rose-400">失败</span>}
+      </button>
+      {open && hasOutput && (
+        <pre className="mt-1 ml-6 max-h-52 overflow-auto whitespace-pre-wrap rounded bg-muted/50 p-2 font-mono text-[10px] leading-relaxed [overflow-wrap:anywhere]">
+          {out}
+        </pre>
+      )}
+    </div>
+  );
 }
 
-function TreeRow({
-  item,
+function StepRow({
+  step,
   collapsed,
   onToggle,
 }: {
-  item: TreeNode;
-  collapsed: Set<string>;
-  onToggle: (id: string) => void;
+  step: ChainStep;
+  collapsed: Set<number>;
+  onToggle: (id: number) => void;
 }) {
-  const kind = kindOf(item.node);
+  const kind = kindOf(step);
   const meta = KIND_META[kind];
-  const hasChildren = item.children.length > 0;
-  const isCollapsed = collapsed.has(item.node.id);
-  const summary = summaryOf(item.node);
+  const hasActions = step.actions.length > 0;
+  const isCollapsed = collapsed.has(step.node_id);
 
   return (
     <div className="flex flex-col">
       <button
         type="button"
-        onClick={() => hasChildren && onToggle(item.node.id)}
+        onClick={() => hasActions && onToggle(step.node_id)}
         className={cn(
-          "group flex min-w-0 items-start gap-1.5 rounded-md py-1 pr-2 text-left transition-colors",
-          hasChildren ? "hover:bg-accent/40" : "cursor-default",
+          "flex min-w-0 items-start gap-1.5 rounded-md py-1 pr-2 text-left transition-colors",
+          hasActions ? "hover:bg-accent/40" : "cursor-default",
         )}
-        style={{ paddingLeft: 4 + item.depth * 16 }}
+        style={{ paddingLeft: 4 + step.depth * 14 }}
       >
         <span className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center">
-          {hasChildren ? (
+          {hasActions ? (
             <ChevronRightIcon
               className={cn("size-3 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")}
             />
@@ -121,22 +132,21 @@ function TreeRow({
           {meta.label}
         </span>
         <span className="min-w-0 flex-1 text-xs leading-relaxed text-foreground/85 [overflow-wrap:anywhere]">
-          <span className="line-clamp-2">{summary}</span>
+          <span className="line-clamp-2">{step.summary || `节点 #${step.node_id}`}</span>
         </span>
+        {hasActions && (
+          <span className="mt-0.5 shrink-0 rounded bg-muted px-1 text-[9px] text-muted-foreground tabular-nums">
+            {step.actions.length} 步
+          </span>
+        )}
         <span className="mt-0.5 shrink-0 font-mono text-[10px] text-muted-foreground/60 tabular-nums">
-          #{item.node.id}
+          #{step.node_id}
         </span>
       </button>
-      {!isCollapsed && hasChildren && (
-        <div className="relative">
-          {/* 竖向连接线：只画在当前分支范围内，形成缩进树 */}
-          <span
-            className="absolute top-0 bottom-1 w-px bg-border/60"
-            style={{ left: 10 + item.depth * 16 }}
-            aria-hidden="true"
-          />
-          {item.children.map((child) => (
-            <TreeRow key={child.node.id} item={child} collapsed={collapsed} onToggle={onToggle} />
+      {!isCollapsed && hasActions && (
+        <div className="mb-1 ml-4 flex flex-col border-l border-border/50 pl-2">
+          {step.actions.map((action) => (
+            <ActionRow key={action.id} action={action} />
           ))}
         </div>
       )}
@@ -145,19 +155,16 @@ function TreeRow({
 }
 
 export function FindingAttackTree({ findingId }: { findingId: string }) {
-  const [nodes, setNodes] = React.useState<TaskNode[]>([]);
-  const [edges, setEdges] = React.useState<Edge[]>([]);
+  const [steps, setSteps] = React.useState<ChainStep[]>([]);
   const [loaded, setLoaded] = React.useState(false);
-  const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = React.useState<Set<number>>(new Set());
 
   React.useEffect(() => {
     let alive = true;
     api
-      .findingLineage(findingId)
-      .then((g) => {
-        if (!alive) return;
-        setNodes(g.nodes ?? []);
-        setEdges(g.edges ?? []);
+      .findingChainDetail(findingId)
+      .then((list) => {
+        if (alive) setSteps(list);
       })
       .catch(() => {
         // 无链路时保持空态。
@@ -170,9 +177,7 @@ export function FindingAttackTree({ findingId }: { findingId: string }) {
     };
   }, [findingId]);
 
-  const tree = React.useMemo(() => buildTree(nodes, edges), [nodes, edges]);
-
-  const toggle = React.useCallback((id: string) => {
+  const toggle = React.useCallback((id: number) => {
     setCollapsed((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -181,22 +186,30 @@ export function FindingAttackTree({ findingId }: { findingId: string }) {
     });
   }, []);
 
+  const totalActions = React.useMemo(() => steps.reduce((sum, s) => sum + s.actions.length, 0), [steps]);
+
   if (!loaded) {
     return (
       <div className="flex items-center gap-2 px-2 py-3 text-muted-foreground text-xs">
         <Loader2Icon className="size-3.5 animate-spin" />
-        加载攻击链路…
+        加载细化链路…
       </div>
     );
   }
-  if (tree.length === 0) {
+  if (steps.length === 0) {
     return <p className="px-2 py-3 text-muted-foreground text-xs">该漏洞没有可还原的探索链路。</p>;
   }
 
   return (
     <div className="flex flex-col gap-0.5">
-      {tree.map((item) => (
-        <TreeRow key={item.node.id} item={item} collapsed={collapsed} onToggle={toggle} />
+      <div className="flex items-center gap-2 px-2 pb-1.5 text-[10px] text-muted-foreground">
+        <span className="tabular-nums">{steps.length} 个链路节点</span>
+        <span className="text-border">·</span>
+        <span className="tabular-nums">{totalActions} 条执行动作</span>
+        <span className="ml-auto">点节点展开命令 · 点命令看输出</span>
+      </div>
+      {steps.map((step) => (
+        <StepRow key={step.node_id} step={step} collapsed={collapsed} onToggle={toggle} />
       ))}
     </div>
   );

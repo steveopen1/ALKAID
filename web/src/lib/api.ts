@@ -168,6 +168,7 @@ const API_KEYS = [
   "activeFindingRetests",
   "findingForensics",
   "findingForensicsActivities",
+  "findingChainDetail",
   "startFindingForensics",
   "startFindingRetest",
   "deepenFinding",

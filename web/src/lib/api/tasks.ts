@@ -27,6 +27,7 @@ import {
 import { MOCK } from "@/lib/mock/enabled";
 import type {
   ActiveFindingRetest,
+  ChainStep,
   Activity,
   ArchiveBatchItem,
   Asset,
@@ -783,6 +784,9 @@ export const tasksApi = {
     get<{ forensics: FindingForensics | null }>(`/exploration/findings/${encodeURIComponent(id)}/forensics`).then(
       (r) => r.forensics ?? null,
     ),
+  // 细化攻击链路：节点 + 每个节点上的命令/输出（与 /lineage 的纯拓扑互补）。
+  findingChainDetail: (id: string) =>
+    get<{ steps: ChainStep[] }>(`/exploration/findings/${encodeURIComponent(id)}/chain`).then((r) => arr(r.steps)),
   // 还原会话的执行活动（增量）：前端实时处理流用。
   findingForensicsActivities: (id: string, since = 0, limit = 300) =>
     get<{ items: Activity[]; cursor: number; status: string }>(

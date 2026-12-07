@@ -270,6 +270,31 @@ export interface AssetHostService {
   method?: string;
 }
 
+/** 细化攻击链路：一个节点 + 它上面实际执行过的命令。 */
+export interface ChainAction {
+  id: number;
+  worker: string;
+  kind: string;
+  tool: string;
+  is_error: boolean;
+  command: string;
+  output: string;
+  ts: string;
+}
+
+export interface ChainStep {
+  node_id: number;
+  node_type: string;
+  node_state: string;
+  origin: string;
+  priority: number;
+  summary: string;
+  ts: string;
+  /** 从链路根算起的层级，用于缩进。 */
+  depth: number;
+  actions: ChainAction[];
+}
+
 export interface FindingForensics {
   id: number;
   finding_id: number;

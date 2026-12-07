@@ -1162,6 +1162,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/forensics/active", s.listActiveFindingForensics)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/forensics", s.getFindingForensics)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/forensics/activities", s.findingForensicsActivities)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/chain", s.findingChainDetail)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/forensics", s.startFindingForensics)
 	mux.HandleFunc("PATCH /api/exploration/findings/{id}", s.patchFinding)
 	mux.HandleFunc("DELETE /api/exploration/findings/{id}", s.deleteFinding)
