@@ -65,8 +65,8 @@ function LocalLinks({
                     "flex h-9 items-center gap-2.5 rounded-md text-sm transition-colors",
                     collapsed ? "justify-center px-0" : "px-2.5",
                     on
-                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                      : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground"
+                      : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                   )}
                 >
                   {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : <span className="size-4" />}
@@ -91,10 +91,10 @@ function LocalLinks({
                         title={child.title}
                         aria-current={on ? "page" : undefined}
                         className={cn(
-                          "flex h-9 items-center justify-center rounded-md transition-colors",
+                          "flex h-9 items-center justify-center rounded-md border transition-colors",
                           on
-                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                            ? "border-ring/30 bg-ring/[0.04] text-foreground"
+                            : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         )}
                       >
                         {ChildIcon ? <ChildIcon className="size-4" aria-hidden="true" /> : null}
@@ -123,10 +123,10 @@ function LocalLinks({
                         onClick={onNavigate}
                         aria-current={on ? "page" : undefined}
                         className={cn(
-                          "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors",
+                          "flex h-8 items-center gap-2 rounded-md border px-2 text-[13px] transition-colors",
                           on
-                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                            ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground"
+                            : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         )}
                       >
                         {ChildIcon ? <ChildIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
@@ -256,10 +256,10 @@ export function ModuleRail({
                       prefetch={false}
                       onClick={() => onMobileOpenChange(false)}
                       className={cn(
-                        "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+                        "flex h-9 items-center gap-2.5 rounded-md border px-2.5 text-sm transition-colors",
                         on
-                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                          : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                          ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground"
+                          : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       )}
                     >
                       <Icon className="size-4 shrink-0" />
