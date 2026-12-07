@@ -590,6 +590,9 @@ function TaskDetailInner() {
 
   const completed = task.status === "done";
   const terminal = ["done", "failed", "timeout"].includes(task.status);
+  // 手动暂停是用户自己的操作，原因不言自明：收成标题旁的徽标即可，不必占一整行。
+  // 代理异常/预算耗尽这类需要用户介入的，才保留独立一行（带重连进度、错误、测试按钮）。
+  const simplePause = task.paused && task.pause_reason === "paused_by_user";
   const archiveLifecycleEligible = terminal || paused || task.status === "paused";
   const canArchive = archiveLifecycleEligible && !task.archive_blocked_by_task_id;
   let archiveDisabledReason = task.queued ? "排队中的任务必须先暂停" : "运行中的任务必须先暂停";
@@ -653,9 +656,29 @@ function TaskDetailInner() {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="min-w-0 flex-1 truncate font-semibold text-sm" title={task.name || task.description}>
-            {task.name || task.description}
-          </h1>
+          {/* 标题 + 简单暂停原因放同一组：
+              之前标题是 flex-1，短标题右侧会空出一大片，而"暂停原因：你手动暂停了任务"
+              又在下面单独占一行 —— 一块空地 + 一行冗余。现在简单原因收成标题旁的
+              小徽标，把空白用起来，同时省掉一整行高度。
+              只有需要诊断的暂停（代理异常、重连、错误详情）才保留独立一行。 */}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {/* min-w-[5rem]：保证标题至少留 5rem，不会被旁边的徽标挤成「内.」。
+                徽标才是该让位的那个 —— 标题是这一行唯一的识别信息。 */}
+            <h1 className="min-w-[5rem] truncate font-semibold text-sm" title={task.name || task.description}>
+              {task.name || task.description}
+            </h1>
+            {simplePause && (
+              // 极窄屏先藏起来：那里「已暂停」状态徽标已经说明问题，
+              // 且行内还要塞下 LLM 配置、归档、恢复按钮，硬挤会把标题压没。
+              <span
+                className="hidden shrink items-center gap-1 truncate rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-600 lg:inline-flex dark:text-amber-400"
+                title={`暂停原因：${pauseReasonLabel(task.pause_reason ?? "")}`}
+              >
+                <PauseIcon className="size-3 shrink-0" />
+                <span className="truncate">{pauseReasonLabel(task.pause_reason ?? "")}</span>
+              </span>
+            )}
+          </div>
           <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs sm:inline">
             {task.id}
           </code>
@@ -802,7 +825,7 @@ function TaskDetailInner() {
             </p>
           </div>
         )}
-        {task.paused && task.pause_reason && (
+        {task.paused && task.pause_reason && !simplePause && (
           <div className="flex flex-wrap items-center gap-2 text-amber-600 text-xs">
             <span>暂停原因：{pauseReasonLabel(task.pause_reason)}</span>
             {task.reconnect && (
