@@ -189,7 +189,7 @@ export function ModuleRail({
       {/* 桌面局部侧栏 */}
       <aside
         className={cn(
-          "app-glass-rail hidden shrink-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-sidebar/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_44px_-28px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-[width] duration-200 md:flex dark:border-white/[0.06] dark:bg-[rgba(38,48,68,0.45)]",
+          "app-glass-rail hidden shrink-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-sidebar/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_44px_-28px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-[width] duration-200 md:flex dark:border-white/[0.06]",
           collapsed ? "w-14" : "w-[232px]",
         )}
         aria-label={`${headerLabel}导航`}

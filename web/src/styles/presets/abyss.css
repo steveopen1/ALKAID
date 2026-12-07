@@ -772,12 +772,12 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
    让背板的拓扑网格从面板下透上来；否则新外壳会把 Abyss 背板整块盖住。 */
 .dark[data-theme-preset="abyss"] .app-glass-panel,
 .dark[data-theme-preset="abyss"] .app-glass-rail {
-  background-color: rgba(38, 48, 68, 0.5);
+  background-color: rgba(38, 48, 68, 0.34);
   background-image:
     radial-gradient(1100px 620px at 74% -12%, rgba(188, 196, 214, 0.05), transparent 62%),
     radial-gradient(900px 560px at 6% 108%, rgba(148, 156, 174, 0.036), transparent 60%);
   background-attachment: fixed;
 }
 .dark[data-theme-preset="abyss"] .app-glass-rail {
-  background-color: rgba(34, 43, 61, 0.48);
+  background-color: rgba(34, 43, 61, 0.32);
 }

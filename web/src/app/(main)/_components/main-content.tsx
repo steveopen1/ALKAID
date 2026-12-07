@@ -47,7 +47,9 @@ export function MainContent({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className={cn(
           "min-h-0 min-w-0 flex-1 outline-none",
-          fullBleed ? "flex flex-col overflow-hidden" : "overflow-x-hidden overflow-y-auto p-4 md:p-6",
+          fullBleed
+            ? "flex flex-col overflow-hidden"
+            : "overflow-x-hidden overflow-y-auto p-4 md:p-6 [html[data-content-layout=centered]_&]:mx-auto [html[data-content-layout=centered]_&]:w-full [html[data-content-layout=centered]_&]:max-w-screen-2xl",
         )}
       >
         {children}

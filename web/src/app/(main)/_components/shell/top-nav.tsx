@@ -45,6 +45,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { globalModules, moduleForPath } from "@/navigation/sidebar/global-nav";
 
+import { AppearanceControls } from "./appearance-controls";
 import { UserMenu } from "./user-menu";
 
 function NotificationMenu() {
@@ -148,7 +149,7 @@ export function TopNav({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   }, []);
 
   return (
-    <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2 border-b border-border/70 bg-background/60 px-3 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[rgba(10,16,27,0.55)] lg:px-4">
+    <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2 border-b border-border/70 bg-background/45 px-3 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[rgba(10,16,27,0.40)] lg:px-4">
       <Button
         variant="ghost"
         size="icon-sm"
@@ -210,6 +211,9 @@ export function TopNav({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         <NotificationMenu />
         <div className="hidden md:block">
           <HelpMenu version={version} />
+        </div>
+        <div className="hidden sm:block">
+          <AppearanceControls />
         </div>
         <div className="hidden sm:block">
           <ThemeSwitcher />

@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className={cn(
               "relative flex min-w-0 flex-1 flex-col",
               !immersive &&
-                "app-glass-panel overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_22px_52px_-26px_rgba(0,0,0,0.85)] backdrop-blur-[5px] dark:border-white/[0.06] dark:bg-[rgba(38,48,68,0.50)]",
+                "app-glass-panel overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_22px_52px_-26px_rgba(0,0,0,0.85)] backdrop-blur-[6px] dark:border-white/[0.06]",
             )}
           >
             {immersive && (

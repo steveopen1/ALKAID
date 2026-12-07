@@ -624,6 +624,14 @@ function TaskDetailInner() {
                 原来这些信息占一整条带边框的横条，右侧还要塞当前意图；
                 标题右侧本来就是空的，并进来后少一行、也去掉重复的状态徽标。 */}
             <span className="hidden min-w-0 items-center gap-2 text-[11px] text-muted-foreground xl:flex">
+              {task.goal && (
+                <span className="flex min-w-0 shrink items-center gap-1">
+                  <span className="shrink-0">目标</span>
+                  <span className="max-w-[26ch] truncate text-foreground" title={task.goal}>
+                    {task.goal}
+                  </span>
+                </span>
+              )}
               {runSeconds > 0 && (
                 <span className="shrink-0">
                   已跑 <span className="font-medium text-foreground tabular-nums">{fmtDuration(runSeconds)}</span>
@@ -633,7 +641,7 @@ function TaskDetailInner() {
                 <>
                   <span className="shrink-0 text-border">|</span>
                   <span className="shrink-0">
-                    目标{" "}
+                    进度{" "}
                     <span className="text-foreground tabular-nums">
                       {task.goals_met ?? 0}/{task.goals_total}
                     </span>
@@ -723,7 +731,8 @@ function TaskDetailInner() {
             </Button>
           )}
         </div>
-        <p className="truncate text-muted-foreground text-xs">{task.goal}</p>
+        {/* 宽屏时目标已并进标题行；窄屏保留这一行，避免信息消失。 */}
+        {task.goal && <p className="truncate text-muted-foreground text-xs xl:hidden">{task.goal}</p>}
         {task.paused && task.pause_reason && !simplePause && (
           <div className="flex flex-wrap items-center gap-2 text-amber-600 text-xs">
             <span>暂停原因：{pauseReasonLabel(task.pause_reason)}</span>
