@@ -101,3 +101,6 @@ Thumbs.db
 # 里面有已被实测推翻的结论（如「llm_records 全表扫 17 秒」—— 实测 COUNT(*) 只要 0.1 秒），
 # 仅作原始材料留档，结论以实际修复的 commit 为准。
 perf-audit-*.md
+
+# agent 运行期产物（截图等），由引擎在任务工作目录自动生成，不入库
+/findings/
