@@ -21,6 +21,7 @@ import {
   Brain,
   Bug,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   Cpu,
   FileClock,
@@ -186,7 +187,7 @@ export const globalModules: GlobalModule[] = [
     label: "安全审计",
     icon: FileClock,
     href: "/system/audit",
-    match: ["/system/audit", "/system/logs", "/function/tasks/approvals", "/system/intercept"],
+    match: ["/system/audit", "/system/logs", "/function/tasks/approvals", "/system/intercept", "/system/intent-reviews"],
     sections: [
       {
         label: "审计",
@@ -198,6 +199,7 @@ export const globalModules: GlobalModule[] = [
       {
         label: "审批与拦截",
         items: [
+          { id: "intent-reviews", title: "意图审批", url: "/system/intent-reviews", icon: ClipboardCheck },
           { id: "approvals", title: "审批记录", url: "/function/tasks/approvals", icon: ClipboardList },
           {
             id: "intercept",

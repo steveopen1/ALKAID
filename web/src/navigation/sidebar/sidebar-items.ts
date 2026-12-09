@@ -18,6 +18,7 @@ import {
   Brain,
   Bug,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   FileClock,
   FileText,
@@ -188,6 +189,7 @@ export const sidebarItems: NavGroup[] = [
         subItems: [
           { id: "logs", title: "日志", url: "/system/logs", icon: ScrollText },
           { id: "audit", title: "审计日志", url: "/system/audit", icon: FileClock },
+          { id: "intent-reviews", title: "意图审批", url: "/system/intent-reviews", icon: ClipboardCheck },
         ],
       },
       {
