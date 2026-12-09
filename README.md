@@ -784,7 +784,7 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
 - LLM：多 profile、模型池、健康、重试/故障转移、配额识别、限速、请求记录、token 统计与保留策略。
 - 通知：钉钉、企微、飞书、Telegram、邮件、Webhook；实时/摘要、模板、过滤、脱敏、签名、限流、SSRF 防护。
 - 可观测：日志流/历史、访问日志、审计日志、系统指标、任务活动流。
-- 自更新：检查 GitHub Release → 下载 → SHA256 → 冒烟 → 暂存 → 原子换装 → 失败回滚。
+- 自更新：检查 **本仓库** GitHub Release（`steveopen1/artex-ld`，不存在上游更新链路）→ 下载 → SHA256 → 冒烟 → 暂存 → 原子换装 → 失败回滚。
 - 配置迁移：`start.sh export-config` / `import-config`，19 类配置 + MCP 二进制打包校验。
 - 账户：首启安装、JWT、Basic Auth、登录限流、管理员密码重置。
 

@@ -13,10 +13,25 @@ die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 
 # ── 可选：同步仓库到最新代码（compose/脚本/本地编译源码都靠它更新）───────
+#
+# 只允许从**本仓库**（steveopen1/artex-ld）拉取。历史坑：脚本此前用的是裸
+# `git pull`，完全依赖分支的上游跟踪配置——上游仓库一旦被配成 remote/upstream，
+# 一次"更新"就会把上游代码合进来（上游是另一套实现，会覆盖本仓库的二开功能）。
+# 现在先解析 remote，确认它指向本仓库，否则拒绝拉取。
 sync_repo(){
+  local self_repo="steveopen1/artex-ld"
   [ -d .git ] && command -v git >/dev/null 2>&1 || { warn "非 git 工作副本，跳过 git pull"; return; }
-  [ "$(ask '拉取最新代码 (git pull --ff-only)? (y/n)' y)" = y ] || return
-  if ! git pull --ff-only; then
+  local remote="" url=""
+  for r in $(git remote); do
+    url="$(git remote get-url "$r" 2>/dev/null || true)"
+    case "$url" in
+      *"$self_repo"*) remote="$r"; break ;;
+    esac
+  done
+  [ -n "$remote" ] || die "未找到指向 $self_repo 的 git remote（只允许从本仓库更新）；请先 git remote add github git@github.com:$self_repo.git"
+  local branch; branch="$(git rev-parse --abbrev-ref HEAD)"
+  [ "$(ask "从 $remote($branch) 拉取最新代码 (git pull --ff-only)? (y/n)" y)" = y ] || return
+  if ! git pull --ff-only "$remote" "$branch"; then
     die "git pull 未能快进（本地有改动或分支分叉）；为避免误用旧代码，本次更新已中止"
   fi
 }

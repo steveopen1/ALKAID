@@ -11,9 +11,15 @@ import (
 	"time"
 )
 
-// Repo 是发布源。写死而不是做成配置项：更新源可配等于给任何能改配置的人一条
-// 远程代码执行通道，对一个渗透测试平台来说这个口子开不得。
-const Repo = "RuoJi6/ARTEX"
+// Repo 是**唯一**更新源：本仓库自己的 GitHub Release（steveopen1/artex-ld）。
+//
+// 两条硬约束：
+//  1. 写死，不做成配置项 —— 更新源可配等于给任何能改配置的人一条远程代码执行通道，
+//     对渗透测试平台来说这个口子开不得；
+//  2. 不保留上游链路（此前指向 RuoJi6/ARTEX 上游仓库）。上游的 Release 是**另一套
+//     代码**：从那里"更新"下来会把本仓库的二开功能整体覆盖掉，等于自毁。
+//     升级只走自己的 release，上游只作为历史基线存在于 README 的版本谱系里。
+const Repo = "steveopen1/artex-ld"
 
 // latestURL 是 GitHub 的"最新正式版"接口。它会自动跳过 prerelease 和 draft。
 const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
