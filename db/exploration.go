@@ -2412,16 +2412,29 @@ WHERE id=$1 AND exploration_id=$2 AND `+ProposedPendingFilter+` AND content_vers
 // 不再接受外部 executor 参数（§8：执行器只在批准瞬间定型）。
 // 返回 false=已不在待审态或版本冲突（调用方可用 DiagnoseRevisionMiss 区分）。
 func (s *ExplorationStore) ApproveIntentAt(id int64, expectedVersion int) (bool, error) {
-	return s.approveIntentAt(id, expectedVersion, false)
+	return s.approveIntentAt(id, expectedVersion, false, "")
+}
+
+// ApproveIntentWithNote 批准待审意图，并把「审批备注」一并写进节点 payload。
+//
+// 为什么落在 payload 而不是只发活动流：worker 执行意图时拿到的是整份 payload
+// JSON（见 agent/worker.go 的「你领到的意图」段），planner 也通过 list_intents
+// 读 payload —— 写进 payload 的备注是执行侧唯一一定能看见的位置。
+//
+// 备注用途：通过但带风险时写清「存在哪些潜在风险、执行时应如何规避」；
+// 无风险可留空。驳回理由走 review_note + revision_requested 通道，不复用本字段，
+// 避免 planner 把「放行提示」误读成「退回修订」。
+func (s *ExplorationStore) ApproveIntentWithNote(id int64, expectedVersion int, note string) (bool, error) {
+	return s.approveIntentAt(id, expectedVersion, false, note)
 }
 
 // ApprovePrescreenPass 预审 pass 专用批准（§3.3.1）：与 ApproveIntentAt 同事务完成，
 // 额外记审计字段 pre_review='pass'、reviewed_version=<审到的版本>，并清空 review_note。
 func (s *ExplorationStore) ApprovePrescreenPass(id int64, expectedVersion int) (bool, error) {
-	return s.approveIntentAt(id, expectedVersion, true)
+	return s.approveIntentAt(id, expectedVersion, true, "")
 }
 
-func (s *ExplorationStore) approveIntentAt(id int64, expectedVersion int, prescreenAudit bool) (bool, error) {
+func (s *ExplorationStore) approveIntentAt(id int64, expectedVersion int, prescreenAudit bool, approvalNote string) (bool, error) {
 	var ok bool
 	err := s.withTx(func(tx *sql.Tx) error {
 		// 锁行并读当前 payload（FOR UPDATE 挡住并发处置）。
@@ -2454,6 +2467,10 @@ WHERE id=$1 AND exploration_id=$2 FOR UPDATE`, id, s.expID).Scan(&payload, &curV
 		}
 		delete(m, "pending_executor")
 		delete(m, "review_status")
+		// 审批备注随 payload 下发到执行侧（见 ApproveIntentWithNote 注释）；空备注不写键。
+		if note := strings.TrimSpace(approvalNote); note != "" {
+			m["approval_note"] = truncateRunes(note, 1000)
+		}
 		if prescreenAudit {
 			m["pre_review"] = "pass"
 			m["reviewed_version"] = curVersion

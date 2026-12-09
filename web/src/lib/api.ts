@@ -191,6 +191,7 @@ const API_KEYS = [
   "newMainSession",
   "audit",
   "auditLogs",
+  "intentReviews",
   "traffic",
   "trafficExchange",
   "trafficIds",

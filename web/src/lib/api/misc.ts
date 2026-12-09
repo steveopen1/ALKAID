@@ -8,6 +8,8 @@
  */
 import { arr, del, get, http, post, put, uploadForm } from "@/lib/api/http";
 import type {
+  IntentReviewPage,
+  IntentReviewQuery,
   CommandRecord,
   DailyTokenBucket,
   EgressReport,
@@ -37,6 +39,17 @@ function normalizeProxyPool<T extends { entries: ProxyPoolEntry[]; switch_log: P
 }
 
 export const miscApi = {
+  // 意图审批审计：全局 / 按任务（task_id）共用同一端点，一次返回列表 + 聚合。
+  intentReviews: (q?: IntentReviewQuery) => {
+    const p = new URLSearchParams();
+    if (q?.task_id) p.set("task_id", String(q.task_id));
+    if (q?.decision && q.decision !== "all") p.set("decision", q.decision);
+    if (q?.source && q.source !== "all") p.set("source", q.source);
+    if (q?.q) p.set("q", q.q);
+    p.set("limit", String(q?.limit ?? 50));
+    p.set("offset", String(q?.offset ?? 0));
+    return get<IntentReviewPage>(`/intent-reviews?${p.toString()}`);
+  },
   // ---- 交付级报告：生成 / 状态 / 下载 / 出具方 Logo 上传 ----
   reportGenerate: (
     task: string,

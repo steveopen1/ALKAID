@@ -2315,3 +2315,27 @@ CREATE TABLE IF NOT EXISTS finding_forensics (
 );
 CREATE INDEX IF NOT EXISTS idx_finding_forensics_finding ON finding_forensics(finding_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_finding_forensics_status ON finding_forensics(status);
+
+-- ═══ 二开·意图审批审计：全局留痕（任务页「意图审批记录」+ 安全审计「意图审批」共用）═══
+-- 每次对一条待审意图做出处置都落一行：自动/人工的通过、驳回、未决，以及预审建议。
+-- task_id/intent_id 不加外键约束：任务或意图被删除后，审计痕迹仍须可追溯。
+CREATE TABLE IF NOT EXISTS intent_reviews (
+    id              BIGSERIAL PRIMARY KEY,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    task_id         BIGINT NOT NULL,
+    intent_id       BIGINT NOT NULL,
+    task_name       TEXT NOT NULL DEFAULT '',      -- 任务名快照（任务改名/删除后仍可读）
+    decision        TEXT NOT NULL,                 -- approve | reject | undecided | advice
+    source          TEXT NOT NULL DEFAULT 'auto',  -- auto（审核 agent） | manual（人工）
+    reviewer        TEXT NOT NULL DEFAULT '',      -- ALKAID（人工） / auto（审核 agent）
+    note            TEXT NOT NULL DEFAULT '',      -- 备注：通过时的潜在风险与规避建议 / 驳回理由
+    risk            TEXT NOT NULL DEFAULT '',      -- low | medium | high（模型研判，可空）
+    intent_text     TEXT NOT NULL DEFAULT '',      -- 决策时的意图正文快照
+    executor        TEXT NOT NULL DEFAULT '',      -- 批准后的实际执行器（worker / 自定义 agent）
+    origin          TEXT NOT NULL DEFAULT '',      -- 意图来源 planner / human / ...
+    content_version INTEGER NOT NULL DEFAULT 0,    -- 决策时意图内容版本（CAS 依据）
+    intent_state    TEXT NOT NULL DEFAULT ''       -- 决策时意图状态
+);
+CREATE INDEX IF NOT EXISTS idx_intent_reviews_created ON intent_reviews(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_intent_reviews_task ON intent_reviews(task_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_intent_reviews_decision ON intent_reviews(decision, created_at DESC);

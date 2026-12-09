@@ -2580,3 +2580,80 @@ export interface ToolAssetRun {
   duration_ms: number;
   created_at: string;
 }
+
+// ── 意图审批审计（二开） ──
+// decision: approve 通过 / reject 驳回 / undecided 未决 / advice 预审建议
+// source:   auto 审核 agent / manual 人工
+export interface IntentReview {
+  id: number;
+  created_at: string;
+  task_id: number;
+  intent_id: number;
+  task_name: string;
+  decision: "approve" | "reject" | "undecided" | "advice" | string;
+  source: "auto" | "manual" | string;
+  reviewer: string;
+  note: string;
+  risk: string;
+  intent_text: string;
+  executor: string;
+  origin: string;
+  content_version: number;
+  intent_state: string;
+  // LEFT JOIN exploration_nodes 的当前状态：回答这条意图后来跑完了没有。
+  current_state: string;
+}
+
+export interface IntentReviewKeyStat {
+  key: string;
+  count: number;
+}
+
+export interface IntentReviewTaskStat {
+  task_id: number;
+  task_name: string;
+  count: number;
+  approved: number;
+  rejected: number;
+}
+
+export interface IntentReviewDailyStat {
+  day: string;
+  count: number;
+  approved: number;
+  rejected: number;
+  undecided: number;
+}
+
+export interface IntentReviewStats {
+  summary: {
+    total: number;
+    approved: number;
+    rejected: number;
+    undecided: number;
+    advice: number;
+    manual: number;
+    auto: number;
+    approval_rate: number;
+  };
+  by_decision: IntentReviewKeyStat[];
+  by_source: IntentReviewKeyStat[];
+  by_task: IntentReviewTaskStat[];
+  daily: IntentReviewDailyStat[];
+  prev_daily: IntentReviewDailyStat[];
+}
+
+export interface IntentReviewPage {
+  items: IntentReview[];
+  total: number;
+  stats: IntentReviewStats;
+}
+
+export interface IntentReviewQuery {
+  task_id?: number;
+  decision?: string;
+  source?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}

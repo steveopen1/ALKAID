@@ -175,10 +175,12 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
   }, [messages, proposed, awaiting]);
 
   // 处置动作
-  const approve = async (it: ProposedIntent) => {
+  // note：审批备注（可选）。写清「存在哪些潜在风险、执行时如何规避」，
+  // 后端会把它写进意图 payload，执行 agent 领取时能看到并据此自我约束。
+  const approve = async (it: ProposedIntent, note = "") => {
     try {
       // 回传 content_version 做 CAS；后端从 pending_executor 确定执行器。
-      await api.reviewApprove(taskId, it.id, it.content_version);
+      await api.reviewApprove(taskId, it.id, it.content_version, note);
       setProposed((l) => l.filter((x) => x.id !== it.id));
     } catch (e) {
       toast.error("通过失败：" + (e as Error).message);
@@ -467,6 +469,20 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
                     >
                       <XIcon className="mr-1 h-3.5 w-3.5" />
                       驳回
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const note = window.prompt(
+                          "审批备注（可选）：会随这条意图下发给执行 agent，写清潜在风险与规避要求",
+                          "",
+                        );
+                        if (note === null) return;
+                        void approve(it, note.trim());
+                      }}
+                    >
+                      通过 + 备注
                     </Button>
                     <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => approve(it)}>
                       <CheckIcon className="mr-1 h-3.5 w-3.5" />

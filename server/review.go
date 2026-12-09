@@ -366,6 +366,7 @@ func (rr *ReviewRunner) preReviewTask(ctx context.Context, t *Task) {
 			passed++
 			rr.s.engine.emitActivity(t, db.Activity{Worker: "review", Kind: "text",
 				Summary: fmt.Sprintf("意图 #%d 预审建议放行（待人工批准）", id)})
+			rr.s.recordIntentReview(t, id, db.IntentDecisionAdvice, db.IntentSourceAuto, note, "", "")
 		case "revise":
 			ok, err := t.Store.SetPrescreenVerdict(id, note, versions[id])
 			if err != nil || !ok {
@@ -374,6 +375,7 @@ func (rr *ReviewRunner) preReviewTask(ctx context.Context, t *Task) {
 				continue
 			}
 			revised++
+			rr.s.recordIntentReview(t, id, db.IntentDecisionAdvice, db.IntentSourceAuto, note, "", "")
 		}
 	}
 	if passed+revised > 0 {
@@ -419,6 +421,14 @@ func (rr *ReviewRunner) autoDecide(ctx context.Context, t *Task, cfg agent.Revie
 		}
 		rr.s.engine.emitActivity(t, db.Activity{Worker: "review", Kind: "text",
 			Summary: fmt.Sprintf("%d 条意图审核 agent 拿不准，已留在待审池等你处置", undecided)})
+		// 未决也是研判结果：留痕，事后能回答「这条意图为什么一直没被处置」。
+		for _, id := range cfg.FreshIDs {
+			if decided[id] {
+				continue
+			}
+			rr.s.recordIntentReview(t, id, db.IntentDecisionUndecided, db.IntentSourceAuto,
+				"审核 agent 拿不准，已留在待审池等人工处置", "", "")
+		}
 	} else if len(cfg.FreshIDs) > 0 {
 		rr.resetUndecided(t.ID)
 	}
@@ -429,12 +439,14 @@ func (rr *ReviewRunner) autoDecide(ctx context.Context, t *Task, cfg agent.Revie
 	failed := make(map[int64]bool)
 	for _, d := range decisions {
 		note := d.Note
-		if len([]rune(note)) > 200 {
-			note = string([]rune(note)[:200])
+		// 300 字：多出的空间用来写「潜在风险 + 如何规避」，太短会退化成一句空话。
+		if len([]rune(note)) > 300 {
+			note = string([]rune(note)[:300])
 		}
 		switch d.Action {
 		case "approve":
-			ok, err := t.Store.ApproveIntentAt(d.ID, versions[d.ID]) // 批准时确定执行器。
+			// 审批备注随意图一起下发：worker 读 payload 就能看到「有哪些潜在风险、怎么规避」。
+			ok, err := t.Store.ApproveIntentWithNote(d.ID, versions[d.ID], note)
 			if err != nil {
 				log.Printf("[review] task %s 自动放行 #%d 失败: %v", t.ID, d.ID, err)
 				failed[d.ID] = true
@@ -446,6 +458,7 @@ func (rr *ReviewRunner) autoDecide(ctx context.Context, t *Task, cfg agent.Revie
 			approved++
 			rr.s.engine.emitActivity(t, db.Activity{Worker: "review", Kind: "text",
 				Summary: fmt.Sprintf("意图 #%d 已自动放行：%s", d.ID, note)})
+			rr.s.recordIntentReview(t, d.ID, db.IntentDecisionApprove, db.IntentSourceAuto, note, d.Risk, "")
 		case "reject":
 			_, _, ok, err := t.Store.RequestRevisionAt(d.ID, note, versions[d.ID]) // 驳回后退回修订。
 			if err != nil {
@@ -468,6 +481,7 @@ func (rr *ReviewRunner) autoDecide(ctx context.Context, t *Task, cfg agent.Revie
 			t.NotifyRevisionRequested(d.ID, note)
 			rr.s.engine.emitActivity(t, db.Activity{Worker: "review", Kind: "text",
 				Summary: fmt.Sprintf("意图 #%d 已自动驳回（退回修订）：%s", d.ID, note)})
+			rr.s.recordIntentReview(t, d.ID, db.IntentDecisionReject, db.IntentSourceAuto, note, d.Risk, "")
 		}
 	}
 	if approved > 0 {
@@ -610,6 +624,9 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		// 空值兼容旧客户端；非空时做版本 CAS。
 		ExpectedVersion *int `json:"expected_version"`
+		// 审批备注：可写「存在哪些潜在风险、执行时如何提前规避」，会随意图下发给执行 agent。
+		Note string `json:"note"`
+		Risk string `json:"risk"`
 	}
 	if err := decode(r, &body); err != nil && !errors.Is(err, io.EOF) {
 		writeDecodeErr(w, err)
@@ -620,7 +637,7 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 		writeErrRedacted(w, 500, err.Error())
 		return
 	}
-	ok2, err := t.Store.ApproveIntentAt(intentID, ver) // 批准时确定执行器。
+	ok2, err := t.Store.ApproveIntentWithNote(intentID, ver, body.Note) // 批准时确定执行器，备注随意图下发。
 	if err != nil {
 		// 【审核-2】db 层以哨兵错误报告 CAS 未命中（状态门禁/版本漂移/节点不存在），
 		// HTTP 语义上都是「已被并发处置」→ 409，不是 500。
@@ -643,6 +660,7 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 	t.Notify() // 唤醒 planner/worker 池立即领取放行的 open 意图
 	s.engine.emitActivity(t, db.Activity{Worker: "review", Kind: "text",
 		Summary: fmt.Sprintf("意图 #%d 已批准放行", intentID)})
+	s.recordIntentReview(t, intentID, db.IntentDecisionApprove, db.IntentSourceManual, body.Note, body.Risk, "")
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -706,6 +724,7 @@ func (s *Server) reviewReject(w http.ResponseWriter, r *http.Request) {
 	t.NotifyRevisionRequested(intentID, reason)
 	s.engine.emitActivity(t, db.Activity{Worker: "review", Kind: "text",
 		Summary: fmt.Sprintf("意图 #%d 已驳回：%s", intentID, reason)})
+	s.recordIntentReview(t, intentID, db.IntentDecisionReject, db.IntentSourceManual, reason, "", "")
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

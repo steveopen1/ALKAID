@@ -238,11 +238,14 @@ export const tasksApi = {
   // 【二开·P-INTENT·U1】起 —— 审核五端点（00 册 U1；01 册 S6）
   reviewProposed: (taskId: string) =>
     get<{ intents: ReviewProposedIntent[] }>(`/tasks/${taskId}/review/proposed`).then((r) => arr(r.intents)),
-  reviewApprove: (taskId: string, intentId: number, expectedVersion?: number) =>
+  reviewApprove: (taskId: string, intentId: number, expectedVersion?: number, note?: string, risk?: string) =>
     // 审核流 PR3/§8：executor 不再由批准面板选择（预选在送审/修订时确定，批准时后端转正）；
     // expected_version 以列表返回的 content_version 为准做 CAS，undefined=不校验（兼容旧行为）。
+    // note：审批备注（潜在风险 + 如何规避），会随意图 payload 下发给执行 agent。
     post<{ ok: boolean }>(`/tasks/${taskId}/review/${intentId}/approve`, {
       expected_version: expectedVersion ?? null,
+      note: note ?? "",
+      risk: risk ?? "",
     }),
   reviewReject: (taskId: string, intentId: number, reason: string, expectedVersion?: number) =>
     post<{ ok: boolean }>(`/tasks/${taskId}/review/${intentId}/reject`, {

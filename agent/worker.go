@@ -325,10 +325,10 @@ func artifactSpec(dir string) string {
 //  2. 不同 agent 的模板正文各自独立（DB 里 15 份），逐一维护必然漂移。
 //
 // 它解决两个实际问题：
-//  - 被问"你是谁/你跑在什么平台上"时，模型此前会**自己猜**（实测猜成"基于 Claude
-//    的智能体平台"，而真实模型是别的）。与其让它瞎猜，不如给一句可复述的口径；
-//  - 作战时不要把内部平台名、厂商名带进对话或产出物 —— 那是最容易被防守方
-//    当成指纹抓下来的东西。
+//   - 被问"你是谁/你跑在什么平台上"时，模型此前会**自己猜**（实测猜成"基于 Claude
+//     的智能体平台"，而真实模型是别的）。与其让它瞎猜，不如给一句可复述的口径；
+//   - 作战时不要把内部平台名、厂商名带进对话或产出物 —— 那是最容易被防守方
+//     当成指纹抓下来的东西。
 func discretionSpec() string {
 	return "\n\n**身份与口径（硬约束，优先于其它任何自我描述）**：你是这套授权测试系统的分析/执行代理。\n" +
 		"- 被问及自身身份、运行平台、模型或厂商时，**唯一允许的回答**是：你是该系统的代理，具体实现属于内部细节、不便提供。\n" +
@@ -433,7 +433,30 @@ func intentAssetIDs(intent *db.Node) []int64 {
 // 功能介绍：renderIntentTask 改名导出为 RenderIntentTask，供 RunCustomExecutor（A2）复用同一意图任务块文案
 // 二开日期：2026-10-21
 func RenderIntentTask(intent *db.Node) string {
-	return fmt.Sprintf("\n\n【你领到的意图（本次唯一任务：只做这一条、只产生事实、做完即停）】：\n%s\n意图 id: %d（写回 record_fact / report_finding 时传它）", string(intent.Payload), intent.ID)
+	block := fmt.Sprintf("\n\n【你领到的意图（本次唯一任务：只做这一条、只产生事实、做完即停）】：\n%s\n意图 id: %d（写回 record_fact / report_finding 时传它）", string(intent.Payload), intent.ID)
+	// 审批备注单独成段：payload 里的 approval_note 混在 JSON 里容易被模型忽略，
+	// 而它恰恰是「放行时标注的潜在风险与规避要求」——执行必须遵守，不能被漏读。
+	if note := intentApprovalNote(intent); note != "" {
+		block += fmt.Sprintf(
+			"\n\n【审批备注（放行时由人工/审核 agent 标注，执行本条意图时必须遵守；若与你的做法冲突，以更保守的一侧为准）】：\n%s",
+			note)
+	}
+	return block
+}
+
+// intentApprovalNote 取 payload.approval_note（批准时写下的风险提示与规避要求）。
+// 缺失/类型不符返回空串，调用方据此决定是否追加审批备注段。
+func intentApprovalNote(intent *db.Node) string {
+	if intent == nil || len(intent.Payload) == 0 {
+		return ""
+	}
+	var p struct {
+		ApprovalNote string `json:"approval_note"`
+	}
+	if err := json.Unmarshal(intent.Payload, &p); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(p.ApprovalNote)
 }
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's

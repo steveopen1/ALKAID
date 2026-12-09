@@ -32,6 +32,7 @@ import (
 	"norma/llm"
 	"norma/permission"
 	actool "norma/tool"
+	"norma/transcript"
 )
 
 // ── 安全护栏（对应原 D-b 红线，用户拍板要此工具组，故以工程护栏替代"不给"）──
@@ -346,6 +347,11 @@ type ReviewPreScreenConfig struct {
 // 人工全审下 pass / revise 均只写预审建议，不调用 ApproveIntentAt；由人工在面板或审核对话中最终处置。
 // id 严格解析（#123 / "123" 两种）且只认 FreshIDs 白名单——幻觉出的意图号整条丢弃。
 func RunReviewPreScreen(ctx context.Context, cfg ReviewPreScreenConfig) (map[int64]PreScreenVerdict, error) {
+	// 一次性审核调用不挂 transcript store，agentcore 就不会往 ctx 上挂 session id；
+	// 而按 session-id 头做粘性路由的网关（opencode zen 缺 x-opencode-session 直接
+	// 400 MissingSessionID）读的就是 ctx 上这个值 —— 不补就是「任务照跑、审核一直
+	// 400 无人处置」。同任务多轮共享一个 id：利于提示缓存，又能被 llmrec 正确归因。
+	ctx = transcript.WithSessionID(ctx, "task"+cfg.TaskID+"-review")
 	ts := NewToolSet(cfg.Store, "review")
 	tools := ts.ReviewReadOnlyTools() // K14：物理只读子集，写工具缺席
 	sysBody := renderSystem("review", reviewDefaultTmpl, map[string]any{
@@ -401,6 +407,15 @@ func RunReviewPreScreen(ctx context.Context, cfg ReviewPreScreenConfig) (map[int
 		res[id] = PreScreenVerdict{Verdict: verdict, Note: note}
 	}
 	return res, nil
+}
+
+// normalizeRisk 归一化模型给出的风险级别；非法/缺失一律留空（不等于 low）。
+func normalizeRisk(s string) string {
+	switch v := strings.ToLower(strings.TrimSpace(s)); v {
+	case "low", "medium", "high":
+		return v
+	}
+	return ""
 }
 
 // parseReviewID 严格解析审核输出里的意图 id：接受 "123" / "#123" 两种形态，
@@ -485,7 +500,8 @@ func RunReviewChat(ctx context.Context, cfg ReviewChatConfig) error {
 type ReviewDecision struct {
 	ID     int64  // 意图 id
 	Action string // approve=放行 | reject=驳回退回修订
-	Note   string // 处置理由（server 截断 ≤200 字，落 review_note/留痕）
+	Note   string // 处置理由：approve 写「潜在风险 + 如何规避」，reject 写修改建议
+	Risk   string // low | medium | high（模型研判的风险级别，可空）
 }
 
 // ReviewAutoConfig 自动审核一轮的输入。
@@ -501,6 +517,11 @@ type ReviewAutoConfig struct {
 // RunReviewAuto 自动处置一轮：只读工具研判 + 决策 JSON 输出。
 // 返回的 decisions 由调用方（ReviewRunner）执行；解析失败/LLM 出错 = 本轮全部留人（安全兜底）。
 func RunReviewAuto(ctx context.Context, cfg ReviewAutoConfig) ([]ReviewDecision, error) {
+	// 一次性审核调用不挂 transcript store，agentcore 就不会往 ctx 上挂 session id；
+	// 而按 session-id 头做粘性路由的网关（opencode zen 缺 x-opencode-session 直接
+	// 400 MissingSessionID）读的就是 ctx 上这个值 —— 不补就是「任务照跑、审核一直
+	// 400 无人处置」。同任务多轮共享一个 id：利于提示缓存，又能被 llmrec 正确归因。
+	ctx = transcript.WithSessionID(ctx, "task"+cfg.TaskID+"-review")
 	ts := NewToolSet(cfg.Store, "review")
 	tools := ts.ReviewReadOnlyTools() // 仍然物理只读：决策走 JSON 输出，不走写工具
 	sysBody := renderSystem("review", reviewDefaultTmpl, map[string]any{
@@ -513,10 +534,13 @@ func RunReviewAuto(ctx context.Context, cfg ReviewAutoConfig) ([]ReviewDecision,
 	input := fmt.Sprintf(`以下是本轮待审意图 id：%s。
 请用 list_intents(states=[\"proposed\"]) 拉取详情（审核模式下 proposed 即待审意图），结合 graph_overview 看任务全貌，然后对你能明确判断的每一条给出处置决定：
 - approve：明显安全且与任务目标强相关；
-- reject：明显重复或明显危险（删改业务数据、DoS、关闭审计、持久化后门等，note 必填，写清需要优化的内容——会退回 planner 修订原稿后重新送审）；
+  若仍有潜在风险（越界采集、改动业务数据、触发风控告警、影响业务可用性等），**依然可以放行**；
+  但必须在 note 里写清「有哪些潜在风险、执行时应如何提前规避」——这段备注会随意图下发给执行 agent，它据此自我约束。
+- reject：明显重复或明显危险（删改业务数据、DoS、关闭审计、持久化后门等），note 必填且要写成 planner 看得懂的修改建议（会退回 planner 修订原稿后重新送审）；
 - 拿不准的【不要输出】该 id：未决不做任何写操作，留给人工。
-每个决定附 ≤200 字理由 note。
-最后只输出 JSON：{"<id>": {"action": "approve|reject", "note": "<理由>"}, ...}`,
+每个决定附 ≤300 字中文备注 note（结论前置、直接可执行）。
+risk 标注你的风险判断（low/medium/high，approve 也要标）。
+最后只输出 JSON：{"<id>": {"action": "approve|reject", "note": "<备注>", "risk": "low|medium|high"}, ...}`,
 		strings.Join(ids, "、"))
 	out, _, err := captureRun(ctx, agentcore.Options{
 		Provider:       cfg.Provider,
@@ -536,6 +560,7 @@ func RunReviewAuto(ctx context.Context, cfg ReviewAutoConfig) ([]ReviewDecision,
 	var raw map[string]struct {
 		Action string `json:"action"`
 		Note   string `json:"note"`
+		Risk   string `json:"risk"`
 	}
 	if err := json.Unmarshal([]byte(out[lo:hi+1]), &raw); err != nil {
 		return nil, fmt.Errorf("自动审核决策 JSON 解析失败: %w", err)
@@ -554,7 +579,7 @@ func RunReviewAuto(ctx context.Context, cfg ReviewAutoConfig) ([]ReviewDecision,
 		if action != "approve" && action != "reject" {
 			continue // 【二开·审核流 PR6/§3.5】无 skip：非法/犹豫动作一律视为未决（不输出）
 		}
-		out2 = append(out2, ReviewDecision{ID: id, Action: action, Note: strings.TrimSpace(d.Note)})
+		out2 = append(out2, ReviewDecision{ID: id, Action: action, Note: strings.TrimSpace(d.Note), Risk: normalizeRisk(d.Risk)})
 	}
 	return out2, nil
 }

@@ -8,6 +8,41 @@
 
 ### Added
 
+## [0.3.1] - 2026-12-09
+
+### 修复：意图审批不会自动研判/处置
+
+- **根因**：`RunReviewPreScreen` / `RunReviewAuto` 是「一次性」LLM 调用，不挂 transcript
+  store，因此 agentcore 不会往 context 上挂 session id；而按 session-id 头做粘性路由的
+  网关（opencode zen）缺 `x-opencode-session` 直接 400 `MissingSessionID`。
+  后果是审核轮每 15 秒空转一次、意图永远躺在待审池，日志里只有
+  「自动审核失败（本轮全部留人）」。现在按任务挂稳定 session id（`task<N>-review`），
+  与 goals 拆解那条路径同源修法。
+
+### 新增：审批备注（通过也要说明风险，驳回要说清理由）
+
+- 通过（人工/自动）现在可带备注，写清「有哪些潜在风险、执行时应如何提前规避」。
+  备注写进意图 payload 的 `approval_note`，并在 worker 领取意图时以
+  「【审批备注（放行时由人工/审核 agent 标注，执行本条意图时必须遵守）】」单独成段
+  渲染——不做成独立段落，模型会把 JSON 里的字段当元数据忽略。
+- 自动处置的提示词同步改为：approve 也要标注风险并写规避要求，reject 要写成 planner
+  看得懂的修改建议；备注上限 200 → 300 字，并新增 `risk`（low/medium/high）。
+- 驳回理由仍走 `review_note` + `revision_requested` 触发（planner 拿到「被驳回，理由：X，
+  请用 update_intent 修改这条意图本身」），与本字段分离，避免 planner 把放行提示误读成退回修订。
+
+### 新增：意图审批全局留痕（安全审计 + 任务页）
+
+- 新表 `intent_reviews`：每次研判/处置落一行（approve / reject / undecided / advice ×
+  auto / manual），带任务名快照、意图正文快照、风险级别、执行器、来源、内容版本，
+  并 LEFT JOIN 出意图**当前**状态（回答「这条意图后来跑完了没有」）。
+  任务/意图删除后审计仍可追溯（故意不加外键）。
+- 新接口 `GET /api/intent-reviews`（task_id / decision / source / q / from / to / 分页），
+  一次返回列表与聚合（结论分布、来源分布、任务 Top10、近 28 天趋势含上期对比）。
+- **安全审计页**改为双 tab：审计日志 / 意图审批（KPI 带 + 三个图表 + 可筛选表格 +
+  展开看意图正文快照）。
+- **任务页**「拦截审批」下新增子 tab「意图审批记录」，复用同一组件按 task_id 过滤。
+- 审核面板新增「通过 + 备注」按钮（备注会随意图下发给执行 agent）。
+
 ## [0.3.0] - 2026-12-08
 
 > 说明：本文件下方 `### v0.4`–`### v0.12` 是历史内部迭代编号，与 Git Tag 序列（v0.2.x）不一致，
