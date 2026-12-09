@@ -35,6 +35,7 @@ import { toast } from "sonner";
 
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
 import { MentionTextarea } from "@/components/mention-textarea";
+import { useFileIntake } from "@/lib/use-file-intake";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { TodoPopover } from "@/components/todo-popover";
 import { Transcript } from "@/components/transcript";
@@ -173,6 +174,11 @@ function Composer({
 }) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const atts = attachments ?? [];
+  // 拖入 / 粘贴两种入口与回形针共用同一个 onPickFiles，避免出现「三套上传逻辑」。
+  const { dragging, intakeProps } = useFileIntake({
+    onFiles: (files) => onPickFiles?.(files),
+    disabled: disabled || !!uploading || !onPickFiles,
+  });
   // 发送键位由系统设置决定（localStorage），默认 Enter 发送。
   const sendMode = useChatSendMode();
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -187,11 +193,20 @@ function Composer({
     //   下 = 工具条（模型选择 + 发送键右对齐）
     // 之前的形态是"边框卡里再套一个横条 + 输入框"，视觉上框套框、且底部模型行
     // 被一条 border-t 切开显得零碎。
-    <div className="px-4 pb-3">
+    <div className="px-4 pb-3" {...intakeProps}>
       <div
         data-composer
-        className="mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm"
+        className={cn(
+          "relative mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border bg-card shadow-sm",
+          dragging ? "border-primary/60 ring-2 ring-primary/30" : "border-border/60",
+        )}
       >
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-primary/10 backdrop-blur-[1px]">
+            <PaperclipIcon className="size-4 text-primary" />
+            <span className="text-xs font-medium text-primary">松开即可添加附件</span>
+          </div>
+        )}
         {/* 上下文条：与任务会话面的 composer 同款；ChatView 没传 leftSlot 时
             用「对话 + 可交互」兜底，避免只剩一个孤零零的输入框。 */}
         <div className="flex min-w-0 items-center gap-2 border-b border-border/50 bg-muted/25 px-3 py-1.5">

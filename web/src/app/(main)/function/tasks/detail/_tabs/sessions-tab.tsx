@@ -62,6 +62,7 @@ import { useSideQuestions } from "@/hooks/use-side-questions";
 import { api, openSSE } from "@/lib/api";
 import { shouldSubmitOnKey, useChatSendMode } from "@/lib/chat-send-mode";
 import { MOCK } from "@/lib/mock/enabled";
+import { useFileIntake } from "@/lib/use-file-intake";
 import { isBtwCommand } from "@/lib/side-questions";
 import { taskAssetSourceLabel, taskAssetTypeLabel } from "@/lib/task-assets";
 import type {
@@ -677,11 +678,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   const [uploading, setUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  async function pickFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
+  async function pickFiles(files: FileList | File[] | null) {
+    const list = files ? Array.from(files) : [];
+    if (list.length === 0) return;
     setUploading(true);
     try {
-      const r = await api.chatUpload("task", taskId, Array.from(files));
+      const r = await api.chatUpload("task", taskId, list);
       setAttachments((prev) => [...prev, ...r.attachments]);
     } catch (e) {
       toast.error(`上传失败：${(e as Error).message}`);
@@ -1321,6 +1323,30 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   }, [intentAssets]);
 
   const workerSessions = React.useMemo(() => allIntents.map(intentToSession), [allIntents]);
+
+  // 「仅看工作中」：工程师会话可能有几十上百条（每跑一条意图就多一个），
+  // 想盯进度时最需要的是「现在谁在跑」，而不是从头翻。默认仍显示全部，
+  // 开关持久化到 localStorage，刷新/切换任务后保持用户偏好。
+  const ONLY_WORKING_KEY = "alkaid_sessions_only_working";
+  const [onlyWorking, setOnlyWorking] = React.useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem(ONLY_WORKING_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  React.useEffect(() => {
+    try {
+      window.localStorage.setItem(ONLY_WORKING_KEY, onlyWorking ? "1" : "0");
+    } catch {
+      /* 隐私模式下不可写，忽略即可，不影响本次会话内的开关行为 */
+    }
+  }, [onlyWorking]);
+  const isWorkingSession = React.useCallback(
+    (s: Session) => s.live || s.status === "running",
+    [],
+  );
   const intentsHasMore = hasLoadedOlderIntentsPage ? olderIntentsHasMore : firstIntentsHasMore;
 
   // For each worker session (intent), derive the display title from the intent
@@ -1553,6 +1579,13 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   const mainBusy = isTeam
     ? sending || (mainChatRunning ?? recentLive(currentMainKey))
     : isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
+  // 拖入 / 粘贴入口：与回形针按钮共用 pickFiles，规则统一（多文件、截图、拖拽防抖）。
+  const { dragging: composerDragging, intakeProps: composerIntake } = useFileIntake({
+    onFiles: (files) => void pickFiles(files),
+    disabled: uploading || mainBusy,
+  });
+
+
   // 折叠态（手机端）标题栏要替代整张列表：显示当前会话名 + 其它会话的未读合计，
   // 否则收起后既不知道自己在看哪个会话，也看不到别处有新消息。
   const activeDisplayTitle = (active.role === "worker" ? sessionMeta.get(active.id)?.title : "") || active.title;
@@ -2024,14 +2057,48 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
 
               {(["mainagent", "planner", "review", "system", "worker"] as const).map((role) => {
                 // 【二开·P-INTENT·U3】审核插在规划之后
-                const items = grouped[role];
-                if (!items.length) return null;
+                const all = grouped[role];
+                if (!all.length) return null;
+                // 只在工程师分组生效：主 Agent / 规划 / 审核 / 系统都是常驻单条，
+                // 给它们加筛选既没意义也没得筛。
+                const filteringWorkers = role === "worker" && onlyWorking;
+                const items = filteringWorkers ? all.filter(isWorkingSession) : all;
+                const hiddenCount = all.length - items.length;
                 const Meta = roleMeta[role];
                 return (
                   <div key={role} className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
                       <Meta.icon className="size-3.5" />
                       {Meta.label}
+                      {role === "worker" && (
+                        <button
+                          type="button"
+                          onClick={() => setOnlyWorking((v) => !v)}
+                          aria-pressed={onlyWorking}
+                          title={
+                            onlyWorking
+                              ? `当前只显示正在工作的工程师（另有 ${hiddenCount} 条已隐藏），点击显示全部`
+                              : "只看正在工作的工程师，隐藏已完成/待领取的会话"
+                          }
+                          className={cn(
+                            "ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors",
+                            onlyWorking
+                              ? "bg-primary/10 text-primary ring-1 ring-primary/30"
+                              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "size-1.5 rounded-full",
+                              onlyWorking ? "bg-emerald-500" : "bg-muted-foreground/40",
+                            )}
+                          />
+                          仅看工作中
+                          {onlyWorking && hiddenCount > 0 && (
+                            <span className="tabular-nums opacity-70">·{hiddenCount} 隐藏</span>
+                          )}
+                        </button>
+                      )}
                       {role === "mainagent" && (
                         <button
                           type="button"
@@ -2076,7 +2143,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         />
                       );
                     })}
-                    {role === "worker" && intentsHasMore && (
+                    {filteringWorkers && items.length === 0 && (
+                      <div className="px-2 py-1 text-xs text-muted-foreground">
+                        当前没有正在工作的工程师（共 {all.length} 条已隐藏）
+                      </div>
+                    )}
+                    {role === "worker" && intentsHasMore && !filteringWorkers && (
                       <button
                         type="button"
                         onClick={loadOlderIntents}
@@ -2343,7 +2415,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                 )}
                 {isMain || isTeam ? (
                   // 与对话页一致：composer 是浮起的圆角白卡（22px），发送键 40px 圆形。
-                  <div className="px-4 pb-3">
+                  <div className="px-4 pb-3" {...composerIntake}>
                     {attachments.length > 0 && (
                       <div className="mb-2 flex flex-wrap gap-1.5">
                         {attachments.map((a) => (
@@ -2378,7 +2450,18 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         上 = 上下文条（浅色底 + 上圆角，放 Agent/模型等选择器）
                         中 = 输入框（无边框，留白呼吸）
                         下 = 工具条（附件/旁路/发送右对齐） */}
-                    <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border border-border/60 bg-card shadow-sm">
+                    <div
+                      className={cn(
+                        "relative mx-auto w-full max-w-3xl overflow-hidden rounded-[20px] border bg-card shadow-sm",
+                        composerDragging ? "border-primary/60 ring-2 ring-primary/30" : "border-border/60",
+                      )}
+                    >
+                    {composerDragging && (
+                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-primary/10 backdrop-blur-[1px]">
+                        <PaperclipIcon className="size-4 text-primary" />
+                        <span className="text-xs font-medium text-primary">松开即可添加附件</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
                       <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
                         <Bot className="size-3.5" />
