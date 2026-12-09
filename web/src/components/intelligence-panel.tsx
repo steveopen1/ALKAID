@@ -245,27 +245,27 @@ export function IntelligencePanel({
             <div className="w-full overflow-x-auto">
             {/* w-full + min-w：容器比 80rem 宽时铺满，比它窄时横向滚动。
                 此前只写死 w-[80rem]，宽屏右侧空掉约 300px（实测）。 */}
-            <Table className="w-full min-w-[68rem]">
+            <Table className="w-full min-w-[54rem]">
               {/* 列宽按「实际要装什么」分配：内容/来源证据是正文，必须拿到最多的
                   份额；状态与操作是短标签，给固定小份。此前内容列只有 35%，
                   长 URL 在 break-all 下逐字符断行，整列被挤成竖排（实测）。 */}
               {/* 不用 table-fixed：固定布局下第一列长标题会把后续列宽重新分配，
                   实测出现过「内容跑到 84px 状态列里」的错位。auto 布局让浏览器
                   按内容自然分配，再配合外层 overflow-x-auto 兜住窄屏。 */}
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead>类别 / 标题</TableHead>
                   <TableHead>内容 / 来源证据</TableHead>
+                  {/* 来源合并了原来的「对话 / 资产 / 发现时间」三列：
+                      5 个窄列在 1440 视口下会把表格撑到 1088px，刚好触发横向滚动（实测）。 */}
                   <TableHead>状态</TableHead>
-                  <TableHead>对话</TableHead>
-                  <TableHead>资产</TableHead>
-                  <TableHead>发现时间</TableHead>
-                  <TableHead>操作</TableHead>
+                  <TableHead>来源</TableHead>
+                  <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.items?.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow key={item.id} className="align-top hover:bg-muted/30">
                     <TableCell className="align-top whitespace-normal">
                       <div className="flex min-w-0 flex-col items-start gap-1">
                         <StatusBadge domain="intelligence" value={item.kind} />
@@ -273,7 +273,7 @@ export function IntelligencePanel({
                       </div>
                     </TableCell>
                     <TableCell className="align-top whitespace-normal">
-                      <div className="flex w-full min-w-0 max-w-[64ch] flex-col gap-2">
+                      <div className="flex w-full min-w-0 max-w-[56ch] flex-col gap-2">
                         <CredentialContent
                           item={item}
                           enabled={data.credential_agent_enabled}
@@ -282,10 +282,9 @@ export function IntelligencePanel({
                         />
                         <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                           <span>来源证据</span>
-                          {/* 证据正文可能上千字：限高 + 内部滚动。
-                              不限高时单条记录会把行撑到几百像素，整张表变成
-                              「一根竖线」，视觉上被挤成竖排（实测）。 */}
-                          <p className="max-h-28 overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                          {/* 证据正文可能上千字：表格里用「3 行截断 + 详情看全文」，
+                              不再给内部滚动条 —— 表格里套滚动条既难滚也不好看（实测）。 */}
+                          <p className="line-clamp-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                             {intelligencePreview(item.evidence, 220)}
                           </p>
                           {Array.from(item.evidence).length > 220 ? (
@@ -305,24 +304,29 @@ export function IntelligencePanel({
                       </div>
                     </TableCell>
                     <TableCell className="align-top">
-                      <div className="flex flex-col gap-1">
-                        <Link href={conversationHref(item)} onClick={navigate} className="underline whitespace-nowrap">
-                          {item.source_session ? "查看对话" : "查看任务对话"}
-                        </Link>
-                        {/* 任务/worker/节点分段显示，允许换行 —— 挤成一行会把整张表撑宽 */}
-                        <span className="text-xs whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">
+                      {/* 来源：一行放「任务·执行者·节点」，一行放对话入口 + 资产 + 时间，
+                          比原来三个独立窄列更好扫，也不会把表格撑宽。 */}
+                      <div className="flex flex-col gap-1 text-xs">
+                        <span className="text-muted-foreground [overflow-wrap:anywhere]">
                           任务 #{item.task_id}
                           {item.worker ? ` · ${item.worker}` : ""}
                           {item.node_id ? ` · 节点 #${item.node_id}` : ""}
                         </span>
-                        {item.inherited ? <Badge variant="outline">继承 · 只读</Badge> : null}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Link href={conversationHref(item)} onClick={navigate} className="underline">
+                            {item.source_session ? "查看对话" : "查看任务对话"}
+                          </Link>
+                          {item.asset_ids.length ? (
+                            <span className="flex flex-wrap items-center gap-1 text-muted-foreground">
+                              资产 <AssetLinks ids={item.asset_ids} onNavigate={navigate} />
+                            </span>
+                          ) : null}
+                          <span className="text-muted-foreground">{time(item.created_at)}</span>
+                          {item.inherited ? <Badge variant="outline">继承 · 只读</Badge> : null}
+                        </div>
                       </div>
                     </TableCell>
-                    <TableCell className="align-top whitespace-nowrap">
-                      <AssetLinks ids={item.asset_ids} onNavigate={navigate} />
-                    </TableCell>
-                    <TableCell className="align-top text-xs whitespace-nowrap">{time(item.created_at)}</TableCell>
-                    <TableCell className="align-top whitespace-nowrap">
+                    <TableCell className="align-top text-right whitespace-nowrap">
                       <Button size="sm" variant="outline" onClick={() => open(item)}>
                         详情
                       </Button>

@@ -252,7 +252,7 @@ function selectedPacketText(container: HTMLElement, value: string, lines: string
   return start !== null && end !== null ? value.slice(start, end) : null;
 }
 
-export function HttpCodeBlock({ raw }: { raw: string }) {
+export function HttpCodeBlock({ raw, className, heightClass }: { raw: string; className?: string; heightClass?: string }) {
   const [wrapLines, setWrapLines] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -276,7 +276,13 @@ export function HttpCodeBlock({ raw }: { raw: string }) {
   };
 
   return (
-    <div className="relative mx-3 my-4 flex min-h-0 flex-col overflow-hidden rounded-md border bg-background shadow-xs">
+    <div
+      className={cn(
+        "relative flex min-h-0 flex-col overflow-hidden rounded-md border bg-background shadow-xs",
+        // 默认沿用弹窗里的「两侧留白 + 上下留白」；在分栏/全高场景由调用方传入 className 覆盖。
+        className ?? "mx-3 my-4",
+      )}
+    >
       <div className="absolute top-2 right-2 flex items-center gap-0.5 rounded-md border bg-background/95 p-0.5 shadow-xs">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -308,7 +314,7 @@ export function HttpCodeBlock({ raw }: { raw: string }) {
           <TooltipContent side="bottom">{copied ? "已复制" : "复制报文"}</TooltipContent>
         </Tooltip>
       </div>
-      <div className="min-h-0 max-h-[calc(100vh-15rem)] flex-1 min-w-0 overflow-hidden bg-background">
+      <div className={cn("min-h-0 flex-1 min-w-0 overflow-hidden bg-background", heightClass ?? "max-h-[calc(100vh-15rem)]")}>
         <PacketCodeEditor value={value} readOnly wrapLines={wrapLines} />
       </div>
       <div className="flex items-center gap-2 border-t bg-muted/20 px-2 py-1">
