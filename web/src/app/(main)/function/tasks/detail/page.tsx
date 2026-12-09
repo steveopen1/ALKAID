@@ -312,6 +312,10 @@ function TaskDetailInner() {
   // 只取摘要字段（不拉全量节点），失败时静默降级 —— 摘要不该拖住页面。
   const [coveragePct, setCoveragePct] = React.useState<number | null>(null);
   const [nowSec, setNowSec] = React.useState(() => Math.floor(Date.now() / 1000));
+  // 「已跑」的基准值取自服务端 run_seconds，本地只叠加「自上次拉取以来经过的秒数」。
+  // 之前是 nowSec - run_segment_started_unix：把浏览器时钟和服务端时钟混着减，
+  // 客户端时钟差几分钟，时长就整体偏几分钟（实测客户端快/慢 5 分钟，显示就差 5 分钟）。
+  const runBaseFetchedAtSec = React.useRef(0);
   // 切标签时把内容区滚回顶部。
   // 之前只有 router.replace({scroll:false})，Next 不改滚动位置，
   // 于是从「会话」滚到 1200px 再切「流量」会落在半空、看不到表头。
@@ -418,6 +422,7 @@ function TaskDetailInner() {
           base.paused = at.paused;
         }
         setTask(base);
+        runBaseFetchedAtSec.current = Math.floor(Date.now() / 1000);
         setPaused(at?.paused ?? base.paused ?? false);
       })
       .catch(() => {
@@ -545,12 +550,14 @@ function TaskDetailInner() {
   const engineMode = paused ? "paused" : (task.engine_mode ?? "idle");
   // 意图是否真的在跑（决定给不给呼吸/走马灯动效）
   const intentRunning = String(engineMode) === "exploring" || task.status === "running";
-  // 与任务列表 taskDuration 同口径：累计活跃段 + 当前运行段的实时增量。
+  // 与任务列表 taskDuration 同口径：服务端算好的 run_seconds 做基准，
+  // 运行中再叠加本地单调增量（两个时间点都取自同一只本机时钟，跨机器时钟差不影响差值）。
   const runSeconds = (() => {
-    const active = Math.max(0, Math.floor(task.active_run_seconds ?? 0));
-    const segStart = task.run_segment_started_unix ?? 0;
-    const live = task.status === "running" && !task.paused && !task.queued && segStart > 0;
-    return live ? active + Math.max(0, nowSec - segStart) : active;
+    const base = Math.max(0, Math.floor(task.run_seconds ?? task.active_run_seconds ?? 0));
+    const live = task.status === "running" && !task.paused && !task.queued;
+    const fetchedAt = runBaseFetchedAtSec.current;
+    if (!live || fetchedAt <= 0) return base;
+    return base + Math.max(0, nowSec - fetchedAt);
   })();
   let controlVariant: "default" | "secondary" | "outline" = "outline";
   let controlIcon = <PauseIcon data-icon="inline-start" />;

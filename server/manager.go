@@ -2038,6 +2038,19 @@ func (m *Manager) StartTaskRunSegment(id string) error {
 	return nil
 }
 
+// FinalizeAllRunSegments folds every open run segment before the process exits.
+// 正常重启/换版本时调用一次：否则下次启动只会把段丢掉，任务「已跑」会莫名变小。
+func (m *Manager) FinalizeAllRunSegments() {
+n, err := m.pg.FinalizeAllOpenTaskRunSegments()
+if err != nil {
+log.Printf("[runtime] 退出前归集运行段失败: %v", err)
+return
+}
+if n > 0 {
+log.Printf("[runtime] 退出前归集 %d 个运行段（时长已并入 active_run_seconds）", n)
+}
+}
+
 // FinalizeTaskRunSegment is idempotent and is used by pause/terminal paths that
 // may race with a late engine cancellation.
 func (m *Manager) FinalizeTaskRunSegment(id string) error {

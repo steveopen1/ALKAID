@@ -128,7 +128,7 @@ func run() int {
 
 	go func() {
 		// 去标识化：启动日志不带产品名（日志可能被采集/外发）。
-	log.Printf("backend %s listening on %s (data=%s, workers=%d)", version, *addr, *dataDir, mgr.Workers())
+		log.Printf("backend %s listening on %s (data=%s, workers=%d)", version, *addr, *dataDir, mgr.Workers())
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("serve: %v", err)
 		}
@@ -149,6 +149,9 @@ func run() int {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
+	// 退出前把仍打开的运行段折算进 active_run_seconds：否则下次启动
+	// ClearOpenTaskRunSegments 会直接丢弃它们，任务的「已跑」会凭空变小。
+	mgr.FinalizeAllRunSegments()
 	return code
 }
 

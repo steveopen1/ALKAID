@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+### Fixed
+
+#### 任务「已跑」计时器两个 bug
+
+1. **时长被浏览器时钟偏移污染**：原来算 `active_run_seconds + (本地 nowSec - 服务端 run_segment_started_unix)`，
+   等于拿本机时钟减服务端时钟。客户端时钟快/慢 5 分钟，「已跑」就整体多/少 5 分钟
+   （实测偏 300s → 显示差 300s）。现改为以服务端算好的 `run_seconds` 为基准，
+   本地只叠加「自上次拉取以来经过的秒数」（两个时间点同源，时钟差被抵消）。
+   详情页与任务列表（`taskDuration`/排序）一并改。
+2. **重启后「已跑」变小**：看护脚本 `/root/.rt/svc.sh` 没有 trap SIGTERM 转发，
+   systemd 停服务时引擎每次都被 SIGKILL —— 优雅关停路径从未执行，启动时
+   `ClearOpenTaskRunSegments` 又会把未关闭的运行段直接丢弃，于是重启一次就抹掉一截时长
+   （实测一次重启把 115s 的运行段清零）。现在：
+   - 新增 `DB.FinalizeAllOpenTaskRunSegments`，在退出前把打开的运行段折算进 `active_run_seconds`；
+   - `Manager.FinalizeAllRunSegments` 接入 `cmd/artex` 的关停路径；
+   - `/root/.rt/svc.sh` 补 SIGTERM 转发（仓库内副本 `scripts/rt-svc.sh`），
+     systemd 单元 `KillMode` 改为 `control-group`，保证信号能到引擎。
+   崩溃（kill -9）仍会丢段，这是无法得知停机时刻的固有限制。
+
 ### Added
 
 #### 对话框附件：支持拖入与粘贴

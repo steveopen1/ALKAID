@@ -250,13 +250,15 @@ const MAX_SOURCE_TASKS = 8;
 // fmtDuration renders a run duration in seconds as a compact human string.
 // taskDuration counts only active execution segments. A live segment ticks locally;
 // paused, queued, and terminal tasks stay fixed at their persisted active total.
-function taskDuration(task: Task, nowSec: number): number {
-  const active = Math.max(0, Math.floor(task.active_run_seconds ?? 0));
-  const segmentStart = task.run_segment_started_unix ?? 0;
-  if (task.status === "running" && !task.paused && !task.queued && segmentStart > 0) {
-    return active + Math.max(0, Math.floor(nowSec - segmentStart));
+// 基准取服务端算好的 run_seconds，本地只叠加「自上次拉取以来」的秒数：
+// 原来直接减 run_segment_started_unix，等于把浏览器时钟和服务端时钟相减，
+// 客户端时钟偏多少、时长就错多少（实测偏 5 分钟时列表也差 5 分钟）。
+function taskDuration(task: Task, nowSec: number, fetchedAtSec: number): number {
+  const base = Math.max(0, Math.floor(task.run_seconds ?? task.active_run_seconds ?? 0));
+  if (task.status === "running" && !task.paused && !task.queued && fetchedAtSec > 0) {
+    return base + Math.max(0, Math.floor(nowSec - fetchedAtSec));
   }
-  return active;
+  return base;
 }
 
 // deleteDetails takes only the countable part of the result so callers can pass an
@@ -371,7 +373,14 @@ function taskCreatedUnix(task: Task): number {
   return Number.isNaN(parsed) ? 0 : Math.floor(parsed / 1000);
 }
 
-function compareTasks(left: Task, right: Task, field: TaskSortField, direction: SortDirection, nowSec: number): number {
+function compareTasks(
+  left: Task,
+  right: Task,
+  field: TaskSortField,
+  direction: SortDirection,
+  nowSec: number,
+  fetchedAtSec: number,
+): number {
   const leftPinned = taskIsPinned(left);
   const rightPinned = taskIsPinned(right);
   if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
@@ -385,7 +394,7 @@ function compareTasks(left: Task, right: Task, field: TaskSortField, direction: 
       compared = taskCreatedUnix(left) - taskCreatedUnix(right);
       break;
     case "duration":
-      compared = taskDuration(left, nowSec) - taskDuration(right, nowSec);
+      compared = taskDuration(left, nowSec, fetchedAtSec) - taskDuration(right, nowSec, fetchedAtSec);
       break;
     case "status":
       compared = (TASK_STATUS_RANK.get(left.status) ?? 0) - (TASK_STATUS_RANK.get(right.status) ?? 0);
@@ -416,6 +425,8 @@ export default function TasksPage() {
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
   const [nowSec, setNowSec] = React.useState(() => Math.floor(Date.now() / 1000));
+  // 列表的「已跑」基准时刻：与拿到的这份 payload 同步记录，避免重复计入两次拉取之间的时间。
+  const listFetchedAtSec = React.useRef(0);
   const [batchControlling, setBatchControlling] = React.useState<"pause" | "resume" | null>(null);
   const [movingCategory, setMovingCategory] = React.useState(false);
   // 【二开·P-SCENARIO·MERGE】场景管理=分类管理面板（m03167 合并）；场景预设字段在 CategoryManagementSheet 内维护
@@ -504,7 +515,9 @@ export default function TasksPage() {
 
   const sortNowSec = sortField === "duration" ? nowSec : 0;
   const ordered = React.useMemo(() => {
-    return [...filtered].sort((left, right) => compareTasks(left, right, sortField, sortDirection, sortNowSec));
+    return [...filtered].sort((left, right) =>
+      compareTasks(left, right, sortField, sortDirection, sortNowSec, listFetchedAtSec.current),
+    );
   }, [filtered, sortDirection, sortField, sortNowSec]);
 
   const sortTasksBy = React.useCallback(
@@ -602,6 +615,7 @@ export default function TasksPage() {
         const sig = JSON.stringify(next);
         if (sig === lastRef.current) return;
         lastRef.current = sig;
+        listFetchedAtSec.current = Math.floor(Date.now() / 1000);
         setTasks(next);
       })
       .catch((e: unknown) => {
@@ -1235,6 +1249,7 @@ export default function TasksPage() {
                       // running 任务才吃 nowSec;其余行传 0 —— props 不变,memo 就能拦下每秒 tick
                       // 带来的整表重渲染,只让在跑的那几行走时长。
                       nowSec={task.status === "running" ? nowSec : 0}
+                      fetchedAtSec={task.status === "running" ? listFetchedAtSec.current : 0}
                       onDelete={deleteTask}
                       onControl={controlTask}
                       onRename={renameTask}
@@ -1471,6 +1486,7 @@ function ConcurrencySettingsDialog() {
 const TaskRow = React.memo(function TaskRow({
   task,
   nowSec,
+  fetchedAtSec,
   onDelete,
   onControl,
   onRename,
@@ -1484,6 +1500,7 @@ const TaskRow = React.memo(function TaskRow({
 }: {
   task: Task;
   nowSec: number;
+  fetchedAtSec: number;
   onDelete: (id: string, options: DeleteTaskOptions) => Promise<void>;
   onControl: (id: string, action: "pause" | "resume") => Promise<void>;
   onRename: (task: Task, name: string) => Promise<void>;
@@ -1590,7 +1607,7 @@ const TaskRow = React.memo(function TaskRow({
         className={cn("text-right text-xs whitespace-nowrap tabular-nums", !visibleColumns.duration && "hidden")}
       >
         {(() => {
-          const secs = taskDuration(task, nowSec);
+          const secs = taskDuration(task, nowSec, fetchedAtSec);
           if (secs <= 0) return <span className="text-muted-foreground">—</span>;
           return (
             <span className={task.status === "running" ? "text-foreground" : "text-muted-foreground"}>
