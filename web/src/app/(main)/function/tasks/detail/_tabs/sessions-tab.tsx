@@ -503,7 +503,7 @@ function SessionItem({
         {s.live && (
           <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
             <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-            实时
+            工作中
           </span>
         )}
       </button>
@@ -2080,7 +2080,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                   {teamSession.live && (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                       <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-                      实时
+                      工作中
                     </span>
                   )}
                   {activeId !== TEAM_ID && (store.team?.unread ?? 0) > 0 && (
@@ -2360,7 +2360,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                   {active.live && (
                     <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                       <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-                      实时
+                      工作中
                     </span>
                   )}
                   {activeState?.hasMore && !isTeam && (
