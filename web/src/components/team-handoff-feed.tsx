@@ -163,15 +163,6 @@ type Entry =
       ok: boolean;
       tokens?: TokenTriple;
     }
-  | {
-      id: string;
-      type: "tools";
-      at: number;
-      ts: string;
-      agent: TeamAgentKey;
-      intentId?: string;
-      items: Activity[];
-    }
   | { id: string; type: "dispatch"; at: number; ts: string; intents: TeamIntentInfo[] }
   | { id: string; type: "round"; at: number; ts: string; text: string }
   | { id: string; type: "system"; at: number; ts: string; text: string; error?: boolean }
@@ -192,34 +183,16 @@ function tokensOf(a: Activity): TokenTriple | undefined {
  * buildEntries 把活动行折叠成团队流条目。
  *
  * 折叠规则：
- *   - 连续的工具调用（tool_use/tool_result）按 Agent 合并成一张「命令执行」卡；
- *     这是唯一会大量出现、且用户不需要逐条读的噪声。
+ *   - 工具调用（tool_use/tool_result，即「命令执行」）整类跳过：那是执行细节，
+ *     属于任务工作台/工具执行页的范畴；团队流只留「谁发给谁、结论是什么」的交接本身。
  *   - 连续 text 合并成一条发言（一个 Agent 一轮里可能拆成多个 text 片段）。
  *   - Worker 的 result 是「工作交接」：带上意图标题、关联工作与状态。
  *   - 主 Agent / Worker 的 result 若是最终答复，保留为发言（token 用量附在气泡下）。
  */
 function buildEntries(items: Activity[], intents: TeamIntentInfo[]): Entry[] {
   const out: Entry[] = [];
-  let toolBuf: { agent: TeamAgentKey; intentId?: string; items: Activity[] } | null = null;
   let textBuf: { agent: TeamAgentKey; intentId?: string; first: Activity; parts: string[] } | null = null;
 
-  const flushTools = () => {
-    if (!toolBuf || toolBuf.items.length === 0) {
-      toolBuf = null;
-      return;
-    }
-    const first = toolBuf.items[0];
-    out.push({
-      id: `tools-${first.seq}`,
-      type: "tools",
-      at: atOf(first.ts),
-      ts: first.ts,
-      agent: toolBuf.agent,
-      intentId: toolBuf.intentId,
-      items: toolBuf.items,
-    });
-    toolBuf = null;
-  };
   const flushText = () => {
     if (!textBuf) return;
     const text = textBuf.parts.join("\n\n").trim();
@@ -244,17 +217,9 @@ function buildEntries(items: Activity[], intents: TeamIntentInfo[]): Entry[] {
     const rawKind = a.kind as string;
     if (rawKind === "usage" || rawKind === "thinking" || rawKind === "scope_check" || a.worker === "guard") continue;
 
-    if (a.kind === "tool_use" || a.kind === "tool_result") {
-      flushText();
-      const agent = agentOf(a);
-      if (!toolBuf || toolBuf.agent !== agent || toolBuf.intentId !== a.intent_id) {
-        flushTools();
-        toolBuf = { agent, intentId: a.intent_id, items: [] };
-      }
-      toolBuf.items.push(a);
-      continue;
-    }
-    flushTools();
+    // 命令执行（工具调用与输出）不进团队交接流：这类行量最大，且只说明「怎么做的」，
+    // 不说明「交接了什么」。要看逐条命令请到任务工作台/工具执行页。
+    if (a.kind === "tool_use" || a.kind === "tool_result") continue;
 
     if (a.kind === "text") {
       const agent = agentOf(a);
@@ -359,7 +324,6 @@ function buildEntries(items: Activity[], intents: TeamIntentInfo[]): Entry[] {
       error: a.is_error,
     });
   }
-  flushTools();
   flushText();
 
   // 派发探索方向：意图创建时间就是派单时刻。inherited 意图属于来源任务，不混入本任务时间线。
@@ -513,83 +477,6 @@ function TokenLine({ tokens, duration }: { tokens?: TokenTriple; duration?: numb
         </span>
       )}
       {duration != null && <span>{fmtDuration(duration / 1000)}</span>}
-    </div>
-  );
-}
-
-function ToolRecord({ a }: { a: Activity }) {
-  const tool = a.tool ?? (a.kind === "tool_result" ? "工具" : "");
-  const Icon = tool === "Bash" ? TerminalIcon : WrenchIcon;
-  const raw = a.summary ?? "";
-  const preview = tool && raw.startsWith(tool) ? raw.slice(tool.length).trimStart() : raw;
-  return (
-    <div className="flex min-w-0 items-start gap-1.5 py-1">
-      <Icon className={cn("mt-0.5 size-3 shrink-0", a.is_error ? "text-red-500" : "text-muted-foreground")} />
-      <div className="min-w-0 flex-1">
-        <span className="font-mono text-[10px] text-muted-foreground">{tool || "工具"}</span>
-        <span className="ml-1.5 line-clamp-2 text-[11px] leading-relaxed [overflow-wrap:anywhere]">
-          {preview || (a.kind === "tool_result" ? "（输出）" : "")}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** 命令执行卡：默认收起，只显示条数与最后一条命令。 */
-function ToolsCard({
-  entry,
-  onOpenSession,
-}: {
-  entry: Extract<Entry, { type: "tools" }>;
-  onOpenSession: (key: string) => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const executions = entry.items.filter((a) => a.kind === "tool_use");
-  const count = executions.length || entry.items.length;
-  const errors = entry.items.filter((a) => a.is_error).length;
-  const last = executions[executions.length - 1] ?? entry.items[entry.items.length - 1];
-  const lastTool = last?.tool || "工具";
-  const lastSummary = (last?.summary ?? "").replace(lastTool, "").trim();
-  const key = entry.intentId ? `intent:${entry.intentId}` : entry.agent === "planner" ? "plan" : "main:0";
-
-  return (
-    <div className="my-1.5 rounded-lg border bg-muted/25">
-      <div className="flex min-w-0 items-center gap-2 px-2.5 py-1.5">
-        <TerminalIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="shrink-0 text-[11px] font-medium">命令执行</span>
-        <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">· {count} 条记录</span>
-        {errors > 0 && <span className="shrink-0 text-[10px] text-red-500">{errors} 失败</span>}
-        <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground" title={lastSummary}>
-          {lastTool} {lastSummary}
-        </span>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          {open ? "收起" : "查看"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenSession(key)}
-          title="打开该 Agent 的完整会话"
-          aria-label="打开完整会话"
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <ArrowUpRightIcon className="size-3" />
-        </button>
-        <ChevronDownIcon
-          className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
-          onClick={() => setOpen((v) => !v)}
-        />
-      </div>
-      {open && (
-        <div className="max-h-64 overflow-y-auto border-t px-2.5 py-1">
-          {entry.items.map((a) => (
-            <ToolRecord key={a.seq} a={a} />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -800,9 +687,6 @@ export function TeamHandoffFeed({
                     getDetail={getDetail}
                   />
                 );
-              }
-              case "tools": {
-                return <ToolsCard key={e.id} entry={e} onOpenSession={onOpenSession} />;
               }
               case "dispatch": {
                 return <DispatchCard key={e.id} entry={e} onOpenSession={onOpenSession} />;

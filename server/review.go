@@ -445,8 +445,10 @@ func (rr *ReviewRunner) autoDecide(ctx context.Context, t *Task, cfg agent.Revie
 		}
 		switch d.Action {
 		case "approve":
-			// 审批备注随意图一起下发：worker 读 payload 就能看到「有哪些潜在风险、怎么规避」。
-			ok, err := t.Store.ApproveIntentWithNote(d.ID, versions[d.ID], note)
+			// 自动放行不下发备注：agent 判为可放行即代表无需人工约束，再把「风险提示」
+			// 塞给执行侧只会让它为不存在的前提自我设限、白烧 token。备注仍写进审计表
+			// （recordIntentReview），事后查得到当初为什么放行。需要下发约束请走人工「通过 + 备注」。
+			ok, err := t.Store.ApproveIntentAt(d.ID, versions[d.ID])
 			if err != nil {
 				log.Printf("[review] task %s 自动放行 #%d 失败: %v", t.ID, d.ID, err)
 				failed[d.ID] = true

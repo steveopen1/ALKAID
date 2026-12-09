@@ -533,9 +533,8 @@ func RunReviewAuto(ctx context.Context, cfg ReviewAutoConfig) ([]ReviewDecision,
 	}
 	input := fmt.Sprintf(`以下是本轮待审意图 id：%s。
 请用 list_intents(states=[\"proposed\"]) 拉取详情（审核模式下 proposed 即待审意图），结合 graph_overview 看任务全貌，然后对你能明确判断的每一条给出处置决定：
-- approve：明显安全且与任务目标强相关；
-  若仍有潜在风险（越界采集、改动业务数据、触发风控告警、影响业务可用性等），**依然可以放行**；
-  但必须在 note 里写清「有哪些潜在风险、执行时应如何提前规避」——这段备注会随意图下发给执行 agent，它据此自我约束。
+- approve：明显安全且与任务目标强相关；note 写一句通过理由即可，**这段备注只进审计留痕，不会下发给执行者**
+  （自动放行即代表无需额外约束；确实需要给执行侧加限制时，人会在审核面板用「通过 + 备注」自己写）；
 - reject：明显重复或明显危险（删改业务数据、DoS、关闭审计、持久化后门等），note 必填且要写成 planner 看得懂的修改建议（会退回 planner 修订原稿后重新送审）；
 - 拿不准的【不要输出】该 id：未决不做任何写操作，留给人工。
 每个决定附 ≤300 字中文备注 note（结论前置、直接可执行）。
