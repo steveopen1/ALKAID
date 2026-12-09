@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronUp,
   Globe,
+  LayoutTemplate,
   Link2,
   type LucideIcon,
   Radio,
@@ -1272,6 +1273,23 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
               >
                 <RotateCcw className="size-3.5" />
                 <span className="hidden sm:inline">重置视图</span>
+              </Button>
+              {/* 5 个重构方案的预览页（新标签打开，不打断当前任务视图） */}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1.5 px-2"
+                asChild
+                title="查看 5 个覆盖图重构方案预览"
+              >
+                <a
+                  href={`/function/tasks/coverage-preview?id=${encodeURIComponent(taskId)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <LayoutTemplate className="size-3.5" />
+                  <span className="hidden sm:inline">方案预览</span>
+                </a>
               </Button>
               {viewMode === "network" && (
                 <Button
