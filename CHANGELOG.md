@@ -8,6 +8,33 @@
 
 ### Fixed
 
+#### 33 个内置 skill 全部加载不出来（skill 目录被解析到 `/skills`）
+
+现场：技能页只剩 1 条（`report-generation`），GitHub 仓库里的 33 个 skill 一个都没出现。
+
+根因链（三个前提叠加）：
+
+1. `config.SkillDir()` 无 env/config 时回落 `BaseDir()/skills`；
+2. `BaseDir()` 用 `isGoRunDir()` 判断「二进制是不是 go run 的临时产物」，而该函数把
+   **位于 `os.TempDir()` 之下**就当 go run —— 本部署的二进制正好是 `/tmp/rt-engine`，
+   于是被误判 → `BaseDir()` 返回 `"."`；
+3. systemd 下进程 CWD 是 `/`，`filepath.Abs("skills")` = **`/skills`**（不存在的目录）→
+   `skill.LoadDir("/skills")` 加载 0 个。
+
+修复两处：
+
+- `isGoRunDir()` 只认真实落在 `go-build*` 缓存段里的路径（`go run` 的产物必然带该段），
+  不再把「放在 /tmp 的正式二进制」当临时产物；
+- 看护脚本显式 `ARTEX_SKILL_DIR=/root/work-arTex/src-tree/skills`（仓库内副本
+  `scripts/rt-svc.sh` 同步），保证 skills 永远跟随当前代码版本，不依赖二进制落在哪。
+
+实测：启动日志 `skill 目录: /root/work-arTex/src-tree/skills`；`/api/skills` 由 **1 → 33**；
+技能页显示「33 Skill」且能看到 api-authz / api-recon / command-injection-testing 等；
+无运行时错误。
+
+
+### Fixed
+
 #### 漏洞上报体系审计出的 5 个 bug（含 1 个会把 worker 卡死）
 
 1. **标题清洗死循环（严重）**：`stripInternalTitleMarkers` 在「第一个括号不含内部标记、

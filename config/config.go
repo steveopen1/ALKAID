@@ -58,13 +58,15 @@ func BaseDir() string {
 // old temp-only check failed intermittently). In both cases the binary is
 // throwaway, so config/data must resolve against the CWD.
 func isGoRunDir(dir string) bool {
-	if tmp := os.TempDir(); tmp != "" {
-		if rel, err := filepath.Rel(tmp, dir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return true
-		}
-	}
+	// 只认「真的落在 go-build 缓存里」的路径，不再用「位于 os.TempDir() 之下」当判据。
+	//
+	// 后者会把**放在 /tmp 的正式二进制**误判成 go run 的临时产物 —— 本项目部署就是这样
+	// 放的（/tmp/rt-engine），于是 BaseDir() 回落到 "."，skills/config/data 全部按 CWD
+	// 解析；systemd 下 CWD 是 "/"，skill 目录变成 /skills，33 个内置 skill 一个都加载
+	// 不出来（真实事故）。而 go run 的产物一定带 go-build 段
+	// （/tmp/go-build1234567/b001/exe/app 或 …/go-build/…），照此判断即可。
 	for _, seg := range strings.Split(filepath.ToSlash(dir), "/") {
-		if seg == "go-build" {
+		if strings.HasPrefix(seg, "go-build") {
 			return true
 		}
 	}
