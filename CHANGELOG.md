@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+### Changed
+
+#### 登录只接受 `ALKAID`，移除 `ARTEX` 别名
+
+`POST /api/auth/login` 之前为了兼容「升级前缓存下来的旧前端」同时放行 `ALKAID` 与
+`ARTEX` 两个用户名。现在只接受 `ALKAID`：
+
+- 单账号系统没有第二个可用用户名的理由；多一个名字就多一条爆破通道
+  （限流是按 IP + 账号分别计数的，别名等于把可尝试面翻倍）。
+- 现网前端把用户名写死为 `ALKAID`（登录页是只读输入框），只有极端陈旧的缓存页面才会送
+  `ARTEX` —— 那种情况刷新页面即可。
+- 顺带修正文档：`README` 与 `docs/开发环境注意事项.md` 里的「用户名固定 ARTEX」改为 `ALKAID`；
+  测试与限流器注释里的 `ARTEX` 账号名一并改为 `ALKAID`。
+
+实测：`ALKAID` + 正确口令 → 200 发 token；`ARTEX` + 正确口令 → **401 用户名或密码错误**；
+小写 `alkaid` → 401（当前为精确匹配）。审计里能看到对应的 `login_failed` 记录。
+登录相关单测（`TestBasicAuth*` / `TestLoginLimiter*`）全绿。
+
+
 ### Fixed
 
 #### 33 个内置 skill 全部加载不出来（skill 目录被解析到 `/skills`）

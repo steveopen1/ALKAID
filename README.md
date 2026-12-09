@@ -194,7 +194,7 @@ Windows 解压后运行 `start.bat`。跨平台产物与 CI 同源；**仅 linux
 
 ### 2.5 首次使用
 
-1. 浏览器访问 `http://<服务器IP>:8787/setup`，设置管理员密码（用户名固定 `ARTEX`）。
+1. 浏览器访问 `http://<服务器IP>:8787/setup`，设置管理员密码（用户名固定 `ALKAID`）。
 2. **系统 → LLM** 配置模型。支持 Anthropic、OpenAI Chat Completions、OpenAI Responses，
    以及任意兼容 OpenAI 的私有网关；审批裁判可单独绑定 Jev / System One 协议。
 3. **任务 → 新建任务**：选择任务分类与 planner 模板，填写目标与授权范围后开跑。

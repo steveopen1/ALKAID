@@ -12,17 +12,17 @@ func TestLoginLimiterLocksAfterThreshold(t *testing.T) {
 	pol := loginPolicy{enabled: true, userThreshold: 3, ipThreshold: 10, window: time.Minute, cooldown: time.Minute}
 
 	for i := 0; i < 2; i++ {
-		if l.fail("1.2.3.4", "ARTEX", pol) {
+		if l.fail("1.2.3.4", "ALKAID", pol) {
 			t.Fatalf("failure %d should not lock yet", i+1)
 		}
-		if locked, _ := l.locked("1.2.3.4", "ARTEX"); locked {
+		if locked, _ := l.locked("1.2.3.4", "ALKAID"); locked {
 			t.Fatalf("locked too early after %d failures", i+1)
 		}
 	}
-	if !l.fail("1.2.3.4", "ARTEX", pol) {
+	if !l.fail("1.2.3.4", "ALKAID", pol) {
 		t.Fatal("the failure reaching the threshold should report a new lock")
 	}
-	locked, remain := l.locked("1.2.3.4", "ARTEX")
+	locked, remain := l.locked("1.2.3.4", "ALKAID")
 	if !locked {
 		t.Fatal("the account/IP pair should be locked after the threshold")
 	}
@@ -35,7 +35,7 @@ func TestLoginLimiterLocksAfterThreshold(t *testing.T) {
 	if locked, _ := l.locked("5.6.7.8", "OTHER"); locked {
 		t.Error("an unrelated IP/account pair must not be locked")
 	}
-	if locked, _ := l.locked("5.6.7.8", "ARTEX"); !locked {
+	if locked, _ := l.locked("5.6.7.8", "ALKAID"); !locked {
 		t.Error("the account dimension must lock regardless of the source IP")
 	}
 }
@@ -46,11 +46,11 @@ func TestLoginLimiterResetsOnSuccess(t *testing.T) {
 	l := newLoginLimiter()
 	pol := loginPolicy{enabled: true, userThreshold: 3, ipThreshold: 10, window: time.Minute, cooldown: time.Minute}
 
-	l.fail("1.2.3.4", "ARTEX", pol)
-	l.fail("1.2.3.4", "ARTEX", pol)
-	l.reset("1.2.3.4", "ARTEX")
-	l.fail("1.2.3.4", "ARTEX", pol)
-	if locked, _ := l.locked("1.2.3.4", "ARTEX"); locked {
+	l.fail("1.2.3.4", "ALKAID", pol)
+	l.fail("1.2.3.4", "ALKAID", pol)
+	l.reset("1.2.3.4", "ALKAID")
+	l.fail("1.2.3.4", "ALKAID", pol)
+	if locked, _ := l.locked("1.2.3.4", "ALKAID"); locked {
 		t.Error("the counter should have been reset by a successful login")
 	}
 }
@@ -60,11 +60,11 @@ func TestLoginLimiterDisabledPolicy(t *testing.T) {
 	l := newLoginLimiter()
 	pol := loginPolicy{enabled: false, userThreshold: 1, ipThreshold: 1, window: time.Minute, cooldown: time.Minute}
 	for i := 0; i < 5; i++ {
-		if l.fail("1.2.3.4", "ARTEX", pol) {
+		if l.fail("1.2.3.4", "ALKAID", pol) {
 			t.Fatal("a disabled policy must never lock")
 		}
 	}
-	if locked, _ := l.locked("1.2.3.4", "ARTEX"); locked {
+	if locked, _ := l.locked("1.2.3.4", "ALKAID"); locked {
 		t.Error("a disabled policy must never report a lock")
 	}
 }

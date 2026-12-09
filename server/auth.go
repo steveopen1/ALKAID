@@ -304,8 +304,8 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 429, fmt.Sprintf("尝试过于频繁，账号/来源已临时锁定，请 %d 秒后再试", int(retry.Seconds())))
 		return
 	}
-	// 品牌名是 ALKAID；旧客户端（升级前缓存的前端）仍会送 ARTEX，兼容处理。
-	if req.Username != "ALKAID" && req.Username != "ARTEX" {
+	// 只接受固定管理员账号 ALKAID（曾为兼容缓存旧前端放行过 ARTEX 别名，已移除）。
+	if req.Username != "ALKAID" {
 		s.registerLoginFailure(pg, ip, uname)
 		pg.RecordAudit("ALKAID", "auth", "login_failed", "fail", ip, "用户名或密码错误", nil)
 		writeErr(w, 401, "用户名或密码错误")
