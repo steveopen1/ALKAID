@@ -121,7 +121,7 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
   {
     label: "产出",
     tabs: [
-      { value: "findings", label: "发现" },
+      { value: "findings", label: "漏洞" },
       { value: "intelligence", label: "情报" },
       { value: "retests", label: "复测" },
       { value: "traffic", label: "流量" },

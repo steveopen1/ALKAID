@@ -135,11 +135,31 @@ function Row({
         )}
       </div>
       {open && (
-        <div className="bg-muted/30 px-4 pb-4 pl-11">
+        <div className="flex flex-col gap-3 bg-muted/30 px-4 pb-4 pl-11">
+          {/* 展开先给「人话」元信息：类别用中文标签，不再把 vulnclass 原码怼到界面上。 */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-xs">
+            <span className="text-muted-foreground">
+              类别{" "}
+              <span className="text-foreground">
+                {f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类"}
+              </span>
+            </span>
+            <span className="text-muted-foreground">
+              严重度 <span className="text-foreground">{statusMeta("severity", f.severity).label}</span>
+            </span>
+            <span className="text-muted-foreground">
+              状态 <span className="text-foreground">{statusMeta("finding", f.status).label}</span>
+            </span>
+            <span className="text-muted-foreground">
+              上报时间 <span className="text-foreground">{new Date(f.ts).toLocaleString("zh-CN")}</span>
+            </span>
+          </div>
+          <div>
           <div className="mb-1 text-xs font-medium text-muted-foreground">证据 / PoC</div>
           <pre className="overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
             {f.evidence}
           </pre>
+          </div>
         </div>
       )}
     </div>
@@ -256,7 +276,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
             }
           }}
         >
-          <SelectTrigger size="sm" className="w-36" aria-label="发现排序方式">
+          <SelectTrigger size="sm" className="w-36" aria-label="漏洞排序方式">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -268,7 +288,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
           type="button"
           variant="outline"
           size="sm"
-          aria-label={`${sortPreference.field === "severity" ? "同严重度" : "全部"}发现时间当前${sortPreference.direction === "asc" ? "正序" : "倒序"}，点击切换排序方向`}
+          aria-label={`${sortPreference.field === "severity" ? "同严重度" : "全部"}漏洞时间当前${sortPreference.direction === "asc" ? "正序" : "倒序"}，点击切换排序方向`}
           onClick={() =>
             setSortPreference((current) => ({
               ...current,
@@ -313,7 +333,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
           size="sm"
           className="shrink-0"
           onClick={() => setExportOpen(true)}
-          aria-label="导出本任务的发现"
+          aria-label="导出本任务的漏洞"
         >
           <DownloadIcon aria-hidden="true" />
           导出
@@ -324,7 +344,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>导出发现</DialogTitle>
+            <DialogTitle>导出漏洞</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-sm">
             <div>
@@ -434,7 +454,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
                 漏洞（{sortPreference.field === "severity" ? "按严重度排序" : "按时间排序"}）
               </span>
               <span className="inline-flex items-center gap-1">
-                <span>{sortPreference.field === "severity" ? "同严重度发现时间" : "发现时间"}</span>
+                <span>{sortPreference.field === "severity" ? "同严重度漏洞时间" : "漏洞时间"}</span>
                 {sortPreference.direction === "asc" ? (
                   <ArrowUpIcon className="size-3.5" />
                 ) : (
@@ -449,7 +469,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">
                 {severity !== "all" || query
                   ? "当前筛选与搜索条件下暂无原始上报。"
-                  : "本任务及直接关联任务暂无确认发现。"}
+                  : "本任务及直接关联任务暂无确认漏洞。"}
               </p>
             )}
           </CardContent>

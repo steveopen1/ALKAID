@@ -51,7 +51,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cleanFindingText, cleanFindingTitle } from "@/lib/finding-text";
 import { statusMeta } from "@/lib/status";
-import { vulnClassLabel } from "@/lib/vulnclass";
+import { VULN_CLASS_LABELS, VULN_CLASS_OPTIONS, vulnClassLabel } from "@/lib/vulnclass";
 import type {
   ActiveFindingRetest,
   Finding,
@@ -436,11 +436,27 @@ export function FindingsTable({
                           </div>
                           <div className="flex min-w-[10rem] flex-col gap-1">
                             <Label className="text-xs text-muted-foreground">类别</Label>
-                            <Input
-                              value={edit.vulnclass}
-                              onChange={(e) => onEditChange((s) => (s ? { ...s, vulnclass: e.target.value } : s))}
-                              placeholder="如 SQL Injection"
-                            />
+                            {/* 原来是自由文本输入框：用户看到的是 sqli / weak_credential 这类内部枚举，
+                                还容易拼错。改成受控枚举 + 中文标签，存回去仍是稳定 key；
+                                历史脏数据单独作为一项保留，避免一保存就被改写成 other。 */}
+                            <Select
+                              value={edit.vulnclass || "other"}
+                              onValueChange={(v) => onEditChange((s) => (s ? { ...s, vulnclass: v } : s))}
+                            >
+                              <SelectTrigger size="sm" className="w-full">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {VULN_CLASS_OPTIONS.map(([value, label]) => (
+                                  <SelectItem key={value} value={value}>
+                                    {label}
+                                  </SelectItem>
+                                ))}
+                                {edit.vulnclass && !VULN_CLASS_LABELS[edit.vulnclass] ? (
+                                  <SelectItem value={edit.vulnclass}>其他（{edit.vulnclass}）</SelectItem>
+                                ) : null}
+                              </SelectContent>
+                            </Select>
                           </div>
                           <div className="flex flex-col gap-1">
                             <Label className="text-xs text-muted-foreground">严重等级</Label>
@@ -471,7 +487,7 @@ export function FindingsTable({
                         {f.vulnclass && (
                           <span>
                             · 类型：
-                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
+                            <span className="rounded bg-muted px-1.5 py-0.5">{vulnClassLabel(f.vulnclass)}</span>
                           </span>
                         )}
                         {f.param_id && <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.param_id}</code>}

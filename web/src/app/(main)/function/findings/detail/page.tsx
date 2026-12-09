@@ -42,6 +42,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 import { FindingLineageView } from "./lineage";
 
@@ -116,7 +117,8 @@ function FindingDetailInner() {
   const [autoChatOpen, setAutoChatOpen] = React.useState(false);
   const [reportChatOpen, setReportChatOpen] = React.useState(false);
   // 与列表页同一套兜底：name 缺失时用摘要，别让英文 vulnclass 占着标题位置。
-  const title = finding?.name || finding?.summary || finding?.vulnclass || "未分类";
+  const title =
+    finding?.name || finding?.summary || (finding?.vulnclass ? vulnClassLabel(finding.vulnclass) : "") || "未分类";
 
   const load = React.useCallback(() => {
     const seq = ++loadSeq.current;
@@ -422,7 +424,7 @@ function FindingDetailInner() {
                     {/* 漏洞类型 */}
                     <FieldRow label="漏洞类型">
                       {finding.vulnclass ? (
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs">{vulnClassLabel(finding.vulnclass)}</span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

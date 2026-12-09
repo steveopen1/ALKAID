@@ -613,15 +613,20 @@ function AssetSheet({
                     <AssetRefsSection refs={refs} />
                   </section>
                 )}
-                <section className="border-t pt-3">
-                  <h4 className="mb-1.5 font-medium text-muted-foreground text-xs">原始数据</h4>
+                {/* 原始 JSON 默认折叠：上面已经把每个字段翻译成中文标签了，
+                    再把整坨 JSON 摊在用户面前只会让人怀疑自己该读哪个。
+                    保留它是因为排障时确实需要对照原始字段。 */}
+                <details className="border-t pt-3">
+                  <summary className="cursor-pointer select-none font-medium text-muted-foreground text-xs hover:text-foreground">
+                    原始字段（JSON，排障用）
+                  </summary>
                   {/* 原始 JSON 用 break-words 而不是 break-all：
                       break-all 会把 URL/路径从任意字符处劈开（`getSupp` / `plierUser...`），
                       看起来像数据损坏。break-words 只在必要处断，长 token 保持完整。 */}
-                  <pre className="max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
+                  <pre className="mt-2 max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
                     {raw}
                   </pre>
-                </section>
+                </details>
               </div>
             </ScrollArea>
           </>

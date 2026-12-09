@@ -46,6 +46,11 @@ export const VULN_CLASS_LABELS: Record<string, string> = {
   other: "其他",
 };
 
+/** 下拉选项：[[key, 中文标签], ...]，顺序与 VULN_CLASSES 一致。 */
+export const VULN_CLASS_OPTIONS: ReadonlyArray<readonly [string, string]> = VULN_CLASSES.map(
+  (key) => [key, VULN_CLASS_LABELS[key] ?? key] as const,
+);
+
 // vulnClassLabel 返回中文标签；未知值原样返回（不显示空白，便于发现脏数据）。
 export function vulnClassLabel(key: string): string {
   return VULN_CLASS_LABELS[key] ?? key;

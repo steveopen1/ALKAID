@@ -17,6 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
 import type { AssetHostRow, AssetIconItem, Finding, Severity } from "@/lib/types";
+import { vulnClassLabel } from "@/lib/vulnclass";
 import { cn } from "@/lib/utils";
 
 const severityText: Record<Severity, string> = { critical: "严重", high: "高危", medium: "中危", low: "低危" };
@@ -250,9 +251,9 @@ export function HostAssets({
                           <Link
                             href={`/function/findings/detail/?id=${finding.id}`}
                             className="min-w-0 flex-1 font-medium text-sm leading-snug [overflow-wrap:anywhere] hover:text-primary hover:underline"
-                            title={finding.name || finding.vulnclass}
+                            title={finding.name || vulnClassLabel(finding.vulnclass ?? "")}
                           >
-                            {finding.name || finding.vulnclass}
+                            {finding.name || vulnClassLabel(finding.vulnclass ?? "")}
                           </Link>
                         </div>
                         {/* 摘要里常带长 URL：anywhere 才能在抽屉宽度内正常折行 */}
@@ -260,7 +261,7 @@ export function HostAssets({
                           {finding.summary || "暂无摘要"}
                         </p>
                         <div className="mt-1.5 flex items-center gap-2 text-[10px] text-muted-foreground/70">
-                          <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono">{finding.vulnclass}</span>
+                          <span className="shrink-0 rounded bg-muted px-1 py-0.5">{vulnClassLabel(finding.vulnclass ?? "")}</span>
                           <span className="min-w-0 flex-1 truncate">
                             {finding.task_description || `任务 #${finding.task_id || "—"}`}
                           </span>

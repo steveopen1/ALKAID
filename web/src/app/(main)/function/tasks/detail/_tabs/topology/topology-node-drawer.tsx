@@ -409,7 +409,7 @@ export function TopologyNodeDrawer({
                 <section>
                   <Collapsible open={rawOpen} onOpenChange={setRawOpen}>
                     <div className="mb-1 flex items-center justify-between">
-                      <h3 className="font-semibold text-sm">原始数据</h3>
+                      <h3 className="font-semibold text-sm">原始字段（JSON，排障用）</h3>
                       <CollapsibleTrigger asChild>
                         <Button size="sm" variant="ghost">
                           {rawOpen ? "收起" : "展开"}
