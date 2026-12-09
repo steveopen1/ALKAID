@@ -1,6 +1,6 @@
 <div align="center">
 
-# ARTEX · artex-ld
+# ARTEX · ALKAID
 
 **AI 自主渗透测试平台 —— 二开增强版**
 
@@ -13,7 +13,7 @@
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关。
 > 详见 [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测)。
 
-[![Release](https://img.shields.io/github/v/release/steveopen1/artex-ld?display_name=tag&sort=semver)](https://github.com/steveopen1/artex-ld/releases)
+[![Release](https://img.shields.io/github/v/release/steveopen1/ALKAID?display_name=tag&sort=semver)](https://github.com/steveopen1/ALKAID/releases)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.26.10%2B-00ADD8?logo=go)](go.mod)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql)](docker-compose.yml)
@@ -52,7 +52,7 @@
 
 ## 1. 这是什么
 
-`artex-ld` 是一个**可自托管的 AI 自主渗透测试平台**：给一个目标，platform 自己拆目标、规划意图、
+`ALKAID`（原名 `artex-ld`）是一个**可自托管的 AI 自主渗透测试平台**：给一个目标，platform 自己拆目标、规划意图、
 调用工具执行、记录事实、确认漏洞、沉淀证据，最后产出可交付的报告。它不是"一个聊天框套几个扫描器"，
 而是一台带**全局资产图 + 任务探索图**双图状态机、可中断可审批可复盘的自主执行引擎。
 
@@ -61,12 +61,12 @@
 | 来源 | 版本 | 带来的能力 |
 | --- | --- | --- |
 | [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) | v0.3.15（共同基线） | 双图引擎、planner–worker、MITM 流量录制、内置工具与 Skill 体系 |
-| **artex-ld 自身** | 0.1.2 → 0.2.3 | **四个可控点**：场景可配、意图可审、执行者可指定、finding 可编排 |
+| **ALKAID 自身** | 0.1.2 → 0.3.2 | **四个可控点**：场景可配、意图可审、执行者可指定、finding 可编排 |
 | [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) | v0.3.27 | 计划任务、Finding 案例化、任务情报/凭据、代理池、worker 池、审批裁判重试、请求重放 |
 | [AntiFox-AI/antifox](https://github.com/AntiFox-AI/antifox) | v2.0 | **证据驱动交付**：复现过程落库、真实流量绑定、漏洞富化、证据截图、三语 docx 报告、两层 RAG 知识库 |
 
-版本谱系：`ARTEX v0.3.15` 为三方共同上游基线 → `artex-ld 0.1.4` 与 `RuoJi6 v0.3.27` 三方合并 →
-`artex-ld 0.2.0` 再并入 `AntiFox v2.0` 的交付能力；`0.2.1` 修复 Skill 可见性 seed、Markdown 报告头部与文档；`0.2.2` 修复发版流水线
+版本谱系：`ARTEX v0.3.15` 为三方共同上游基线 → `ALKAID 0.1.4`（当时名为 artex-ld）与 `RuoJi6 v0.3.27` 三方合并 →
+`ALKAID 0.2.0` 再并入 `AntiFox v2.0` 的交付能力；`0.2.1` 修复 Skill 可见性 seed、Markdown 报告头部与文档；`0.2.2` 修复发版流水线
 （可选集成降级、脚本执行位、全平台资产自动产出）；`0.2.3` 修复自适应思考模型下的
 压缩空正文（三段预算 1500/8192/16384 + 截断/超时重试）。合并细节与逐项验证见
 [CHANGELOG](CHANGELOG.md) 与 [版本差异问题与修复方案](docs/ARTEX-版本差异问题与修复方案.md)。
@@ -128,7 +128,7 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/artex-ld/releases/download/v0.3.2/artex-0.3.2-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.2/artex-0.3.2-linux-amd64.deploy.tar.gz
 tar xzf artex-0.3.2-linux-amd64.deploy.tar.gz
 sudo bash install.sh --server artex-0.3.2-linux-amd64.deploy.tar.gz
 ```
@@ -144,8 +144,8 @@ sudo bash install.sh --server artex-0.3.2-linux-amd64.deploy.tar.gz
 ### 2.2 方式二：Docker Compose（从当前源码构建）
 
 ```bash
-git clone https://github.com/steveopen1/artex-ld.git
-cd artex-ld
+git clone https://github.com/steveopen1/ALKAID.git
+cd ALKAID
 chmod +x deploy.sh && ./deploy.sh
 # 已构建过、只需重启：./deploy.sh --no-build
 ```
@@ -157,8 +157,8 @@ Compose 使用 `Dockerfile.source` 从本仓库源码构建，**不会**误拉�
 ### 2.3 方式三：源码构建
 
 ```bash
-git clone https://github.com/steveopen1/artex-ld.git
-cd artex-ld
+git clone https://github.com/steveopen1/ALKAID.git
+cd ALKAID
 chmod +x build.sh
 ./build.sh                      # 需要 Go 1.26.10+、Node.js 20.9+（CI 使用 22）、npm
 export ARTEX_PG_DSN='postgres://artex:密码@127.0.0.1:5432/artex?sslmode=disable'
@@ -288,7 +288,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ### 4.1 与上游的差异
 
-| 维度 | 上游 ARTEX | artex-ld 二开 |
+| 维度 | 上游 ARTEX | ALKAID 二开 |
 | --- | --- | --- |
 | 任务场景 | 固定提示词与流程 | 分类 + planner/worker 模板 + 种子意图 + **建任务时快照**（改模板不影响在建任务） |
 | 意图执行 | planner 产出即执行 | `review_enabled` 下强制送审；LLM 预审 → 人工/自动处置 → 三通道 CAS 落库 |
@@ -784,7 +784,7 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
 - LLM：多 profile、模型池、健康、重试/故障转移、配额识别、限速、请求记录、token 统计与保留策略。
 - 通知：钉钉、企微、飞书、Telegram、邮件、Webhook；实时/摘要、模板、过滤、脱敏、签名、限流、SSRF 防护。
 - 可观测：日志流/历史、访问日志、审计日志、系统指标、任务活动流。
-- 自更新：检查 **本仓库** GitHub Release（`steveopen1/artex-ld`，不存在上游更新链路）→ 下载 → SHA256 → 冒烟 → 暂存 → 原子换装 → 失败回滚。
+- 自更新：检查 **本仓库** GitHub Release（`steveopen1/ALKAID`，不存在上游更新链路）→ 下载 → SHA256 → 冒烟 → 暂存 → 原子换装 → 失败回滚。
 - 配置迁移：`start.sh export-config` / `import-config`，19 类配置 + MCP 二进制打包校验。
 - 账户：首启安装、JWT、Basic Auth、登录限流、管理员密码重置。
 
@@ -882,7 +882,7 @@ tar czf artex-data-$(date +%F).tar.gz -C /opt/artex data
 ## 10. 项目结构
 
 ```text
-artex-ld/
+ALKAID/
 ├── cmd/artex/            # 进程入口
 ├── server/               # HTTP、Manager、Engine、Review、Scheduler、Notifier、归档、更新
 ├── agent/                # planner / worker / main / goals / 审核 / 自定义执行器 / 工具

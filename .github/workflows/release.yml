@@ -196,7 +196,7 @@ jobs:
         run: |
           version="${RELEASE_TAG#v}"
           {
-            echo "## artex-ld ${version}"
+            echo "## ALKAID ${version}"
             echo
             echo "### 程序包"
             echo

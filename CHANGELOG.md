@@ -8,25 +8,39 @@
 
 ### Changed
 
+#### 仓库改名：`artex-ld` → `ALKAID`
+
+GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保留全部提交、Tag 与 Release 资产）：
+
+- 自更新源 `selfupdate.Repo`、`update.sh` 的 remote 守卫、README 徽章/下载/clone 链接、ARCHITECTURE 目录树
+  全部同步到新仓库名；
+- 命名冲突处理：账号下原有私有仓库 `steveopen1/alkaid` 先改名为 `steveopen1/alkaid-legacy`（历史与代码原样保留），
+  腾出 `ALKAID` 给本仓库；
+- GitHub 对旧路径保持 301 重定向，**已发出的安装包/旧链接在重定向期仍可用**，但请尽快换成新地址；
+- 二进制与 release 资产文件名保持 `artex-<ver>-<os>-<arch>.zip` 不变（自更新的资产匹配依赖该命名）。
+
+
+### Changed
+
 #### 更新链路只允许本仓库（移除上游链路）
 
 自更新与脚本更新此前都带着**上游链路**，这是会自毁的口子：
 
 1. **自更新发布源**：`selfupdate.Repo` 原为上游 `RuoJi6/ARTEX`。上游 Release 是另一套
    实现，从那里"更新"下来会把本仓库的二开功能（意图审批、情报、覆盖图、报表…）整体覆盖。
-   现改为唯一源 `steveopen1/artex-ld`；并新增 `TestUpdateSourceIsOwnRepository`
+   现改为唯一源 `steveopen1/ALKAID`；并新增 `TestUpdateSourceIsOwnRepository`
    把「唯一更新源」钉死（改回上游即测试红）。
 2. **`update.sh` 的 `sync_repo`**：原来跑裸 `git pull --ff-only`，完全依赖分支上游跟踪配置——
    只要 remote/upstream 被指到上游仓库，一次更新就会把上游代码拉进来。现在先解析 remote，
-   **只接受指向 `steveopen1/artex-ld` 的 remote**，找不到就明确拒绝并给出修复命令；
+   **只接受指向 `steveopen1/ALKAID` 的 remote**，找不到就明确拒绝并给出修复命令；
    拉取时显式指定 `remote + 当前分支`，不再依赖跟踪配置。
 3. 顺手清掉本机遗留的 `cmp → /tmp/cmp-master` remote（指向临时目录，`/tmp` 清理后会变成悬空远端）。
 
-实测：`/api/update/check?force=1` 返回 `repo=steveopen1/artex-ld`、`latest=v0.3.2`、
-`html_url=https://github.com/steveopen1/artex-ld/releases/tag/v0.3.2`、`has_update=false`
+实测：`/api/update/check?force=1` 返回 `repo=steveopen1/ALKAID`、`latest=v0.3.2`、
+`html_url=https://github.com/steveopen1/ALKAID/releases/tag/v0.3.2`、`has_update=false`
 （当前 0.3.3 已高于最新发布）；`asset=artex-0.3.2-linux-amd64.zip`、`asset_available=true`。
 `update.sh` 的 remote 守卫用临时仓库验证：只有 `upstream(RuoJi6/ARTEX)` 时**拒绝**，
-加上 `github(steveopen1/artex-ld)` 后**放行**。`selfupdate` 全部单测通过。
+加上 `github(steveopen1/ALKAID)` 后**放行**。`selfupdate` 全部单测通过。
 
 
 ### Changed
