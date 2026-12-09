@@ -639,6 +639,19 @@ function TaskDetailInner() {
                   </span>
                 </span>
               )}
+              {/* 备注与目标同性质（人写的一句上下文），并进这一行而不是在下面单占一行：
+                  原来它整行只放一句备注，标题行右侧却空着，一屏白白多消耗一行高度。 */}
+              {task.remark && (
+                <>
+                  <span className="shrink-0 text-border">|</span>
+                  <span className="flex min-w-0 shrink items-center gap-1">
+                    <span className="shrink-0">备注</span>
+                    <span className="max-w-[24ch] truncate text-foreground" title={task.remark}>
+                      {task.remark}
+                    </span>
+                  </span>
+                </>
+              )}
               {runSeconds > 0 && (
                 <span className="shrink-0">
                   已跑 <span className="font-medium text-foreground tabular-nums">{fmtDuration(runSeconds)}</span>
@@ -778,8 +791,9 @@ function TaskDetailInner() {
             )}
           </div>
         )}
+        {/* 宽屏（xl+）时备注已经并进标题行右侧的态势摘要，这里只在窄屏兜底。 */}
         {task.remark ? (
-          <p className="truncate text-muted-foreground text-xs" title={task.remark}>
+          <p className="truncate text-muted-foreground text-xs xl:hidden" title={task.remark}>
             备注：{task.remark}
           </p>
         ) : null}
