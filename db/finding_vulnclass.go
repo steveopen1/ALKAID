@@ -110,12 +110,12 @@ func NormalizeVulnClass(raw string) string {
 		"webshell", "reverse_shell", "getshell", "deserialization",
 		"path_traversal", "file_upload", "unauthorized_api", "weak_credential", "privesc",
 	} {
-		if strings.Contains(s, specific) {
+		if containsVulnToken(s, specific) {
 			return specific
 		}
 	}
 	for _, generic := range []string{"sqli", "xss", "ssrf", "xxe", "rce", "logic_flaw", "info_leak"} {
-		if strings.Contains(s, generic) {
+		if containsVulnToken(s, generic) {
 			return generic
 		}
 	}
@@ -156,42 +156,14 @@ var internalTitleMarkers = []string{
 }
 
 func stripInternalTitleMarkers(s string) string {
-	// 先处理括号内的标记：找到含标记的括号段，整段删除。
-	for _, pair := range [][2]string{{"（", "）"}, {"(", ")"}} {
-		open, closeCh := pair[0], pair[1]
-		for {
-			start := strings.Index(s, open)
-			if start < 0 {
-				break
-			}
-			end := strings.Index(s[start:], closeCh)
-			if end < 0 {
-				break
-			}
-			end += start
-			inner := s[start : end+len(closeCh)]
-			hasMarker := false
-			for _, m := range internalTitleMarkers {
-				if strings.Contains(inner, m) {
-					hasMarker = true
-					break
-				}
-			}
-			if !hasMarker {
-				// 不含标记的括号段保留，但要跳过它继续找下一个。
-				rest := s[end+len(closeCh):]
-				head := s[:end+len(closeCh)]
-				next := strings.Index(rest, open)
-				if next < 0 {
-					s = head + rest
-					break
-				}
-				s = head + rest
-				continue
-			}
-			s = s[:start] + s[end+len(closeCh):]
-		}
-	}
+	// 单趟左→右扫描：命中的括号整段丢弃，不命中的原样保留并跳过。
+	//
+	// 修复一个会卡死进程的死循环：旧实现在「第一个括号没有内部标记、后面还有括号」
+	// 时把 s 原样拼回去再 continue，下一轮又扫到同一个括号、又原样拼回，永远出不去。
+	// 这条路径在 report_finding 的事务里（RecordFindingTx），一旦卡住就是挂着 PG
+	// 事务的永久 goroutine。真实数据 16 条标题含 ≥2 个括号，其中 4 条直接命中。
+	s = stripMarkedParens(s, "（", "）")
+	s = stripMarkedParens(s, "(", ")")
 	// 再处理不带括号的尾部残留："/ 取代 #123"、"、取代 #123" 等。
 	for _, sep := range []string{" / ", "、", "，", ", "} {
 		for {
@@ -200,20 +172,57 @@ func stripInternalTitleMarkers(s string) string {
 				break
 			}
 			tail := s[idx+len(sep):]
-			hasMarker := false
-			for _, m := range internalTitleMarkers {
-				if strings.HasPrefix(tail, m) {
-					hasMarker = true
-					break
-				}
-			}
-			if !hasMarker {
+			if !hasMarkerPrefix(tail) {
 				break
 			}
 			s = s[:idx]
 		}
 	}
 	return strings.TrimSpace(s)
+}
+
+// stripMarkedParens 单趟扫描并删除「括号内含内部标记」的整段；其余括号原样保留。
+func stripMarkedParens(s, open, closeCh string) string {
+	var b strings.Builder
+	i := 0
+	for {
+		relStart := strings.Index(s[i:], open)
+		if relStart < 0 {
+			b.WriteString(s[i:])
+			return b.String()
+		}
+		start := i + relStart
+		relClose := strings.Index(s[start:], closeCh)
+		if relClose < 0 {
+			b.WriteString(s[i:])
+			return b.String()
+		}
+		end := start + relClose + len(closeCh)
+		b.WriteString(s[i:start])
+		segment := s[start:end]
+		if !hasInternalTitleMarker(segment) {
+			b.WriteString(segment)
+		}
+		i = end
+	}
+}
+
+func hasInternalTitleMarker(segment string) bool {
+	for _, m := range internalTitleMarkers {
+		if strings.Contains(segment, m) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasMarkerPrefix(tail string) bool {
+	for _, m := range internalTitleMarkers {
+		if strings.HasPrefix(tail, m) {
+			return true
+		}
+	}
+	return false
 }
 
 // truncateTitle 按字符截断并在标点处收尾。
@@ -260,4 +269,30 @@ var VulnClassLabels = map[string]string{
 	"reverse_shell":    "反弹 Shell",
 	"privesc":          "权限提升",
 	"other":            "其他",
+}
+
+// containsVulnToken 判断 token 是否以「独立词」形式出现：前后不紧邻字母/数字。
+// 裸 strings.Contains 会把 forced_browsing（目录遍历）、source_code_disclosure、
+// resource_exhaustion 里的 "rce" 子串误判成「远程命令执行」（实测复现）。
+// s 已小写，只需考虑小写字母与数字。
+func containsVulnToken(s, token string) bool {
+	idx := 0
+	for {
+		rel := strings.Index(s[idx:], token)
+		if rel < 0 {
+			return false
+		}
+		start := idx + rel
+		end := start + len(token)
+		beforeOK := start == 0 || !isVulnWordByte(s[start-1])
+		afterOK := end >= len(s) || !isVulnWordByte(s[end])
+		if beforeOK && afterOK {
+			return true
+		}
+		idx = start + 1
+	}
+}
+
+func isVulnWordByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }

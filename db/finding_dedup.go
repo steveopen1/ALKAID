@@ -41,6 +41,11 @@ func findingDedupKey(vulnClass string, assetIDs []int64, evidence string) string
 	if class == "" {
 		return "" // 没有漏洞类别就无法可靠判同
 	}
+	if class == "other" {
+		// 「其他」是兜底桶：任何未识别类别都会落进来，拿它当键会把两条不同的漏洞
+		// 并成一条。误合 = 报告少报一个漏洞，代价高于漏判（与包注释同一取舍）。
+		return ""
+	}
 	target := normalizeDedupTarget(evidence)
 	if target == "" {
 		return "" // 没有端点信息，跳过（不猜）

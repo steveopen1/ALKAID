@@ -450,7 +450,7 @@ func (s *Server) findingUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}
-	if err := s.m.pg.UpdateFindingEnrichmentFields(id, strings.TrimSpace(body.Name),
+	if err := s.m.pg.UpdateFindingEnrichmentFields(id, db.NormalizeFindingTitle(strings.TrimSpace(body.Name)),
 		strings.TrimSpace(body.Target), strings.TrimSpace(body.Severity), strings.TrimSpace(body.Status)); err != nil {
 		writeErrInternal(w, 500, "保存失败: ", err)
 		return

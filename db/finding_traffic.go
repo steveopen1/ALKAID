@@ -344,8 +344,8 @@ type RecordedFinding struct {
 	// 调用方（report_finding 工具）据此在返回里提示 agent 不要重复上报。
 	DuplicateOf int64
 	FindingID   int64           `json:"finding_id,string"`
-	NodeID    int64           `json:"finding_node_id,string"`
-	Traffic   *FindingTraffic `json:"traffic"`
+	NodeID      int64           `json:"finding_node_id,string"`
+	Traffic     *FindingTraffic `json:"traffic"`
 }
 
 // ctx 由调用方传入本次事务所用的上下文（而非在内部取 context.Background）：
@@ -353,7 +353,7 @@ type RecordedFinding struct {
 func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, prepared []PreparedTrafficEvidence) (*RecordedFinding, error) {
 	// Tool evidence is untrusted bytes; sanitize every text/JSON destination before
 	// starting the multi-table write so PostgreSQL cannot roll back the whole finding.
-	in.VulnClass = utf8Clean(in.VulnClass)
+	in.VulnClass = NormalizeVulnClass(utf8Clean(in.VulnClass))
 	in.Name = NormalizeFindingTitle(utf8Clean(in.Name))
 	in.Severity = utf8Clean(in.Severity)
 	in.Summary = utf8Clean(in.Summary)

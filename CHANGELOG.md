@@ -6,6 +6,34 @@
 
 ## [Unreleased]
 
+### Fixed
+
+#### 漏洞上报体系审计出的 5 个 bug（含 1 个会把 worker 卡死）
+
+1. **标题清洗死循环（严重）**：`stripInternalTitleMarkers` 在「第一个括号不含内部标记、
+   后面还有括号」时把字符串原样拼回再 `continue`，下一轮扫到同一个括号、又原样拼回 ——
+   永远出不去。该函数在 `RecordFindingTx` 里（`LockTaskEvidenceTx` 之后），一旦卡住就是
+   一个**永久挂着 PG 事务的 goroutine**。生产库 16 条标题含 ≥2 个括号、其中 4 条直接命中；
+   而提示词恰好教模型写「招采平台（3 个子域）」这种带括号的第一段 —— 属于必然踩中的地雷。
+   改为单趟左→右扫描（只前进不回扫），并补 4 条真实标题的回归测试。
+2. **类别包含匹配误判**：`forced_browsing` / `source_code_disclosure` / `resource_exhaustion`
+   里都含子串 `rce`，裸 `strings.Contains` 把它们全判成「远程命令执行」。改为按词边界匹配。
+3. **生产写入路径绕过归一**：`evidence.Store.Record`（recorder 非空时的主路径）直接调
+   `RecordFindingTx`，而 `NormalizeVulnClass` 只在遗留的 `db.RecordFinding` 里调用 ——
+   等于「服务端兜底」这层在主路径上是死代码，中文值/别名仍会原样落库并进入去重键。
+   归一移到 `RecordFindingTx` 内部（两条路径都过）。
+4. **去重误合真漏洞**：`NormalizeVulnClass` 永不返回空之后，所有未识别类别都落 `other`，
+   而 `other` 现在能算出去重键 → 同一资产同一端点的两个**不同**漏洞被判成重复，
+   第二条被标 `duplicate` 并从交付报告里排除（报告少报一个漏洞）。按包注释自己的取舍
+   （误合代价高于漏判），`other` 不再参与去重键。
+5. **UI 改名绕过清洗**：`PUT /api/exploration/findings/{id}` 直接写 `name`，不剥内部标记
+   也不截断（人工一改就把「（取代 finding #224）」写回标题）。改走 `NormalizeFindingTitle`。
+
+实测：4 条真实标题此前 2 秒必挂、现在 0.00s 通过；`forced_browsing` 等由 `rce` 变 `other`；
+原始 HTTP 报文与干净 URL 仍归一到同一去重键（原修复未回退）；`go test ./db/` 全绿，
+`./server/` 仅剩既有的 `TestHTTPErrorMessagesAreChinese`（与本次无关）。
+
+
 ### Changed
 
 #### 「发现」改称「漏洞」，并把裸露的内部字段中文化
