@@ -58,8 +58,14 @@ func (s *Server) intentReviewList(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[intent-review] stats: %v", err)
 		stats = db.IntentReviewStats{}
 	}
+	// 按任务筛选的下拉数据源：故意不带筛选条件，否则筛过一次就没法切回别的任务。
+	taskOptions, optErr := pg.IntentReviewTaskOptions(200)
+	if optErr != nil {
+		log.Printf("[intent-review] task options: %v", optErr)
+		taskOptions = nil
+	}
 	writeJSON(w, 200, map[string]any{
-		"items": items, "total": total, "stats": stats,
+		"items": items, "total": total, "stats": stats, "task_options": taskOptions,
 	})
 }
 

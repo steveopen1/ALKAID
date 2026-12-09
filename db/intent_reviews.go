@@ -209,6 +209,43 @@ type IntentReviewStats struct {
 	PrevDaily  []IntentReviewDailyStat `json:"prev_daily"`
 }
 
+// IntentReviewTaskOption 是「按任务筛选」下拉里的一项。
+type IntentReviewTaskOption struct {
+	TaskID   int64  `json:"task_id"`
+	TaskName string `json:"task_name"`
+	Count    int    `json:"count"`
+}
+
+// IntentReviewTaskOptions 返回有审批记录的任务清单（不受当前筛选影响）。
+//
+// 单独查一次而不是从 ByTask 里取：ByTask 既有筛选（选了一个任务就只剩它自己）
+// 又限了 Top 10，拿来当下拉数据源会导致「筛过一次就再也选不回别的任务」。
+func (d *DB) IntentReviewTaskOptions(limit int) ([]IntentReviewTaskOption, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	rows, err := d.Query(`SELECT task_id,
+       COALESCE(NULLIF(MAX(task_name),''), '#'||task_id::text) AS tname,
+       COUNT(*) AS n
+FROM intent_reviews
+GROUP BY 1
+ORDER BY 3 DESC, 1 DESC
+LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]IntentReviewTaskOption, 0, 16)
+	for rows.Next() {
+		var item IntentReviewTaskOption
+		if err := rows.Scan(&item.TaskID, &item.TaskName, &item.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
 // IntentReviewStats 计算图表要用的聚合：结论分布 / 来源分布 / 任务 Top / 28 天趋势。
 func (d *DB) IntentReviewStats(f IntentReviewFilter) (IntentReviewStats, error) {
 	var out IntentReviewStats

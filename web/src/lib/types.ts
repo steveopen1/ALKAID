@@ -2643,10 +2643,19 @@ export interface IntentReviewStats {
   prev_daily: IntentReviewDailyStat[];
 }
 
+/** 「按任务筛选」下拉的一项：有审批记录的任务（count 为该任务记录数）。 */
+export interface IntentReviewTaskOption {
+  task_id: number;
+  task_name: string;
+  count: number;
+}
+
 export interface IntentReviewPage {
   items: IntentReview[];
   total: number;
   stats: IntentReviewStats;
+  /** 不受当前筛选影响的完整任务清单，供筛选下拉使用。 */
+  task_options?: IntentReviewTaskOption[];
 }
 
 export interface IntentReviewQuery {

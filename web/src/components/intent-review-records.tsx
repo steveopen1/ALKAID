@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import type { IntentReview, IntentReviewStats } from "@/lib/types";
+import type { IntentReview, IntentReviewStats, IntentReviewTaskOption } from "@/lib/types";
 
 const DECISION_LABEL: Record<string, string> = {
   approve: "通过",
@@ -118,6 +118,9 @@ export function IntentReviewRecords({ taskId }: { taskId?: string }) {
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(50);
   const [expanded, setExpanded] = React.useState<number | null>(null);
+  // 按任务筛选（仅全局视图启用；任务页子 tab 本来就被 taskId 钉死了）。
+  const [taskFilter, setTaskFilter] = React.useState<number | undefined>(undefined);
+  const [taskOptions, setTaskOptions] = React.useState<IntentReviewTaskOption[]>([]);
 
   // 搜索输入防抖：按住键不放不该每敲一下打一个请求。
   React.useEffect(() => {
@@ -128,7 +131,14 @@ export function IntentReviewRecords({ taskId }: { taskId?: string }) {
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  const queryTaskId = taskId ? Number(taskId) : undefined;
+  // 首次进入时从 URL 恢复 ?task=28，刷新/分享链接都还能回到同一份筛选结果。
+  React.useEffect(() => {
+    if (taskId) return;
+    const raw = new URLSearchParams(window.location.search).get("task");
+    if (raw && /^\d+$/.test(raw) && Number(raw) > 0) setTaskFilter(Number(raw));
+  }, [taskId]);
+
+  const queryTaskId = taskId ? Number(taskId) : taskFilter;
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -145,6 +155,8 @@ export function IntentReviewRecords({ taskId }: { taskId?: string }) {
       setItems(r.items ?? []);
       setTotal(r.total ?? 0);
       setStats(r.stats ?? null);
+      // task_options 是后端不带筛选算出来的，切换筛选不会丢选项。
+      setTaskOptions(r.task_options ?? []);
     } catch (e) {
       setError((e as Error).message || "加载失败");
       setItems([]);
@@ -158,14 +170,35 @@ export function IntentReviewRecords({ taskId }: { taskId?: string }) {
     void load();
   }, [load]);
 
-  const hasFilters = decision !== "all" || source !== "all" || search !== "";
+  // 下拉首项是「全部任务」；URL 里带了一个没有记录的任务时，临时补一项免得选中态看不见。
+  const taskChoices = React.useMemo<IntentReviewTaskOption[]>(() => {
+    const list = [...taskOptions];
+    if (taskFilter && !list.some((item) => item.task_id === taskFilter)) {
+      list.unshift({ task_id: taskFilter, task_name: `#${taskFilter}`, count: 0 });
+    }
+    return [{ task_id: 0, task_name: "全部任务", count: 0 }, ...list];
+  }, [taskOptions, taskFilter]);
+  const selectedTask = taskChoices.find((item) => (item.task_id || undefined) === taskFilter) ?? taskChoices[0];
+
+  const hasFilters = decision !== "all" || source !== "all" || search !== "" || taskFilter !== undefined;
   const clearFilters = () => {
     setDecision("all");
     setSource("all");
     setSearchInput("");
     setSearch("");
-    setPage(1);
+    selectTask(undefined);
   };
+
+  // 选中任务：写回 URL（?task=28）+ 重置分页。分享或刷新都能复现同一视图。
+  function selectTask(id: number | undefined) {
+    if (taskId) return;
+    setTaskFilter(id);
+    setPage(1);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("task", String(id));
+    else url.searchParams.delete("task");
+    window.history.replaceState(null, "", url.toString());
+  }
 
   const summary = stats?.summary;
   const decisionSegments = (stats?.by_decision ?? []).map((s) => ({
@@ -233,6 +266,26 @@ export function IntentReviewRecords({ taskId }: { taskId?: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {!taskId ? (
+          <Select
+            value={taskFilter ? String(taskFilter) : "all"}
+            onValueChange={(value) => selectTask(value === "all" ? undefined : Number(value))}
+          >
+            <SelectTrigger className="h-8 w-64 text-xs">
+              <SelectValue placeholder="全部任务" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部任务</SelectItem>
+              {taskChoices
+                .filter((item) => item.task_id > 0)
+                .map((item) => (
+                  <SelectItem key={item.task_id} value={String(item.task_id)}>
+                    #{item.task_id} {item.task_name} · {item.count} 条
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         <div className="relative">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
           <Input
