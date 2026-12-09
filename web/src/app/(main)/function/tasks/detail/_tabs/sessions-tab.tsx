@@ -15,6 +15,7 @@ import {
   Bot,
   BrainIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   CircleXIcon,
   ClockIcon,
   HistoryIcon,
@@ -52,6 +53,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -199,6 +208,27 @@ const TokenMetrics = React.forwardRef<
 TokenMetrics.displayName = "TokenMetrics";
 
 // fmtDuration renders an elapsed milliseconds span compactly (90s → 1m30s).
+// 工程师会话的状态分组：跑得越久列表越长（每跑一条意图就多一个会话），
+// 平铺列表在几十上百条时没法看，按状态分组 + 默认折叠「已经结束的」才扫得动。
+const WORKER_GROUPS: { key: string; label: string; statuses: SessionStatus[]; defaultOpen: boolean }[] = [
+  { key: "running", label: "执行中", statuses: ["running"], defaultOpen: true },
+  { key: "pending", label: "待领取", statuses: ["pending"], defaultOpen: true },
+  { key: "paused", label: "暂停 / 受阻", statuses: ["paused", "blocked"], defaultOpen: false },
+  { key: "done", label: "已完成 / 收敛", statuses: ["done", "exhausted"], defaultOpen: false },
+  { key: "other", label: "停止 / 删除", statuses: ["stopped", "deleted"], defaultOpen: false },
+];
+
+// 「工作中」的三种口径。严格 running 只覆盖真正在跑的；最近活跃把刚结束不久的也算上，
+// 避免 worker 交完活、状态已经变 done 但你还在盯这条线时它突然从列表里消失。
+type WorkerMode = "all" | "working" | "recent";
+const WORKER_MODE_LABEL: Record<WorkerMode, string> = {
+  all: "全部",
+  working: "仅执行中",
+  recent: "最近 5 分钟活跃",
+};
+const WORKER_MODE_ITEMS: WorkerMode[] = ["all", "working", "recent"];
+const RECENT_ACTIVE_MS = 5 * 60 * 1000;
+
 const roleMeta = {
   mainagent: { label: "主 Agent", icon: UserIcon },
   planner: { label: "规划 Planner", icon: BrainIcon },
@@ -1324,28 +1354,42 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
 
   const workerSessions = React.useMemo(() => allIntents.map(intentToSession), [allIntents]);
 
-  // 「仅看工作中」：工程师会话可能有几十上百条（每跑一条意图就多一个），
-  // 想盯进度时最需要的是「现在谁在跑」，而不是从头翻。默认仍显示全部，
-  // 开关持久化到 localStorage，刷新/切换任务后保持用户偏好。
-  const ONLY_WORKING_KEY = "alkaid_sessions_only_working";
-  const [onlyWorking, setOnlyWorking] = React.useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
+  // 工程师列表的「口径」与分组折叠状态。
+  // 口径持久化到 localStorage（旧的布尔键 alkaid_sessions_only_working 做一次迁移），
+  // 折叠状态只记在本次会话内 —— 它更像临时浏览状态，不是偏好。
+  const WORKER_MODE_KEY = "alkaid_sessions_worker_mode";
+  const LEGACY_ONLY_WORKING_KEY = "alkaid_sessions_only_working";
+  const [workerMode, setWorkerMode] = React.useState<WorkerMode>(() => {
+    if (typeof window === "undefined") return "all";
     try {
-      return window.localStorage.getItem(ONLY_WORKING_KEY) === "1";
+      const saved = window.localStorage.getItem(WORKER_MODE_KEY);
+      if (saved === "all" || saved === "working" || saved === "recent") return saved;
+      if (window.localStorage.getItem(LEGACY_ONLY_WORKING_KEY) === "1") return "working";
     } catch {
-      return false;
+      /* 隐私模式读不到就用默认 */
     }
+    return "all";
   });
   React.useEffect(() => {
     try {
-      window.localStorage.setItem(ONLY_WORKING_KEY, onlyWorking ? "1" : "0");
+      window.localStorage.setItem(WORKER_MODE_KEY, workerMode);
     } catch {
-      /* 隐私模式下不可写，忽略即可，不影响本次会话内的开关行为 */
+      /* 写不进去不影响本次会话内的行为 */
     }
-  }, [onlyWorking]);
-  const isWorkingSession = React.useCallback(
-    (s: Session) => s.live || s.status === "running",
-    [],
+  }, [workerMode]);
+  const [openWorkerGroups, setOpenWorkerGroups] = React.useState<Record<string, boolean>>({});
+  // 口径过滤：working=严格 running；recent=running 或 5 分钟内有活动。
+  const workerMatches = React.useCallback(
+    (s: Session) => {
+      if (workerMode === "all") return true;
+      if (s.status === "running" || s.live) return true;
+      if (workerMode === "recent") {
+        const t = Date.parse(s.last_activity || "");
+        return Number.isFinite(t) && Date.now() - t <= RECENT_ACTIVE_MS;
+      }
+      return false;
+    },
+    [workerMode],
   );
   const intentsHasMore = hasLoadedOlderIntentsPage ? olderIntentsHasMore : firstIntentsHasMore;
 
@@ -2061,9 +2105,22 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                 if (!all.length) return null;
                 // 只在工程师分组生效：主 Agent / 规划 / 审核 / 系统都是常驻单条，
                 // 给它们加筛选既没意义也没得筛。
-                const filteringWorkers = role === "worker" && onlyWorking;
-                const items = filteringWorkers ? all.filter(isWorkingSession) : all;
+                const isWorkerGroup = role === "worker";
+                const items = isWorkerGroup ? all.filter(workerMatches) : all;
                 const hiddenCount = all.length - items.length;
+                // 工程师按状态分组（带可折叠子头）；其它角色都是常驻单条，照旧平铺。
+                const rows: { group?: { key: string; label: string; count: number; open: boolean }; s?: Session }[] = [];
+                if (isWorkerGroup) {
+                  for (const g of WORKER_GROUPS) {
+                    const list = items.filter((s) => g.statuses.includes(s.status));
+                    if (!list.length) continue;
+                    const open = openWorkerGroups[g.key] ?? g.defaultOpen;
+                    rows.push({ group: { key: g.key, label: g.label, count: list.length, open } });
+                    if (open) for (const s of list) rows.push({ s });
+                  }
+                } else {
+                  for (const s of items) rows.push({ s });
+                }
                 const Meta = roleMeta[role];
                 return (
                   <div key={role} className="flex flex-col gap-0.5">
@@ -2071,33 +2128,53 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                       <Meta.icon className="size-3.5" />
                       {Meta.label}
                       {role === "worker" && (
-                        <button
-                          type="button"
-                          onClick={() => setOnlyWorking((v) => !v)}
-                          aria-pressed={onlyWorking}
-                          title={
-                            onlyWorking
-                              ? `当前只显示正在工作的工程师（另有 ${hiddenCount} 条已隐藏），点击显示全部`
-                              : "只看正在工作的工程师，隐藏已完成/待领取的会话"
-                          }
-                          className={cn(
-                            "ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors",
-                            onlyWorking
-                              ? "bg-primary/10 text-primary ring-1 ring-primary/30"
-                              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "size-1.5 rounded-full",
-                              onlyWorking ? "bg-emerald-500" : "bg-muted-foreground/40",
-                            )}
-                          />
-                          仅看工作中
-                          {onlyWorking && hiddenCount > 0 && (
-                            <span className="tabular-nums opacity-70">·{hiddenCount} 隐藏</span>
-                          )}
-                        </button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              title="切换工程师列表的显示口径"
+                              className={cn(
+                                "ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors",
+                                workerMode === "all"
+                                  ? "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                                  : "bg-primary/10 text-primary ring-1 ring-primary/30",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  workerMode === "all" ? "bg-muted-foreground/40" : "bg-emerald-500",
+                                )}
+                              />
+                              {WORKER_MODE_LABEL[workerMode]}
+                              {workerMode !== "all" && hiddenCount > 0 && (
+                                <span className="tabular-nums opacity-70">·{hiddenCount} 隐藏</span>
+                              )}
+                              <ChevronDownIcon className="size-3 opacity-60" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+                              显示口径
+                            </DropdownMenuLabel>
+                            {WORKER_MODE_ITEMS.map((mode) => (
+                              <DropdownMenuItem
+                                key={mode}
+                                onSelect={() => setWorkerMode(mode)}
+                                className="flex items-center justify-between text-xs"
+                              >
+                                <span>{WORKER_MODE_LABEL[mode]}</span>
+                                {workerMode === mode ? (
+                                  <span className="text-[10px] text-primary">当前</span>
+                                ) : null}
+                              </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-[10px] font-normal text-muted-foreground">
+                              共 {all.length} 条工程师会话
+                            </DropdownMenuLabel>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                       {role === "mainagent" && (
                         <button
@@ -2117,7 +2194,30 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         </button>
                       )}
                     </div>
-                    {items.map((s) => {
+                    {rows.map((row) => {
+                      if (row.group) {
+                        const g = row.group;
+                        return (
+                          <button
+                            key={`group-${g.key}`}
+                            type="button"
+                            onClick={() => setOpenWorkerGroups((prev) => ({ ...prev, [g.key]: !g.open }))}
+                            aria-expanded={g.open}
+                            title={g.open ? `收起「${g.label}」` : `展开「${g.label}」`}
+                            className="mt-0.5 flex w-full items-center gap-1 rounded px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                          >
+                            {g.open ? (
+                              <ChevronDownIcon className="size-3 shrink-0" />
+                            ) : (
+                              <ChevronRightIcon className="size-3 shrink-0" />
+                            )}
+                            <span className="truncate">{g.label}</span>
+                            <span className="ml-auto shrink-0 tabular-nums opacity-70">{g.count}</span>
+                          </button>
+                        );
+                      }
+                      const s = row.s;
+                      if (!s) return null;
                       const meta = s.role === "worker" ? sessionMeta.get(s.id) : undefined;
                       return (
                         <SessionItem
@@ -2143,12 +2243,14 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         />
                       );
                     })}
-                    {filteringWorkers && items.length === 0 && (
+                    {isWorkerGroup && items.length === 0 && (
                       <div className="px-2 py-1 text-xs text-muted-foreground">
-                        当前没有正在工作的工程师（共 {all.length} 条已隐藏）
+                        {workerMode === "all"
+                          ? "暂无工程师会话。"
+                          : `当前没有${WORKER_MODE_LABEL[workerMode]}的工程师（共 ${all.length} 条已隐藏）`}
                       </div>
                     )}
-                    {role === "worker" && intentsHasMore && !filteringWorkers && (
+                    {role === "worker" && intentsHasMore && workerMode === "all" && (
                       <button
                         type="button"
                         onClick={loadOlderIntents}
@@ -2416,29 +2518,6 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                 {isMain || isTeam ? (
                   // 与对话页一致：composer 是浮起的圆角白卡（22px），发送键 40px 圆形。
                   <div className="px-4 pb-3" {...composerIntake}>
-                    {attachments.length > 0 && (
-                      <div className="mb-2 flex flex-wrap gap-1.5">
-                        {attachments.map((a) => (
-                          <div
-                            key={a.path}
-                            className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
-                            title={a.path}
-                          >
-                            <PaperclipIcon className="size-3 shrink-0 text-primary" />
-                            <span className="max-w-[160px] truncate">{a.name}</span>
-                            <span className="text-muted-foreground">{fmtBytes(a.size)}</span>
-                            <button
-                              type="button"
-                              className="ml-0.5 text-muted-foreground hover:text-foreground"
-                              onClick={() => setAttachments((p) => p.filter((x) => x.path !== a.path))}
-                              title="移除"
-                            >
-                              <XIcon className="size-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -2473,6 +2552,31 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         {mainBusy ? "运行中" : isTeam ? "可协派" : "可交互"}
                       </span>
                     </div>
+                    {/* 附件 chip 放在卡片内部（上下文条之下、输入框之上）：
+                        以前它挂在卡片外面，图标会飘在输入框左上方、与卡片左边缘对不齐。 */}
+                    {attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 px-2.5 pt-2">
+                        {attachments.map((a) => (
+                          <div
+                            key={a.path}
+                            className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
+                            title={a.path}
+                          >
+                            <PaperclipIcon className="size-3 shrink-0 text-primary" />
+                            <span className="max-w-[160px] truncate">{a.name}</span>
+                            <span className="shrink-0 text-muted-foreground">{fmtBytes(a.size)}</span>
+                            <button
+                              type="button"
+                              className="ml-0.5 shrink-0 text-muted-foreground hover:text-foreground"
+                              onClick={() => setAttachments((p) => p.filter((x) => x.path !== a.path))}
+                              title="移除"
+                            >
+                              <XIcon className="size-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <InputGroup
                       className={cn(
                         // 输入区不要自己画边框/焦点环：整张卡已经是容器，
