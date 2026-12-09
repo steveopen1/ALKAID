@@ -7,7 +7,7 @@
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
-当前版本 **0.3.2** · Git Tag **v0.3.2**
+当前版本 **0.3.3** · Git Tag **v0.3.3**
 
 > **本分支重点二开**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关。
@@ -128,9 +128,9 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.2/artex-0.3.2-linux-amd64.deploy.tar.gz
-tar xzf artex-0.3.2-linux-amd64.deploy.tar.gz
-sudo bash install.sh --server artex-0.3.2-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.3/artex-0.3.3-linux-amd64.deploy.tar.gz
+tar xzf artex-0.3.3-linux-amd64.deploy.tar.gz
+sudo bash install.sh --server artex-0.3.3-linux-amd64.deploy.tar.gz
 ```
 
 `install.sh --server` 会：安装 PostgreSQL 与运行依赖 → 幂等创建 `artex` 库/账号（密码随机生成，
@@ -174,12 +174,12 @@ Releases 提供 5 个平台的 zip，以及 linux-amd64 一键部署包：
 
 | 产物 | 平台 | 说明 |
 | --- | --- | --- |
-| `artex-0.3.2-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
-| `artex-0.3.2-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
-| `artex-0.3.2-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
-| `artex-0.3.2-darwin-amd64.zip` | macOS Intel | 免安装 |
-| `artex-0.3.2-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
-| `artex-0.3.2-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
+| `artex-0.3.3-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
+| `artex-0.3.3-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
+| `artex-0.3.3-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
+| `artex-0.3.3-darwin-amd64.zip` | macOS Intel | 免安装 |
+| `artex-0.3.3-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
+| `artex-0.3.3-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
 | `SHA256SUMS` | — | 覆盖全部 zip 与 linux-amd64 部署包 |
 
 Linux / macOS 解压后：
