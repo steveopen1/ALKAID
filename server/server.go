@@ -1161,6 +1161,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/exploration/findings/{id}/generate-report", s.generateFindingReport)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/retests", s.listFindingRetests)
 	mux.HandleFunc("GET /api/exploration/findings/retests/active", s.listActiveFindingRetests)
+	mux.HandleFunc("GET /api/exploration/findings/retests/overview", s.findingRetestOverview)
+	mux.HandleFunc("POST /api/exploration/findings/retests/batch", s.startFindingRetestsBatch)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/retests", s.startFindingRetest)
 	// 攻击现场还原：一次还原一份 Markdown 复盘，按漏洞缓存复用。
 	mux.HandleFunc("GET /api/exploration/findings/forensics/active", s.listActiveFindingForensics)

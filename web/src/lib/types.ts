@@ -797,6 +797,64 @@ export interface FindingDeepenResponse {
 }
 
 // FindingStats 是发现全表聚合(统计卡 + 漏洞类型下拉),服务端计算,不受分页影响。
+// ── 复测态势（交付中心「复测概览」）─────────────────────────────────────────
+// 口径：修复率分母是「有明确结论的最新一次复测」(fixed+reproduced)，
+// inconclusive/failed 不入分母；「已复测」按漏洞去重，每个漏洞只看最新结论。
+export interface RetestOverviewVerdicts {
+  fixed: number;
+  reproduced: number;
+  inconclusive: number;
+  failed: number;
+  pending: number;
+  running: number;
+}
+
+export interface RetestOverviewRow {
+  total: number;
+  retested: number;
+  fixed: number;
+  fix_rate: number;
+  cover_rate: number;
+}
+
+export interface RetestSeverityRow extends RetestOverviewRow {
+  severity: Severity;
+}
+
+export interface RetestTaskRow extends RetestOverviewRow {
+  task_id: number;
+  task_name: string;
+}
+
+export interface RetestTrendPoint {
+  day: string;
+  runs: number;
+  fixed: number;
+  reproduced: number;
+}
+
+export interface FindingRetestOverview {
+  total: number;
+  retested: number;
+  never: number;
+  runs: number;
+  active: number;
+  conclusive: number;
+  fixed: number;
+  fix_rate: number;
+  cover_rate: number;
+  verdicts: RetestOverviewVerdicts;
+  by_severity: RetestSeverityRow[];
+  by_task: RetestTaskRow[];
+  trend: RetestTrendPoint[];
+}
+
+export interface BatchRetestResult {
+  created: number[];
+  skipped: number[];
+  failed: { id: number; error: string }[];
+}
+
 export interface FindingStats {
   distinct?: FindingDistinctStats;
   total: number;

@@ -70,7 +70,9 @@ import type {
   FindingForensics,
   FindingGroupsPage,
   FindingQuery,
+  BatchRetestResult,
   FindingRetest,
+  FindingRetestOverview,
   FindingStats,
   FindingStatus,
   FindingsPage,
@@ -804,6 +806,13 @@ export const tasksApi = {
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,
     }),
+  // 复测态势：与列表共用 findingFilterParams，切任务/公司时口径一致。
+  findingRetestOverview: (q: Omit<FindingQuery, "page" | "pageSize">) =>
+    get<FindingRetestOverview>(`/exploration/findings/retests/overview?${findingFilterParams(q).toString()}`),
+  // 批量发起复测：后端逐条复用单条发起的前置校验，返回 created/skipped/failed。
+  startFindingRetestsBatch: (ids: number[], notes: string) =>
+    post<BatchRetestResult>("/exploration/findings/retests/batch", { ids, notes }),
+
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
