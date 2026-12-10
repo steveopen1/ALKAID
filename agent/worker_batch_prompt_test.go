@@ -17,7 +17,7 @@ import (
 func TestWorkerSystemIncludesBatchGuidance(t *testing.T) {
 	for _, override := range []string{"", "只做资产梳理，不要动目标"} {
 		got := workerSystem("", "", "/tmp/data", "/tmp/run", "work#1", override)
-		for _, want := range []string{"批量化取证", "多个工具调用", "run_in_background"} {
+		for _, want := range []string{"批量化取证", "一条命令做完一批事", "默认发 2–4 个工具调用", "run_in_background"} {
 			if !strings.Contains(got, want) {
 				t.Fatalf("override=%q 时 system prompt 缺少 %q（批量化约束被丢了）", override, want)
 			}

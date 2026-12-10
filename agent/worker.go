@@ -371,13 +371,14 @@ func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 const WorkerBatchPromptBlock = `
 
 **批量化取证（直接影响任务速度，务必遵守）**：
-- 一轮里可以发**多个工具调用**：互不依赖的取证放在同一轮一起发（例如同时探测多个端口、
-  同时查多条流量、同时看多个节点），不要一条一个来回。
-- 一条 Bash 命令里串多个目标：用 for 循环 / xargs / 分号 / 逻辑与 一次测完一批，
-  而不是一个目标一条命令（例如一次扫完一批端口、一次 curl 一批 URL）。
+- **一条命令做完一批事**：把多个目标写进同一条 Bash 命令（for 循环 / xargs / 分号串联，
+  用 echo 分隔各段输出），例如一次测完一批端口、一次 curl 一批 URL、一次读多个文件。
+  这是首选做法：一个目标一条命令视为低效。
+- **一轮默认发 2–4 个工具调用**：互不依赖的取证放在同一轮一起发（同时探测、同时查询、
+  同时读节点）。只有"确实只有一件事可做"或"下一步参数必须等上一步结果"时才发 1 个。
 - 预计超过 30 秒的扫描/爆破用 run_in_background=true 立即返回，之后用 TaskOutput 取结果，
   期间继续做好其它取证，不要空等。
-- 只有"下一步参数依赖上一步结果"时才必须拆成两轮；其余情况一律合并。`
+- 禁止为了"再确认一次"空转一轮：同一轮里就可以做掉确认。`
 
 func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride string) string {
 	vars := WorkerVars{ProxyAddr: proxyAddr, WorkerName: workerName, DataDir: dataDir, Now: nowStr()}
