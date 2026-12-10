@@ -28,8 +28,8 @@ import {
   ZapIcon,
 } from "lucide-react";
 
-import { AnimatedNumber } from "@/components/animated-number";
-import { DistributionBar, GlowPanel, GradientStat, RankBars, type VizTone } from "@/components/biz-viz";
+import { DistributionBar, GlowPanel, RankBars, type VizTone } from "@/components/biz-viz";
+import { EngineGauge, IndicatorLights } from "@/components/efficiency-gauges";
 import { Button } from "@/components/ui/button";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { openSSE } from "@/lib/api/http";
@@ -244,6 +244,49 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
   const idlePct = pctOf(split?.idle_sec ?? 0, total);
   const thr = eff?.throughput;
 
+  // ── 仪表读数 ────────────────────────────────────────────────────────────
+  // 仪表语义统一为「越往红区越需注意」：
+  //   时速=吞吐（高位是猛，仅作视觉红线）/ 转速=占用率 / 水温=LLM 延迟 / 压力=压缩压力
+  const workerRole = eff?.by_role.find((r) => r.role === "worker");
+  const workerAvgSec = workerRole ? workerRole.avg_ms / 1000 : 0;
+  const workerP90Sec = workerRole ? workerRole.p90_ms / 1000 : 0;
+  const busyPct = Math.round(100 - idlePct);
+  const speed = thr?.per_hour ?? 0;
+  const speedMax = 24;
+  const ctxTrend = eff?.context_trend ?? [];
+  const ctxP90K = ctxTrend.length ? Math.round(ctxTrend[ctxTrend.length - 1].p90_in / 1000) : 0;
+  // 压缩压力：p90 上下文相对 200K 窗口自动压缩阈值（167K）的比例
+  const ctxPressure = Math.min(120, Math.round((ctxP90K / 167) * 100));
+  const pending = thr?.pending ?? 0;
+
+  const lights = [
+    {
+      label: "队列",
+      level: (pending > 0 ? "ok" : "warn") as "ok" | "warn" | "bad",
+      detail: pending > 0 ? `待领取 ${pending} 条意图` : "队列已空：planner 未产出或任务收尾，worker 会空转",
+    },
+    {
+      label: "并发",
+      level: ((thr?.running ?? 0) >= (data?.workers ?? 1) ? "ok" : (thr?.running ?? 0) > 0 ? "warn" : "warn") as "ok" | "warn" | "bad",
+      detail: `在跑 ${thr?.running ?? 0} / ${data?.workers ?? 0} 个 worker 槽位`,
+    },
+    {
+      label: "延迟",
+      level: (workerAvgSec >= 25 ? "bad" : workerAvgSec >= 18 ? "warn" : "ok") as "ok" | "warn" | "bad",
+      detail: `worker 平均 ${workerAvgSec.toFixed(1)}s / p90 ${workerP90Sec.toFixed(1)}s`,
+    },
+    {
+      label: "上下文",
+      level: (ctxPressure >= 85 ? "bad" : ctxPressure >= 65 ? "warn" : "ok") as "ok" | "warn" | "bad",
+      detail: `p90 ${ctxP90K}K tokens，占自动压缩阈值（167K）的 ${ctxPressure}%`,
+    },
+    {
+      label: "空闲",
+      level: (idlePct >= 60 ? "bad" : idlePct >= 40 ? "warn" : "ok") as "ok" | "warn" | "bad",
+      detail: `worker 空闲率 ${idlePct}%（窗口 ${eff?.window_hours ?? 24}h）`,
+    },
+  ];
+
   const roleRows = (eff?.by_role ?? []).map((r) => ({
     role: r.role,
     label: r.role === "worker" ? "worker（执行者）" : r.role === "planner" ? "planner（规划）" : r.role,
@@ -361,53 +404,81 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
             </div>
           </GlowPanel>
 
-          <GlowPanel tone="amber">
-            <div className="mb-2 flex items-center gap-2">
-              <AlertTriangleIcon className="size-4 text-amber-500" />
-              <span className="text-sm font-medium">瓶颈判定</span>
-              <span className="text-muted-foreground text-[11px]">按当前窗口实时生成</span>
+          {/* 仪表台：把效率读数做成发动机工况（时速/转速/水温/压力） */}
+          <div className="relative overflow-hidden rounded-xl border bg-[radial-gradient(120%_120%_at_50%_-20%,rgba(56,189,248,0.10),rgba(2,6,23,0.35))] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm font-medium">发动机工况</span>
+                <span className="text-muted-foreground text-[10px]">指针随实时帧走动 · 红区=需注意</span>
+              </div>
+              {/* 里程表：累计完成意图 */}
+              <div className="flex items-center gap-1.5">
+                {String(thr?.done ?? 0)
+                  .padStart(4, "0")
+                  .split("")
+                  .map((d, i) => (
+                    <span
+                      key={i}
+                      className="rounded border bg-black/50 px-1 py-0.5 font-mono text-sm tabular-nums text-emerald-400 shadow-[inset_0_0_6px_rgba(16,185,129,0.35)]"
+                    >
+                      {d}
+                    </span>
+                  ))}
+                <span className="text-muted-foreground ml-1 text-[10px] tracking-wide uppercase">累计完成</span>
+              </div>
             </div>
-            <ul className="space-y-1.5">
-              {(data?.diagnosis ?? []).map((d, i) => (
-                <li key={i} className="flex gap-2 text-sm leading-relaxed">
-                  <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                    {i + 1}
-                  </span>
-                  <span>{d}</span>
-                </li>
-              ))}
-            </ul>
-          </GlowPanel>
 
-          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-            <GradientStat
-              icon={<GaugeIcon className="size-3.5" />}
-              label="吞吐"
-              value={`${(thr?.per_hour ?? 0).toFixed(1)} 意图/时`}
-              hint={`完成 ${thr?.done ?? 0} · 在跑 ${thr?.running ?? 0} · 待领取 ${thr?.pending ?? 0}`}
-              tone={(thr?.pending ?? 0) > 0 ? "blue" : "amber"}
-            />
-            <GradientStat
-              icon={<ClockIcon className="size-3.5" />}
-              label="意图耗时 p50 / p90"
-              value={`${formatDur(thr?.p50_sec ?? 0)} / ${formatDur(thr?.p90_sec ?? 0)}`}
-              hint={`平均排队 ${formatDur(thr?.avg_queue_sec ?? 0)}`}
-              tone="blue"
-            />
-            <GradientStat
-              icon={<ZapIcon className="size-3.5" />}
-              label="LLM 往返占比"
-              value={<AnimatedNumber value={llmPct} format={(n) => `${Math.round(n)}%`} />}
-              hint={`${formatDur(split?.llm_sec ?? 0)} / 总工时 ${formatDur(split?.total_sec ?? 0)}`}
-              tone={llmPct > 50 ? "amber" : "blue"}
-            />
-            <GradientStat
-              icon={<TimerIcon className="size-3.5" />}
-              label="worker 空闲率"
-              value={<AnimatedNumber value={idlePct} format={(n) => `${Math.round(n)}%`} />}
-              hint={idlePct > 40 ? "队列供不上或任务已收尾" : "执行基本饱和"}
-              tone={idlePct > 40 ? "amber" : "emerald"}
-            />
+            <div className="grid grid-cols-2 gap-x-2 gap-y-4 md:grid-cols-4">
+              <EngineGauge
+                label="时速 · 吞吐"
+                unit="意图/时"
+                value={speed}
+                min={0}
+                max={speedMax}
+                warnAt={14}
+                redAt={20}
+                format={(v) => v.toFixed(1)}
+                hint={`完成 ${thr?.done ?? 0} · 窗口 ${eff?.window_hours ?? 24}h`}
+              />
+              <EngineGauge
+                label="转速 · 占用"
+                unit="%"
+                value={busyPct}
+                min={0}
+                max={100}
+                warnAt={85}
+                redAt={96}
+                hint={`${thr?.running ?? 0}/${data?.workers ?? 0} 槽位在跑`}
+              />
+              <EngineGauge
+                label="水温 · LLM 延迟"
+                unit="秒/次"
+                value={workerAvgSec}
+                min={0}
+                max={40}
+                warnAt={18}
+                redAt={25}
+                format={(v) => v.toFixed(1)}
+                hint={`p90 ${workerP90Sec.toFixed(1)}s · ${workerRole?.calls ?? 0} 次调用`}
+              />
+              <EngineGauge
+                label="压力 · 上下文"
+                unit="% 阈值"
+                value={ctxPressure}
+                min={0}
+                max={120}
+                warnAt={65}
+                redAt={85}
+                hint={`p90 ${ctxP90K}K tokens（压缩阈值 167K）`}
+              />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+              <IndicatorLights lights={lights} />
+              <span className="text-muted-foreground hidden items-center gap-1 text-[10px] sm:flex">
+                {((data?.diagnosis ?? [])[0] ?? "当前没有明显瓶颈").slice(0, 46)}
+              </span>
+            </div>
           </div>
 
           <GlowPanel tone="blue">
