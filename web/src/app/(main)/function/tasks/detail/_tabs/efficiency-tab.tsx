@@ -180,7 +180,7 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
 
   // 每秒重算一次 now：在跑意图的耗时才会「走秒」。
   React.useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    const t = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(t);
   }, []);
 
@@ -280,6 +280,17 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
                 )}
               </span>
               {connected && !stale ? "实时 · 3s/帧" : connected ? "延迟帧…" : "重连中"}
+            </span>
+            {/* 下一帧进度：每帧到达即归零重走，肉眼可见「正在推送」 */}
+            <span
+              className="hidden h-1 w-16 overflow-hidden rounded-full bg-muted sm:inline-block"
+              title="距下一帧的进度（3 秒一帧）"
+            >
+              <span
+                className={cn("block h-full rounded-full transition-[width] duration-200 ease-linear",
+                  connected && !stale ? "bg-emerald-500" : "bg-amber-500")}
+                style={{ width: `${Math.min(100, Math.max(4, ((now - receivedAt) / 3000) * 100))}%` }}
+              />
             </span>
           </div>
           <p className="text-muted-foreground mt-0.5 text-xs">
