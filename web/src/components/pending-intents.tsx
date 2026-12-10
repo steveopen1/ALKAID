@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import type { PendingIntentReview } from "@/lib/types";
 
 const REFRESH_MS = 10_000;
@@ -47,6 +48,8 @@ export function PendingIntents() {
   const [mode, setMode] = React.useState<"approve" | "reject">("approve");
   const [note, setNote] = React.useState("");
   const [risk, setRisk] = React.useState("low");
+  // 展开的意图：摘要往往是整段话，默认折 3 行，避免一屏只能看 2 条（亮色下更像一堵灰墙）。
+  const [expanded, setExpanded] = React.useState<Set<number>>(() => new Set());
 
   const load = React.useCallback(async () => {
     try {
@@ -104,11 +107,11 @@ export function PendingIntents() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">
-          跨任务待办：只显示已开启意图审核的任务。通过后可填风险备注（随意图下发给执行者）；驳回必须写清理由。
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2">
+        <p className="text-xs text-foreground/70">
+          跨任务待办 · 仅已开启意图审核的任务。通过可附风险备注（随意图下发执行者），驳回必须写清理由。
         </p>
-        <Button size="sm" variant="ghost" onClick={() => void load()}>
+        <Button size="sm" variant="outline" onClick={() => void load()}>
           <RefreshCwIcon className="mr-1 size-3.5" />
           刷新
         </Button>
@@ -122,64 +125,111 @@ export function PendingIntents() {
 
       {!items ? <Skeleton className="h-24" /> : null}
       {items && items.length === 0 ? (
-        <Card>
-          <CardContent className="py-14">
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>没有待审批的意图</EmptyTitle>
-                <EmptyDescription>队列已清空。新意图送审后会自动出现在这里（每 10 秒刷新）。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </CardContent>
-        </Card>
+        <div className="rounded-lg border border-dashed border-border py-14">
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>没有待审批的意图</EmptyTitle>
+              <EmptyDescription>队列已清空。新意图送审后会自动出现在这里（每 10 秒刷新）。</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </div>
       ) : null}
 
-      {(items ?? []).map((row) => (
-        <Card key={row.intent_id} className="gap-0 py-0">
-          <CardContent className="flex flex-col gap-2 py-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/function/tasks/detail?id=${row.task_id}`}
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              >
-                {row.task_name || `任务 #${row.task_id}`}
-                <ArrowUpRightIcon className="size-3" />
-              </Link>
-              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                优先级 {row.priority}
-              </Badge>
-              {row.pending_executor ? (
-                <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                  执行者 {row.pending_executor}
-                </Badge>
-              ) : null}
-              <span className="text-muted-foreground text-[10px]">
-                意图 #{row.intent_id} · {new Date(row.created_at).toLocaleString("zh-CN")}
-              </span>
-            </div>
-            <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">{row.summary || "（无摘要）"}</p>
-            {row.review_note ? (
-              <p className="rounded bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
-                研判备注：{row.review_note}
-              </p>
-            ) : null}
-            <div className="flex items-center justify-end gap-1.5">
-              <Button size="sm" variant="outline" onClick={() => open("reject", row)} disabled={busy === row.intent_id}>
-                <XIcon className="mr-1 size-3.5" />
-                驳回
-              </Button>
-              <Button size="sm" onClick={() => open("approve", row)} disabled={busy === row.intent_id}>
-                {busy === row.intent_id ? (
-                  <Loader2Icon className="mr-1 size-3.5 animate-spin" />
-                ) : (
-                  <CheckIcon className="mr-1 size-3.5" />
+      {(items ?? []).map((row) => {
+        // 优先级色条：亮色模式下卡片与页面同为白底，靠这条竖条+边框+阴影把每条撑开，
+        // 否则 10px 小字堆在白底上会糊成一片（用户反馈「糊成一坨」的直接原因）。
+        const accent =
+          row.priority >= 9 ? "bg-rose-500" : row.priority >= 7 ? "bg-amber-500" : "bg-sky-500";
+        return (
+          <div
+            key={row.intent_id}
+            className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
+          >
+            <span className={cn("absolute inset-y-0 left-0 w-1", accent)} aria-hidden />
+            <div className="flex flex-col gap-2 py-2.5 pr-3 pl-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  {/* 任务名来自 tasks.description，实测可能是整段任务描述（几百字）。
+                      不限宽会把整个头部撑成几百像素高，列表就"糊成一坨"了。 */}
+                  <Link
+                    href={`/function/tasks/detail?id=${row.task_id}`}
+                    title={row.task_name || `任务 #${row.task_id}`}
+                    className="inline-flex max-w-[18rem] items-center gap-1 truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
+                  >
+                    <span className="truncate">{row.task_name || `任务 #${row.task_id}`}</span>
+                    <ArrowUpRightIcon className="size-3 shrink-0" />
+                  </Link>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "px-1.5 py-0 text-[10px] font-medium",
+                      row.priority >= 9
+                        ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                        : row.priority >= 7
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                          : "border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400",
+                    )}
+                  >
+                    优先级 {row.priority}
+                  </Badge>
+                  {row.pending_executor ? (
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-foreground/70">
+                      执行者 {row.pending_executor}
+                    </span>
+                  ) : null}
+                  <span className="text-[11px] text-foreground/50 tabular-nums">
+                    #{row.intent_id} · {new Date(row.created_at).toLocaleString("zh-CN")}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button size="sm" variant="outline" onClick={() => open("reject", row)} disabled={busy === row.intent_id}>
+                    <XIcon className="mr-1 size-3.5" />
+                    驳回
+                  </Button>
+                  <Button size="sm" onClick={() => open("approve", row)} disabled={busy === row.intent_id}>
+                    {busy === row.intent_id ? (
+                      <Loader2Icon className="mr-1 size-3.5 animate-spin" />
+                    ) : (
+                      <CheckIcon className="mr-1 size-3.5" />
+                    )}
+                    通过
+                  </Button>
+                </div>
+              </div>
+              <p
+                className={cn(
+                  "text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]",
+                  !expanded.has(row.intent_id) && "line-clamp-3",
                 )}
-                通过
-              </Button>
+              >
+                {row.summary || "（无摘要）"}
+              </p>
+              {(row.summary?.length ?? 0) > 90 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpanded((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(row.intent_id)) next.delete(row.intent_id);
+                      else next.add(row.intent_id);
+                      return next;
+                    })
+                  }
+                  className="-mt-1 self-start text-[11px] text-primary hover:underline"
+                >
+                  {expanded.has(row.intent_id) ? "收起" : "展开全文"}
+                </button>
+              ) : null}
+              {row.review_note ? (
+                <p className="line-clamp-2 rounded border-l-2 border-primary/40 bg-muted/70 px-2 py-1 text-[11px] leading-relaxed text-foreground/75">
+                  <span className="font-medium text-foreground/60">研判备注 </span>
+                  {row.review_note}
+                </p>
+              ) : null}
             </div>
-          </CardContent>
-        </Card>
-      ))}
+          </div>
+        );
+      })}
 
       <Dialog open={target != null} onOpenChange={(v) => !v && setTarget(null)}>
         <DialogContent className="sm:max-w-md">
