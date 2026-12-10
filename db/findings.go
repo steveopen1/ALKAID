@@ -169,7 +169,11 @@ type FindingFilter struct {
 	TaskID    string // 任务 id(字符串形式;空/非法 = 不按任务筛选)
 	// CompanyID 按所属公司筛选（findings.company_id 直接落库，不需要 JOIN）。
 	// 交付中心的全局「复测」页要按公司看复测情况，任务页用不到。
-	CompanyID     string
+	CompanyID string
+	// RetestState 按「复测状态」筛选（交付中心复测页专用）：
+	//   never=从未复测 / retested=至少复测过一次 / active=有进行中的复测 /
+	//   fixed|reproduced|inconclusive=最新一次复测的结论。空 = 不按复测状态筛选。
+	RetestState   string
 	Query         string // 名称/类型/摘要/证据/报告正文的模糊检索关键词
 	Sort          string // "severity" | "time"
 	TimeDirection string // "asc" | "desc"; applies to time, not the severity ranking
@@ -242,6 +246,20 @@ func (f FindingFilter) where() (string, []any) {
 		args = append(args, cid)
 		conds = append(conds, fmt.Sprintf(`(t.company_id = $%d OR EXISTS (
 			SELECT 1 FROM task_scope ts WHERE ts.task_id = f.task_id AND ts.company_id = $%d))`, len(args), len(args)))
+	}
+	// 复测状态：只看 finding_retests，不改动 findings 本身。
+	// 子查询都用 (finding_id, finished_at) 上的索引，单条成本可忽略。
+	switch f.RetestState {
+	case "never":
+		conds = append(conds, "NOT EXISTS (SELECT 1 FROM finding_retests r WHERE r.finding_id = f.id)")
+	case "retested":
+		conds = append(conds, "EXISTS (SELECT 1 FROM finding_retests r WHERE r.finding_id = f.id)")
+	case "active":
+		conds = append(conds, "EXISTS (SELECT 1 FROM finding_retests r WHERE r.finding_id = f.id AND r.status IN ('pending','running'))")
+	case "fixed", "reproduced", "inconclusive":
+		args = append(args, f.RetestState)
+		conds = append(conds, fmt.Sprintf(`(SELECT r.verdict FROM finding_retests r
+			WHERE r.finding_id = f.id ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1) = $%d`, len(args)))
 	}
 	// 资产筛选:asset_ids 是 jsonb 数组,@> ANY(...) 能走 idx_findings_asset_ids。
 	switch {

@@ -899,6 +899,9 @@ export interface FindingQuery {
   task?: string; // 任务 id;"all"/空 = 不按任务筛选
   // company：按公司筛选（交付中心全局复测页用；"all"/空 = 不按公司）
   company?: string;
+  // retest：按复测状态筛选（交付中心复测页专用）。
+  //   never=未复测 / retested=已复测 / active=复测中 / fixed|reproduced|inconclusive=最新结论
+  retest?: "never" | "retested" | "active" | "fixed" | "reproduced" | "inconclusive";
   query?: string;
   sort?: "severity" | "time";
   timeDirection?: "asc" | "desc"; // Missing = newest first; secondary to severity when sort="severity".

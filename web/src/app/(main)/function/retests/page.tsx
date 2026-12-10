@@ -352,6 +352,9 @@ export default function RetestsPage() {
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [task, setTask] = React.useState("all");
   const [company, setCompany] = React.useState("all");
+  // 复测状态筛选：never=未复测 / retested=已复测 / active=复测中 /
+  // fixed|reproduced|inconclusive=最新一次复测的结论。
+  const [retestState, setRetestState] = React.useState("all");
   const [search, setSearch] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [stats, setStats] = React.useState<FindingStats | null>(null);
@@ -366,7 +369,7 @@ export default function RetestsPage() {
 
   React.useEffect(() => {
     setPage(1);
-  }, [severity, query, task, company]);
+  }, [severity, query, task, company, retestState]);
 
   // 下拉选项
   React.useEffect(() => {
@@ -406,10 +409,11 @@ export default function RetestsPage() {
       severity: severity === "all" ? undefined : severity,
       task: task === "all" ? undefined : task,
       company: company === "all" ? undefined : company,
+      retest: retestState === "all" ? undefined : (retestState as FindingQuery["retest"]),
       query: query || undefined,
       sort: "severity",
     }),
-    [severity, task, company, query],
+    [severity, task, company, retestState, query],
   );
 
   React.useEffect(() => {
@@ -441,7 +445,8 @@ export default function RetestsPage() {
   const loaded = data?.page === page;
   const findings = loaded ? (data?.items ?? []) : [];
   const focused = findings.find((f) => f.id === focusedId) ?? findings[0];
-  const hasFilters = severity !== "all" || !!query || task !== "all" || company !== "all";
+  const hasFilters =
+    severity !== "all" || !!query || task !== "all" || company !== "all" || retestState !== "all";
   const pageIds = findings.map((f) => f.id);
   const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
 
@@ -498,16 +503,25 @@ export default function RetestsPage() {
     setSeverity("all");
     setTask("all");
     setCompany("all");
+    setRetestState("all");
     setSearch("");
     setQuery("");
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    // 外层就是 Tabs：这样 TabsList 能挂到 PageHeader 右侧，tab 切换在页面右上角，
+    // 不占内容区一行。TabsContent 仍是它的子树，Radix 的 context 不受影响。
+    <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-4">
       <PageHeader
         icon={<ShieldCheckIcon />}
         title="复测"
         description="跨任务查看漏洞复测情况：勾选后可批量发起复测；「复测概览」看修复率与覆盖率。"
+        actions={
+          <TabsList>
+            <TabsTrigger value="workbench">复测执行</TabsTrigger>
+            <TabsTrigger value="overview">复测概览</TabsTrigger>
+          </TabsList>
+        }
       />
 
       {/* 筛选器在 tab 外：切到概览时同一组筛选继续生效，两页口径一致。 */}
@@ -572,6 +586,20 @@ export default function RetestsPage() {
             })}
           </SelectContent>
         </Select>
+        <Select value={retestState} onValueChange={setRetestState}>
+          <SelectTrigger size="sm" className="w-32 shrink-0">
+            <SelectValue placeholder="复测状态" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部复测状态</SelectItem>
+            <SelectItem value="never">未复测</SelectItem>
+            <SelectItem value="retested">已复测（任一）</SelectItem>
+            <SelectItem value="active">复测中</SelectItem>
+            <SelectItem value="fixed">已修复</SelectItem>
+            <SelectItem value="reproduced">仍可复现</SelectItem>
+            <SelectItem value="inconclusive">无法确认</SelectItem>
+          </SelectContent>
+        </Select>
         {hasFilters ? (
           <Button size="sm" variant="ghost" onClick={clearFilters}>
             清除筛选
@@ -579,13 +607,7 @@ export default function RetestsPage() {
         ) : null}
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="workbench">复测执行</TabsTrigger>
-          <TabsTrigger value="overview">复测概览</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="workbench" className="mt-3">
+      <TabsContent value="workbench">
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
             <Card className="min-w-0 gap-0 py-0">
               <CardHeader className="flex-row items-center justify-between gap-2 border-b py-2">
@@ -707,10 +729,9 @@ export default function RetestsPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="overview" className="mt-3">
-          <OverviewTab filter={filter} />
-        </TabsContent>
-      </Tabs>
-    </div>
+      <TabsContent value="overview">
+        <OverviewTab filter={filter} />
+      </TabsContent>
+    </Tabs>
   );
 }

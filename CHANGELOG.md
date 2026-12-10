@@ -8,6 +8,26 @@
 
 ### Added
 
+#### 复测状态筛选 + 复测页 tab 移到页面右上角
+
+1. **新增「复测状态」筛选**（`GET /api/exploration/findings?retest_state=…`）：
+   `never` 未复测 · `retested` 已复测（任一）· `active` 复测中 ·
+   `fixed` / `reproduced` / `inconclusive` 按最新一次复测结论。
+   实现上全部走 `finding_retests` 的子查询（`NOT EXISTS` / `EXISTS` / 最新 verdict），
+   不改动 findings 表本身；「最新结论」统一用 `ORDER BY finished_at DESC NULLS LAST, id DESC LIMIT 1`。
+   复测页筛选行新增下拉；列表、概览、跨页全选（`/findings/ids`）共用同一个 filter，口径一致。
+2. **复测执行 / 复测概览 tab 移到标题右侧**：外层容器改为 `<Tabs>`，
+   `TabsList` 通过 `PageHeader` 的 `actions` 渲染在「复测」标题同一行的最右端，
+   不再单独占内容区一行。
+
+实测：`retest_state` 各值经临时数据验证——未复测 406 / 已复测 3 / 复测中 1 / 已修复 1 /
+仍可复现 1（插入 3 条测试记录，验证后已删除）；UI 侧 tab 与标题 `sameRow=true`
+（titleY=97 / tabY=101）、`tabLeft=1490 > titleRight=862`；选中「已复测」后列表从 406 降到 3 条；
+0 JS 错误。
+
+
+### Added
+
 #### 复测页「复测概览」tab（修复率 / 覆盖率 / 态势）
 
 复测页新增最右侧 tab「复测概览」（`GET /api/exploration/findings/retests/overview`），与列表共用同一套筛选：

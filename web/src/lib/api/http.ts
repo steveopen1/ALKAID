@@ -274,6 +274,7 @@ export function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">):
   if (q.vulnclass && q.vulnclass !== "all") p.set("vulnclass", q.vulnclass);
   if (q.task && q.task !== "all") p.set("task_id", q.task);
   if (q.company && q.company !== "all") p.set("company_id", q.company);
+  if (q.retest) p.set("retest_state", q.retest);
   if (q.query?.trim()) p.set("q", q.query.trim());
   if (q.sort) p.set("sort", q.sort);
   if (q.assetScope) p.set("asset_scope", q.assetScope);
