@@ -163,10 +163,13 @@ func (d *DB) ListFindings(limit int) ([]*DBFinding, error) {
 // filter on that column". Sort is "severity" (severity desc, then time) or
 // anything else (time only). TimeDirection defaults to newest first.
 type FindingFilter struct {
-	Severity      string // high | medium | low
-	Status        string // pending | false_positive | ignored | resolved
-	VulnClass     string
-	TaskID        string // 任务 id(字符串形式;空/非法 = 不按任务筛选)
+	Severity  string // high | medium | low
+	Status    string // pending | false_positive | ignored | resolved
+	VulnClass string
+	TaskID    string // 任务 id(字符串形式;空/非法 = 不按任务筛选)
+	// CompanyID 按所属公司筛选（findings.company_id 直接落库，不需要 JOIN）。
+	// 交付中心的全局「复测」页要按公司看复测情况，任务页用不到。
+	CompanyID     string
 	Query         string // 名称/类型/摘要/证据/报告正文的模糊检索关键词
 	Sort          string // "severity" | "time"
 	TimeDirection string // "asc" | "desc"; applies to time, not the severity ranking
@@ -232,6 +235,13 @@ func (f FindingFilter) where() (string, []any) {
 	} else if tid, err := strconv.ParseInt(f.TaskID, 10, 64); err == nil && tid > 0 {
 		args = append(args, tid)
 		conds = append(conds, fmt.Sprintf("f.task_id = $%d", len(args)))
+	}
+	// 公司筛选：findings 表本身没有 company 列，公司挂在任务上（tasks.company_id）
+	// 或任务范围上（task_scope.company_id，一个任务可覆盖多个公司）。命中其一即可。
+	if cid, err := strconv.ParseInt(strings.TrimSpace(f.CompanyID), 10, 64); err == nil && cid > 0 {
+		args = append(args, cid)
+		conds = append(conds, fmt.Sprintf(`(t.company_id = $%d OR EXISTS (
+			SELECT 1 FROM task_scope ts WHERE ts.task_id = f.task_id AND ts.company_id = $%d))`, len(args), len(args)))
 	}
 	// 资产筛选:asset_ids 是 jsonb 数组,@> ANY(...) 能走 idx_findings_asset_ids。
 	switch {
@@ -600,6 +610,8 @@ type FindingStats struct {
 	Low         int                 `json:"low"`
 	VulnClasses []string            `json:"vulnclasses"`
 	Tasks       []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
+	// Companies 是「有漏洞的公司」，供交付中心按公司筛选（任务页不用）。
+	Companies []FindingCompanyOption `json:"companies"`
 
 	// ByVulnClass 是「类型 → 条数」，供发现页的类型分布图。
 	// 与 VulnClasses 的区别：那个只是去重后的类型清单（给筛选下拉），没有计数。
@@ -625,6 +637,13 @@ type DailyCount struct {
 // least one finding, with its description and finding count. Description is empty when
 // the task has since been deleted (finding rows persist), so the frontend falls back to
 // the id.
+type FindingCompanyOption struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Count 是该公司的漏洞条数，让下拉里直接看出「哪个公司问题多」。
+	Count int `json:"count"`
+}
+
 type FindingTaskOption struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"` // 可选任务名称;空=未命名
@@ -635,7 +654,7 @@ type FindingTaskOption struct {
 // FindingStats returns whole-table counts (by severity + pending) and the sorted
 // set of distinct vuln classes.
 func (d *DB) FindingStats() (*FindingStats, error) {
-	st := &FindingStats{VulnClasses: []string{}, Tasks: []FindingTaskOption{}}
+	st := &FindingStats{VulnClasses: []string{}, Tasks: []FindingTaskOption{}, Companies: []FindingCompanyOption{}}
 	err := d.QueryRow(`SELECT
 		COUNT(*),
 		COUNT(*) FILTER (WHERE status = 'pending'),
@@ -728,6 +747,32 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 公司下拉：只要「确实有漏洞」的公司，带条数；最新有漏洞的排前。
+	crows, err := d.Query(`WITH linked AS (
+		SELECT f.id, f.created_at, t.company_id AS cid FROM findings f JOIN tasks t ON t.id = f.task_id WHERE t.company_id IS NOT NULL
+		UNION ALL
+		SELECT f.id, f.created_at, ts.company_id FROM findings f JOIN task_scope ts ON ts.task_id = f.task_id WHERE ts.company_id IS NOT NULL
+	)
+	SELECT l.cid, COALESCE(c.name, '公司 #'||l.cid), COUNT(DISTINCT l.id)
+	FROM linked l
+	LEFT JOIN companies c ON c.id = l.cid
+	GROUP BY l.cid, c.name
+	ORDER BY MAX(l.created_at) DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer crows.Close()
+	for crows.Next() {
+		var opt FindingCompanyOption
+		if err := crows.Scan(&opt.ID, &opt.Name, &opt.Count); err != nil {
+			return nil, err
+		}
+		st.Companies = append(st.Companies, opt)
+	}
+	if err := crows.Err(); err != nil {
+		return nil, err
+	}
+
 	defer trows.Close()
 	for trows.Next() {
 		var opt FindingTaskOption

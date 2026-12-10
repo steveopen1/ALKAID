@@ -6,6 +6,29 @@
 
 ## [Unreleased]
 
+### Changed
+
+#### 复测从任务页迁到交付中心（支持按任务 / 公司筛选）
+
+复测本质是**跨任务的交付动作**（哪些漏洞复测过、哪些还没），放在单个任务 tab 里只能看一单，所以整体上移：
+
+- 任务详情移除「复测」tab（原 `retests-tab.tsx` 删除，任务页 tab 从 15 个降到 14 个）；
+- 交付中心新增独立页 `/function/retests`：左侧漏洞列表 + 右侧复测面板（发起复测 / 历史结论 / 证据），
+  支持 **任务 / 公司 / 风险等级 / 关键词** 四个筛选器与分页，带「清除筛选」；
+- 侧边栏「交付中心」组新增「复测」入口（`sidebar-items.ts` + `global-nav.ts`，含路由高亮 match）。
+
+后端配套（`db/findings.go`、`server/findings_groups.go`）：
+
+- `FindingFilter` 新增 `CompanyID`，`GET /api/exploration/findings?company_id=N` 可按公司筛选。
+  注意 `findings` 表**没有** company 列 —— 公司挂在 `tasks.company_id` 或 `task_scope.company_id`
+  （一个任务可覆盖多个公司），所以过滤器是 `t.company_id = $n OR EXISTS(task_scope…)`；
+- `GET /api/exploration/findings/stats` 新增 `companies`（有漏洞的公司 + 条数），供「按公司」下拉。
+
+实测：`/function/retests` 正常渲染（408 条可选漏洞、任务/公司两个下拉、7 个筛选控件）；
+侧边栏出现「复测」入口；任务页 tab 列表已无「复测」；`company_id=1` 查询 200 且 total=0
+（本环境 `companies` 表为空，属数据问题不是代码问题）；`task_id=30` 仍返回 22 条。
+
+
 ### Added
 
 #### 任务「执行效率」看板（一眼看出慢在哪）

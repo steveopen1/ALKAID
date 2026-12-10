@@ -69,7 +69,6 @@ import { EfficiencyTab } from "./_tabs/efficiency-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
 import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { ReportTab } from "./_tabs/report-tab";
-import { RetestsTab } from "./_tabs/retests-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
 import { TaskConfigTab } from "./_tabs/task-config-tab";
 import { formatRemaining } from "./_tabs/task-timer-panel";
@@ -125,7 +124,6 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
     tabs: [
       { value: "findings", label: "漏洞" },
       { value: "intelligence", label: "情报" },
-      { value: "retests", label: "复测" },
       { value: "traffic", label: "流量" },
       { value: "assets", label: "资产" },
       { value: "coverage", label: "覆盖图" },
@@ -866,9 +864,6 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="findings" className="mt-0">
           <FindingsTab taskId={id} />
-        </TabsContent>
-        <TabsContent value="retests" className="mt-0">
-          <RetestsTab key={id} taskId={id} />
         </TabsContent>
         <TabsContent value="assets" className="mt-0">
           <AssetsTab taskId={id} />

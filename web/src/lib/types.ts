@@ -807,10 +807,19 @@ export interface FindingStats {
   low: number;
   vulnclasses: string[];
   tasks: FindingTaskOption[];
+  // 有漏洞的公司（带条数），供交付中心按公司筛选。
+  companies?: FindingCompanyOption[];
   // 类型分布（类型 → 条数），供发现页的类型分布图。
   by_vulnclass?: { vulnclass: string; count: number }[];
   // 近 14 天每日新增（后端按天补齐空缺日），供趋势图。
   daily?: { day: string; count: number }[];
+}
+
+// FindingCompanyOption 是「按公司」筛选下拉的一项:有漏洞的公司及其条数。
+export interface FindingCompanyOption {
+  id: string | number;
+  name: string;
+  count: number;
 }
 
 // FindingTaskOption 是发现页「按任务」筛选下拉的一项:有漏洞的任务(描述为空表示任务已删除,
@@ -830,6 +839,8 @@ export interface FindingQuery {
   status?: "all" | FindingStatus;
   vulnclass?: string;
   task?: string; // 任务 id;"all"/空 = 不按任务筛选
+  // company：按公司筛选（交付中心全局复测页用；"all"/空 = 不按公司）
+  company?: string;
   query?: string;
   sort?: "severity" | "time";
   timeDirection?: "asc" | "desc"; // Missing = newest first; secondary to severity when sort="severity".
