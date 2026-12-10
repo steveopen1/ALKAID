@@ -91,7 +91,8 @@ function frontValidate(form: RuleForm): string | null {
 
 // ---- page ----
 
-export default function AssetInterceptPage() {
+// AssetInterceptView 是可嵌入视图：嵌入时不渲染 PageHeader（外层 tab 提供标题）。
+export function AssetInterceptView({ embedded = false }: { embedded?: boolean }) {
   const [rules, setRules] = React.useState<AssetInterceptRule[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState(false);
@@ -191,12 +192,14 @@ export default function AssetInterceptPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {/* header */}
-      <PageHeader
-        icon={<BanIcon />}
-        title="资产拦截"
-        description="全局资产黑名单：命中的域名 / IP / URL / 网段将被拦截，不对其执行任何操作"
-      />
+      {/* header（嵌入到「拦截与审批」页时不重复渲染） */}
+      {embedded ? null : (
+        <PageHeader
+          icon={<BanIcon />}
+          title="资产拦截"
+          description="全局资产黑名单：命中的域名 / IP / URL / 网段将被拦截，不对其执行任何操作"
+        />
+      )}
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
@@ -393,4 +396,9 @@ export default function AssetInterceptPage() {
       />
     </div>
   );
+}
+
+// 保留原路由：/system/intercept/assets 仍可直接访问。
+export default function AssetInterceptPage() {
+  return <AssetInterceptView />;
 }

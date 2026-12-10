@@ -134,15 +134,13 @@ export const sidebarItems: NavGroup[] = [
         title: "拦截审批",
         icon: ClipboardList,
         subItems: [
-          { id: "approvals", title: "审批记录", url: "/function/tasks/approvals", icon: ClipboardList },
+          // 「审批记录」改名为「拦截与审批」：拦截规则/资产拦截已并入该页的 tab
+          // （与 命中汇总/待处理/全部记录 同级），侧栏不再单列「拦截规则」分组。
           {
-            id: "intercept-group",
-            title: "拦截规则",
-            icon: ShieldAlert,
-            subItems: [
-              { id: "intercept", title: "工具拦截", url: "/system/intercept", icon: ShieldAlert },
-              { id: "asset-intercept", title: "资产拦截", url: "/system/intercept/assets", icon: Ban },
-            ],
+            id: "approvals",
+            title: "拦截与审批",
+            url: "/function/tasks/approvals",
+            icon: ClipboardList,
           },
         ],
       },

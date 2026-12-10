@@ -649,7 +649,9 @@ function JudgeCard() {
 
 // ---- page ----
 
-export default function InterceptPage() {
+// ToolInterceptView 是可嵌入视图：嵌入时（embedded=true）不渲染 PageHeader，
+// 由外层（「拦截与审批」页的 tab）提供标题。默认导出保持原路由行为不变。
+export function ToolInterceptView({ embedded = false }: { embedded?: boolean }) {
   const [rules, setRules] = React.useState<InterceptRule[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState(false);
@@ -847,12 +849,14 @@ export default function InterceptPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-5">
-      {/* ---- header ---- */}
-      <PageHeader
-        icon={<ShieldAlertIcon />}
-        title="工具拦截"
-        description="工具执行前先按拦截规则匹配；未命中的命令可交由模型兜底判定"
-      />
+      {/* ---- header（嵌入到「拦截与审批」页时不重复渲染） ---- */}
+      {embedded ? null : (
+        <PageHeader
+          icon={<ShieldAlertIcon />}
+          title="工具拦截"
+          description="工具执行前先按拦截规则匹配；未命中的命令可交由模型兜底判定"
+        />
+      )}
 
       {/* ---- 拦截范围信息条（规则匹配与模型兜底共用：不在范围内的工具两者都不介入）---- */}
       <div
@@ -1265,4 +1269,9 @@ export default function InterceptPage() {
       </Dialog>
     </div>
   );
+}
+
+// 保留原路由：/system/intercept 仍可直接访问（老书签/深链）。
+export default function InterceptPage() {
+  return <ToolInterceptView />;
 }

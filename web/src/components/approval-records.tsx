@@ -33,6 +33,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { TablePagination } from "@/components/table-pagination";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AssetInterceptView } from "@/app/(main)/system/intercept/assets/page";
+import { ToolInterceptView } from "@/app/(main)/system/intercept/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { InlineCopy } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
@@ -917,7 +919,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
   // 顶层 tab：命中汇总 / 待处理 / 全部记录。
   // 之前三块是纵向堆叠的，页面很长、要一直往下滚才能到"待处理"；改成顶部 tab
   // 与任务详情页的 tab 条一致，一屏只呈现一件事。
-  const [topTab, setTopTab] = React.useState<"summary" | "pending" | "records">("pending");
+  const [topTab, setTopTab] = React.useState<"summary" | "pending" | "records" | "tools" | "assetRules">("pending");
   const [deciding, setDeciding] = React.useState(false);
   const [revision, setRevision] = React.useState(0);
   const request = React.useRef(0);
@@ -1249,6 +1251,10 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
               )}
             </TabsTrigger>
             <TabsTrigger value="records">全部记录</TabsTrigger>
+            {/* 拦截规则与资产拦截原先在侧栏是两个独立入口，现并入本页同级 tab：
+                审批（人/模型挡了什么）与拦截（规则怎么配）是同一件事的两面。 */}
+            <TabsTrigger value="tools">拦截规则</TabsTrigger>
+            <TabsTrigger value="assetRules">资产拦截</TabsTrigger>
           </TabsList>
         </div>
         {/* ── 命中汇总 ── */}
@@ -1531,6 +1537,8 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             </section>
           </div>
         ) : null}
+        {topTab === "tools" ? <ToolInterceptView embedded /> : null}
+        {topTab === "assetRules" ? <AssetInterceptView embedded /> : null}
       </Tabs>
     </div>
   );

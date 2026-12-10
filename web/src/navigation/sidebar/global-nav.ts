@@ -189,7 +189,7 @@ export const globalModules: GlobalModule[] = [
     label: "安全审计",
     icon: FileClock,
     href: "/system/audit",
-    match: ["/system/audit", "/system/logs", "/function/tasks/approvals", "/system/intercept", "/system/intent-reviews"],
+    match: ["/system/audit", "/system/logs", "/function/tasks/approvals", "/system/intercept", "/system/intercept/assets", "/system/intent-reviews"],
     sections: [
       {
         label: "审计",
@@ -202,16 +202,8 @@ export const globalModules: GlobalModule[] = [
         label: "审批与拦截",
         items: [
           { id: "intent-reviews", title: "意图审批", url: "/system/intent-reviews", icon: ClipboardCheck },
-          { id: "approvals", title: "审批记录", url: "/function/tasks/approvals", icon: ClipboardList },
-          {
-            id: "intercept",
-            title: "拦截规则",
-            icon: ShieldAlert,
-            children: [
-              { id: "intercept-tools", title: "工具拦截", url: "/system/intercept", icon: ShieldAlert },
-              { id: "intercept-assets", title: "资产拦截", url: "/system/intercept/assets", icon: Ban },
-            ],
-          },
+          // 拦截规则 / 资产拦截已并入该页 tab，侧栏只保留一个入口。
+          { id: "approvals", title: "拦截与审批", url: "/function/tasks/approvals", icon: ClipboardList },
         ],
       },
     ],
