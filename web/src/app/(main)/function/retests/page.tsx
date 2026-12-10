@@ -65,6 +65,9 @@ import type {
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
+// 与后端 startFindingRetestsBatch 的 maxBatch 保持一致：超出会被 400 拒绝，
+// 所以前端在「未复测优先」里只取前 50 条，并在勾选超限时禁用批量按钮。
+const MAX_BATCH = 50;
 const UNASSIGNED_TASK = "__unassigned__";
 
 // 严重度 → 行左侧色条：列表扫一眼就能按紧急度分辨，比读文字快。
@@ -481,6 +484,30 @@ export default function RetestsPage() {
     }
   }, [filter]);
 
+  // 未复测优先：一键 = 把筛选切到「未复测」+ 勾上前 50 条。
+  // 为什么只取 50：批量接口单次上限就是 50（每条都会起一个复测会话，太多会压垮并发）。
+  // 跑完一批再点一次即可继续捞，队列会自然推进。
+  const selectNeverRetested = React.useCallback(async () => {
+    setRetestState("never");
+    setSelectingAll(true);
+    try {
+      const { ids, total } = await api.findingIds({ ...filter, retest: "never" });
+      const picked = ids.slice(0, MAX_BATCH);
+      setSelected(new Set(picked.map(String)));
+      if (picked.length === 0) {
+        toast.info("当前筛选下没有未复测的漏洞");
+      } else if (ids.length > MAX_BATCH) {
+        toast.success(`已选中前 ${picked.length} 条未复测（共 ${total} 条，单次上限 ${MAX_BATCH}，可重复执行）`);
+      } else {
+        toast.success(`已选中全部 ${picked.length} 条未复测漏洞`);
+      }
+    } catch (e) {
+      toast.error((e as Error).message || "选取未复测漏洞失败");
+    } finally {
+      setSelectingAll(false);
+    }
+  }, [filter]);
+
   const runBatch = React.useCallback(async () => {
     if (selected.size === 0) return;
     setBatchBusy(true);
@@ -623,12 +650,24 @@ export default function RetestsPage() {
                     {loaded ? ` · 共 ${data?.total ?? 0}` : ""}
                   </span>
                 </div>
-                <SelectAllToolbarButton
-                  onSelectAllMatching={selectAllMatching}
-                  onClearSelection={() => setSelected(new Set())}
-                  selectedCount={selected.size}
-                  selectingAllMatching={selectingAll}
-                />
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void selectNeverRetested()}
+                    disabled={selectingAll || batchBusy}
+                    title="切到「未复测」筛选并勾选前 50 条（批量单次上限）"
+                  >
+                    {selectingAll ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
+                    未复测优先
+                  </Button>
+                  <SelectAllToolbarButton
+                    onSelectAllMatching={selectAllMatching}
+                    onClearSelection={() => setSelected(new Set())}
+                    selectedCount={selected.size}
+                    selectingAllMatching={selectingAll}
+                  />
+                </div>
               </CardHeader>
               <CardContent className="max-h-[30rem] overflow-y-auto p-1">
                 {!loaded ? <Skeleton className="m-2 h-24" /> : null}
@@ -677,12 +716,22 @@ export default function RetestsPage() {
                 <div className="bg-muted/60 sticky bottom-0 flex items-center justify-between gap-2 border-t px-3 py-2">
                   <span className="text-xs">
                     已选 <span className="font-semibold tabular-nums">{selected.size}</span> 条
+                    {selected.size > MAX_BATCH ? (
+                      <span className="ml-1 text-amber-600 dark:text-amber-400">
+                        · 超过单次上限 {MAX_BATCH}，请减少勾选
+                      </span>
+                    ) : null}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={batchBusy}>
                       清空
                     </Button>
-                    <Button size="sm" onClick={() => void runBatch()} disabled={batchBusy}>
+                    <Button
+                      size="sm"
+                      onClick={() => void runBatch()}
+                      disabled={batchBusy || selected.size > MAX_BATCH}
+                      title={selected.size > MAX_BATCH ? `单次最多 ${MAX_BATCH} 条` : undefined}
+                    >
                       {batchBusy ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
                       批量发起复测
                     </Button>
