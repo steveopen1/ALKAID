@@ -272,6 +272,7 @@ function FindingDetailInner() {
             <TabsTrigger value="overview">概览</TabsTrigger>
             <TabsTrigger value="lineage">链路图</TabsTrigger>
             <TabsTrigger value="evidence">复现与证据</TabsTrigger>
+            <TabsTrigger value="retest">复测过程</TabsTrigger>
           </TabsList>
         </header>
 
@@ -471,12 +472,6 @@ function FindingDetailInner() {
                     </FieldRow>
                   </CardContent>
                 </Card>
-                <FindingRetestPanel
-                  key={`retest:${id}`}
-                  findingId={id}
-                  readOnly={finding.inherited}
-                  onCompleted={load}
-                />
               </div>
             </div>
           </TabsContent>
@@ -487,6 +482,18 @@ function FindingDetailInner() {
             所以传整个 finding 让它自己解析 node_id。 */}
           <TabsContent value="evidence" className="mt-0">
             <FindingDetail finding={finding} onChanged={() => void load()} />
+          </TabsContent>
+
+          {/* 复测过程：与「复现与证据」同级的一等 tab。
+              每次复测只追加一条记录，不改动上面的概览/复现/证据 —— 所以它必须是
+              独立 tab（不是塞在概览右栏的小卡片），用户点进来才看得到完整历史。 */}
+          <TabsContent value="retest" className="mt-0">
+            <FindingRetestPanel
+              key={`retest:${id}`}
+              findingId={id}
+              readOnly={finding.inherited}
+              onCompleted={load}
+            />
           </TabsContent>
 
           <TabsContent value="lineage" className="mt-0">

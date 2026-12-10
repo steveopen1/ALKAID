@@ -397,3 +397,53 @@ GROUP BY 1 ORDER BY 1`, args...)
 	}
 	return out, nil
 }
+
+// PendingIntentReview 是「全局待审批意图」的一行（跨任务）。
+type PendingIntentReview struct {
+	IntentID       int64     `json:"intent_id"`
+	TaskID         int64     `json:"task_id"`
+	TaskName       string    `json:"task_name"`
+	Summary        string    `json:"summary"`
+	Priority       int       `json:"priority"`
+	PendingExec    string    `json:"pending_executor"`
+	ReviewNote     string    `json:"review_note"`
+	ContentVersion int       `json:"content_version"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// PendingIntentReviews 列出所有「已开启意图审核」任务里的待审意图。
+//
+// 为什么单独做一个跨任务查询：审批是运营动作，人关心的是「现在有什么等我批」，
+// 而不是「先选任务再进去看」。任务维度的列表（/tasks/{id}/review/proposed）保留给任务页。
+// 过滤条件与审核域共用 ProposedPendingFilter（state/executor/review_status 三条件），
+// 避免两处口径分叉。
+func (d *DB) PendingIntentReviews(limit int) ([]PendingIntentReview, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	rows, err := d.Query(`SELECT n.id, t.id, COALESCE(t.description, ''),
+       COALESCE(n.payload->>'summary', ''), n.priority,
+       COALESCE(n.payload->>'pending_executor', ''), COALESCE(n.payload->>'review_note', ''),
+       n.content_version, n.created_at
+FROM exploration_nodes n
+JOIN tasks t ON t.exploration_id = n.exploration_id
+WHERE `+proposedPendingCols("n")+`
+  AND t.review_enabled
+  AND t.deleted_at IS NULL
+ORDER BY n.priority DESC, n.id ASC
+LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PendingIntentReview{}
+	for rows.Next() {
+		var r PendingIntentReview
+		if err := rows.Scan(&r.IntentID, &r.TaskID, &r.TaskName, &r.Summary, &r.Priority,
+			&r.PendingExec, &r.ReviewNote, &r.ContentVersion, &r.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

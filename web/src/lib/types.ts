@@ -833,6 +833,20 @@ export interface RetestTrendPoint {
   reproduced: number;
 }
 
+// PendingIntentReview 是「全局待审批意图」的一行（跨任务）。
+// 只列已开启意图审核的任务；过滤口径与审核域 ProposedPendingFilter 一致。
+export interface PendingIntentReview {
+  intent_id: number;
+  task_id: number;
+  task_name: string;
+  summary: string;
+  priority: number;
+  pending_executor: string;
+  review_note: string;
+  content_version: number;
+  created_at: string;
+}
+
 export interface FindingRetestOverview {
   total: number;
   retested: number;

@@ -86,6 +86,7 @@ import type {
   RepeaterSendRequest,
   RepeaterSendResponse,
   ReviewMessage,
+  PendingIntentReview,
   ReviewProposedIntent,
   ScheduleInput,
   SessionTokenUsage,
@@ -258,6 +259,9 @@ export const tasksApi = {
     post<{ accepted: boolean }>(`/tasks/${taskId}/review/chat`, { message }),
   reviewMessages: (taskId: string) =>
     get<{ messages: ReviewMessage[] }>(`/tasks/${taskId}/review/messages`).then((r) => arr(r.messages)),
+  // 全局待审批意图（跨任务）：审批人在「意图审批」页直接用，不用先选任务。
+  pendingIntentReviews: (limit = 200) =>
+    get<{ items: PendingIntentReview[]; total: number }>(`/intent-reviews/pending?limit=${limit}`),
   // 【二开·P-INTENT·U1】止
   taskCategories: () => get<{ categories: TaskCategory[] }>("/task-categories").then((r) => arr(r.categories)),
   updateTask: (

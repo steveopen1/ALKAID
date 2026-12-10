@@ -422,6 +422,7 @@ const API_KEYS = [
   "toolAssetRuns",
   "llmRecordRetention",
   "llmRecordsCleanup",
+  "pendingIntentReviews",
   "getStallPolicy",
   "setStallPolicy",
 ] as const satisfies readonly (keyof typeof api)[];

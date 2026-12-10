@@ -1026,6 +1026,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tasks/{id}/review/messages", s.reviewMessages)
 	// 意图审批全局审计：安全审计页与任务页「意图审批记录」共用。
 	mux.HandleFunc("GET /api/intent-reviews", s.intentReviewList)
+	mux.HandleFunc("GET /api/intent-reviews/pending", s.pendingIntentReviews)
 	// 【二开·P-REVIEW·S6】止
 	mux.HandleFunc("POST /api/tasks/archive/batch", s.queueTaskArchivesBatch)
 	mux.HandleFunc("POST /api/task-archives/{id}/restore", s.queueTaskArchiveRestore)

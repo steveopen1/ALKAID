@@ -143,3 +143,24 @@ func cutRunes(s string, max int) string {
 	}
 	return string(r[:max])
 }
+
+// pendingIntentReviews GET /api/intent-reviews/pending
+// 全局待审批意图（跨任务，仅 review_enabled 的任务）——审批人打开就用，不用先选任务。
+func (s *Server) pendingIntentReviews(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	limit := 200
+	if v := r.URL.Query().Get("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 500 {
+			limit = n
+		}
+	}
+	items, err := pg.PendingIntentReviews(limit)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"items": items, "total": len(items)})
+}
