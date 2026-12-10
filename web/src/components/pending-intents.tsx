@@ -7,7 +7,7 @@
  *
  * 主要函数/类型：
  *   - PendingIntents：列表 + 通过/驳回弹窗
- *   - DecisionDialog：通过（可填风险备注）/ 驳回（必填理由）
+ *   - DecisionDialog：通过（备注可选填 + 风险等级）/ 驳回（理由必填），两者都是「输入框 + 提交」
  */
 "use client";
 
@@ -81,21 +81,6 @@ export function PendingIntents() {
     setRisk("low");
   }
 
-  // approveNow：「通过」不带备注，与任务页那个绿色「通过」按钮语义一致；
-  // 「通过 + 备注」走弹窗补风险提示（approve 类型）。
-  async function approveNow(row: PendingIntentReview) {
-    setBusy(row.intent_id);
-    try {
-      await api.reviewApprove(String(row.task_id), row.intent_id, row.content_version, "", "low");
-      toast.success("已通过");
-      await load();
-    } catch (e) {
-      toast.error((e as Error).message || "通过失败");
-    } finally {
-      setBusy(0);
-    }
-  }
-
   async function submit() {
     if (!target) return;
     if (mode === "reject" && !note.trim()) {
@@ -124,7 +109,7 @@ export function PendingIntents() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2">
         <p className="text-xs text-foreground/70">
-          跨任务待办 · 仅已开启意图审核的任务。通过可附风险备注（随意图下发执行者），驳回必须写清理由。
+          跨任务待办 · 仅已开启意图审核的任务。点「通过」或「驳回」都会弹出输入框：通过备注可选填（随意图下发给执行者），驳回理由必填（退回 planner 修订）。
         </p>
         <Button size="sm" variant="outline" onClick={() => void load()}>
           <RefreshCwIcon className="mr-1 size-3.5" />
@@ -210,15 +195,8 @@ export function PendingIntents() {
                     <XIcon className="mr-1 size-3.5" />
                     驳回
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => open("approve", row)} disabled={busy === row.intent_id}>
-                    通过 + 备注
-                  </Button>
-                  <Button size="sm" onClick={() => void approveNow(row)} disabled={busy === row.intent_id}>
-                    {busy === row.intent_id ? (
-                      <Loader2Icon className="mr-1 size-3.5 animate-spin" />
-                    ) : (
-                      <CheckIcon className="mr-1 size-3.5" />
-                    )}
+                  <Button size="sm" onClick={() => open("approve", row)} disabled={busy === row.intent_id}>
+                    <CheckIcon className="mr-1 size-3.5" />
                     通过
                   </Button>
                 </div>
@@ -268,7 +246,7 @@ export function PendingIntents() {
             <DialogTitle>{mode === "approve" ? "通过意图" : "驳回意图"}</DialogTitle>
             <DialogDescription>
               {mode === "approve"
-                ? "通过后可填写风险备注，执行者会收到「必须遵守」的约束段落。"
+                ? "备注可选填；填了会作为「必须遵守」的约束随意图下发给执行 agent，风险等级会记进审批留痕。"
                 : "驳回理由会作为修改建议退回 planner 修订这条意图。"}
             </DialogDescription>
           </DialogHeader>
@@ -293,7 +271,7 @@ export function PendingIntents() {
             ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="decision-note">
-                {mode === "approve" ? "风险备注（可选）" : "驳回理由（必填）"}
+                {mode === "approve" ? "审批备注（可选填）" : "驳回理由（必填）"}
               </Label>
               <Textarea
                 id="decision-note"
@@ -302,7 +280,7 @@ export function PendingIntents() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={
                   mode === "approve"
-                    ? "例如：只读验证，禁止写入业务数据；如遇 WAF 立即停止"
+                    ? "可选：例如只读验证、禁止写入业务数据、遇 WAF 立即停止"
                     : "例如：与 #2451 重复，且缺少具体端点；请补上受影响 URL 与验证步骤"
                 }
               />
