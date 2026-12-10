@@ -34,6 +34,7 @@ import { Switch } from "@/components/ui/switch";
 import { TablePagination } from "@/components/table-pagination";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AssetInterceptView } from "@/app/(main)/system/intercept/assets/page";
+import { JudgeFallbackSwitch } from "@/components/judge-fallback-switch";
 import { ToolInterceptView } from "@/app/(main)/system/intercept/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { InlineCopy } from "@/components/copy-button";
@@ -946,9 +947,10 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           taskId
             ? api.interceptTaskPage(taskId, page, pageSize, filter)
             : api.interceptHistoryPage(page, pageSize, filter),
-          api.interceptPending(),
+          // 任务维度：待审队列也只列本任务的（否则会把全局积压当成任务积压）。
+          api.interceptPending(taskId || undefined),
           // 任务维度下只统计本任务的记录；全局页统计全部。与列表同筛选口径。
-          api.interceptHistoryStats(filter),
+          api.interceptHistoryStats(filter, taskId || undefined),
         ]);
         if (id !== request.current) return;
         if (history.status === "fulfilled") {
@@ -1239,7 +1241,9 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           单独渲染会在运行时报错、整页白屏 —— 这里用受控 Tabs + 条件渲染，
           不需要 TabsContent（三个分支各自是整块视图，不适合常驻 DOM）。 */}
       <Tabs value={topTab} onValueChange={(v) => setTopTab(v as typeof topTab)} className="gap-4">
-        <div className="no-scrollbar -mb-1 min-w-0 overflow-x-auto">
+        {/* tab 行：左侧 tab 可横向滚动；右侧固定放全局开关（任务页不放，避免误以为按任务生效）。 */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="no-scrollbar -mb-1 min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">
             <TabsTrigger value="summary">命中汇总</TabsTrigger>
             <TabsTrigger value="pending">
@@ -1251,11 +1255,17 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
               )}
             </TabsTrigger>
             <TabsTrigger value="records">全部记录</TabsTrigger>
-            {/* 拦截规则与资产拦截原先在侧栏是两个独立入口，现并入本页同级 tab：
-                审批（人/模型挡了什么）与拦截（规则怎么配）是同一件事的两面。 */}
-            <TabsTrigger value="tools">拦截规则</TabsTrigger>
-            <TabsTrigger value="assetRules">资产拦截</TabsTrigger>
+            {/* 拦截规则与资产拦截是**全局配置**，只在全局页出现：
+                任务页的这套 tab 只表达"本任务"，把全局规则配置混进来会误导。 */}
+            {!taskId ? (
+              <>
+                <TabsTrigger value="tools">拦截规则</TabsTrigger>
+                <TabsTrigger value="assetRules">资产拦截</TabsTrigger>
+              </>
+            ) : null}
           </TabsList>
+          </div>
+          {!taskId ? <JudgeFallbackSwitch /> : null}
         </div>
         {/* ── 命中汇总 ── */}
         {topTab === "summary" ? (
@@ -1537,8 +1547,8 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             </section>
           </div>
         ) : null}
-        {topTab === "tools" ? <ToolInterceptView embedded /> : null}
-        {topTab === "assetRules" ? <AssetInterceptView embedded /> : null}
+        {!taskId && topTab === "tools" ? <ToolInterceptView embedded /> : null}
+        {!taskId && topTab === "assetRules" ? <AssetInterceptView embedded /> : null}
       </Tabs>
     </div>
   );

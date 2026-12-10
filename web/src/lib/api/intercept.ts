@@ -46,7 +46,11 @@ export const interceptApi = {
     post<{ ok: boolean; enabled: boolean }>(`/asset-intercept/rules/${id}/toggle`, { enabled }),
 
   // ---- intercept pending (ask) ----
-  interceptPending: () => get<{ pending: InterceptPending[] }>("/intercept/pending").then((r) => arr(r.pending)),
+  // taskId 有值时只列该任务的待审项（任务页上下文）；为空则是全局队列。
+  interceptPending: (taskId?: string) =>
+    get<{ pending: InterceptPending[] }>(
+      `/intercept/pending${taskId ? `?task_id=${encodeURIComponent(taskId)}` : ""}`,
+    ).then((r) => arr(r.pending)),
   interceptGetOne: (id: number) => get<InterceptPending>(`/intercept/pending/${id}`),
   interceptDecide: (id: number, decision: "allowed" | "denied") =>
     post<{ ok: boolean }>(`/intercept/pending/${id}/decide`, { decision }),
@@ -60,13 +64,13 @@ export const interceptApi = {
   // 保证"筛完看到的条目"与"统计出来的数"口径一致。
   // 返回完整统计对象（含按工具/状态/天的三个额外维度）。保留 rules 字段的
   // 旧形状，同时把三块新维度一起带出来 —— 调用方按需取。
-  interceptHistoryStats: (filter: InterceptApprovalFilter = {}) =>
+  interceptHistoryStats: (filter: InterceptApprovalFilter = {}, taskId?: string) =>
     get<{
       rules?: InterceptRuleStat[];
       by_tool?: { tool_name: string; total: number; denied: number; allowed: number; pending: number }[];
       by_status?: { status: string; count: number }[];
       daily?: { day: string; count: number }[];
-    }>(`/intercept/history/stats?${interceptPageQuery(1, 1, filter)}`).then((r) => ({
+    }>(`/intercept/history/stats?${interceptPageQuery(1, 1, filter)}${taskId ? `&task_id=${encodeURIComponent(taskId)}` : ""}`).then((r) => ({
       rules: arr(r.rules),
       byTool: arr(r.by_tool),
       byStatus: arr(r.by_status),

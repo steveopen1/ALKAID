@@ -315,7 +315,14 @@ func (s *Server) interceptListPending(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	pending, err := pg.ListPendingIntercepts()
+	// 任务上下文里只列本任务的待审项（?task_id=），否则审批人会把全局队列当成任务积压。
+	var pending []db.InterceptPending
+	var err error
+	if taskID := strings.TrimSpace(r.URL.Query().Get("task_id")); taskID != "" {
+		pending, err = pg.ListPendingInterceptsByTask(taskID)
+	} else {
+		pending, err = pg.ListPendingIntercepts()
+	}
 	if err != nil {
 		writeErrRedacted(w, 500, err.Error())
 		return
@@ -472,6 +479,7 @@ func (s *Server) interceptHistoryStats(w http.ResponseWriter, r *http.Request) {
 
 func interceptFilterParams(q url.Values) (db.InterceptApprovalFilter, error) {
 	filter := db.InterceptApprovalFilter{
+		TaskID:         strings.TrimSpace(q.Get("task_id")),
 		Status:         q.Get("status"),
 		DecisionSource: q.Get("decision_source"),
 		Search:         strings.TrimSpace(q.Get("q")),

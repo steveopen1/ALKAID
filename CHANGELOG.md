@@ -8,6 +8,31 @@
 
 ### Changed
 
+#### 模型兜底开关上移到「拦截与审批」页 tab 行右侧
+
+原来要在「拦截规则 → 模型配置」tab 里才能看到并切换，而它是**全局**开关（对所有任务生效）。
+参考任务页把「意图审核/自动处置」放在页头右侧的做法，抽成 `JudgeFallbackSwitch` 放在 tab 行最右：
+显示 启用/未启用 + 一键切换（切换即 PUT 保存，不做"改了还要点保存"的隐式状态）；
+模型配置 tab 内改为只读状态徽标 + "在「拦截与审批」页右上角切换"，避免同一设置两个入口。
+
+#### 任务页「拦截审批」只表达本任务
+
+- 任务页不再显示「拦截规则 / 资产拦截」两个 tab（它们是全局配置，混进任务上下文会误导）；
+  全局页仍是 5 个 tab。
+- 修掉一个真实 bug：任务页的「待处理」与「命中汇总」此前调用的是**全局**接口
+  （`/intercept/pending`、`/intercept/history/stats` 未带 task_id），所以任务页显示的是全平台积压。
+  现在两端都支持 `?task_id=`：
+  `db.ListPendingInterceptsByTask`（pending 表 task_id 是 TEXT，按同类型比较）+
+  `InterceptApprovalFilter.TaskID`（统计与列表共用 `buildInterceptConditions`，口径不分叉）。
+
+实测：全局命中 4352，按任务拆分 task30=21 / task31=3 / task32=0 / task33=1；
+`?task_id=30` 的 pending 从全局 15 变 0（该任务没有待审项）；
+全局页 tabs=5 且模型兜底开关与 tab 同一行（switchY=177 / tabY=176）；
+任务页 tabs 只剩 3 个且无开关；0 JS 错误。
+
+
+### Changed
+
 #### 安全审计：拦截规则 / 资产拦截并入「拦截与审批」页的同级 tab
 
 原来侧栏「拦截审批」下有三个入口：审批记录、拦截规则（工具拦截/资产拦截两个三级项）。审批与拦截

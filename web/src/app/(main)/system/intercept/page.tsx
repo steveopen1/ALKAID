@@ -357,9 +357,13 @@ function JudgeCard() {
             </p>
           </div>
         </div>
+        {/* 开关本身已移到「拦截与审批」页 tab 行右侧（全局可见、一键切换）；
+            这里只显示状态，避免同一设置出现两个入口。 */}
         <div className="flex shrink-0 items-center gap-2">
-          <span className="text-xs text-muted-foreground">{cfg.enabled ? "已启用" : "未启用"}</span>
-          <Switch checked={cfg.enabled} disabled={loading} onCheckedChange={(v) => patch({ enabled: v })} />
+          <Badge variant={cfg.enabled ? "default" : "secondary"} className="text-[10px]">
+            {cfg.enabled ? "已启用" : "未启用"}
+          </Badge>
+          <span className="text-[10px] text-muted-foreground">在「拦截与审批」页右上角切换</span>
         </div>
       </div>
 

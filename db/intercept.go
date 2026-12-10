@@ -185,9 +185,28 @@ func scanInterceptPending(s interface{ Scan(...any) error }, p *InterceptPending
 		&p.ToolName, &p.ToolInput, &p.Status, &p.Reason, &p.DecidedAt, &p.CreatedAt, &p.DecisionSource)
 }
 
+// ListPendingInterceptsByTask 只列某个任务的待审项。
+//
+// 为什么需要：任务页的「待处理」必须只说"本任务等我批什么"；全局队列会把别的任务的
+// 待审项混进来，在任务上下文里是噪音，也会让审批人误以为本任务卡了这么多。
+// intercept_pending.task_id 是 TEXT（与 tasks.id 用 ::text 关联），这里保持一致。
+func (d *DB) ListPendingInterceptsByTask(taskID string) ([]InterceptPending, error) {
+	return d.listPendingIntercepts(taskID)
+}
+
 // ListPendingIntercepts returns all unresolved approval requests, newest first.
 func (d *DB) ListPendingIntercepts() ([]InterceptPending, error) {
-	rows, err := d.Query(`SELECT ` + interceptPendingCols + ` FROM intercept_pending WHERE status='pending' ORDER BY created_at DESC`)
+	return d.listPendingIntercepts("")
+}
+
+func (d *DB) listPendingIntercepts(taskID string) ([]InterceptPending, error) {
+	where := `status='pending'`
+	args := []any{}
+	if taskID != "" {
+		args = append(args, taskID)
+		where += ` AND task_id=$1`
+	}
+	rows, err := d.Query(`SELECT `+interceptPendingCols+` FROM intercept_pending WHERE `+where+` ORDER BY created_at DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -298,6 +317,8 @@ func (d *DB) ListAllIntercepts(limit int) ([]InterceptApprovalRow, error) {
 // InterceptApprovalFilter combines status, decision-source and literal substring search.
 // Empty fields include all values.
 type InterceptApprovalFilter struct {
+	// TaskID 非空时只统计该任务的记录（任务页「命中汇总/全部记录」用，避免全局口径）。
+	TaskID         string
 	Status         string
 	DecisionSource string
 	Search         string
@@ -399,6 +420,9 @@ func buildInterceptConditions(taskID string, filter InterceptApprovalFilter) ([]
 			args = append(args, value)
 			conditions = append(conditions, column+"=$"+fmt.Sprint(len(args)))
 		}
+	}
+	if taskID == "" {
+		taskID = filter.TaskID // 任务维度也可以从 filter 传进来（统计接口用）
 	}
 	add("ip.task_id", taskID)
 	add("ip.status", filter.Status)
