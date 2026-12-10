@@ -65,6 +65,7 @@ import { BroadcastTab } from "./_tabs/broadcast-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { InterceptTab } from "./_tabs/intercept-tab";
+import { EfficiencyTab } from "./_tabs/efficiency-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
 import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { ReportTab } from "./_tabs/report-tab";
@@ -116,6 +117,7 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "sessions", label: "会话" },
       { value: "broadcast", label: "播报板" },
       { value: "policyview", label: "策略视图" },
+      { value: "efficiency", label: "效率" },
     ],
   },
   {
@@ -852,6 +854,9 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="policyview" className="mt-0">
           <PolicyViewTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="efficiency" className="mt-0">
+          <EfficiencyTab taskId={id} />
         </TabsContent>
         <TabsContent value="broadcast" className="mt-0">
           <BroadcastTab taskId={id} />
