@@ -32,6 +32,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -135,6 +136,9 @@ func (c Config) CompactionWindow() int {
 	return k * 1000
 }
 
+// compactionWarned 去重「窗口过大」告警（每次构建 agent 都会调一次，不能刷屏）。
+var compactionWarned sync.Map
+
 // compactionConfig builds the agent-core compaction config for a context window
 // in tokens. agentcore.NewSession wires the summarizer (same provider) when this
 // is set on Options.Compaction.
@@ -142,16 +146,35 @@ func compactionConfig(windowTokens int) *compaction.Config {
 	if windowTokens <= 0 {
 		windowTokens = defaultWindowK * 1000
 	}
+	// 阈值算得出来 ≠ 触发得了：窗口越大阈值越高，压缩越可能永远不触发。
+	// 实测事故：profile 配了 1M 窗口 → auto 阈值 930K，而 worker 实际上下文峰值只有
+	// 234K，于是「压缩从未生效」，会话一路涨到意图结束（延迟随之 9.8s → 21.3s）。
+	// 这里只告警不改配置：1M 对真·长上下文模型是合法用法，硬钳制会误伤。
+	const practicallyUnreachable = 400_000
+	if windowTokens >= practicallyUnreachable {
+		if _, loaded := compactionWarned.LoadOrStore(windowTokens, struct{}{}); !loaded {
+			eff := windowTokens - 20000 // 预留 20K 给摘要输出
+			buf := 13000
+			if eff >= 800000 {
+				buf = 50000
+			} else if eff >= 400000 {
+				buf = 30000
+			}
+			log.Printf("[llm] 压缩窗口 %dK → 自动压缩阈值约 %dK：实际上下文很难涨到该量级，"+
+				"压缩可能永不触发。建议把该 LLM profile 的 context_window_k 设为模型真实窗口（通常 128/200）",
+				windowTokens/1000, (eff-buf)/1000)
+		}
+	}
 	return &compaction.Config{ContextWindow: windowTokens}
 }
 
 // FromEnv resolves the LLM provider config:
 //
-//	ARTEX_LLM_PROVIDER = anthropic|openai (default: inferred from keys)
-//	ARTEX_LLM_MODEL    = model id        (default: per provider)
-//	ARTEX_LLM_BASE_URL = endpoint        (optional)
-//	ARTEX_LLM_PROXY    = proxy URL        (optional; http/https/socks5)
-//	ANTHROPIC_API_KEY / OPENAI_API_KEY         = credentials
+// ARTEX_LLM_PROVIDER = anthropic|openai (default: inferred from keys)
+// ARTEX_LLM_MODEL    = model id        (default: per provider)
+// ARTEX_LLM_BASE_URL = endpoint        (optional)
+// ARTEX_LLM_PROXY    = proxy URL        (optional; http/https/socks5)
+// ANTHROPIC_API_KEY / OPENAI_API_KEY         = credentials
 func FromEnv() (Config, bool) {
 	prov := os.Getenv("ARTEX_LLM_PROVIDER")
 	anthKey := os.Getenv("ANTHROPIC_API_KEY")

@@ -362,6 +362,23 @@ func ensureRunDir(base string, taskID, intentID int64) string {
 // cmdOutDir is the SDK large-tool-output spill dir under an agent's run dir.
 func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 
+// WorkerBatchPromptBlock 让 worker 少做「一条命令一个来回」。
+//
+// 实测（exp30 最近 53 个 worker 会话、2428 个工具轮）：73% 的轮次只发 1 个工具调用，
+// 而每次往返固定 ~13s（网关解码速度），一个意图 40–93 次调用 → 9–20 分钟。
+// harness 本身支持一轮多调用（streamExec 会按并发安全标记并行执行），所以瓶颈只是
+// 模型没把独立取证合并到同一轮 —— 用提示词把它变成硬性要求。
+const WorkerBatchPromptBlock = `
+
+**批量化取证（直接影响任务速度，务必遵守）**：
+- 一轮里可以发**多个工具调用**：互不依赖的取证放在同一轮一起发（例如同时探测多个端口、
+  同时查多条流量、同时看多个节点），不要一条一个来回。
+- 一条 Bash 命令里串多个目标：用 for 循环 / xargs / 分号 / 逻辑与 一次测完一批，
+  而不是一个目标一条命令（例如一次扫完一批端口、一次 curl 一批 URL）。
+- 预计超过 30 秒的扫描/爆破用 run_in_background=true 立即返回，之后用 TaskOutput 取结果，
+  期间继续做好其它取证，不要空等。
+- 只有"下一步参数依赖上一步结果"时才必须拆成两轮；其余情况一律合并。`
+
 func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride string) string {
 	vars := WorkerVars{ProxyAddr: proxyAddr, WorkerName: workerName, DataDir: dataDir, Now: nowStr()}
 	tail := func(body string) string {
@@ -369,7 +386,7 @@ func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride s
 		// 任务级覆盖 / 全局 Agent 覆盖 / 默认模板 / 内置模板四条路径都会带上。
 		// 此前词表只以散文形式零散出现在内置模板里，且含一个不在受控词表中的
 		// 值（「获取目标权限」），模型据此自造值的概率很高（真实数据 7 条）。
-		return body + VulnClassPromptBlock() + FindingTitlePromptBlock + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + discretionSpec()
+		return body + WorkerBatchPromptBlock + VulnClassPromptBlock() + FindingTitlePromptBlock + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + discretionSpec()
 	}
 	// ① 任务创建时保存的 Worker 模板/手写提示词快照。
 	if strings.TrimSpace(taskOverride) != "" {
