@@ -29,48 +29,13 @@ func (s *Server) taskEfficiency(w http.ResponseWriter, r *http.Request) {
 			hours = n
 		}
 	}
-	eff, err := s.m.pg.TaskEfficiency(t.ExpID, hours)
+	// 与 SSE 走同一套快照组装：HTTP 首帧 = SSE 第一帧，口径不会分叉。
+	snap, err := s.TaskEfficiencySnapshot(t.ID, t, hours)
 	if err != nil {
 		writeErr(w, 500, "计算执行效率失败: "+err.Error())
 		return
 	}
-	workers := s.m.Workers()
-	if workers <= 0 {
-		workers = 1
-	}
-	// 分母优先用「任务真正在跑」的跨度：用 24h 当分母会把休息时间算成空闲，比例失真。
-	span := eff.ActiveSpanSec
-	if span <= 0 {
-		span = int64(hours) * 3600
-	}
-	eff.TimeSplit.TotalSec = span * int64(workers)
-	busy := eff.TimeSplit.LLMSec + eff.TimeSplit.ToolSec
-	eff.TimeSplit.IdleSec = eff.TimeSplit.TotalSec - busy
-	if eff.TimeSplit.IdleSec < 0 {
-		eff.TimeSplit.IdleSec = 0
-	}
-	// activity 的时间戳是「整轮批量落库」，同一轮的若干事件时间差接近 0，
-	// 所以不能直接用 activity 间隔拆 LLM / 工具耗时。这里用「调用次数 × 平均延迟」
-	// 做单意图估算，前端标注（估）；任务级的时间去向仍用 llm_usage 的真实延迟。
-	if w := findByRole(eff.ByRole, "worker"); w != nil && w.AvgMS > 0 {
-		for i := range eff.SlowIntents {
-			est := int64(float64(eff.SlowIntents[i].ToolCalls) * float64(w.AvgMS) / 1000)
-			if est > eff.SlowIntents[i].Sec {
-				est = eff.SlowIntents[i].Sec
-			}
-			eff.SlowIntents[i].LLMSec = est
-			eff.SlowIntents[i].ToolSec = eff.SlowIntents[i].Sec - est
-			if eff.SlowIntents[i].ToolSec < 0 {
-				eff.SlowIntents[i].ToolSec = 0
-			}
-		}
-	}
-
-	writeJSON(w, 200, map[string]any{
-		"efficiency": eff,
-		"workers":    workers,
-		"diagnosis":  efficiencyDiagnosis(eff, workers),
-	})
+	writeJSON(w, 200, snap)
 }
 
 // efficiencyDiagnosis 把数字翻译成「瓶颈在哪」的一句话结论。

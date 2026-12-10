@@ -1032,7 +1032,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/task-archives/{id}", s.queueTaskArchiveDelete)
 	mux.HandleFunc("POST /api/task-archives/delete/batch", s.deleteTaskArchivesBatch)
 	mux.HandleFunc("GET /api/tasks/{id}/coverage", s.taskCoverage)
-mux.HandleFunc("GET /api/tasks/{id}/efficiency", s.taskEfficiency)
+	mux.HandleFunc("GET /api/tasks/{id}/efficiency", s.taskEfficiency)
+	mux.HandleFunc("GET /api/tasks/{id}/efficiency/stream", s.efficiencyStream)
 	mux.HandleFunc("GET /api/tasks/{id}/coverage-graph", s.taskCoverageGraph)
 	// 内网拓扑编辑器（阶段 A）：三张表 CRUD + 不变式校验（无游离节点/无自环无环/节点必须在图中）
 	mux.HandleFunc("GET /api/tasks/{id}/topology", s.topologyEditorGet)

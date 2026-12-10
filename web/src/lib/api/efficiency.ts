@@ -46,6 +46,15 @@ export interface EffTool {
   total_sec: number;
 }
 
+export interface EffRunning {
+  id: number;
+  title: string;
+  elapsed_sec: number;
+  tool_calls: number;
+  idle_sec: number;
+  owner: string;
+}
+
 export interface TaskEfficiency {
   window_hours: number;
   throughput: {
@@ -67,6 +76,7 @@ export interface TaskEfficiency {
   by_role: EffRole[];
   context_trend: EffHourly[];
   throughput_trend: EffHourly[];
+  live: EffRunning[];
   slow_intents: EffIntent[];
   top_tools: EffTool[];
 }
@@ -75,6 +85,8 @@ export interface TaskEfficiencyResponse {
   efficiency: TaskEfficiency;
   workers: number;
   diagnosis: string[];
+  /** 服务端帧时间（ISO）：客户端据此判断「多久没收到新帧」。 */
+  server_time?: string;
 }
 
 export function taskEfficiency(taskId: string, hours: number) {

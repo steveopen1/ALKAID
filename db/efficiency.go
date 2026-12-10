@@ -77,6 +77,17 @@ type EffTool struct {
 	TotalSec float64 `json:"total_sec"`
 }
 
+// EffRunning 是「正在执行」的一条意图现场（实时推送用）：
+// elapsed 从本条意图第一次活动算起，idle 是距最后一次活动多久 —— idle 变大说明可能卡住。
+type EffRunning struct {
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	ElapsedSec int64  `json:"elapsed_sec"`
+	ToolCalls  int64  `json:"tool_calls"`
+	IdleSec    int64  `json:"idle_sec"`
+	Owner      string `json:"owner"`
+}
+
 type TaskEfficiency struct {
 	WindowHours int `json:"window_hours"`
 	// ActiveSpanSec 是窗口内「任务真正在跑」的跨度（首次到末次 LLM 调用）。
@@ -87,6 +98,7 @@ type TaskEfficiency struct {
 	ByRole          []EffRole     `json:"by_role"`
 	ContextTrend    []EffHourly   `json:"context_trend"`
 	ThroughputTrend []EffHourly   `json:"throughput_trend"`
+	Live            []EffRunning  `json:"live"`
 	SlowIntents     []EffIntent   `json:"slow_intents"`
 	TopTools        []EffTool     `json:"top_tools"`
 }
@@ -302,4 +314,116 @@ GROUP BY 1, date_trunc('hour', completed_at) ORDER BY date_trunc('hour', complet
 	}
 	rows.Close()
 	return out, rows.Err()
+}
+
+// TaskEfficiencyLive 只查「正在执行的意图」的现场数据：3 秒级推送用它，
+// 单条意图的聚合走 idx_act_node 索引，代价可忽略。
+func (d *DB) TaskEfficiencyLive(explorationID int64) ([]EffRunning, error) {
+	rows, err := d.Query(`SELECT n.id,
+       COALESCE(NULLIF(n.payload->>'title',''), NULLIF(n.payload->>'summary',''), '#'||n.id),
+       GREATEST(0, EXTRACT(epoch FROM (now() - COALESCE(mn.first_seen, n.created_at))))::bigint,
+       COALESCE(cnt.calls,0),
+       GREATEST(0, EXTRACT(epoch FROM (now() - COALESCE(mx.last_seen, n.created_at))))::bigint,
+       COALESCE(n.owner,'')
+FROM exploration_nodes n
+LEFT JOIN LATERAL (SELECT MIN(a.created_at) AS first_seen FROM activity a WHERE a.node_id=n.id) mn ON TRUE
+LEFT JOIN LATERAL (SELECT MAX(a.created_at) AS last_seen FROM activity a WHERE a.node_id=n.id) mx ON TRUE
+LEFT JOIN LATERAL (SELECT COUNT(*)::bigint AS calls FROM activity a WHERE a.node_id=n.id AND a.kind='tool_use') cnt ON TRUE
+WHERE n.exploration_id=$1 AND n.kind='intent' AND n.state IN ('running','claimed','doing')
+ORDER BY n.id DESC LIMIT 8`, explorationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []EffRunning{}
+	for rows.Next() {
+		var r EffRunning
+		var title string
+		if err := rows.Scan(&r.ID, &title, &r.ElapsedSec, &r.ToolCalls, &r.IdleSec, &r.Owner); err != nil {
+			return nil, err
+		}
+		r.Title = truncateRunes(title, 90)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// TaskEfficiencyFast 是完整聚合的「轻量子集」：分角色延迟 + 吞吐 + 运行跨度 + 实时意图。
+// 完整聚合（0.9s）里最贵的是 24h activity 的窗口函数；实时推送只要这几块，几毫秒就能回来。
+func (d *DB) TaskEfficiencyFast(explorationID int64, hours int) (*TaskEfficiency, error) {
+	if hours <= 0 || hours > 168 {
+		hours = 24
+	}
+	out := &TaskEfficiency{WindowHours: hours, ByRole: []EffRole{}, Live: []EffRunning{}}
+	since := fmt.Sprintf("%d hours", hours)
+
+	rows, err := d.Query(`SELECT COALESCE(NULLIF(worker,''),'(main)') AS role,
+       COUNT(*)::bigint,
+       COALESCE(ROUND(AVG(latency_ms))::bigint,0),
+       COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY latency_ms)::bigint,0),
+       COALESCE(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY latency_ms)::bigint,0),
+       COALESCE(MAX(latency_ms)::bigint,0),
+       COALESCE(ROUND(SUM(latency_ms)/1000.0)::bigint,0),
+       COALESCE(ROUND(AVG(input_tokens))::bigint,0),
+       COALESCE(ROUND(AVG(output_tokens))::bigint,0)
+FROM llm_usage WHERE exploration_id=$1 AND ts > now()-($2)::interval
+GROUP BY 1 ORDER BY 7 DESC`, explorationID, since)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var r EffRole
+		if err := rows.Scan(&r.Role, &r.Calls, &r.AvgMS, &r.P50MS, &r.P90MS, &r.MaxMS, &r.TotalSec, &r.AvgIn, &r.AvgOut); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out.ByRole = append(out.ByRole, r)
+		out.TimeSplit.LLMSec += r.TotalSec
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	var avgQ sql.NullFloat64
+	if err := d.QueryRow(`WITH ev AS (
+    SELECT n.id, n.state, n.created_at,
+           (SELECT MIN(a.created_at) FROM activity a WHERE a.node_id=n.id) AS first_seen
+    FROM exploration_nodes n
+    WHERE n.exploration_id=$1 AND n.kind='intent' AND n.created_at > now()-($2)::interval
+), dur AS (
+    SELECT e.id, e.state, e.created_at, e.first_seen,
+           COALESCE((
+             SELECT SUM(LEAST(d.gap,300)) FROM (
+               SELECT EXTRACT(epoch FROM (a.created_at - LAG(a.created_at) OVER (ORDER BY a.created_at))) AS gap
+               FROM activity a WHERE a.node_id=e.id
+             ) d WHERE d.gap IS NOT NULL
+           ),0) AS active_sec
+    FROM ev e
+)
+SELECT COUNT(*) FILTER (WHERE state='done')::bigint,
+       COUNT(*) FILTER (WHERE state IN ('running','claimed','doing'))::bigint,
+       COUNT(*) FILTER (WHERE state IN ('created','pending','queued'))::bigint,
+       COALESCE(ROUND(AVG(active_sec) FILTER (WHERE state='done'))::bigint,0),
+       COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY active_sec) FILTER (WHERE state='done')::bigint,0),
+       COALESCE(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY active_sec) FILTER (WHERE state='done')::bigint,0),
+       COALESCE(AVG(GREATEST(0, LEAST(EXTRACT(epoch FROM (first_seen-created_at)), 7200))),0)
+FROM dur`, explorationID, since).Scan(&out.Throughput.Done, &out.Throughput.Running, &out.Throughput.Pending,
+		&out.Throughput.AvgSec, &out.Throughput.P50Sec, &out.Throughput.P90Sec, &avgQ); err != nil {
+		return nil, err
+	}
+	out.Throughput.AvgQueueSec = int64(avgQ.Float64)
+	out.Throughput.PerHour = float64(out.Throughput.Done) / float64(hours)
+
+	if err := d.QueryRow(`SELECT COALESCE(EXTRACT(epoch FROM (MAX(ts)-MIN(ts)))::bigint,0)
+FROM llm_usage WHERE exploration_id=$1 AND ts > now()-($2)::interval`, explorationID, since).Scan(&out.ActiveSpanSec); err != nil {
+		return nil, err
+	}
+
+	live, err := d.TaskEfficiencyLive(explorationID)
+	if err != nil {
+		return nil, err
+	}
+	out.Live = live
+	return out, nil
 }

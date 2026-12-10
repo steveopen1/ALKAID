@@ -229,8 +229,11 @@ export function sseUrl(path: string): string {
     (process.env.NODE_ENV !== "production" && typeof window !== "undefined"
       ? `${window.location.protocol}//${window.location.hostname}:8787`
       : "");
-  const token = base !== "" ? getToken() : null;
+  // 生产环境同源 SSE 依赖 cookie，但登录只把 token 存 localStorage（服务端不下发
+  // cookie），于是浏览器侧 SSE 会 401。这里始终附上 ?token= —— 服务端 extractToken
+  // 明确支持 query 参数（SSE 专用通道），带上才不会在部署环境失效。
   const sep = path.includes("?") ? "&" : "?";
+  const token = getToken();
   return token ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
 }
 
