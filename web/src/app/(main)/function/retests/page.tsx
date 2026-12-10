@@ -716,22 +716,15 @@ export default function RetestsPage() {
                 <div className="bg-muted/60 sticky bottom-0 flex items-center justify-between gap-2 border-t px-3 py-2">
                   <span className="text-xs">
                     已选 <span className="font-semibold tabular-nums">{selected.size}</span> 条
-                    {selected.size > MAX_BATCH ? (
-                      <span className="ml-1 text-amber-600 dark:text-amber-400">
-                        · 超过单次上限 {MAX_BATCH}，请减少勾选
-                      </span>
+                    {selected.size > 500 ? (
+                      <span className="ml-1 text-amber-600 dark:text-amber-400">· 单批次最多 500 个漏洞</span>
                     ) : null}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={batchBusy}>
                       清空
                     </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => void runBatch()}
-                      disabled={batchBusy || selected.size > MAX_BATCH}
-                      title={selected.size > MAX_BATCH ? `单次最多 ${MAX_BATCH} 条` : undefined}
-                    >
+                    <Button size="sm" onClick={() => void runBatch()} disabled={batchBusy}>
                       {batchBusy ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
                       批量发起复测
                     </Button>

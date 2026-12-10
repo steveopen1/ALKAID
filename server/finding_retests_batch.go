@@ -7,12 +7,14 @@ package server
 // 单条失败不影响其它：逐条返回 created / skipped / failed，前端据此提示。
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"artex/db"
@@ -105,7 +107,9 @@ func (s *Server) startFindingRetestsBatch(w http.ResponseWriter, r *http.Request
 	failed := make([]failure, 0)
 
 	for _, id := range ids {
-		retest, conv, isNew, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
+		// 只建复测记录（status=pending）+ 会话，**不在这里起 agent 回合**：
+		// 真正启动交给 runRetestDispatchLoop，按 worker 数做并发闸门。
+		retest, _, isNew, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
 		if errors.Is(err, sql.ErrNoRows) {
 			failed = append(failed, failure{ID: id, Error: "漏洞不存在"})
 			continue
@@ -118,11 +122,7 @@ func (s *Server) startFindingRetestsBatch(w http.ResponseWriter, r *http.Request
 			skipped = append(skipped, id)
 			continue
 		}
-		busyKey := s.convBusyKey(conv.ID)
-		s.chatMu.Lock()
-		s.chatBusy[busyKey] = true
-		s.chatMu.Unlock()
-		s.runConversation(conv, retest.InitialMessage(), busyKey)
+		_ = retest
 		created = append(created, id)
 	}
 
@@ -150,4 +150,78 @@ func (s *Server) findingRetestOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, ov)
+}
+
+// runRetestDispatchLoop 是批量复测的队列调度：并发上限 = worker 数。
+//
+// 设计取舍（为什么不做成「复测任务」实体）：批量复测不是新业务，只是「把一批漏洞
+// 排队验证」；沿用原来的复测下发链路（finding_retests + 独立会话），只在这里补一个
+// 队列与并发闸门，管理面不需要多一套任务对象。
+func (s *Server) runRetestDispatchLoop(ctx context.Context) {
+	t := time.NewTicker(retestDispatchTick)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.tickRetestDispatch(ctx)
+		}
+	}
+}
+
+const retestDispatchTick = 5 * time.Second
+
+func (s *Server) tickRetestDispatch(ctx context.Context) {
+	pg := s.m.pg
+	if pg == nil || s.ctx.Err() != nil {
+		return
+	}
+	// 并发上限跟 worker 数走：复测与探索共用同一个网关配额，不该各自为政。
+	limit := s.m.Workers()
+	if limit <= 0 {
+		limit = 1
+	}
+	running, err := pg.CountRunningFindingRetests(ctx)
+	if err != nil {
+		return
+	}
+	free := limit - running
+	if free <= 0 {
+		return
+	}
+	pending, err := pg.ListPendingFindingRetests(ctx, free)
+	if err != nil || len(pending) == 0 {
+		return
+	}
+	a, err := pg.GetAgentByKey(db.FindingRetestAgentKey)
+	if err != nil || a == nil || !a.Enabled {
+		return // agent 未就绪：留在队列里，下一 tick 再试
+	}
+	if s.resolveChatAgent(&db.Conversation{AgentKey: a.Key}) == nil {
+		return
+	}
+	for _, r := range pending {
+		if r.ConversationID == nil {
+			continue
+		}
+		conv, err := pg.GetConversation(*r.ConversationID)
+		if err != nil || conv == nil {
+			continue
+		}
+		busyKey := s.convBusyKey(conv.ID)
+		// 已经在跑的会话不重复启动（手动发起的单条复测也可能落在这里）。
+		s.chatMu.Lock()
+		busy := s.chatBusy[busyKey]
+		if !busy {
+			s.chatBusy[busyKey] = true
+		}
+		s.chatMu.Unlock()
+		if busy {
+			continue
+		}
+		// runConversationTurn 会把 pending → running（StartFindingRetest），
+		// 所以这里不需要自己改状态，失败也会由它收尾成 failed/stopped。
+		s.runConversation(conv, r.InitialMessage(), busyKey)
+	}
 }

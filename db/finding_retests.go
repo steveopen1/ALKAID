@@ -244,24 +244,57 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 	if err != nil {
 		return err
 	}
-	if finalStatus == "completed" && verdict == "fixed" {
-		// 走带通知的版本，与人工在详情页改状态共用同一套语义。
-		//
-		// 此前这里是裸的 UPDATE：复测判「已修复」时状态确实变了，但配了
-		// on_status_change 的渠道完全收不到推送——状态在界面上悄悄变了，
-		// 运维要打开平台才知道。状态更新与推送事件必须一起落库，
-		// SetFindingStatusTx 内部处理了「状态没变就不登记」等细节。
-		// 用 context.Background()：本函数整条都是无 ctx 的旧风格（d.Begin()/
-		// tx.QueryRow/tx.Exec），没有可传递的取消信号，硬加一个 ctx 参数会
-		// 牵动 server 侧调用点与多处测试，超出本次改动的范围。
-		if _, _, _, _, err := SetFindingStatusTx(context.Background(), tx, findingID, FindingFixed); err != nil {
-			return err
-		}
-	}
+	// 复测只**追加**一条 finding_retests 记录，绝不回写漏洞本身。
+	//
+	// 历史实现：completed + fixed 时会把 findings.status 改成「已修复」。这看起来贴心，
+	// 实际是把「验证结果」和「漏洞事实」混为一谈：
+	//   - 漏洞的概览/复现过程/证据是交付给客户的**既定事实**，不该被一次复测悄悄改写；
+	//   - 「这次没修好 → 下次修好了」应该是复测过程里的两条记录，而不是把状态改来改去；
+	//   - 自动改状态还会连带触发状态变更通知，让客户以为漏洞被重新定级。
+	// 现在：修复与否只体现在「最新一次复测结论」上（前端派生展示），人工要改漏洞状态
+	// 仍然走漏洞详情页的显式操作。
+	//
+	// finalStatus/verdict 仍然读出来，但只用于日志与返回值，不再触碰 findings。
+	_ = finalStatus
+	_ = verdict
 	return tx.Commit()
 }
 
 func (d *DB) RecoverFindingRetests() error {
 	_, err := d.Exec(`UPDATE finding_retests SET status='stopped', error='服务重启，复测已中断，请重新发起', finished_at=now() WHERE status IN ('pending','running')`)
 	return err
+}
+
+// CountRunningFindingRetests 返回当前正在跑的复测数（调度器的并发占用）。
+func (d *DB) CountRunningFindingRetests(ctx context.Context) (int, error) {
+	var n int
+	err := d.QueryRowContext(ctx, `SELECT count(*) FROM finding_retests WHERE status='running'`).Scan(&n)
+	return n, err
+}
+
+// ListPendingFindingRetests 取排队中的复测（已建会话但还没开始跑），按发起顺序。
+//
+// 批量发起的语义是「先排队」：这里拿到的每条都会交给 dispatcher 起一个会话回合；
+// dispatcher 用 worker 数当并发上限，避免一次把几十个 agent 回合同时打到网关。
+func (d *DB) ListPendingFindingRetests(ctx context.Context, limit int) ([]*FindingRetest, error) {
+	if limit <= 0 {
+		limit = 1
+	}
+	rows, err := d.QueryContext(ctx, `SELECT `+retestCols+` FROM finding_retests
+WHERE status='pending' AND conversation_id IS NOT NULL
+ORDER BY id
+LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*FindingRetest{}
+	for rows.Next() {
+		r, err := scanRetest(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }

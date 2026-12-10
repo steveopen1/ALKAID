@@ -85,12 +85,37 @@ export function FindingRetestPanel({
 
   const running = items?.find(active);
 
+  // 最新结论：按创建时间取最近一条「已完成且带结论」的复测。
+  // 注意这是**派生值**：不回写 findings.status，漏洞自身的状态仍由人工显式维护。
+  const latestVerdict = React.useMemo(() => {
+    const completed = (items ?? []).filter((r) => r.status === "completed" && r.verdict);
+    if (completed.length === 0) return "" as const;
+    const sorted = [...completed].sort(
+      (a, b) => new Date(b.finished_at ?? b.created_at).getTime() - new Date(a.finished_at ?? a.created_at).getTime(),
+    );
+    return sorted[0].verdict as "" | "fixed" | "reproduced" | "inconclusive";
+  }, [items]);
+
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1.5">
-          <CardTitle>漏洞复测</CardTitle>
-          <CardDescription>在独立会话中验证当前状态，保留每次复测的结论与证据。</CardDescription>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>复测过程</CardTitle>
+            {/* 派生徽标：只读地表达「最新一次复测结论」，不回写漏洞状态 */}
+            {latestVerdict ? (
+              <Badge variant={latestVerdict === "fixed" ? "default" : latestVerdict === "reproduced" ? "destructive" : "secondary"}>
+                {latestVerdict === "fixed" ? "已修复" : latestVerdict === "reproduced" ? "未修复" : "无法确认"}
+              </Badge>
+            ) : items && items.length > 0 ? (
+              <Badge variant="secondary">无明确结论</Badge>
+            ) : items ? (
+              <Badge variant="outline">未复测</Badge>
+            ) : null}
+          </div>
+          <CardDescription>
+            每次复测只追加一条记录，不会修改漏洞的概览、复现过程与证据；修复与否以「最新一次结论」为准。
+          </CardDescription>
         </div>
         {running?.conversation_id != null ? (
           <Button asChild variant="outline" size="sm">
@@ -123,7 +148,7 @@ export function FindingRetestPanel({
           <Empty>
             <EmptyHeader>
               <EmptyTitle>暂无复测记录</EmptyTitle>
-              <EmptyDescription>修复部署完成后，可发起复测并比较新旧证据。</EmptyDescription>
+              <EmptyDescription>修复部署后可发起复测；每次复测都会作为独立一条记录留在这里。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}
