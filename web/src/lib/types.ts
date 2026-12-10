@@ -843,6 +843,8 @@ export interface PendingIntentReview {
   priority: number;
   pending_executor: string;
   review_note: string;
+  // replaces：这条意图替代的旧意图 id（0=不是替代关系）。任务页用「替代 #N」徽标提示。
+  replaces: number;
   content_version: number;
   created_at: string;
 }

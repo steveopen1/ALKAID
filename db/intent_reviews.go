@@ -400,13 +400,16 @@ GROUP BY 1 ORDER BY 1`, args...)
 
 // PendingIntentReview 是「全局待审批意图」的一行（跨任务）。
 type PendingIntentReview struct {
-	IntentID       int64     `json:"intent_id"`
-	TaskID         int64     `json:"task_id"`
-	TaskName       string    `json:"task_name"`
-	Summary        string    `json:"summary"`
-	Priority       int       `json:"priority"`
-	PendingExec    string    `json:"pending_executor"`
-	ReviewNote     string    `json:"review_note"`
+	IntentID    int64  `json:"intent_id"`
+	TaskID      int64  `json:"task_id"`
+	TaskName    string `json:"task_name"`
+	Summary     string `json:"summary"`
+	Priority    int    `json:"priority"`
+	PendingExec string `json:"pending_executor"`
+	ReviewNote  string `json:"review_note"`
+	// Replaces 是「这条意图替代的旧意图 id」（planner 修订/去重时写入），
+	// 任务页用「替代 #N」徽标提示；全局列表也要一致，否则用户以为少了信息。
+	Replaces       int64     `json:"replaces"`
 	ContentVersion int       `json:"content_version"`
 	CreatedAt      time.Time `json:"created_at"`
 }
@@ -424,6 +427,8 @@ func (d *DB) PendingIntentReviews(limit int) ([]PendingIntentReview, error) {
 	rows, err := d.Query(`SELECT n.id, t.id, COALESCE(t.description, ''),
        COALESCE(n.payload->>'summary', ''), n.priority,
        COALESCE(n.payload->>'pending_executor', ''), COALESCE(n.payload->>'review_note', ''),
+       -- replaces 可能是旧数据里的非数字（如 "#123"），先做正则保护再转 bigint，
+       CASE WHEN (n.payload->>'replaces') ~ '^[0-9]+$' THEN (n.payload->>'replaces')::bigint ELSE 0 END,
        n.content_version, n.created_at
 FROM exploration_nodes n
 JOIN tasks t ON t.exploration_id = n.exploration_id
@@ -440,7 +445,7 @@ LIMIT $1`, limit)
 	for rows.Next() {
 		var r PendingIntentReview
 		if err := rows.Scan(&r.IntentID, &r.TaskID, &r.TaskName, &r.Summary, &r.Priority,
-			&r.PendingExec, &r.ReviewNote, &r.ContentVersion, &r.CreatedAt); err != nil {
+			&r.PendingExec, &r.ReviewNote, &r.Replaces, &r.ContentVersion, &r.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

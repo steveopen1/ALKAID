@@ -81,6 +81,21 @@ export function PendingIntents() {
     setRisk("low");
   }
 
+  // approveNow：「通过」不带备注，与任务页那个绿色「通过」按钮语义一致；
+  // 「通过 + 备注」走弹窗补风险提示（approve 类型）。
+  async function approveNow(row: PendingIntentReview) {
+    setBusy(row.intent_id);
+    try {
+      await api.reviewApprove(String(row.task_id), row.intent_id, row.content_version, "", "low");
+      toast.success("已通过");
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message || "通过失败");
+    } finally {
+      setBusy(0);
+    }
+  }
+
   async function submit() {
     if (!target) return;
     if (mode === "reject" && !note.trim()) {
@@ -177,6 +192,15 @@ export function PendingIntents() {
                       执行者 {row.pending_executor}
                     </span>
                   ) : null}
+                  {row.replaces > 0 ? (
+                    <Badge
+                      variant="outline"
+                      className="border-sky-500/40 bg-sky-500/10 px-1.5 py-0 text-[10px] text-sky-600 dark:text-sky-400"
+                      title={`替代旧意图 #${row.replaces}（旧意图已 stopped，整行仍在库里）`}
+                    >
+                      替代 #{row.replaces}
+                    </Badge>
+                  ) : null}
                   <span className="text-[11px] text-foreground/50 tabular-nums">
                     #{row.intent_id} · {new Date(row.created_at).toLocaleString("zh-CN")}
                   </span>
@@ -186,7 +210,10 @@ export function PendingIntents() {
                     <XIcon className="mr-1 size-3.5" />
                     驳回
                   </Button>
-                  <Button size="sm" onClick={() => open("approve", row)} disabled={busy === row.intent_id}>
+                  <Button size="sm" variant="outline" onClick={() => open("approve", row)} disabled={busy === row.intent_id}>
+                    通过 + 备注
+                  </Button>
+                  <Button size="sm" onClick={() => void approveNow(row)} disabled={busy === row.intent_id}>
                     {busy === row.intent_id ? (
                       <Loader2Icon className="mr-1 size-3.5 animate-spin" />
                     ) : (
@@ -221,11 +248,15 @@ export function PendingIntents() {
                 </button>
               ) : null}
               {row.review_note ? (
-                <p className="line-clamp-2 rounded border-l-2 border-primary/40 bg-muted/70 px-2 py-1 text-[11px] leading-relaxed text-foreground/75">
-                  <span className="font-medium text-foreground/60">研判备注 </span>
+                <p className="line-clamp-2 rounded border-l-2 border-amber-500/60 bg-amber-500/10 px-2 py-1 text-[11px] leading-relaxed text-foreground/80">
+                  <span className="font-medium text-amber-700 dark:text-amber-400">预审建议 </span>
                   {row.review_note}
                 </p>
-              ) : null}
+              ) : (
+                <p className="rounded border-l-2 border-border bg-muted/60 px-2 py-1 text-[11px] italic text-foreground/50">
+                  预审中…（审核 agent 轮询后会补充建议；也可以直接人工处置）
+                </p>
+              )}
             </div>
           </div>
         );
