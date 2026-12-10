@@ -19,10 +19,11 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-export type GaugeTone = "emerald" | "amber" | "rose";
+export type GaugeTone = "blue" | "amber" | "rose";
 
+// 与 components/biz-viz 的 VIZ_TONE 同一套色值：常态蓝、预警琥珀、异常玫红。
 const TONE_HEX: Record<GaugeTone, string> = {
-  emerald: "#10b981",
+  blue: "#3b82f6",
   amber: "#f59e0b",
   rose: "#f43f5e",
 };
@@ -71,7 +72,7 @@ export function EngineGauge({
 }) {
   const span = Math.max(1e-6, max - min);
   const ratio = Math.min(1, Math.max(0, (value - min) / span));
-  const tone: GaugeTone = redAt !== undefined && value >= redAt ? "rose" : warnAt !== undefined && value >= warnAt ? "amber" : "emerald";
+  const tone: GaugeTone = redAt !== undefined && value >= redAt ? "rose" : warnAt !== undefined && value >= warnAt ? "amber" : "blue";
   const color = TONE_HEX[tone];
   const angle = START_DEG + ratio * SWEEP_DEG;
 
@@ -97,9 +98,9 @@ export function EngineGauge({
       <svg viewBox="0 0 200 132" className="w-full max-w-[210px]">
         <defs>
           <radialGradient id={`g-bezel-${label}`} cx="50%" cy="62%" r="62%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.07)" />
-            <stop offset="70%" stopColor="rgba(255,255,255,0.02)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.25)" />
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.06" />
+            <stop offset="70%" stopColor="currentColor" stopOpacity="0.03" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0.09" />
           </radialGradient>
           <filter id={`g-glow-${label}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="4" result="b" />
@@ -114,7 +115,7 @@ export function EngineGauge({
         <circle cx={CX} cy={CY} r={R + 14} fill={`url(#g-bezel-${label})`} stroke="currentColor" strokeOpacity="0.12" />
 
         {/* 三段色区 */}
-        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#10b981" strokeOpacity="0.28" strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity="0.30" strokeWidth={10} strokeLinecap="round" />
         <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity="0.32" strokeWidth={10} />
         <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.75 : 0.3} strokeWidth={10} strokeLinecap="round" />
 
@@ -151,7 +152,7 @@ export function EngineGauge({
             filter={tone === "rose" ? `url(#g-glow-${label})` : undefined}
           />
         </g>
-        <circle cx={CX} cy={CY} r={7} fill="#0b1220" stroke={color} strokeWidth={2.5} />
+        <circle cx={CX} cy={CY} r={7} style={{ fill: "var(--card)" }} stroke={color} strokeWidth={2.5} />
         <circle cx={CX} cy={CY} r={2.2} fill={color} />
       </svg>
 

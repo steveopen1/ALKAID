@@ -405,7 +405,7 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
           </GlowPanel>
 
           {/* 仪表台：把效率读数做成发动机工况（时速/转速/水温/压力） */}
-          <div className="relative overflow-hidden rounded-xl border bg-[radial-gradient(120%_120%_at_50%_-20%,rgba(56,189,248,0.10),rgba(2,6,23,0.35))] p-4">
+          <div className="relative overflow-hidden rounded-xl border border-border bg-card p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
                 <span className="text-sm font-medium">发动机工况</span>
@@ -419,7 +419,7 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
                   .map((d, i) => (
                     <span
                       key={i}
-                      className="rounded border bg-black/50 px-1 py-0.5 font-mono text-sm tabular-nums text-emerald-400 shadow-[inset_0_0_6px_rgba(16,185,129,0.35)]"
+                      className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-sm tabular-nums text-blue-500"
                     >
                       {d}
                     </span>
