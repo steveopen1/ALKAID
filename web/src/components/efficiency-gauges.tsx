@@ -55,6 +55,10 @@ export function EngineGauge({
   icon,
   format,
   className,
+  /** 发动机是否在运转：点亮背光与刻度；熄火时整表变暗。 */
+  lit = false,
+  /** 自检序号：每次变化触发一次「扫针」（0→满量程→回落），模拟启动自检。 */
+  igniteSeq = 0,
 }: {
   label: string;
   unit?: string;
@@ -69,12 +73,22 @@ export function EngineGauge({
   icon?: React.ReactNode;
   format?: (v: number) => string;
   className?: string;
+  lit?: boolean;
+  igniteSeq?: number;
 }) {
+  // 启动自检：指针先打到满量程，再缓动回真实值（真车仪表点火就是这个动作）。
+  const [sweeping, setSweeping] = React.useState(true);
+  React.useEffect(() => {
+    setSweeping(true);
+    const t = window.setTimeout(() => setSweeping(false), 650);
+    return () => window.clearTimeout(t);
+  }, [igniteSeq]);
+
   const span = Math.max(1e-6, max - min);
   const ratio = Math.min(1, Math.max(0, (value - min) / span));
   const tone: GaugeTone = redAt !== undefined && value >= redAt ? "rose" : warnAt !== undefined && value >= warnAt ? "amber" : "blue";
   const color = TONE_HEX[tone];
-  const angle = START_DEG + ratio * SWEEP_DEG;
+  const angle = sweeping ? START_DEG + SWEEP_DEG : START_DEG + ratio * SWEEP_DEG;
 
   const CX = 100;
   const CY = 100;
@@ -95,7 +109,11 @@ export function EngineGauge({
 
   return (
     <div className={cn("relative flex select-none flex-col items-center", className)}>
-      <svg viewBox="0 0 200 132" className="w-full max-w-[210px]">
+      <svg
+        viewBox="0 0 200 132"
+        className={cn("w-full max-w-[210px] transition-opacity duration-500", lit ? "opacity-100" : "opacity-55")}
+        style={lit ? { filter: `drop-shadow(0 0 6px ${color}22)` } : undefined}
+      >
         <defs>
           <radialGradient id={`g-bezel-${label}`} cx="50%" cy="62%" r="62%">
             <stop offset="0%" stopColor="currentColor" stopOpacity="0.06" />
@@ -115,9 +133,9 @@ export function EngineGauge({
         <circle cx={CX} cy={CY} r={R + 14} fill={`url(#g-bezel-${label})`} stroke="currentColor" strokeOpacity="0.12" />
 
         {/* 三段色区 */}
-        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity="0.30" strokeWidth={10} strokeLinecap="round" />
-        <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity="0.32" strokeWidth={10} />
-        <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.75 : 0.3} strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity={lit ? 0.55 : 0.18} strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity={lit ? 0.55 : 0.2} strokeWidth={10} />
+        <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.85 : lit ? 0.45 : 0.16} strokeWidth={10} strokeLinecap="round" />
 
         {/* 刻度 */}
         {ticks.map((t) => (
@@ -177,8 +195,11 @@ export function EngineGauge({
 /** 仪表警告灯：比一段结论文字更快传达「哪一项异常」。 */
 export function IndicatorLights({
   lights,
+  selfTest = false,
 }: {
   lights: { label: string; level: "ok" | "warn" | "bad"; detail: string }[];
+  /** 启动自检：所有灯同时点亮（真车仪表点火的自检），随后回落真实状态。 */
+  selfTest?: boolean;
 }) {
   const color = { ok: "bg-emerald-500", warn: "bg-amber-500", bad: "bg-rose-500" } as const;
   const ring = { ok: "shadow-emerald-500/40", warn: "shadow-amber-500/40", bad: "shadow-rose-500/40" } as const;
@@ -188,10 +209,10 @@ export function IndicatorLights({
         <span key={l.label} className="inline-flex items-center gap-1.5" title={l.detail}>
           <span
             className={cn(
-              "size-2 rounded-full shadow-[0_0_8px_1px]",
-              color[l.level],
-              ring[l.level],
-              l.level !== "ok" && "animate-pulse",
+              "size-2 rounded-full shadow-[0_0_8px_1px] transition-colors duration-300",
+              selfTest ? "bg-sky-400 animate-pulse" : color[l.level],
+              selfTest ? "shadow-sky-400/50" : ring[l.level],
+              !selfTest && l.level !== "ok" && "animate-pulse",
             )}
           />
           <span className={cn("text-[10px] tracking-wide uppercase", l.level === "ok" ? "text-muted-foreground" : "font-medium")}>

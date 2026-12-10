@@ -259,6 +259,24 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
   const ctxPressure = Math.min(120, Math.round((ctxP90K / 167) * 100));
   const pending = thr?.pending ?? 0;
 
+  // 发动机状态：有意图在跑 = 运转；每次从「熄火」切到「运转」触发一次点火自检。
+  const engineRunning = (thr?.running ?? 0) > 0;
+  const [igniteSeq, setIgniteSeq] = React.useState(0);
+  const [selfTest, setSelfTest] = React.useState(true);
+  const prevRunning = React.useRef<boolean | null>(null);
+  React.useEffect(() => {
+    const was = prevRunning.current;
+    prevRunning.current = engineRunning;
+    if (was === null || was === false) {
+      if (was === null || engineRunning) setIgniteSeq((n) => n + 1);
+    }
+  }, [engineRunning]);
+  React.useEffect(() => {
+    setSelfTest(true);
+    const t = window.setTimeout(() => setSelfTest(false), 900);
+    return () => window.clearTimeout(t);
+  }, [igniteSeq]);
+
   const lights = [
     {
       label: "队列",
@@ -409,7 +427,29 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
                 <span className="text-sm font-medium">发动机工况</span>
-                <span className="text-muted-foreground text-[10px]">指针随实时帧走动 · 红区=需注意</span>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
+                    engineRunning
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  <span className="relative flex size-1.5">
+                    {engineRunning ? (
+                      <>
+                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                        <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                      </>
+                    ) : (
+                      <span className="relative inline-flex size-1.5 rounded-full bg-muted-foreground/50" />
+                    )}
+                  </span>
+                  {engineRunning ? "运转中" : "熄火 · 待机"}
+                </span>
+                <span className="text-muted-foreground text-[10px]">
+                  {engineRunning ? "指针随实时帧走动" : "点火时整表自检扫针"}
+                </span>
               </div>
               {/* 里程表：累计完成意图 */}
               <div className="flex items-center gap-1.5">
@@ -439,6 +479,8 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
                 redAt={20}
                 format={(v) => v.toFixed(1)}
                 hint={`完成 ${thr?.done ?? 0} · 窗口 ${eff?.window_hours ?? 24}h`}
+                lit={engineRunning}
+                igniteSeq={igniteSeq}
               />
               <EngineGauge
                 label="转速 · 占用"
@@ -449,6 +491,8 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
                 warnAt={85}
                 redAt={96}
                 hint={`${thr?.running ?? 0}/${data?.workers ?? 0} 槽位在跑`}
+                lit={engineRunning}
+                igniteSeq={igniteSeq}
               />
               <EngineGauge
                 label="水温 · LLM 延迟"
@@ -460,6 +504,8 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
                 redAt={25}
                 format={(v) => v.toFixed(1)}
                 hint={`p90 ${workerP90Sec.toFixed(1)}s · ${workerRole?.calls ?? 0} 次调用`}
+                lit={engineRunning}
+                igniteSeq={igniteSeq}
               />
               <EngineGauge
                 label="压力 · 上下文"
@@ -470,11 +516,13 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
                 warnAt={65}
                 redAt={85}
                 hint={`p90 ${ctxP90K}K tokens（压缩阈值 167K）`}
+                lit={engineRunning}
+                igniteSeq={igniteSeq}
               />
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-              <IndicatorLights lights={lights} />
+              <IndicatorLights lights={lights} selfTest={selfTest} />
               <span className="text-muted-foreground hidden items-center gap-1 text-[10px] sm:flex">
                 {((data?.diagnosis ?? [])[0] ?? "当前没有明显瓶颈").slice(0, 46)}
               </span>
