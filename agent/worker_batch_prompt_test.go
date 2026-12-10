@@ -1,8 +1,12 @@
 package agent
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"norma/compaction"
+	"norma/llm"
 )
 
 // 回归：worker 的 system prompt 必须带「批量化取证」硬约束。
@@ -36,4 +40,36 @@ func TestCompactionConfigHonorsConfiguredWindow(t *testing.T) {
 	if got := compactionConfig(0).ContextWindow; got != defaultWindowK*1000 {
 		t.Fatalf("未配置窗口应为 %d，实际 %d", defaultWindowK*1000, got)
 	}
+}
+
+// 回归（事故本体）：200K 窗口下 180K 输入必须触发压缩；1000K 窗口下不该触发。
+//
+// 线上事故：profile 配了 1000K → auto 阈值 930K，worker 实际峰值 234K，压缩一次没跑过。
+// 这条测试把「窗口 → 阈值 → 是否触发」的因果关系钉死，改回大窗口会红。
+func TestCompactionFiresAtDefaultWindowButNotAt1M(t *testing.T) {
+	sum := func(context.Context, []llm.Message) (string, error) { return "SUMMARY", nil }
+	// 需要足够的「可摘要头部」：AutoCompact 会保留最近 KeepRecent(默认 8) 条作为尾部。
+	var msgs []llm.Message
+	for i := 0; i < 24; i++ {
+		msgs = append(msgs, llm.UserText("历史消息用于摘要"))
+	}
+	const lastIn = 180_000 // 一次真实响应的输入规模
+
+	at200 := compaction.New(*compactionConfig(Config{ContextWindowK: 200}.CompactionWindow()), sum)
+	if out := at200.Pre(context.Background(), msgs, lastIn); !hasBoundary(out) {
+		t.Fatal("200K 窗口 + 180K 输入应触发 auto 压缩")
+	}
+	at1000 := compaction.New(*compactionConfig(Config{ContextWindowK: 1000}.CompactionWindow()), sum)
+	if out := at1000.Pre(context.Background(), msgs, lastIn); hasBoundary(out) {
+		t.Fatal("1000K 窗口 + 180K 输入不应触发压缩 —— 这正是线上事故配置")
+	}
+}
+
+func hasBoundary(msgs []llm.Message) bool {
+	for _, m := range msgs {
+		if llm.IsBoundaryMarker(m) {
+			return true
+		}
+	}
+	return false
 }
