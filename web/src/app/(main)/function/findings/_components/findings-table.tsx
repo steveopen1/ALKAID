@@ -308,7 +308,7 @@ export function FindingsTable({
                   <StatusBadge domain="severity" value={f.severity} dot />
                 </TableCell>
                 <TableCell>
-                  <VulnClassBadge vulnclass={f.vulnclass} />
+                  <VulnClassBadge vulnclass={f.vulnclass} className="text-[11px]" />
                 </TableCell>
                 <TableCell className="max-w-md">
                   <div className="flex min-w-0 flex-col gap-0.5">
@@ -414,7 +414,7 @@ export function FindingsTable({
                               「
                               <span className="break-all">
                                 {cleanFindingTitle(f.name) || cleanFindingText(f.summary) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : `#${f.finding_id}`)}
-                                <VulnClassBadge vulnclass={f.vulnclass} className="ml-2 align-middle" showIcon={false} />
+                                <VulnClassBadge vulnclass={f.vulnclass} className="ml-2 align-middle" variant="badge" />
                               </span>
                               」将被永久删除， 同时从发现列表、任务发现 Tab 与探索图中移除，此操作不可撤销。
                             </AlertDialogDescription>

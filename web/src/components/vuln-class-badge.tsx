@@ -1,11 +1,11 @@
 /**
- * vuln-class-badge.tsx：漏洞类型徽标。
+ * vuln-class-badge.tsx：漏洞类型标签。
  *
- * 为什么单独抽出：漏洞列表有两套行渲染 ——
- *   - 「按漏洞」视图：components/finding-case-list.tsx（卡片行）
- *   - 「原始上报 / 按任务分组」视图：findings-table.tsx（表格行）
- * 类型徽标两处都要，颜色又必须与「发现」页顶部类型构成色条一致（vulnClassTone），
- * 所以抽成一个组件 + 一张色表，避免三处各写一遍后漂移。
+ * 为什么有两档视觉：
+ *   第一版做成了「填充式徽标」，和严重度徽标并排时两块彩色圆角互相抢视觉，
+ *   一眼看过去分不清哪个是"多严重"。严重度是**唯一**需要抢眼的字段，
+ *   所以类型默认走「subtle」：一个小圆点 + 灰色小字，不抢色块。
+ *   badge 档留给详情页/展开区这类有足够留白的地方。
  *
  * 主要组件：VulnClassBadge
  */
@@ -13,11 +13,20 @@
 
 import * as React from "react";
 
-import { ShieldAlertIcon } from "lucide-react";
-
 import { Badge } from "@/components/ui/badge";
 import { vulnClassLabel, vulnClassTone } from "@/lib/vulnclass";
 import { cn } from "@/lib/utils";
+
+// 圆点色：只用 small dot 承载语义色，不再铺满整个徽标底色。
+const TONE_DOT: Record<string, string> = {
+  rose: "bg-rose-500",
+  red: "bg-red-500",
+  amber: "bg-amber-500",
+  violet: "bg-violet-500",
+  yellow: "bg-yellow-500",
+  blue: "bg-blue-500",
+  slate: "bg-slate-400",
+};
 
 const TONE_TEXT: Record<string, string> = {
   rose: "text-rose-600 dark:text-rose-400",
@@ -32,23 +41,37 @@ const TONE_TEXT: Record<string, string> = {
 export function VulnClassBadge({
   vulnclass,
   className,
-  showIcon = true,
+  variant = "subtle",
 }: {
   vulnclass?: string | null;
   className?: string;
-  showIcon?: boolean;
+  /** subtle=圆点+灰字（列表默认，不与严重度抢视觉）；badge=填充徽标（详情/展开区） */
+  variant?: "subtle" | "badge";
 }) {
   const key = (vulnclass ?? "").trim();
   const label = key ? vulnClassLabel(key) : "未分类";
-  const tone = TONE_TEXT[vulnClassTone(key)] ?? TONE_TEXT.slate;
+  const tone = vulnClassTone(key);
+
+  if (variant === "badge") {
+    return (
+      <Badge
+        variant="outline"
+        className={cn("shrink-0 gap-1 border-transparent bg-muted px-1.5 py-0 text-[10px] font-normal", TONE_TEXT[tone], className)}
+        title={`漏洞类型：${label}`}
+      >
+        <span className={cn("size-1.5 rounded-full", TONE_DOT[tone])} aria-hidden />
+        {label}
+      </Badge>
+    );
+  }
+
   return (
-    <Badge
-      variant="outline"
-      className={cn("shrink-0 gap-1 border-transparent bg-muted px-1.5 py-0 text-[10px] font-normal", tone, className)}
+    <span
+      className={cn("inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground", className)}
       title={`漏洞类型：${label}`}
     >
-      {showIcon ? <ShieldAlertIcon className="size-2.5 shrink-0" /> : null}
+      <span className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[tone])} aria-hidden />
       {label}
-    </Badge>
+    </span>
   );
 }
