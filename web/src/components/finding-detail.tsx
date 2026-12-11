@@ -124,15 +124,6 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
   const severity = enr?.severity || finding.severity;
   const status = (enr?.status || finding.status || "open") as FindingStatus;
 
-  // Kick off async AI 分析. Returns immediately; the polling effect (driven by the
-  // analyzing flag) picks up the result — so switching pages can't abort it.
-  function analyze() {
-    setAnalyzing(true);
-    api.findingEnrich(nodeId, "zh-CN").catch((err) => {
-      setAnalyzing(false);
-      toast.error(ti("findings.analyzeFailed", { msg: (err as Error).message }));
-    });
-  }
 
   function startEdit() {
     setForm({ name, target, severity, status });
@@ -311,10 +302,6 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
               <Button size="sm" variant="outline" onClick={startEdit}>
                 <PencilIcon /> {t("findings.edit")}
               </Button>
-              <Button size="sm" onClick={analyze} disabled={analyzing}>
-                {analyzing ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
-                {analyzing ? t("findings.analyzing") : enr ? t("findings.reanalyze") : t("findings.aiAnalyze")}
-              </Button>
             </div>
           </div>
           {/* row 2: target + CVSS (wraps freely, never affects the actions) */}
@@ -340,7 +327,6 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
           <Loader2Icon className="size-3 animate-spin" /> {t("findings.analyzingHint")}
         </p>
       )}
-      {!enr && !analyzing && !editing && <p className="text-muted-foreground text-xs">{t("findings.analyzeHint")}</p>}
 
       {/* ── 正文：左侧章节导航 + 右侧分节阅读 ──
           章节顺序按"先判断这是什么、再看他怎么证明、最后怎么修"排，
@@ -368,37 +354,35 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
             <ReproductionSection nodeId={String(nodeId)} repro={repro} blocks={enr?.test_process ?? []} bare />
           </ReaderSection>
 
-          {/* 3. 影响与根因 */}
-          <ReaderSection
-            id="sec-impact"
-            label={t("findings.riskAnalysis")}
-            hint="为什么会发生、能造成什么后果"
-            empty={!(enr?.risk_analysis?.length ?? 0)}
-          >
-            {enr?.risk_analysis?.length ? (
-              <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
-                {enr.risk_analysis.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-              </ol>
-            ) : null}
-          </ReaderSection>
-
-          {/* 4. 修复建议 */}
-          <ReaderSection
-            id="sec-remediation"
-            label={t("findings.remediation")}
-            hint="客户方开发可以照此整改"
-            empty={!(enr?.remediation?.length ?? 0)}
-          >
-            {enr?.remediation?.length ? (
-              <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
-                {enr.remediation.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-              </ol>
-            ) : null}
-          </ReaderSection>
+          {/* 3. 影响与根因 + 4. 修复建议：优先 enrichment；缺失时回退读报告正文。
+              背景：结构化富化依赖「AI 分析」那条独立 LLM 链路（已下线），
+              报告 Markdown（findings.report）的「根因分析 / 修复建议」是当前唯一权威来源。 */}
+          {(() => {
+            const risk = enr?.risk_analysis?.length ? enr.risk_analysis : reportBullets(finding.report, ["根因分析", "影响与根因", "风险分析"]);
+            const fix = enr?.remediation?.length ? enr.remediation : reportBullets(finding.report, ["修复建议", "修复方案", "整改建议"]);
+            return (
+              <>
+                <ReaderSection id="sec-impact" label={t("findings.riskAnalysis")} hint="为什么会发生、能造成什么后果" empty={risk.length === 0}>
+                  {risk.length ? (
+                    <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
+                      {risk.map((r, i) => (
+                        <li key={i}>{r}</li>
+                      ))}
+                    </ol>
+                  ) : null}
+                </ReaderSection>
+                <ReaderSection id="sec-remediation" label={t("findings.remediation")} hint="客户方开发可以照此整改" empty={fix.length === 0}>
+                  {fix.length ? (
+                    <ol className="ml-4 list-decimal space-y-1 break-words text-sm">
+                      {fix.map((r, i) => (
+                        <li key={i}>{r}</li>
+                      ))}
+                    </ol>
+                  ) : null}
+                </ReaderSection>
+              </>
+            );
+          })()}
 
           {/* 5. 关联流量：证据来源，可进截图模式复核 */}
           <ReaderSection id="sec-traffic" label={t("findings.evidence")} hint="支撑结论的真实流量记录">
@@ -869,4 +853,21 @@ function Meta({ label, children }: { label: string; children: React.ReactNode })
       <span>{children}</span>
     </div>
   );
+}
+
+// reportBullets 从报告 Markdown 抽某一节的要点列表。
+// 用于「AI 分析」下线后以报告正文作为根因/修复的数据源：报告是唯一权威，
+// enrichment 缺失时章节不再空白。
+function reportBullets(report: string | undefined | null, headings: string[]): string[] {
+  const text = report ?? "";
+  const pattern = new RegExp(`^##\\s+(?:${headings.join("|")})\\s*$`, "im");
+  const match = text.match(pattern);
+  if (!match || match.index === undefined) return [];
+  const tail = text.slice(match.index + match[0].length);
+  const end = tail.search(/^##\\s+/m);
+  const body = (end >= 0 ? tail.slice(0, end) : tail).trim();
+  return body
+    .split(/\n+/)
+    .map((line) => line.replace(/^\s*(?:[-*+]|\d+[.、)）])\s*/, "").trim())
+    .filter((line) => line && !/^```/.test(line));
 }
