@@ -8,6 +8,27 @@
 
 ### Fixed
 
+#### 「AI 分析」静默失败：报告角色 LLM 调用 400/402，错误被吞掉
+
+排查「复现与证据」tab 永远没有「影响与根因 / 修复建议」时定位到：
+
+- 这两节的数据源是 （按 node_id），只由「AI 分析」写入；
+- 线上该表 **0 行** → 所有漏洞这两节都空；
+- 「AI 分析」失败原因是  直接调用 **报告角色 LLM profile**：
+  - 默认 profile（opencodego-plus / deepseek-v4.1-flash）→ 
+    （该网关要求  头，裸 OpenAI 兼容调用拿不到）；
+  - 备用 profile（minimax）→ ；
+- 而  的每个 error 都被**静默 return**，前端只显示笼统的
+  「未配置 LLM 或模型未返回内容」，所以这个问题一直没线索。
+
+本次改动：在  的四个失败点补日志（无可用 profile / provider 构造失败 /
+模型调用失败 / 模型返回空），让下次能直接看到 400/402 这类真实原因。
+根因修复（给报告角色绑定真正可用的 profile，或让面板在 enrichment 缺失时回退读
+ 的 markdown 小节）另行确认。
+
+
+### Fixed
+
 #### 报告作业没被创建：AddFinding 的同事务补丁实际没生效（由新测试抓到）
 
 给 `AddFinding` 加了「INSERT findings + INSERT report job 同事务」的改造，但由于脚本替换时

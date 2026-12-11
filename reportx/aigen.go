@@ -33,6 +33,7 @@ func complete(ctx context.Context, pg *db.DB, system, user string, maxTokens int
 	// (如 Claude)而不动渗透 agent 的模型。
 	p, err := pg.ReportRoleProfile()
 	if err != nil || p == nil || strings.TrimSpace(p.APIKey) == "" {
+		log.Printf("[report] 富化/叙述失败：没有可用 LLM profile（ReportRoleProfile err=%v）", err)
 		return "", fmt.Errorf("no active LLM profile")
 	}
 	cfg := agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy)
@@ -40,6 +41,7 @@ func complete(ctx context.Context, pg *db.DB, system, user string, maxTokens int
 	cfg.ReasoningEffort = p.ReasoningEffort
 	prov, err := cfg.NewProvider()
 	if err != nil {
+		log.Printf("[report] 富化/叙述失败：构造 provider 出错 model=%s format=%s: %v", p.Model, p.Format, err)
 		return "", err
 	}
 	cctx, cancel := context.WithTimeout(ctx, 6*time.Minute)
@@ -51,6 +53,7 @@ func complete(ctx context.Context, pg *db.DB, system, user string, maxTokens int
 		Thinking:  llm.SummarizeThinking(prov),
 	})
 	if err != nil {
+		log.Printf("[report] 富化/叙述失败：模型调用出错 model=%s: %v", p.Model, err)
 		return "", err
 	}
 	return cleanJSON(msg.Text()), nil
@@ -118,6 +121,7 @@ func aiReportLevel(ctx context.Context, pg *db.DB, in *GenInput, sk *skillConten
 	}
 	raw, err := complete(ctx, pg, sys, user, 4000)
 	if err != nil {
+		log.Printf("[report] 漏洞叙述生成失败（AI 分析会显示“未配置 LLM”）：%v", err)
 		return out
 	}
 	if err := decodeLLMJSON(raw, &out); err != nil {
