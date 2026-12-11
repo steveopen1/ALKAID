@@ -127,7 +127,7 @@ function ApprovalOrigin({ row, detail = false }: { row: InterceptApprovalRow; de
   return href ? (
     <a
       href={href}
-      className="text-primary underline-offset-4 hover:underline"
+      className="text-link underline-offset-4 hover:underline"
       aria-label={`定位审批 #${row.id} 的来源：${label}`}
       aria-busy={locating}
       onClick={async (e) => {

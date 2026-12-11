@@ -2075,7 +2075,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                 )}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <UsersRoundIcon className="size-3.5 shrink-0 text-primary" />
+                  <UsersRoundIcon className="size-3.5 shrink-0 text-link" />
                   <span className="min-w-0 flex-1 truncate font-medium text-sm">团队交接</span>
                   {teamSession.live && (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
@@ -2137,7 +2137,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                                 "ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors",
                                 workerMode === "all"
                                   ? "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                                  : "bg-primary/10 text-primary ring-1 ring-primary/30",
+                                  : "bg-primary/10 text-link ring-1 ring-primary/30",
                               )}
                             >
                               <span
@@ -2165,7 +2165,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                               >
                                 <span>{WORKER_MODE_LABEL[mode]}</span>
                                 {workerMode === mode ? (
-                                  <span className="text-[10px] text-primary">当前</span>
+                                  <span className="text-[10px] text-link">当前</span>
                                 ) : null}
                               </DropdownMenuItem>
                             ))}
@@ -2299,7 +2299,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 sm:px-4 sm:py-2.5">
                     {isTeam ? (
-                      <UsersRoundIcon className="size-4 shrink-0 text-primary" />
+                      <UsersRoundIcon className="size-4 shrink-0 text-link" />
                     ) : (
                       active.role !== "system" && (
                         <EngineerAvatar
@@ -2537,8 +2537,8 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                     >
                     {composerDragging && (
                       <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-primary/10 backdrop-blur-[1px]">
-                        <PaperclipIcon className="size-4 text-primary" />
-                        <span className="text-xs font-medium text-primary">松开即可添加附件</span>
+                        <PaperclipIcon className="size-4 text-link" />
+                        <span className="text-xs font-medium text-link">松开即可添加附件</span>
                       </div>
                     )}
                     <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
@@ -2562,7 +2562,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                             className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
                             title={a.path}
                           >
-                            <PaperclipIcon className="size-3 shrink-0 text-primary" />
+                            <PaperclipIcon className="size-3 shrink-0 text-link" />
                             <span className="max-w-[160px] truncate">{a.name}</span>
                             <span className="shrink-0 text-muted-foreground">{fmtBytes(a.size)}</span>
                             <button

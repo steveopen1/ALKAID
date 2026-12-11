@@ -65,7 +65,7 @@ export function AccountSwitcher({ user }: { readonly user: AccountUser }) {
                 <span className="truncate font-semibold">{user.name}</span>
                 <span className="truncate text-xs capitalize">{user.role}</span>
               </div>
-              <span className="mr-1 flex size-5 items-center justify-center rounded-full text-primary opacity-100">
+              <span className="mr-1 flex size-5 items-center justify-center rounded-full text-link opacity-100">
                 <Check aria-hidden="true" />
               </span>
             </div>

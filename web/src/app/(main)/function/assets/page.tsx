@@ -675,12 +675,12 @@ function AssetsContent() {
                         : "border-border/60 bg-card/40 text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                     )}
                   >
-                    <Icon className={cn("size-3.5", active ? "text-primary" : "text-muted-foreground/70")} />
+                    <Icon className={cn("size-3.5", active ? "text-link" : "text-muted-foreground/70")} />
                     {t.label}
                     <span
                       className={cn(
                         "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
-                        active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                        active ? "bg-primary/15 text-link" : "bg-muted text-muted-foreground",
                       )}
                     >
                       {count}

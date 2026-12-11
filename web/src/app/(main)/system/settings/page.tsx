@@ -1180,7 +1180,7 @@ export default function SystemSettingsPage() {
                                         ? "冷却中"
                                         : "待检测"}
                                 </span>
-                                {entry.id === proxyPoolActiveId && <span className="text-primary">当前使用</span>}
+                                {entry.id === proxyPoolActiveId && <span className="text-link">当前使用</span>}
                                 <span className="text-muted-foreground">失败 {entry.consecutive_failures} 次</span>
                               </div>
                               <div className="text-muted-foreground">

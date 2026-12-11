@@ -201,7 +201,7 @@ export function HostAssets({
                       低 {row.low}
                     </span>
                   )}
-                  <ChevronRight className={cn("size-3.5 text-muted-foreground/50", active && "text-primary")} />
+                  <ChevronRight className={cn("size-3.5 text-muted-foreground/50", active && "text-link")} />
                 </span>
               </button>
             );
@@ -250,7 +250,7 @@ export function HostAssets({
                           </Badge>
                           <Link
                             href={`/function/findings/detail/?id=${finding.id}`}
-                            className="min-w-0 flex-1 font-medium text-sm leading-snug [overflow-wrap:anywhere] hover:text-primary hover:underline"
+                            className="min-w-0 flex-1 font-medium text-sm leading-snug [overflow-wrap:anywhere] hover:text-link hover:underline"
                             title={finding.name || vulnClassLabel(finding.vulnclass ?? "")}
                           >
                             {finding.name || vulnClassLabel(finding.vulnclass ?? "")}

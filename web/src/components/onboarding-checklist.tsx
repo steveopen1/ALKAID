@@ -144,7 +144,7 @@ export function OnboardingChecklist({
     <Card className="border-primary/20 bg-gradient-to-br from-primary/[0.06] to-transparent py-4">
       <CardHeader className="pb-2">
         <div className="flex items-start gap-2">
-          <span className="bg-primary/10 text-primary mt-0.5 flex size-7 items-center justify-center rounded-full">
+          <span className="bg-primary/10 text-link mt-0.5 flex size-7 items-center justify-center rounded-full">
             <RocketIcon className="size-4" />
           </span>
           <div>
@@ -197,7 +197,7 @@ export function OnboardingChecklist({
             ) : (
               <Link
                 href={s.href}
-                className="text-primary mt-1 inline-flex items-center gap-0.5 text-xs hover:underline"
+                className="text-link mt-1 inline-flex items-center gap-0.5 text-xs hover:underline"
               >
                 {s.cta}
                 <ArrowRightIcon className="size-3" />

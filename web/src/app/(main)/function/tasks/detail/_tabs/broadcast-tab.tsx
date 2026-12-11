@@ -820,7 +820,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             <button
               type="button"
               onClick={backToLive}
-              className="flex w-full items-center justify-center gap-1.5 border-b bg-primary/10 py-1.5 font-medium text-primary text-xs hover:bg-primary/15"
+              className="flex w-full items-center justify-center gap-1.5 border-b bg-primary/10 py-1.5 font-medium text-link text-xs hover:bg-primary/15"
             >
               <ArrowUpToLineIcon className="size-3.5" />
               {pending > 99 ? "99+" : pending} 条新播报 · 回到最新

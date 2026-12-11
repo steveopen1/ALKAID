@@ -45,7 +45,7 @@ function HighlightedOriginal({ text, accounts }: { text: string; accounts: Crede
     <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap break-all font-mono text-xs">
       {parts.map((part, i) =>
         i % 2 ? (
-          <mark key={`${i}-${part}`} className="rounded bg-primary/15 px-0.5 text-primary">
+          <mark key={`${i}-${part}`} className="rounded bg-primary/15 px-0.5 text-link">
             {part}
           </mark>
         ) : (
@@ -134,7 +134,7 @@ function TrafficList({
                   </Badge>
                 ) : null}
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{host || "流量记录"}</span>
-                <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-primary" />
+                <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-link" />
               </span>
               {detail ? <span className="block w-full truncate font-mono text-xs">{path}</span> : null}
               <span className="text-xs text-muted-foreground">

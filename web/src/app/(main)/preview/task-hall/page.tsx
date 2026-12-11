@@ -430,7 +430,7 @@ function SchemeD() {
                 return (
                   <tr key={t.id} className="group border-t border-border/60 hover:bg-sky-500/5">
                     <td className="max-w-[22rem] px-3 py-1.5">
-                      <Link href={`/function/tasks/detail?id=${t.id}`} className="block truncate hover:text-primary" title={t.name}>
+                      <Link href={`/function/tasks/detail?id=${t.id}`} className="block truncate hover:text-link" title={t.name}>
                         {t.name}
                       </Link>
                     </td>

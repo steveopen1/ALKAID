@@ -427,7 +427,7 @@ export default function ScreenPage() {
             </div>
             <Link
               href={`/function/tasks/detail/?id=${selected.task.id}`}
-              className="mt-2 inline-block text-[10px] text-primary hover:underline"
+              className="mt-2 inline-block text-[10px] text-link hover:underline"
             >
               打开任务详情 →
             </Link>

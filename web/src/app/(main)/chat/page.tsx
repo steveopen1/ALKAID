@@ -203,8 +203,8 @@ function Composer({
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-primary/10 backdrop-blur-[1px]">
-            <PaperclipIcon className="size-4 text-primary" />
-            <span className="text-xs font-medium text-primary">松开即可添加附件</span>
+            <PaperclipIcon className="size-4 text-link" />
+            <span className="text-xs font-medium text-link">松开即可添加附件</span>
           </div>
         )}
         {/* 上下文条：与任务会话面的 composer 同款；ChatView 没传 leftSlot 时
@@ -237,7 +237,7 @@ function Composer({
                 className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
                 title={a.path}
               >
-                <PaperclipIcon className="size-3 shrink-0 text-primary" />
+                <PaperclipIcon className="size-3 shrink-0 text-link" />
                 <span className="max-w-[160px] truncate">{a.name}</span>
                 <span className="text-muted-foreground">{fmtBytes(a.size)}</span>
                 {onRemoveAttachment && (
@@ -362,7 +362,7 @@ function LLMProfileRow({
           <button
             type="button"
             disabled={disabled}
-            className="flex shrink-0 items-center gap-0.5 text-primary text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
+            className="flex shrink-0 items-center gap-0.5 text-link text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
           >
             更换
             <ChevronDownIcon className="size-3" />
@@ -941,7 +941,7 @@ function ChatView({
               />
               {liveReasoning && (
                 <div className="mt-2 rounded-lg border border-primary/20 bg-primary/[0.04] px-3 py-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] text-primary/90">
+                  <div className="flex items-center gap-1.5 text-[11px] text-link/90">
                     <Brain className="size-3.5 animate-pulse" />
                     <span className="font-medium">正在思考…</span>
                     <span className="font-normal text-[10px] text-muted-foreground">实时推理</span>
@@ -1077,7 +1077,7 @@ const ConversationItem = React.memo(function ConversationItem({
           className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left"
         >
           <div className="flex min-w-0 items-center gap-1.5">
-            {pinned && <PinIcon className="text-primary size-3 shrink-0" aria-label="已置顶" />}
+            {pinned && <PinIcon className="text-link size-3 shrink-0" aria-label="已置顶" />}
             <div className="truncate text-sm">{formatConversationTitle(conv.title)}</div>
             {conv.running ? (
               <Badge variant="secondary" className="shrink-0 gap-1" title="Agent 正在运行">

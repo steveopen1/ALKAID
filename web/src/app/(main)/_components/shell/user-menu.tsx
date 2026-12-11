@@ -64,7 +64,7 @@ export function UserMenu({ version }: { version?: string }) {
                 <span className="truncate font-semibold">{user.name}</span>
                 <span className="truncate text-muted-foreground text-xs capitalize">{user.role}</span>
               </div>
-              <CheckIcon className="size-4 text-primary" aria-hidden="true" />
+              <CheckIcon className="size-4 text-link" aria-hidden="true" />
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />

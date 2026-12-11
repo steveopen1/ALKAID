@@ -212,7 +212,7 @@ export function AssetsOverview({
                       key={host.key}
                       type="button"
                       onClick={() => onOpenHost(name)}
-                      className="flex min-w-0 items-center gap-2 py-2 text-left hover:text-primary"
+                      className="flex min-w-0 items-center gap-2 py-2 text-left hover:text-link"
                     >
                       <NetworkIcon className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-xs">{name}</span>

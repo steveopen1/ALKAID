@@ -114,7 +114,7 @@ export function TaskTimerSection({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <TimerIcon className="size-4 text-primary" /> 定时开关
+          <TimerIcon className="size-4 text-link" /> 定时开关
           <span className="text-muted-foreground text-xs font-normal">
             （类似空调定时：到点自动开启或关闭本任务）
           </span>
@@ -123,7 +123,7 @@ export function TaskTimerSection({
       <CardContent className="flex flex-col gap-3">
         {active ? (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
-            <AlarmClockIcon className="size-4 shrink-0 text-primary" />
+            <AlarmClockIcon className="size-4 shrink-0 text-link" />
             <div className="min-w-0 flex-1 text-sm">
               <span>
                 任务将于 <span className="font-medium">{formatRemaining(timer!.remaining_seconds)}</span> 后

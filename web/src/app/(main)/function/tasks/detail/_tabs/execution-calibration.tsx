@@ -107,7 +107,7 @@ export function ExecutionCalibration({
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          <BadgeCheckIcon className="size-4 text-primary" />
+          <BadgeCheckIcon className="size-4 text-link" />
           执行校准
           <span className="text-muted-foreground text-xs font-normal">
             证据状态与独立复核的当前快照

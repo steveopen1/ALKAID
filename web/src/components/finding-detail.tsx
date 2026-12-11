@@ -456,7 +456,7 @@ function TrafficLinksSection({ nodeId, bare = false }: { nodeId: string; bare?: 
             </span>
             <button
               type="button"
-              className="min-w-0 flex-1 truncate text-left font-mono text-muted-foreground text-xs hover:text-primary hover:underline"
+              className="min-w-0 flex-1 truncate text-left font-mono text-muted-foreground text-xs hover:text-link hover:underline"
               title={t("findings.jumpTrafficHint")}
               onClick={() => openPacket(ex.id)}
             >
@@ -572,7 +572,7 @@ function ReproductionSection({
               return (
                 <div key={n} className="rounded-md border px-3 py-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-primary text-xs tabular-nums">
+                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-link text-xs tabular-nums">
                       {t("findings.reproStep")} {n}
                     </span>
                     {desc && <span className="min-w-0 flex-1 break-words text-sm">{desc}</span>}
@@ -831,7 +831,7 @@ function EvidenceStrip({
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
         aria-label={t("findings.uploadShot")}
-        className="flex h-[116px] w-40 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground outline-none transition hover:border-primary hover:text-primary focus:border-primary focus:ring-2 focus:ring-primary/30 aria-disabled:opacity-60"
+        className="flex h-[116px] w-40 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground outline-none transition hover:border-primary hover:text-link focus:border-primary focus:ring-2 focus:ring-primary/30 aria-disabled:opacity-60"
         aria-disabled={uploading}
       >
         {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <ImagePlusIcon className="size-4" />}
@@ -842,7 +842,7 @@ function EvidenceStrip({
           type="button"
           disabled={uploading}
           onClick={() => fileRef.current?.click()}
-          className="text-[10px] text-primary underline-offset-2 hover:underline disabled:opacity-60"
+          className="text-[10px] text-link underline-offset-2 hover:underline disabled:opacity-60"
         >
           {t("findings.chooseFile")}
         </button>

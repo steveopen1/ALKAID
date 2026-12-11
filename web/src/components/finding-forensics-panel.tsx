@@ -144,7 +144,7 @@ export function FindingForensicsPanel({
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-3xl">
         <SheetHeader className="border-b px-5 py-4 pr-12">
           <SheetTitle className="flex items-center gap-2 text-sm">
-            <BrainIcon className="size-4 text-primary" />
+            <BrainIcon className="size-4 text-link" />
             攻击现场还原
             {item && (
               <Badge variant="outline" className={cn("font-normal", meta.tone)}>
@@ -194,7 +194,7 @@ export function FindingForensicsPanel({
           ) : active ? (
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/[0.04] px-3 py-2.5 text-xs">
-                <Loader2Icon className="size-3.5 animate-spin text-primary" />
+                <Loader2Icon className="size-3.5 animate-spin text-link" />
                 <span className="font-medium">正在还原攻击现场…</span>
                 <span className="text-muted-foreground">会依次梳理链路、命令、意图与成因，通常需要 1–3 分钟</span>
               </div>
@@ -216,7 +216,7 @@ export function FindingForensicsPanel({
                   />
                   <span className="font-medium">实时处理流</span>
                   <span className="text-muted-foreground tabular-nums">{live.length} 条</span>
-                  <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-primary/80">
+                  <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-link/80">
                     <span className="size-1 animate-pulse rounded-full bg-primary" />
                     实时
                   </span>

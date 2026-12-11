@@ -315,7 +315,7 @@ export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?:
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <TargetIcon className="size-4 text-primary" /> 任务描述与目标
+            <TargetIcon className="size-4 text-link" /> 任务描述与目标
           </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">

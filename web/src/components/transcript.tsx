@@ -599,7 +599,7 @@ function MessageBlock({
             <Brain className="size-3" />
             推理过程
             {liveThinking && (
-              <span className="inline-flex items-center gap-1 text-primary/80">
+              <span className="inline-flex items-center gap-1 text-link/80">
                 <span className="size-1 animate-pulse rounded-full bg-primary" />
                 实时
               </span>
@@ -682,7 +682,7 @@ function UserRow({
                 className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs shadow-sm"
                 title={a.path}
               >
-                <PaperclipIcon className="size-3 shrink-0 text-primary" />
+                <PaperclipIcon className="size-3 shrink-0 text-link" />
                 <span className="max-w-[180px] truncate font-medium">{a.name}</span>
                 <span className="shrink-0 text-muted-foreground">{fmtBytes(a.size)}</span>
               </div>
@@ -697,7 +697,7 @@ function UserRow({
         <ActivityTime ts={step.ts} />
       </div>
       <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10">
-        <Icon className="size-3.5 text-primary" />
+        <Icon className="size-3.5 text-link" />
       </div>
     </div>
   );

@@ -355,7 +355,7 @@ export function TaskConfigTab({
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ListChecksIcon className="size-4 text-primary" /> 目标管理
+                  <ListChecksIcon className="size-4 text-link" /> 目标管理
                   <span className="font-normal text-muted-foreground text-xs">
                     （最终可核验的目标，共 {goals.length} 条；新增/修改会通知规划者并复活任务）
                   </span>

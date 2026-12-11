@@ -347,7 +347,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
           {kinds.length > 0 ? "当前筛选下没有事件。" : "这个任务还没有产生探索节点。"}
         </p>
         {kinds.length > 0 && (
-          <button type="button" onClick={() => setKinds([])} className="mt-2 text-xs text-primary hover:underline">
+          <button type="button" onClick={() => setKinds([])} className="mt-2 text-xs text-link hover:underline">
             清除筛选
           </button>
         )}

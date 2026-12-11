@@ -510,7 +510,7 @@ function DispatchCard({
               <button
                 type="button"
                 onClick={() => onOpenSession(`intent:${it.id}`)}
-                className="min-w-0 flex-1 truncate text-left text-[11px] leading-relaxed hover:text-primary hover:underline"
+                className="min-w-0 flex-1 truncate text-left text-[11px] leading-relaxed hover:text-link hover:underline"
                 title={it.title}
               >
                 {it.title || `Intent ${it.id}`}
@@ -748,7 +748,7 @@ function UserEntry({
         </div>
       </div>
       <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10">
-        <UserIcon className="size-3.5 text-primary" />
+        <UserIcon className="size-3.5 text-link" />
       </span>
     </div>
   );

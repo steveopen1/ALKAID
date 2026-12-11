@@ -126,7 +126,7 @@ function Row({
         {f.finding_id && (
           <Link
             href={`/function/findings/detail?id=${f.finding_id}&context_task=${contextTaskId}`}
-            className="text-muted-foreground hover:text-primary inline-flex shrink-0 items-center gap-0.5 text-xs"
+            className="text-muted-foreground hover:text-link inline-flex shrink-0 items-center gap-0.5 text-xs"
             title="查看漏洞详情"
           >
             详情

@@ -181,7 +181,7 @@ export function WorkforceStrip({ taskId, taskStatus }: { taskId: string; taskSta
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
-            <ActivityIcon className="size-4 text-primary" />
+            <ActivityIcon className="size-4 text-link" />
             执行成员
             <span className="text-muted-foreground text-xs font-normal">
               {members.length > 0 ? `${members.length} 位 · 运行中 ${liveCount}` : "任务尚未产生执行记录"}

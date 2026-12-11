@@ -133,7 +133,7 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <CompassIcon className="size-4 text-primary" /> 探索策略
+          <CompassIcon className="size-4 text-link" /> 探索策略
           <span className="text-muted-foreground text-xs font-normal">
             （决定「深挖一条链」还是「先把资产铺满」——直接约束每轮规划）
           </span>
@@ -160,7 +160,7 @@ export function ExplorationPolicySection({ taskId }: { taskId: string }) {
                 <span className="flex w-full items-center gap-1.5">
                   <span className="text-sm font-medium">{p.label}</span>
                   <span className="text-muted-foreground rounded bg-muted px-1 text-[10px]">{p.hint}</span>
-                  {active && <span className="ml-auto text-[10px] font-medium text-primary">当前</span>}
+                  {active && <span className="ml-auto text-[10px] font-medium text-link">当前</span>}
                 </span>
                 <span className="text-muted-foreground text-xs leading-relaxed">{p.detail}</span>
               </button>

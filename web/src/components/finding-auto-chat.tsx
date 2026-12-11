@@ -254,7 +254,7 @@ export function FindingAutoChat({
         }
       >
         <header className="flex items-center gap-2 border-b p-3">
-          <BotIcon className="size-4 text-primary" />
+          <BotIcon className="size-4 text-link" />
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 font-medium">
               {agentLabel}
@@ -297,7 +297,7 @@ export function FindingAutoChat({
                     >
                       <span className="flex items-center gap-2 whitespace-normal break-words text-sm leading-5">
                         {item.title}
-                        {item.id === conversation?.id && <span className="shrink-0 text-primary text-xs">当前</span>}
+                        {item.id === conversation?.id && <span className="shrink-0 text-link text-xs">当前</span>}
                       </span>
                       <span className="flex items-center gap-2 text-muted-foreground text-xs">
                         #{item.id} · {new Date(item.updated_at).toLocaleString("zh-CN")}

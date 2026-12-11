@@ -192,7 +192,7 @@ const components: Components = {
   ol: ({ node, ...p }) => <ol className="my-1 list-decimal space-y-0.5 pl-5" {...p} />,
   strong: ({ node, ...p }) => <strong className="font-semibold" {...p} />,
   a: ({ node, ...p }) => (
-    <a className="text-primary underline underline-offset-2" target="_blank" rel="noreferrer" {...p} />
+    <a className="text-link underline underline-offset-2" target="_blank" rel="noreferrer" {...p} />
   ),
   img: ({ node, src, alt, ...p }) => {
     const resolvedSrc =

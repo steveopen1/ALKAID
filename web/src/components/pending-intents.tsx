@@ -154,7 +154,7 @@ export function PendingIntents() {
                   <Link
                     href={`/function/tasks/detail?id=${row.task_id}`}
                     title={row.task_name || `任务 #${row.task_id}`}
-                    className="inline-flex max-w-[18rem] items-center gap-1 truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
+                    className="inline-flex max-w-[18rem] items-center gap-1 truncate text-sm font-medium text-foreground hover:text-link hover:underline"
                   >
                     <span className="truncate">{row.task_name || `任务 #${row.task_id}`}</span>
                     <ArrowUpRightIcon className="size-3 shrink-0" />
@@ -220,7 +220,7 @@ export function PendingIntents() {
                       return next;
                     })
                   }
-                  className="-mt-1 self-start text-[11px] text-primary hover:underline"
+                  className="-mt-1 self-start text-[11px] text-link hover:underline"
                 >
                   {expanded.has(row.intent_id) ? "收起" : "展开全文"}
                 </button>
