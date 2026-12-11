@@ -26,6 +26,7 @@ import {
   ClockIcon,
   CrosshairIcon,
   GaugeIcon,
+  HistoryIcon,
   LayersIcon,
   PauseIcon,
   PlayIcon,
@@ -37,6 +38,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import TasksPageLive from "@/app/(main)/function/tasks/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -549,6 +551,12 @@ function SchemeE() {
 // ───────────────────────── 页面：方案切换 ─────────────────────────
 
 const SCHEMES = [
+  {
+    id: "now",
+    title: "现状（当前版）",
+    note: "当前线上任务大厅：筛选条 + 表格 + 行内操作；作为比对基线（就是现在 /function/tasks 的真实页面）",
+    icon: <HistoryIcon className="size-3.5" />,
+  },
   { id: "A", title: "指挥卡", note: "卡片矩阵 + 进度环；扫一眼就知道哪几个任务在烧资源、产出了多少", icon: <GaugeIcon className="size-3.5" /> },
   { id: "B", title: "泳道看板", note: "按状态分列；排队积压与卡点一眼可见，适合每天开工先看", icon: <LayersIcon className="size-3.5" /> },
   { id: "C", title: "意图时间轴", note: "每行一条泳道，格子表达意图推进节奏；适合复盘节奏与停滞", icon: <ActivityIcon className="size-3.5" /> },
@@ -598,6 +606,14 @@ export default function TaskHallPreviewPage() {
           </span>
         </span>
       </div>
+
+      {/* 现状：直接渲染线上任务大厅的真实组件（不是重画的近似版），
+          这样"改版前后"比对的是同一份筛选/操作逻辑，只是版式不同。 */}
+      {cur === "now" ? (
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border bg-background">
+          <TasksPageLive />
+        </div>
+      ) : null}
 
       {cur === "A" ? <SchemeA /> : null}
       {cur === "B" ? <SchemeB /> : null}
