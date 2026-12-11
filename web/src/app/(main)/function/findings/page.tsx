@@ -501,25 +501,26 @@ export default function FindingsPage() {
     const request = ++flatRequest.current;
     setFlat((current) => ({ ...current, loading: true }));
     try {
-      const result = await api.findingCases(
-        {
-          page: flatPage,
-          pageSize: flatPageSize,
-          severity,
-          status,
-          vulnclass,
-          task,
-          query,
-          sort,
-          assetScope: activeAssetScope ?? undefined,
-          ...dateRange,
-        },
-        true,
-      );
+      // 「原始上报」必须是**真正的原始上报**：直接查 findings 表，
+      // 而不是 finding_cases（合并组会把组内其它上报折叠掉，只剩 case 一行）。
+      // 之前这里复用 findingCases，导致 409 条上报只显示 331 行；
+      // 任务 17 有 186 条，发现模块只显示 131 条 —— 就是这个原因。
+      const result = await api.findingsPage({
+        page: flatPage,
+        pageSize: flatPageSize,
+        severity,
+        status,
+        vulnclass,
+        task,
+        query,
+        sort,
+        assetScope: activeAssetScope ?? undefined,
+        ...dateRange,
+      });
       if (request !== flatRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setFlat({
-        caseRows: result.items,
-        items: result.items.flatMap((row) => (row.finding ? [row.finding] : [])),
+        caseRows: [],
+        items: result.items,
         total: result.total,
         loaded: true,
         loading: false,
