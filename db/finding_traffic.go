@@ -449,6 +449,23 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULLIF($12,0)) RETURNING id`
 		Summary:   in.Summary,
 		AssetIDs:  assets,
 	})
+	// 报告作业：与漏洞**同事务**建作业，且用**绑定流量之后**的最终证据版本。
+	// 为什么必须放在这里：真实上报走的是 RecordFindingTx（不是 AddFinding），
+	// 而流量绑定会把 evidence_version 抬高；若在绑定前建作业，调度器可能先抢跑 v0，
+	// 绑定后又被 supersede 重建 v1 —— 同一漏洞白跑一次报告（重复生成 + 浪费额度）。
+	// 重复记录（status=duplicate）不单独出报告。
+	if finalStatus != "duplicate" {
+		var ev int64
+		if err := tx.QueryRow(`SELECT evidence_version FROM findings WHERE id=$1`, out.FindingID).Scan(&ev); err != nil {
+			return nil, err
+		}
+		if err := supersedeReportJobsTx(tx, out.FindingID, ev); err != nil {
+			return nil, err
+		}
+		if err := createReportJobTx(tx, out.FindingID, ev); err != nil {
+			return nil, err
+		}
+	}
 	if err := AddFindingTrafficTx(tx, out.FindingID, prepared); err != nil {
 		return nil, err
 	}
