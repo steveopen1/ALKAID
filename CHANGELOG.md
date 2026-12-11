@@ -8,6 +8,35 @@
 
 ### Fixed
 
+#### 漏洞详情打不开：「未找到发现 348」（列清单与 Scan 目标漂移）
+
+上一轮为了在列表显示「任务名称」，给 `findingSelectCols` 增加了一列 `task_name`
+（17 → 18 列），但有两处**手写 Scan** 没同步，导致后端直接 500：
+
+```
+sql: expected 19 destination arguments in Scan, not 18
+GET /api/exploration/findings/348 → 500
+```
+
+前端把 500 当成"查不到"，于是渲染出「未找到发现 #348」——所以在发现模块点任何漏洞都是这个提示。
+
+漏改的两处：
+
+| 位置 | 用途 | 修法 |
+| --- | --- | --- |
+| `db/findings.go` `GetFinding` | 漏洞详情接口（findingSelectCols + report + report_conversation_id） | Scan 补 `&f.TaskName` |
+| `db/findings.go` "带 report 的列表查询" | 报表/导出等取 report 正文的路径 | 同上 |
+
+**防复发**：新增 `db/findings_scan_test.go::TestFindingScannersMatchColumns`，对三个扫描点
+（`GetFinding` / `ListFindingsPage` / `FindingCaseSummary`）各跑一次真实查询 ——
+这类"列数 ≠ Scan 目标数"的错误编译期发现不了，只能靠真查。实测该测试在当前环境 PASS。
+
+实测：详情接口对 10 个随机 finding 全部 HTTP 200；UI 上 348/365/438 三个详情页
+`未找到发现=false`，四个 tab（概览/链路图/复现与证据/复测过程）正常；合并报告 case#51 正常；0 JS 错误。
+
+
+### Fixed
+
 #### 同类排查：全站「把按钮/装饰色当文字色」的清零
 
 上一条只修了「所属任务」。这次按"同类问题"做了一次全站审计：
