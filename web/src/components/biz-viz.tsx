@@ -87,6 +87,8 @@ export function DistributionBar({
   showLegend = true,
   compact = false,
   onSelect,
+  selected,
+  action,
 }: {
   segments: Segment[];
   total?: number;
@@ -96,6 +98,10 @@ export function DistributionBar({
   compact?: boolean;
   /** 传入后图例可点：点击某个标签进入对应明细（下钻）。 */
   onSelect?: (label: string) => void;
+  /** 当前下钻的标签：高亮该项、淡化其余，并让用户看出"正在看哪一类"。 */
+  selected?: string;
+  /** 标题行右侧动作槽（例如「全部」复位按钮）。 */
+  action?: React.ReactNode;
 }) {
   const sum = total ?? segments.reduce((s, x) => s + x.value, 0);
   const visible = segments.filter((s) => s.value > 0);
@@ -103,9 +109,12 @@ export function DistributionBar({
   return (
     <div className="flex flex-col gap-1.5">
       {title && (
-        <div className="flex items-baseline justify-between text-xs">
+        <div className="flex items-baseline justify-between gap-2 text-xs">
           <span className="font-medium">{title}</span>
-          <span className="text-muted-foreground tabular-nums">{sum}</span>
+          <span className="ml-auto flex items-center gap-2">
+            <span className="text-muted-foreground tabular-nums">{sum}</span>
+            {action}
+          </span>
         </div>
       )}
       {sum === 0 ? (
@@ -120,7 +129,12 @@ export function DistributionBar({
               return (
                 <div
                   key={s.label}
-                  className={cn("relative", VIZ_TONE[s.tone].bar)}
+                  className={cn(
+                    "relative transition-opacity",
+                    VIZ_TONE[s.tone].bar,
+                    // 下钻时把没选中的段压暗：一眼看出当前过滤的是哪一类。
+                    selected && selected !== s.label && "opacity-25",
+                  )}
                   style={{ width: `${pct}%` }}
                   title={`${s.label} ${s.value}（${pct.toFixed(0)}%）`}
                 >
@@ -156,7 +170,11 @@ export function DistributionBar({
                     key={s.label}
                     type="button"
                     onClick={() => onSelect(s.label)}
-                    className="group/seg hover:bg-muted/60 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className={cn(
+                      "group/seg hover:bg-muted/60 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                      selected === s.label && "bg-muted ring-1 ring-border",
+                      selected && selected !== s.label && "opacity-50",
+                    )}
                     title={`查看「${s.label}」明细`}
                   >
                     {content}

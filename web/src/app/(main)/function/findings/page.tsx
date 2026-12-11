@@ -21,6 +21,7 @@ import {
   SearchIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -153,20 +154,43 @@ const EMPTY_STATS: FindingStats = {
 //
 // 数据来自 stats（后端一次 GROUP BY），不是前端拿当前页聚合 —— 分页数据
 // 聚合出来是局部趋势，会让人把「这一页只有 3 个」误读成「今天只发现 3 个」。
-function FindingsViz({ stats, onSelectClass }: { stats: FindingStats; onSelectClass?: (label: string) => void }) {
+function FindingsViz({
+  stats,
+  selected,
+  onSelectClass,
+  onClearClass,
+}: {
+  stats: FindingStats;
+  selected?: string;
+  onSelectClass?: (label: string) => void;
+  onClearClass?: () => void;
+}) {
   const classSegments = React.useMemo(() => {
     const rows = stats.by_vulnclass ?? [];
     // 类型 → 语义色：映射收敛到 lib/vulnclass.vulnClassTone（列表徽标也用同一张表）。
     const toneOf = (vc: string): VizTone => vulnClassTone(vc) as VizTone;
-    // 只画前 8 类，其余归并成「其他」—— 色条超过 8 段就分不清了。
+    // 「其他」这个桶必须唯一：以前先把前 8 名原样画出来、再把第 9 名之后的合并成「其他」，
+    // 如果前 8 名里本来就有一类叫「其他」（vulnclass=other / 未分类），
+    // 页面上就会出现两个「其他」（而且图例 key 也撞了）。
+    // 现在：先把"本身就是其他/未分类"的类单独摘出来，一起并进那个聚合桶。
+    const isOtherish = (vc: string) => {
+      const label = vulnClassLabel(vc);
+      return vc === "other" || vc === "unknown" || label === "其他" || label === "未分类" || !label;
+    };
     const sorted = [...rows].sort((a, b) => b.count - a.count);
-    const head = sorted.slice(0, 8);
-    const restCount = sorted.slice(8).reduce((sum, r) => sum + r.count, 0);
-    const segs = head.map((r) => ({
-      label: vulnClassLabel(r.vulnclass),
-      value: r.count,
-      tone: toneOf(r.vulnclass),
-    }));
+    const otherishCount = sorted.filter((r) => isOtherish(r.vulnclass)).reduce((sum, r) => sum + r.count, 0);
+    const named = sorted.filter((r) => !isOtherish(r.vulnclass));
+    const head = named.slice(0, 8);
+    const restCount = named.slice(8).reduce((sum, r) => sum + r.count, 0) + otherishCount;
+    // 中文标签可能撞车（两个不同 key 映射到同一个显示名）：按 label 合并，保证图例唯一。
+    const merged = new Map<string, { label: string; value: number; tone: VizTone }>();
+    for (const r of head) {
+      const label = vulnClassLabel(r.vulnclass);
+      const hit = merged.get(label);
+      if (hit) hit.value += r.count;
+      else merged.set(label, { label, value: r.count, tone: toneOf(r.vulnclass) });
+    }
+    const segs = [...merged.values()];
     if (restCount > 0) segs.push({ label: "其他", value: restCount, tone: "slate" });
     return segs;
   }, [stats.by_vulnclass]);
@@ -181,7 +205,21 @@ function FindingsViz({ stats, onSelectClass }: { stats: FindingStats; onSelectCl
     <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Card className="py-3">
         <CardContent className="px-4">
-          <DistributionBar segments={classSegments} title="漏洞类型分布" onSelect={onSelectClass} />
+          <DistributionBar
+            segments={classSegments}
+            title="漏洞类型分布"
+            onSelect={onSelectClass}
+            selected={selected}
+            action={
+              // 下钻后必须有一条明确的回路：再点一次同一条，或点这里，都能回到「全部」。
+              selected && onClearClass ? (
+                <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={onClearClass}>
+                  <XIcon className="size-3" />
+                  全部
+                </Button>
+              ) : null
+            }
+          />
         </CardContent>
       </Card>
       <Card className="py-3">
@@ -203,6 +241,12 @@ export default function FindingsPage() {
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
   const [vulnclass, setVulnclass] = React.useState<string>("all");
+  // 从类型色条下钻前的视图：点「全部」时回到这里，而不是永远停在平铺列表。
+  const preDrillView = React.useRef<FindingView>("cases");
+  const clearClassFilter = React.useCallback(() => {
+    setVulnclass("all");
+    setView(preDrillView.current ?? "cases");
+  }, []);
   const [task, setTask] = React.useState<string>("all");
   const [sort, setSort] = React.useState<"severity" | "time">("severity");
   const [search, setSearch] = React.useState("");
@@ -1065,14 +1109,22 @@ export default function FindingsPage() {
             没有新发现，说明探索停滞，而不是「已经挖完了」）。 */}
         <FindingsViz
           stats={stats}
-          // 下钻：点类型色条/图例 → 列表按该类型过滤。标签反查词表得到后端
-          // 使用的 vulnclass 值；「其他」是后八类的聚合，没有单一对应值，忽略。
+          selected={vulnclass !== "all" ? vulnClassLabel(vulnclass) : undefined}
+          // 下钻：点类型图例 → 列表按该类型过滤。标签反查词表得到后端使用的 vulnclass 值；
+          // 「其他」是后八类的聚合，没有单一对应值，忽略。
+          // 再点同一个类型 = 取消筛选（toggle），并在「全部」按钮里也提供显式回路。
           onSelectClass={(label) => {
             const key = Object.entries(VULN_CLASS_LABELS).find(([, v]) => v === label)?.[0];
             if (!key) return;
+            if (key === vulnclass) {
+              clearClassFilter();
+              return;
+            }
+            preDrillView.current = view;
             setVulnclass(key);
             setView("flat");
           }}
+          onClearClass={clearClassFilter}
         />
 
         {/* 工具栏分两段：左侧筛选器自己横向滚动，右侧操作区（导出/整理/全选）
