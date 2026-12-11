@@ -86,6 +86,8 @@ import type {
   RepeaterSendRequest,
   RepeaterSendResponse,
   ReviewMessage,
+  FindingReportJob,
+  FindingReportJobCounts,
   PendingIntentReview,
   ReviewProposedIntent,
   ScheduleInput,
@@ -259,6 +261,21 @@ export const tasksApi = {
     post<{ accepted: boolean }>(`/tasks/${taskId}/review/chat`, { message }),
   reviewMessages: (taskId: string) =>
     get<{ messages: ReviewMessage[] }>(`/tasks/${taskId}/review/messages`).then((r) => arr(r.messages)),
+  // 报告作业：发现入库时建作业，调度器按租约领取；这里只读状态 + 人工重试/取消。
+  findingReportJob: (findingId: string | number) =>
+    get<{ job: FindingReportJob | null }>(`/findings/${findingId}/report-job`).then((r) => r.job ?? null),
+  findingReportJobs: (taskId?: string, limit = 50) =>
+    get<{ jobs: FindingReportJob[]; counts: FindingReportJobCounts }>(
+      `/finding-report-jobs?limit=${limit}${taskId ? `&task_id=${taskId}` : ""}`,
+    ),
+  retryFindingReportJob: (id: number) => post<{ ok: boolean }>(`/finding-report-jobs/${id}/retry`, {}),
+  cancelFindingReportJob: (id: number) => post<{ ok: boolean }>(`/finding-report-jobs/${id}/cancel`, {}),
+  backfillFindingReportJobs: (taskId: string | undefined, dryRun: boolean, limit = 20) =>
+    post<{ candidates: number; created: number[]; skipped: number; dry_run: boolean }>(
+      "/finding-report-jobs/backfill",
+      { task_id: taskId ? Number(taskId) : 0, dry_run: dryRun, limit },
+    ),
+
   // 全局待审批意图（跨任务）：审批人在「意图审批」页直接用，不用先选任务。
   pendingIntentReviews: (limit = 200) =>
     get<{ items: PendingIntentReview[]; total: number }>(`/intent-reviews/pending?limit=${limit}`),

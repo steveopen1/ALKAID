@@ -834,6 +834,37 @@ export interface RetestTrendPoint {
   reproduced: number;
 }
 
+// FindingReportJob 是「发现 → 报告」的持久化作业（任务级报告作业调度用）。
+// 状态：queued/running/need_evidence/completed/failed/cancelled/superseded；
+// 前端另有派生态「待完善」= 已完成但证据版本已前进。
+export interface FindingReportJob {
+  id: number;
+  finding_id: number;
+  task_id?: number;
+  evidence_version: number;
+  status: "queued" | "running" | "need_evidence" | "completed" | "failed" | "cancelled" | "superseded";
+  attempts: number;
+  max_attempts: number;
+  next_retry_at?: string;
+  conversation_id?: number;
+  error: string;
+  missing: string;
+  has_draft: boolean;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+}
+
+export interface FindingReportJobCounts {
+  total: number;
+  completed: number;
+  need_evidence: number;
+  running: number;
+  queued: number;
+  failed: number;
+  stale: number;
+}
+
 // PendingIntentReview 是「全局待审批意图」的一行（跨任务）。
 // 只列已开启意图审核的任务；过滤口径与审核域 ProposedPendingFilter 一致。
 export interface PendingIntentReview {
