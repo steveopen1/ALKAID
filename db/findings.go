@@ -105,13 +105,28 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 	if nodeID > 0 {
 		nid = &nodeID
 	}
+	// 与发现**同事务**创建报告作业：这样"漏洞入库"和"要写报告"要么都成立、要么都不成立，
+	// 不会出现"漏洞在库里但没人给它写报告"的暗坑（这是报告作业化的核心不变量）。
+	tx, err := d.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
 	var id int64
-	err := d.QueryRow(
+	if err := tx.QueryRow(
 		`INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
 		tid, nid, vulnclass, name, severity, summary, evidence, worker, string(aidsJSON),
-	).Scan(&id)
-	return id, err
+	).Scan(&id); err != nil {
+		return 0, err
+	}
+	if err := createReportJobTx(tx, id, 0); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // findingSelectCols is the column list (with task_description join) every finding

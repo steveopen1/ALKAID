@@ -8,6 +8,7 @@
 "use client";
 
 import { ExecutionCalibration } from "./execution-calibration";
+import { ReportJobsStrip } from "./report-jobs-strip";
 import { WorkforceStrip } from "./workforce-strip";
 import * as React from "react";
 
@@ -308,6 +309,7 @@ export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?:
 
       {/* 执行成员：谁在干活、最近做了什么。点开看该成员的工具调用与动态。 */}
       <WorkforceStrip taskId={taskId} taskStatus={task?.status} />
+      <ReportJobsStrip taskId={taskId} />
 
       <ExecutionCalibration taskId={taskId} onOpenTab={onOpenTab} />
 

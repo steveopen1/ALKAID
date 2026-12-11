@@ -114,6 +114,7 @@ function FindingDetailInner() {
   const [tab, setTab] = React.useState(initialTab);
   const loadSeq = React.useRef(0);
   const [reportGenerating, setReportGenerating] = React.useState(false);
+  const [reportJob, setReportJob] = React.useState<import("@/lib/types").FindingReportJob | null>(null);
   const [autoChatOpen, setAutoChatOpen] = React.useState(false);
   const [reportChatOpen, setReportChatOpen] = React.useState(false);
   // 与列表页同一套兜底：name 缺失时用摘要，别让英文 vulnclass 占着标题位置。
@@ -179,6 +180,27 @@ function FindingDetailInner() {
     },
     [finding, id],
   );
+
+  // 报告作业：作业由「发现入库」时创建、后台调度器按租约领取；排队中/生成中每 5s 刷新。
+  React.useEffect(() => {
+  	let alive = true;
+  	let timer: ReturnType<typeof setTimeout>;
+  	async function poll() {
+  		try {
+  			const job = await api.findingReportJob(id);
+  			if (!alive) return;
+  			setReportJob(job);
+  			if (job && (job.status === "queued" || job.status === "running")) timer = setTimeout(poll, 5000);
+  		} catch {
+  			// 历史漏洞没有作业记录：静默忽略，不影响详情页。
+  		}
+  	}
+  	void poll();
+  	return () => {
+  		alive = false;
+  		clearTimeout(timer);
+  	};
+  }, [id]);
 
   const generateReport = React.useCallback(async () => {
     if (!finding || finding.inherited || reportGenerating) return;
@@ -264,6 +286,19 @@ function FindingDetailInner() {
                 调整报告
               </Button>
             ) : null}
+            {reportJob ? (
+            <Badge variant="outline">{REPORT_JOB_LABEL[reportJob.status] ?? reportJob.status}</Badge>
+            ) : null}
+            {(reportJob?.status === "failed" || reportJob?.status === "need_evidence" || reportJob?.status === "cancelled") ? (
+            <Button variant="ghost" size="sm" onClick={() => void (reportJob && api.retryFindingReportJob(reportJob.id).then(() => setReportJob({ ...reportJob, status: "queued" })))}>
+            重试报告
+            </Button>
+            ) : null}
+            {(reportJob?.status === "queued" || reportJob?.status === "running") ? (
+            <Button variant="ghost" size="sm" onClick={() => void (reportJob && api.cancelFindingReportJob(reportJob.id).then(() => setReportJob({ ...reportJob, status: "cancelled" })))}>
+            取消生成
+            </Button>
+            ) : null}
             {finding.inherited && finding.source_task_id && (
               <Badge variant="outline">来源任务 #{finding.source_task_id} · 只读</Badge>
             )}
@@ -280,6 +315,13 @@ function FindingDetailInner() {
         <div className="flex-1 p-4 lg:p-6">
           {/* 概览：左（摘要 + 证据）/ 右（状态区） */}
           <TabsContent value="overview" className="mt-0">
+            {reportJob?.status === "need_evidence" ? (
+            <Alert variant="destructive" className="mb-2">
+            <AlertDescription>
+            待补证：{reportJob.missing || "报告缺口未填写"}{reportJob.has_draft ? "；已保留草稿（未覆盖正式报告）。" : "。"}
+            </AlertDescription>
+            </Alert>
+            ) : null}
             <div className="grid gap-4 lg:grid-cols-3">
               {/* 左栏 */}
               <div className="flex flex-col gap-4 lg:col-span-2">
@@ -543,3 +585,14 @@ export default function FindingDetailPage() {
     </React.Suspense>
   );
 }
+
+// REPORT_JOB_LABEL：报告作业状态中文标签（与后端 7 态一致；"待完善" 用 report_stale 派生）。
+const REPORT_JOB_LABEL: Record<string, string> = {
+  queued: "等待生成",
+  running: "生成中",
+  need_evidence: "待补证",
+  completed: "报告完成",
+  failed: "生成失败",
+  cancelled: "已取消",
+  superseded: "证据已更新",
+};

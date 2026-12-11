@@ -36,6 +36,7 @@ import { toast } from "sonner";
 
 import { parseReport, ReportHeader, ReportReader } from "@/components/report-reader";
 import { Button } from "@/components/ui/button";
+import { ReportJobsStrip } from "./report-jobs-strip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -172,6 +173,10 @@ export function ReportTab({ taskId }: { taskId: string }) {
   // 所以 1024 先上下堆叠，1280 起才并排。
   return (
     <div className="grid gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
+    	{/* 报告作业：本任务的漏洞报告是否写完（完成/待完善/待补证）+ 批量补齐入口 */}
+    	<div className="col-span-full">
+    		<ReportJobsStrip taskId={taskId} />
+    	</div>
       {/* ── 左栏：生成参数 + 章节 ── */}
       <div className="flex flex-col gap-3">
         <Card>
