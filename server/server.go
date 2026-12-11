@@ -74,10 +74,6 @@ type Server struct {
 	// free slots off the same snapshot and over-promote past the limit.
 	concMu sync.Mutex
 
-	// 【AntiFox 证据驱动交付】enrichMu/enrichJobs 跟踪「AI 漏洞分析」异步任务：
-	// 一个 finding 节点同时只跑一次生成，前端轮询 enrich/status 取结果。
-	enrichMu   sync.Mutex
-	enrichJobs map[int64]*enrichJob
 	// reportMu/reportJobs 跟踪「生成交付报告」异步任务（docx/markdown）。
 	reportMu   sync.Mutex
 	reportJobs map[string]*reportJob
@@ -214,7 +210,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, baseDir: keyDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{}, chatReasoning: map[string]string{}, enrichJobs: map[int64]*enrichJob{}, reportJobs: map[string]*reportJob{}, loginLimiter: newLoginLimiter(),
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, baseDir: keyDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{}, chatReasoning: map[string]string{}, reportJobs: map[string]*reportJob{}, loginLimiter: newLoginLimiter(),
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{}, proxyPoolWake: make(chan struct{}, 1), proxyPoolProbeSem: make(chan struct{}, proxyPoolMaxProbeConcurrency),
 		profChatAgents: map[int64]*agent.ChatAgent{},
@@ -1144,8 +1140,6 @@ func (s *Server) Handler() http.Handler {
 	// ── AntiFox 证据驱动交付：漏洞富化 / 证据截图 / 流量包关联 ──
 	mux.HandleFunc("GET /api/exploration/findings/{id}/detail", s.findingDetail)
 	mux.HandleFunc("PUT /api/exploration/findings/{id}", s.findingUpdate)
-	mux.HandleFunc("POST /api/exploration/findings/{id}/enrich", s.findingEnrich)
-	mux.HandleFunc("GET /api/exploration/findings/{id}/enrich/status", s.findingEnrichStatus)
 	// 原始流量包（exchange）级关联：只存 exchange_id 引用，报文正文实时取。
 	// 与上面 finding_traffic.go 注册的「快照式」绑定（/traffic）是两套语义，用
 	// /traffic-exchanges 区分，避免同模式重复注册导致 ServeMux panic。

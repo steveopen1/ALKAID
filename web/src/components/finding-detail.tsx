@@ -54,19 +54,16 @@ function openPacket(exchangeId: string) {
 
 // FindingDetail is the shared rich body for a finding — used by both the global
 // findings page and the task-detail findings tab. It lazy-loads the enrichment,
-// offers "AI 分析", editable name/target/severity/status, and renders the
+// offers editable name/target/severity/status, and renders the
 // structured sections (description / risk / remediation / evidence).
 export function FindingDetail({ finding, onChanged }: { finding: Finding; onChanged?: () => void }) {
   const nodeId = finding.node_id || finding.id;
   const [enr, setEnr] = React.useState<Enrichment | null>(null);
   const [repro, setRepro] = React.useState<Reproduction | null>(null);
-  const [analyzing, setAnalyzing] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", target: "", severity: "", status: "open" });
 
-  // Load persisted enrichment; also detect an in-flight AI-分析 job so returning to
-  // this finding mid-analysis resumes the spinner (the job runs server-side and is
-  // never lost to a page switch).
+  // 载入持久化的结构化补充（enrichment）+ 结构化复现；AI 分析已下线，不再轮询富化任务。
   React.useEffect(() => {
     let alive = true;
     api
@@ -77,47 +74,11 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
         setRepro(r.reproduction ?? null);
       })
       .catch(() => {});
-    api
-      .findingEnrichStatus(nodeId)
-      .then((j) => {
-        if (alive && j.status === "analyzing") setAnalyzing(true);
-      })
-      .catch(() => {});
     return () => {
       alive = false;
     };
   }, [nodeId]);
 
-  // While a job is analyzing, poll status until it terminates. Runs whether the job
-  // was started here (button) or detected on mount (resume). The generation can take
-  // minutes for stored findings; polling keeps the UI honest without holding a request.
-  React.useEffect(() => {
-    if (!analyzing) return;
-    let alive = true;
-    const iv = setInterval(() => {
-      api
-        .findingEnrichStatus(nodeId)
-        .then((j) => {
-          if (!alive) return;
-          if (j.status === "done") {
-            if (j.enrichment) setEnr(j.enrichment);
-            setAnalyzing(false);
-            toast.success(t("findings.analyzeDone"));
-            onChanged?.();
-          } else if (j.status === "failed") {
-            setAnalyzing(false);
-            toast.error(ti("findings.analyzeFailed", { msg: j.error || "" }));
-          } else if (j.status === "idle") {
-            setAnalyzing(false); // job dropped (e.g. server restart) — stop the spinner
-          }
-        })
-        .catch(() => {});
-    }, 3000);
-    return () => {
-      alive = false;
-      clearInterval(iv);
-    };
-  }, [analyzing, nodeId, onChanged]);
 
   const name = enr?.name || finding.enr_name || finding.vulnclass;
   const target = enr?.target || finding.enr_target || "";
@@ -136,17 +97,12 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
 
   // persist writes the triage fields and, when confirming an un-enriched finding,
   // seamlessly picks up the auto-started 富化 (确认即富化): the server kicks the job,
-  // we flip on the analyzing spinner and the existing poll streams in the result.
   function persist(patch: { name: string; target: string; severity: string; status: string }) {
     api
       .findingUpdate(nodeId, { ...patch, locale: "zh-CN" })
       .then((r) => {
         setEnr(r.enrichment);
         toast.success(t("findings.saved"));
-        if (r.enriching) {
-          setAnalyzing(true);
-          toast.info(t("findings.autoEnriching"));
-        }
         onChanged?.();
       })
       .catch((err) => toast.error((err as Error).message));
@@ -319,13 +275,6 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
             </div>
           )}
         </div>
-      )}
-
-      {/* ── analyzing / not-analyzed hint ── */}
-      {analyzing && (
-        <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
-          <Loader2Icon className="size-3 animate-spin" /> {t("findings.analyzingHint")}
-        </p>
       )}
 
       {/* ── 正文：左侧章节导航 + 右侧分节阅读 ──

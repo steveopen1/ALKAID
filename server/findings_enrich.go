@@ -54,27 +54,6 @@ func dtoFromEnrichment(e *db.FindingEnrichment) *enrichmentDTO {
 	return d
 }
 
-// dbEnrichmentFromReport converts a reportx.Enrichment (AI output) into the DB row.
-func dbEnrichmentFromReport(nodeID int64, r reportx.Enrichment) *db.FindingEnrichment {
-	j := func(v any) json.RawMessage {
-		b, _ := json.Marshal(v)
-		return b
-	}
-	tp := make([]map[string]string, 0, len(r.TestProcess))
-	for _, b := range r.TestProcess {
-		tp = append(tp, map[string]string{"type": b.Type, "content": b.Content})
-	}
-	return &db.FindingEnrichment{
-		NodeID: nodeID, Name: r.Title, Target: r.Target, Module: r.Module,
-		CVSSScore: r.CVSSScore, CVSSVector: r.CVSSVector, Status: "open", Source: "ai",
-		CVSSMetrics:  j(r.CVSSMetrics),
-		Description:  j(r.Description),
-		TestProcess:  j(tp),
-		RiskAnalysis: j(r.RiskAnalysis),
-		Remediation:  j(r.Remediation),
-	}
-}
-
 // reportEnrichmentFromDB reconstructs a reportx.Enrichment from a stored row by
 // composing the JSON the report type expects and unmarshaling it — avoids
 // exporting the report package's internal block type.
@@ -303,131 +282,6 @@ func (s *Server) findingSetupTraffic(taskID int64) string {
 	return b.String()
 }
 
-// enrichJob is the in-memory state of one async 「AI 分析」 run for a finding node.
-type enrichJob struct {
-	Status    string         `json:"status"` // analyzing | done | failed
-	Error     string         `json:"error,omitempty"`
-	StartedAt time.Time      `json:"started_at"`
-	Result    *enrichmentDTO `json:"enrichment,omitempty"` // set when Status==done
-}
-
-// POST /api/findings/{id}/enrich — start (or re-attach to) async AI enrichment.
-// Returns immediately with {status:"analyzing"}; the generation runs on s.ctx so a
-// page switch / client disconnect can't abort it, and re-clicks dedup to the running
-// job. Poll GET /api/findings/{id}/enrich/status for the result.
-func (s *Server) findingEnrich(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.resolveFindingNodeID(r)
-	if !ok {
-		writeErr(w, 404, "未找到漏洞")
-		return
-	}
-	f, err := s.m.pg.GetFindingByNodeID(id)
-	if err != nil || f == nil {
-		writeErr(w, 404, "未找到漏洞")
-		return
-	}
-	company := strings.TrimSpace(r.URL.Query().Get("company"))
-	locale := strings.TrimSpace(r.URL.Query().Get("locale")) // zh-CN (default) | zh-TW | en-US
-
-	s.enrichMu.Lock()
-	if j := s.enrichJobs[id]; j != nil && j.Status == "analyzing" {
-		snap := *j // already running — re-attach, don't start a second generation
-		s.enrichMu.Unlock()
-		writeJSON(w, 202, snap)
-		return
-	}
-	job := &enrichJob{Status: "analyzing", StartedAt: time.Now()}
-	s.enrichJobs[id] = job
-	snap := *job
-	s.enrichMu.Unlock()
-
-	go s.runEnrich(id, f, locale, company)
-	writeJSON(w, 202, snap)
-}
-
-// GET /api/findings/{id}/enrich/status — poll the async enrichment. Reports the
-// live job if one exists; otherwise falls back to the persisted enrichment (so a
-// return-to-page after completion shows the result even after job state is dropped).
-func (s *Server) findingEnrichStatus(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.resolveFindingNodeID(r)
-	if !ok {
-		writeErr(w, 404, "未找到漏洞")
-		return
-	}
-	s.enrichMu.Lock()
-	j := s.enrichJobs[id]
-	s.enrichMu.Unlock()
-	if j != nil {
-		writeJSON(w, 200, *j)
-		return
-	}
-	// no live job → report persisted result (done) or idle
-	if saved, _ := s.m.pg.GetFindingEnrichment(id); saved != nil {
-		writeJSON(w, 200, enrichJob{Status: "done", Result: dtoFromEnrichment(saved)})
-		return
-	}
-	writeJSON(w, 200, enrichJob{Status: "idle"})
-}
-
-// runEnrich performs the actual AI enrichment on the server's background ctx and
-// records the outcome in the job (and PG). It never touches the request lifecycle.
-func (s *Server) runEnrich(id int64, f *db.DBFinding, locale, company string) {
-	fail := func(msg string) {
-		s.enrichMu.Lock()
-		if j := s.enrichJobs[id]; j != nil {
-			j.Status, j.Error = "failed", msg
-		}
-		s.enrichMu.Unlock()
-	}
-	defer func() {
-		if rec := recover(); rec != nil {
-			fail(fmt.Sprintf("AI 分析异常：%v", rec))
-		}
-	}()
-	in := reportx.FindingInput{VulnClass: f.VulnClass, Severity: f.Severity, Summary: f.Summary, PoC: f.Evidence, CreatedAt: f.CreatedAt, Reproduction: f.Reproduction}
-	// Ground the AI PROSE (description/risk/remediation) in the finding's real work
-	// transcript (the intent that yielded it), so enrichment reflects what actually
-	// happened instead of expanding the one-line summary. Enrichment is prose-only
-	// (test_process comes deterministically from the captured 复现过程 or raw PoC), so we
-	// no longer pull SetupContext traffic to have the AI rebuild 前置条件.
-	// 只喂"请求(全)+响应(截断)+小结"、去掉思考噪音——更小、更省、且带真实响应(更准)。
-	in.Transcript = s.m.pg.FindingReproTranscript(id, 22000)
-	enr := reportx.EnrichFinding(s.ctx, s.m.pg, s.skillDir, locale, in, company)
-	if strings.TrimSpace(enr.Title) == "" && len(enr.Description) == 0 {
-		fail("AI 分析失败（未配置 LLM 或模型未返回内容，可能超时）")
-		return
-	}
-	row := dbEnrichmentFromReport(id, enr)
-	// keep any prior human status if this finding was already triaged
-	if prev, _ := s.m.pg.GetFindingEnrichment(id); prev != nil && prev.Status != "" {
-		row.Status = prev.Status
-	}
-	if err := s.m.pg.UpsertFindingEnrichment(row); err != nil {
-		fail("保存失败: " + err.Error())
-		return
-	}
-	saved, _ := s.m.pg.GetFindingEnrichment(id)
-	s.enrichMu.Lock()
-	if j := s.enrichJobs[id]; j != nil {
-		j.Status, j.Result = "done", dtoFromEnrichment(saved)
-	}
-	s.enrichMu.Unlock()
-}
-
-// enrichmentHasProse reports whether an enrichment already carries AI-generated
-// narrative (description / risk / remediation). A freshly-triaged row that only
-// has name/target/severity/status set has none — that's what triggers 确认即富化.
-func enrichmentHasProse(e *db.FindingEnrichment) bool {
-	if e == nil {
-		return false
-	}
-	nonEmptyArr := func(raw json.RawMessage) bool {
-		s := strings.TrimSpace(string(raw))
-		return s != "" && s != "[]" && s != "null"
-	}
-	return nonEmptyArr(e.Description) || nonEmptyArr(e.RiskAnalysis) || nonEmptyArr(e.Remediation)
-}
-
 // PUT /api/findings/{id} — patch human-editable fields (name/target/severity/status).
 // 确认即富化（无感）：当状态被置为 confirmed 且该漏洞尚无富化正文时，直接在后台起一次
 // AI 富化（复用 runEnrich / enrichJob 机制），前端用现成的 enrich/status 轮询无感衔接。
@@ -457,19 +311,7 @@ func (s *Server) findingUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, _ := s.m.pg.GetFindingEnrichment(id)
 
+	// 「AI 分析」已下线：不再在确认时后台起富化任务；保留 enriching 字段供旧前端兼容。
 	enriching := false
-	if strings.TrimSpace(body.Status) == "confirmed" && !enrichmentHasProse(saved) {
-		if f, err := s.m.pg.GetFindingByNodeID(id); err == nil && f != nil {
-			s.enrichMu.Lock()
-			if j := s.enrichJobs[id]; j == nil || j.Status != "analyzing" {
-				s.enrichJobs[id] = &enrichJob{Status: "analyzing", StartedAt: time.Now()}
-				enriching = true
-			}
-			s.enrichMu.Unlock()
-			if enriching {
-				go s.runEnrich(id, f, strings.TrimSpace(body.Locale), "")
-			}
-		}
-	}
 	writeJSON(w, 200, map[string]any{"enrichment": dtoFromEnrichment(saved), "enriching": enriching})
 }

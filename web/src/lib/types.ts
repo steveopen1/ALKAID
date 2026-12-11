@@ -2605,12 +2605,6 @@ export interface Enrichment {
   source: string;
   updated_at?: string;
 }
-export interface EnrichJob {
-  status: "analyzing" | "done" | "failed" | "idle";
-  error?: string;
-  started_at?: string;
-  enrichment?: Enrichment;
-}
 export interface FindingDetailResp {
   finding: Finding;
   enrichment: Enrichment | null;

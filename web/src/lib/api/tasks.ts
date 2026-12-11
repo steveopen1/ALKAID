@@ -49,7 +49,6 @@ import type {
   DeleteTaskOptions,
   DeleteTaskResult,
   Edge,
-  EnrichJob,
   Enrichment,
   EvidenceBodyPreview,
   ExplorationNodePage,
@@ -1107,13 +1106,6 @@ export const tasksApi = {
   findingDetail: (nodeId: string) => get<FindingDetailResp>(`/exploration/findings/${nodeId}/detail`),
   // AI 分析是异步的：POST 启动（或重新挂到已有）任务，GET status 轮询。
   // 生成在服务端 app ctx 上跑，切页面不会中断。
-  findingEnrich: (nodeId: string, locale?: string) =>
-    post<EnrichJob>(
-      `/exploration/findings/${nodeId}/enrich${locale ? `?locale=${encodeURIComponent(locale)}` : ""}`,
-      {},
-    ),
-  findingEnrichStatus: (nodeId: string) => get<EnrichJob>(`/exploration/findings/${nodeId}/enrich/status`),
-  // 返回已保存的富化 + `enriching`：状态置为 confirmed 时会自动触发后台 AI 富化（确认即富化）。
   findingUpdate: (
     nodeId: string,
     patch: { name?: string; target?: string; severity?: string; status?: string; locale?: string },

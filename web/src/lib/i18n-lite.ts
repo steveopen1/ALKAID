@@ -83,12 +83,6 @@ const COMMON: Record<string, string> = {
 };
 
 const FINDINGS: Record<string, string> = {
-  aiAnalyze: "AI 分析",
-  analyzeDone: "AI 分析完成",
-  analyzeHint: "点击「AI 分析」将证据改写为结构化漏洞数据（名称 / CVSS / 影响 / 修复建议），可编辑并被报告复用。",
-  analyzing: "分析中…",
-  analyzingHint: "AI 分析在后台进行，可能需要一两分钟，完成后会自动更新。",
-  autoEnriching: "已确认，正在自动富化…",
   chooseFile: "或选择文件",
   colName: "漏洞名称",
   colSeverity: "严重度",
@@ -108,7 +102,6 @@ const FINDINGS: Record<string, string> = {
   module: "所属模块",
   pasteOrDrop: "粘贴 / 拖拽截图",
   rawEvidence: "原始证据 / PoC（来源）",
-  reanalyze: "重新分析",
   remediation: "修复建议",
   reproEntry: "入口点",
   reproOverviewShots: "概览 / 其它证据截图",

@@ -381,8 +381,6 @@ const API_KEYS = [
   "deleteReport",
   "deleteReportTemplate",
   "findingDetail",
-  "findingEnrich",
-  "findingEnrichStatus",
   "findingEvidenceDelete",
   "findingEvidenceList",
   "findingEvidenceUpdate",
