@@ -47,6 +47,7 @@ type DBFinding struct {
 	ReportConversationID *int64          `json:"report_conversation_id,omitempty"`
 	CreatedAt            time.Time
 	TaskDescription      string // populated via LEFT JOIN on tasks
+	TaskName             string // 任务名称(tasks.name)；空=未命名任务，前端回退到 description
 }
 
 // Finding triage states (findings.status).
@@ -117,7 +118,8 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 // list query selects, so scanFinding stays in sync across callers.
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
 		f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
-	       COALESCE(t.description, '') AS task_description, f.evidence_version, f.report_evidence_version,
+	       COALESCE(t.description, '') AS task_description, COALESCE(t.name, '') AS task_name,
+       f.evidence_version, f.report_evidence_version,
 	(SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id)`
 
 // scanFindings materializes rows selected via findingSelectCols.
@@ -131,7 +133,8 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.TaskName,
+			&f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)

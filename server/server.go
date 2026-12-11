@@ -2762,6 +2762,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, findingDTOsForOwner(
 			i64s(source.Task.TaskID),
+			source.Task.Name,
 			source.Task.Description,
 			nodes,
 			sourceMeta,

@@ -31,6 +31,7 @@ type TaskLLMProfile struct {
 type TaskSource struct {
 	TaskID        int64
 	ExplorationID int64
+	Name          string // 任务名称(tasks.name)；空=未命名
 	Description   string
 	Goal          string
 	Status        string

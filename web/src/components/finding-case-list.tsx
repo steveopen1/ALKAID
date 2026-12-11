@@ -102,6 +102,20 @@ export function FindingCaseMemberRow({
         </div>
         <span className="truncate text-muted-foreground text-xs">{cleanFindingText(f.summary)}</span>
       </div>
+      {f.ts ? (
+        <time
+          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+          dateTime={f.ts}
+          title="该条上报的发现时间（不是统一报告生成时间）"
+        >
+          {new Date(f.ts).toLocaleString("zh-CN", {
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </time>
+      ) : null}
       {!matched ? <Badge variant="outline">未命中当前筛选</Badge> : null}
       {f.inherited ? <Badge variant="outline">继承 · 只读</Badge> : null}
       <StatusBadge domain="finding" value={f.status} />

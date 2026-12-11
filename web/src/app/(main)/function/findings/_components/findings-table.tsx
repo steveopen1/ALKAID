@@ -342,7 +342,10 @@ export function FindingsTable({
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   {f.finding_id ? (
                     <Select value={f.status} onValueChange={(v) => onStatusChange(f, v as FindingStatus)}>
-                      <SelectTrigger size="sm" className="h-7 w-full border-none px-1 shadow-none focus-visible:ring-0">
+                      <SelectTrigger
+                        size="sm"
+                        className="h-7 w-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent"
+                      >
                         <StatusBadge domain="finding" value={f.status} dot />
                       </SelectTrigger>
                       <SelectContent position="popper" align="end">
@@ -363,9 +366,9 @@ export function FindingsTable({
                       href={`/function/tasks/detail?id=${f.task_id}`}
                       onClick={(e) => e.stopPropagation()}
                       className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
-                      title={f.task_description}
+                      title={f.task_name?.trim() ? f.task_name : f.task_description}
                     >
-                      <span className="truncate">{f.task_description}</span>
+                      <span className="truncate">{f.task_name?.trim() ? f.task_name : f.task_description}</span>
                       <ArrowUpRightIcon className="size-3 shrink-0" />
                     </Link>
                   ) : (
@@ -620,7 +623,8 @@ function FindingFolderTableRows({
   const group = row.case;
   if (!group) return null;
   // Match the current table's ordinary rows, which display the task description.
-  const taskLabel = row.task_description;
+  // 所属任务优先显示「任务名称」（tasks.name）；未命名任务才回退到长描述。
+  const taskLabel = row.task_name?.trim() ? row.task_name : row.task_description;
   const assets = row.assets ?? [];
   const assetCount = row.asset_count ?? assets.length;
   return (

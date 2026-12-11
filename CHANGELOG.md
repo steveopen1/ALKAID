@@ -8,6 +8,25 @@
 
 ### Fixed
 
+#### 发现模块三处问题：暗色状态控件双层盒子 / 所属任务显示描述 / 合并汇总时间同一
+
+1. **暗色模式下「状态」控件盒子套盒子**：单元格里是 `SelectTrigger`（自带 `border border-input`
+   + `dark:bg-input/30`）**包着** `StatusBadge`（又自带 border+bg），暗色下能明显看到两层圆角矩形。
+   修法：trigger 改为 `border-0 bg-transparent dark:bg-transparent hover:bg-transparent px-0`，
+   只保留内部徽标这一个视觉盒子。实测 `triggerBg=rgba(0,0,0,0)`、`borderWidth=0px`。
+2. **所属任务显示的是任务描述**：表里取的是 `task_description`（几百字长文本）。本次把
+   `tasks.name` 一路打通：`DBFinding.TaskName`（`findingSelectCols` 增加 `COALESCE(t.name,'')`）、
+   `FindingDTO.task_name`（含 node 转 DTO 的 `findingDTOsForOwner` 与 `TaskSource.Name`）、
+   前端 `Finding.task_name`；列表与合并文件夹行都改成 **名称优先，空则回退描述**。
+   实测列值：`专项测试 / 汇华强盛 / 汇华强盛 …`。
+3. **合并汇总的时间都是「统一报告」的时间**：合并后的成员行原本不显示时间，只有外层文件夹卡片
+   显示一个聚合时间（MAX 成员时间），看起来"全是统一报告时间"。现在成员行显示**各自**的发现时间
+   （`f.ts`，title 明确写"不是统一报告生成时间"）。实测展开一个合并汇总：18 个时间戳互不相同
+   （12/10 18:31、12/09 20:01、12/09 17:54…）。
+
+
+### Fixed
+
 #### 发现页「漏洞类型分布」：两个「其他」+ 下钻后无法复位
 
 **① 图例里出现两个「其他」**（真实 bug）。原因：`FindingsViz` 先把 `by_vulnclass` 按次数排序取前 8 名
