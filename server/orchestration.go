@@ -689,6 +689,10 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if fid > 0 {
+				// 取消后的会话即使跑完也不能再写：否则"取消"形同虚设。
+				if latest, _ := s.m.pg.ReportJobForFinding(ctx, fid); latest != nil && latest.Status == db.ReportJobCancelled {
+					return actool.Text("该漏洞的报告作业已被取消，报告未写入；如需生成请重新发起。"), nil
+				}
 				if err := s.checkCaseReviewScope(ctx, "update_finding_report", findingCaseRequest{FindingID: json.RawMessage(i64s(fid))}); err != nil {
 					return actool.Errorf(err.Error()), nil
 				}
@@ -701,6 +705,30 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 					if err := s.m.pg.SetFindingReportConversationID(fid, conversationID); err != nil {
 						return actool.Errorf("关联报告对话失败: " + err.Error()), nil
 					}
+				}
+			}
+			// ── 报告作业闸门 ──
+			// 有活跃作业时，报告要先过宿主结构校验：
+			//   通过 → 写正式正文 + 作业完成；
+			//   不通过 → 只把草稿存进作业（need_evidence），**不覆盖**正式报告。
+			// 无作业（历史路径/其他 agent）→ 保持原有行为，避免把老数据卡死。
+			if fid > 0 {
+				active, _ := s.m.pg.ActiveReportJobForFinding(ctx, fid)
+				if active != nil {
+					if missing := validateFindingReport(a.Report); len(missing) > 0 {
+						_ = s.m.pg.MarkReportJobNeedEvidence(ctx, active.ID, a.Report, strings.Join(missing, "、"))
+						return actool.Text(fmt.Sprintf(
+							"报告已作为「待补证」草稿保存（未覆盖正式报告）。缺口：%s。补齐后再次调用本工具即可发布。",
+							strings.Join(missing, "、"))), nil
+					}
+					n, err := s.m.pg.SetFindingReportVersionByNodeID(ctx, nodeID, a.Report, a.EvidenceVersion)
+					if err != nil {
+						return actool.Errorf(err.Error()), nil
+					}
+					if n > 0 {
+						s.completeReportJobAfterSave(ctx, fid, intercept.ConvIDFromContext(ctx))
+					}
+					return actool.Text(fmt.Sprintf("finding %d report published（作业 #%d 已完成）", nodeID, active.ID)), nil
 				}
 			}
 			n, err := s.m.pg.SetFindingReportVersionByNodeID(ctx, nodeID, a.Report, a.EvidenceVersion)

@@ -393,6 +393,12 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 		for _, tr := range want {
 			if !containsFold(tr.ToolNames, e.Tool) {
 				continue
+				// reporter 的 on_tool_call 触发器由「报告作业」取代：发现入库时已在同事务里
+				// 建好 finding_report_jobs 作业，由 runFindingReportJobs 按租约领取调度。
+				// 这里继续触发会造成同一漏洞两份报告，且没有幂等键与有界重试。
+				if tr.AgentKey == "reporter" {
+					continue
+				}
 			}
 			sc.s.StartTriggeredRun(tr.AgentKey, triggeredConversationTitle(e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}

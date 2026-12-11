@@ -359,6 +359,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		s.seedPythonInterpreter()         // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
 		go newScheduler(s).Run(s.ctx)     // P3 触发器调度(定时/finding/目标事件),仅自定义 agent
 		go s.runRetestDispatchLoop(s.ctx) // 批量复测队列：并发上限跟 worker 数走
+		go s.runFindingReportJobs(s.ctx)  // 报告作业调度：租约领取 + 有界重试 + 并发 2
 		// 报告生成 skill：把内置骨架/prompt 落成可编辑文件（仅缺失时写，不覆盖用户编辑）。
 		// 缺了这一步，交付级报告会一直走 Go 内置兜底骨架，运营改不动模板。
 		if err := reportx.SeedSkillFiles(skillDir); err != nil {
@@ -1164,6 +1165,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/retests", s.listFindingRetests)
 	mux.HandleFunc("GET /api/exploration/findings/retests/active", s.listActiveFindingRetests)
 	mux.HandleFunc("GET /api/exploration/findings/retests/overview", s.findingRetestOverview)
+	mux.HandleFunc("GET /api/findings/{id}/report-job", s.findingReportJob)
+	mux.HandleFunc("GET /api/finding-report-jobs", s.listFindingReportJobs)
+	mux.HandleFunc("GET /api/finding-report-jobs/counts", s.reportJobCounts)
+	mux.HandleFunc("POST /api/finding-report-jobs/{id}/retry", s.retryFindingReportJob)
+	mux.HandleFunc("POST /api/finding-report-jobs/{id}/cancel", s.cancelFindingReportJob)
+	mux.HandleFunc("POST /api/finding-report-jobs/backfill", s.backfillFindingReportJobs)
 	mux.HandleFunc("POST /api/exploration/findings/retests/batch", s.startFindingRetestsBatch)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/retests", s.startFindingRetest)
 	// 攻击现场还原：一次还原一份 Markdown 复盘，按漏洞缓存复用。

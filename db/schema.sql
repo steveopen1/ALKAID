@@ -2339,3 +2339,32 @@ CREATE TABLE IF NOT EXISTS intent_reviews (
 CREATE INDEX IF NOT EXISTS idx_intent_reviews_created ON intent_reviews(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_intent_reviews_task ON intent_reviews(task_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_intent_reviews_decision ON intent_reviews(decision, created_at DESC);
+
+-- 报告作业（finding 级）：把"发现入库 → reporter 写报告"从「事件起会话」升级为「持久化作业」。
+--   幂等键 (finding_id, evidence_version)：同一证据版本只允许一份作业；
+--   证据版本变化时旧作业置 superseded、新版本建新作业。
+--   状态：queued(等待生成) / running(生成中) / need_evidence(待补证) /
+--         completed(完成) / failed(失败) / cancelled(取消) / superseded(证据已更新，被淘汰)
+CREATE TABLE IF NOT EXISTS finding_report_jobs (
+    id BIGSERIAL PRIMARY KEY,
+    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    task_id BIGINT,
+    evidence_version BIGINT NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN
+        ('queued','running','need_evidence','completed','failed','cancelled','superseded')),
+    attempts INT NOT NULL DEFAULT 0,
+    max_attempts INT NOT NULL DEFAULT 3,
+    next_retry_at TIMESTAMPTZ,
+    lease_owner TEXT NOT NULL DEFAULT '',
+    lease_until TIMESTAMPTZ,
+    conversation_id BIGINT REFERENCES conversations(id) ON DELETE SET NULL,
+    error TEXT NOT NULL DEFAULT '',
+    draft TEXT NOT NULL DEFAULT '',
+    missing TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ,
+    UNIQUE (finding_id, evidence_version)
+);
+CREATE INDEX IF NOT EXISTS idx_report_jobs_claim ON finding_report_jobs(status, next_retry_at);
+CREATE INDEX IF NOT EXISTS idx_report_jobs_task ON finding_report_jobs(task_id, created_at DESC);

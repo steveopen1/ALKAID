@@ -6,6 +6,34 @@
 
 ## [Unreleased]
 
+### Added
+
+#### 报告作业（finding 级）：持久化队列 + 租约 + 有界重试 + 幂等
+
+原来 reporter 由 `agent_triggers` 的 on_tool_call 触发：每来一个漏洞就往**内存队列**里塞一次会话，
+进程重启队列即丢、没有幂等键（同一漏洞可能被重复写）、失败没有有界重试、也没有"待补证"中间态。
+现在改为**作业**：
+
+- 新表 `finding_report_jobs`：幂等键 `(finding_id, evidence_version)`，状态
+  `queued / running / need_evidence / completed / failed / cancelled / superseded`；
+- **发现入库同事务建作业**（`AddFinding` 里 INSERT findings + INSERT job 一个事务），
+  不会出现"漏洞在库里但没人写报告"；
+- **证据版本变化**（`bumpEvidenceVersionTx`）时旧作业置 `superseded`、按新版本建新作业；
+- **调度器** `runFindingReportJobs`：3s tick，租约 120s + `FOR UPDATE SKIP LOCKED` 领取，**并发 2**；
+  租约过期自动回收（重启恢复），失败退避 30/60/90s、最多 3 次；
+- **发布闸门**：`update_finding_report` 落库前跑宿主校验（必需章节 / 正文长度 / 复现步骤分步 /
+  无省略号占位）；不通过 → 存草稿进作业并置 `need_evidence`，**不覆盖正式报告正文**；
+  取消后的会话即使跑完也无法写入；
+- **HTTP**：`GET /api/findings/{id}/report-job`、`GET /api/finding-report-jobs(?task_id)`、
+  `GET /api/finding-report-jobs/counts`（含 `stale` = 完成但证据已更新）、
+  `POST /{id}/retry`、`POST /{id}/cancel`、`POST /api/finding-report-jobs/backfill`（dry_run，每批 ≤20，幂等）；
+- reporter 的 on_tool_call 触发器在 `fireToolCalls` 里跳过（改由作业调度接管，避免同一漏洞两份报告）。
+
+实测：backfill `dry_run` 命中 1 个候选 → 真建 `created=[439]` → 再建 `skipped=1`（幂等）→
+调度器 3s 内领取（status=running、attempts=1、lease_owner 有值）并起会话「报告撰写 · 漏洞 #439」→
+`cancel` 后状态 `cancelled`；测试数据已清理（作业 0 条、测试漏洞 0 条）。
+
+
 ### Fixed
 
 #### 漏洞详情打不开：「未找到发现 348」（列清单与 Scan 目标漂移）

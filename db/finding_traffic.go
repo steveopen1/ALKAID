@@ -244,8 +244,17 @@ VALUES($1,$2,$3,$4,$5) ON CONFLICT(finding_id,snapshot_id) DO NOTHING`, findingI
 }
 
 func bumpEvidenceVersionTx(tx *sql.Tx, findingID int64) error {
-	_, err := tx.Exec(`UPDATE findings SET evidence_version=evidence_version+1 WHERE id=$1`, findingID)
-	return err
+	var version int64
+	if err := tx.QueryRow(`UPDATE findings SET evidence_version=evidence_version+1
+		WHERE id=$1 RETURNING evidence_version`, findingID).Scan(&version); err != nil {
+		return err
+	}
+	// 证据变了：旧作业（不管跑没跑完）都淘汰，避免"旧证据写出的报告"覆盖新证据；
+	// 同时按幂等键 (finding_id, evidence_version) 为新版本建一份作业。
+	if err := supersedeReportJobsTx(tx, findingID, version); err != nil {
+		return err
+	}
+	return createReportJobTx(tx, findingID, version)
 }
 
 func FindingTrafficTx(tx *sql.Tx, findingID int64) (*FindingTraffic, error) {
