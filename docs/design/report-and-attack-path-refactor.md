@@ -275,3 +275,60 @@ type Chapter struct {
 
 上游/各二开版本能给的：漏洞清单 + 单条复现 + 目标-证据链（ARTEX-CC 的 `prove_goal`）。
 我们能给的：**跨漏洞攻击路径 + 成因归类 + 断链修复优先级 + 每条边可追溯到流量/事实证据**——这正是开源报告平台与 ARTEX 生态共同的空白。
+
+---
+
+## 11. 耦合度评估（是否与现有架构强耦合）
+
+结论先给：**数据层是低耦合的（只增表、只读现有图），渲染层才是高耦合的**。
+所以「攻击路径」要不要进主报告，决定了这次改造是"小步"还是"大动"。
+
+### 11.1 接触面矩阵
+
+| 接触面 | 耦合度 | 证据 | 风险/对策 |
+| --- | --- | --- | --- |
+| 探索图（nodes/edges） | **低** | findings 409 条 `node_id` **全部非空**；`task_relations` 当前为 0（无跨任务继承） | 只读；按 `task_id` 过滤即可。但代码支持继承（`inherited`/`source_task_id`），需显式防"跨任务串链" |
+| findings 主表 | **低-中** | 新表用外键 `finding_id`，级联删除即可；`vulnclass/status` 可被人工改 | 链路只存 id + 证据快照，不复制漏洞正文（避免内容双写） |
+| 合并组（finding_cases） | **中** | 已有独立评审 agent + `finding_case_suggestions`；线上已有 35 份 case 报告 | 两套"建议"来源会重叠：必须明确 `same_root_cause` 边只作为**输入**，最终仍走既有 suggest/merge 通道 |
+| 报告渲染（reportx） | **高** | `build.go 727` + `md.go 247` + `docx.go 159` = **1253 行，md/docx 两套手写渲染**；章节开关只有 `ch1..ch5` | 加一章要动 **5 处契约**：前端 `CHAPTERS`（数字 id）→ `server/report.go parseReportSections`（数字→chN）→ `build.go`（取数）→ `md.go`（渲染）→ `docx.go`（渲染），且后两处各写一遍 |
+| 报告设置/模板 | **低** | `report_settings` 只存 company/logo/personnel/cvss，与章节无关 | 不用动 |
+| 凭据/情报 | **中-高（脆弱）** | 凭据以 intelligence **事实 payload（自由 JSON）** 存在，没有 `credentials` 表 | 链路要表达"B 使用了 A 拿到的凭据"，得解析 payload → 结构不稳定；建议 P0 只用"事实摘要 + 引用 id"，不解析字段 |
+| 复测 | **低-中** | `finding_retests` 最新 verdict 是"是否已修复"的唯一口径，且**不回写 findings.status** | 路径"已断链"必须自己派生（= 该跳 verdict=fixed），不能等 status 变化 |
+| 任务详情 UI | **低** | 任务详情已 14 个 tab | 新增「攻击链」tab 不挤主流程，但 tab 数量已偏多，建议并入探索图视图 |
+
+### 11.2 三个真正的高耦合点
+
+1. **reportx 双渲染器**：`BuildDoc` 产出中间模型，但 `md.go` / `docx.go` 各自手写整篇排版（不是通用 block AST）。
+   所以"章节注册表"这个想法本身是有价值的，但落地成本 = 把 1253 行拆成"块模型 + 两个通用序列化器"，
+   **不建议在 P0 阶段做**。
+2. **三套报告管线并存**：
+   - 任务报告：`reportx`（md/docx，5 章，`reports` 表仅 2 条产物）
+   - 合并报告：`finding_cases.report`（agent 直接写 markdown，线上 **35** 条）
+   - 单漏洞报告：`findings.report`（reporter agent 写，线上 **359** 条）
+
+   "攻击路径"放哪条管线，直接决定要不要写渲染代码：
+   - 放任务报告 → 必须动 reportx（高耦合）
+   - 放合并报告 → **零渲染代码**（agent 写 markdown），但只覆盖"已合并"的漏洞
+   - 放独立附录/独立文档 → 新写一个导出函数，不碰现有任何章节（推荐先走这条）
+3. **凭据是自由 JSON**：链路的核心价值之一是"这条链用了哪条凭据"，但凭据没有结构化表。
+   P0 只引用事实 id + 摘要文本；P2 再考虑把 `intelligence` 里的凭据抽成 `credential_assets` 表。
+
+### 11.3 三种落点与耦合成本
+
+| 方案 | 改动面 | 耦合成本 | 适用阶段 |
+| --- | --- | --- | --- |
+| **A. 外挂附录（推荐 P0）** | 新表 3 张 + 新 agent + 新 API + 任务页新 tab + `reportx/attack_path.go`（独立导出函数，把附录追加到 md/docx **末尾**，不改 5 章结构） | **低**：不动 `BuildDoc`/`md`/`docx` 的既有代码路径，只加一个"可选的附录拼装" | 先验证"梳理"到底有没有用 |
+| B. 并进主报告（章节） | 上述 5 处契约 + md/docx 各加一段手写渲染 | **中**：改动集中在 reportx，但要人肉对齐两套渲染 | 验证有效后 |
+| C. 走合并报告 | 只改 `finding_cases` 的 agent 输出模板 | **最低**：零渲染代码 | 只想要"合并组的链"时 |
+
+**推荐路径**：P0 用 A（外挂附录），把"耦合"压到最低；确认价值后，再决定是否升级到 B。
+这样即使链路质量不达标，也只是一张新表 + 一个 agent，可整体下线，不污染既有报告。
+
+### 11.4 与"当前架构"的契合点（为什么不是硬塞）
+
+- 图已经存在（`exploration_edges` 4475 条、`exploration_nodes` 3066 个），我们只是**补一层 finding↔finding 的边**；
+- 已有"事实→证据"基础设施（traffic bindings、evidence、reproduction、forensics），链路可以直接引用而不重造；
+- agent 框架的扩展是标准动作（`seedFindingRetester` / finding_cases 整理 agent 都是先例），新增 `chain_analyst` 属既有模式；
+- 报告导出已有 md/docx 双通道，附录可以复用同一套图片/证据打包逻辑。
+
+**唯一需要警惕的**：不要把"路径"做成又一棵事实树（那样会与探索图重复）。路径是**视图**，落在 `attack_paths` 里只是缓存 + 人工审核状态，删掉也能从 links 重算。
