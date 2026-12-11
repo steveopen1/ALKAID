@@ -53,6 +53,13 @@ export function ErrorState({
   className?: string;
 }) {
   const ref = React.useMemo(() => errorRef(error), [error]);
+  // DOM 被外力改写（浏览器翻译、插件、脚本手工改节点）导致的报错：
+  // React 的虚拟树与真实 DOM 已经对不上，`reset()` 只是重新渲染同一棵树，
+  // 修不好 —— 必须整页重新加载才能恢复干净 DOM。这类错误单独给按钮和解释。
+  const domCorrupted = React.useMemo(
+    () => /removeChild|insertBefore|replaceChild|appendChild|not a child of this node/i.test(error.message || ""),
+    [error],
+  );
   const [copied, setCopied] = React.useState(false);
 
   // 控制台留一份完整信息：错误 ID 是用户能看到的唯一线索，必须能对上日志。
@@ -84,6 +91,14 @@ export function ErrorState({
           </div>
         </div>
 
+        {domCorrupted ? (
+          <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+            这类报错通常是**浏览器自动翻译或扩展插件改写了页面结构**导致的（本系统已声明
+            <code className="mx-1">translate=&quot;no&quot;</code>，但旧版页面缓存或第三方插件仍可能触发）。
+            请点「重新加载页面」；若仍反复出现，把浏览器扩展/翻译功能关掉再试。
+          </p>
+        ) : null}
+
         {error.message ? (
           <pre className="bg-muted/50 text-muted-foreground mt-4 max-h-32 overflow-auto rounded-md border px-3 py-2 text-xs whitespace-pre-wrap break-all">
             {error.message}
@@ -91,7 +106,12 @@ export function ErrorState({
         ) : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {reset ? (
+          {domCorrupted ? (
+            <Button size="sm" onClick={() => window.location.reload()}>
+              <RefreshCwIcon className="size-4" />
+              重新加载页面
+            </Button>
+          ) : reset ? (
             <Button size="sm" onClick={reset}>
               <RefreshCwIcon className="size-4" />
               重试

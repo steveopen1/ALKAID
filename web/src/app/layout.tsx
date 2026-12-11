@@ -30,7 +30,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     PREFERENCE_DEFAULTS;
   return (
     <html
-      lang="en"
+      // lang 必须是 zh-CN：界面全中文却声明 en 时，Chrome 会把整页当英文页"自动翻译"，
+      // 翻译器会重写文本节点 —— React 之后 removeChild 找不到自己插的节点，就报
+      // "Failed to execute 'removeChild' on 'Node'"（整个页面被错误边界接住）。
+      // translate="no" + notranslate meta 是第二道保险：即使浏览器误判也不翻译。
+      lang="zh-CN"
+      translate="no"
       data-theme-mode={theme_mode}
       data-theme-preset="abyss"
       data-content-layout={content_layout}
@@ -41,6 +46,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       suppressHydrationWarning
     >
       <head>
+        {/* 禁止自动翻译：翻译器改写 DOM 会让 React 的 removeChild 失败（整页崩到错误边界）。 */}
+        <meta name="google" content="notranslate" />
         {/* Applies theme and layout preferences on load to avoid flicker and unnecessary server rerenders. */}
         <ThemeBootScript />
       </head>
