@@ -86,18 +86,18 @@ export function FindingCaseMemberRow({
         <Checkbox checked={selected} onCheckedChange={(v) => onSelect(id, v === true)} aria-label={`选择上报 #${id}`} />
       ) : null}
       <StatusBadge domain="severity" value={f.severity} />
+      {/* 类型紧跟「危害/严重度」：两者是判断"这条要不要先修"的并列依据，
+          放同一个位置在 4 个视图里保持一致（表格视图里也是一个独立列）。 */}
+      <VulnClassBadge vulnclass={f.vulnclass} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {/* 标题 + 漏洞类型：类型原来只在详情页/编辑框里能看到，列表上完全看不出
             这条是 SQL 注入还是信息泄露 —— 这里补一枚类型徽标（与顶部类型色条同色）。 */}
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Link
-            className="truncate font-medium hover:underline"
-            href={`/function/findings/detail?id=${id}${contextTask ? `&context_task=${contextTask}` : ""}`}
-          >
-            #{id} {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
-          </Link>
-          <VulnClassBadge vulnclass={f.vulnclass} />
-        </div>
+        <Link
+          className="truncate font-medium hover:underline"
+          href={`/function/findings/detail?id=${id}${contextTask ? `&context_task=${contextTask}` : ""}`}
+        >
+          #{id} {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
+        </Link>
         <span className="truncate text-muted-foreground text-xs">{cleanFindingText(f.summary)}</span>
       </div>
       {!matched ? <Badge variant="outline">未命中当前筛选</Badge> : null}

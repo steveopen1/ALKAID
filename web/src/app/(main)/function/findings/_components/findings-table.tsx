@@ -117,7 +117,7 @@ export function fmtTime(ts: string) {
   });
 }
 
-const COLUMN_COUNT = 9;
+const COLUMN_COUNT = 10;
 
 interface FindingsTableProps {
   items: Finding[];
@@ -215,7 +215,7 @@ export function FindingsTable({
 
   return (
     /* 固定列宽保证展开内容不撑开表格；窄屏只在表格内部横向滚动。 */
-    <Table className="min-w-[60rem] table-fixed">
+    <Table className="min-w-[64rem] table-fixed">
       {hideHeader ? (
         <colgroup>
           <col className="w-10" />
@@ -245,6 +245,8 @@ export function FindingsTable({
             </TableHead>
             <TableHead className="w-8" />
             <TableHead className="w-20">严重度</TableHead>
+            {/* 类型紧跟严重度：两个都是"这条要不要先修"的判据，位置统一。 */}
+            <TableHead className="w-32">类型</TableHead>
             <TableHead>漏洞名称</TableHead>
             <TableHead className="w-44">资产</TableHead>
             <TableHead className="w-28">状态</TableHead>
@@ -305,10 +307,12 @@ export function FindingsTable({
                 <TableCell>
                   <StatusBadge domain="severity" value={f.severity} dot />
                 </TableCell>
+                <TableCell>
+                  <VulnClassBadge vulnclass={f.vulnclass} />
+                </TableCell>
                 <TableCell className="max-w-md">
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    {/* 标题 + 漏洞类型：类型是"这条漏洞属于哪一类"的第一识别信息，
-                        之前只在展开后的编辑框里能看到，列表上完全看不出来 —— 这里补一枚类型徽标。 */}
+                    {/* 类型已独立成「类型」列（紧跟严重度），标题行不再重复徽标。 */}
                     <div className="flex min-w-0 items-center gap-1.5">
                       {f.finding_id ? (
                         <Link
@@ -322,7 +326,6 @@ export function FindingsTable({
                       ) : (
                         <span className="truncate font-medium">{rowTitle}</span>
                       )}
-                      <VulnClassBadge vulnclass={f.vulnclass} />
                     </div>
                     {summaryLine ? <span className="truncate text-muted-foreground text-xs">{summaryLine}</span> : null}
                     {matchedIds && !matchedIds.includes(Number(f.finding_id)) ? (
