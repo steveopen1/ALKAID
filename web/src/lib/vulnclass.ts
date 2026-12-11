@@ -52,6 +52,42 @@ export const VULN_CLASS_OPTIONS: ReadonlyArray<readonly [string, string]> = VULN
 );
 
 // vulnClassLabel 返回中文标签；未知值原样返回（不显示空白，便于发现脏数据）。
+/**
+ * vulnClassTone：漏洞类型 → 语义色。
+ *
+ * 原来这张映射只存在于「发现」页顶部色条（FindingsViz.toneOf）里，列表行没有类型标识；
+ * 现在列表也要显示类型徽标，把映射抽到这里，避免两处各写一份必然漂移。
+ * 取值与 components/biz-viz 的 VizTone 同名（rose/red/amber/violet/yellow/blue/slate）。
+ */
+export function vulnClassTone(vc: string): "rose" | "red" | "amber" | "violet" | "yellow" | "blue" | "slate" {
+  switch (vc) {
+    case "sqli":
+    case "rce":
+    case "deserialization":
+      return "rose";
+    case "xss":
+    case "ssrf":
+    case "xxe":
+    case "path_traversal":
+      return "red";
+    case "file_upload":
+    case "logic_flaw":
+    case "unauthorized_api":
+      return "amber";
+    case "getshell":
+    case "webshell":
+    case "reverse_shell":
+    case "privesc":
+      return "violet";
+    case "weak_credential":
+      return "yellow";
+    case "info_leak":
+      return "blue";
+    default:
+      return "slate";
+  }
+}
+
 export function vulnClassLabel(key: string): string {
   return VULN_CLASS_LABELS[key] ?? key;
 }

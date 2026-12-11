@@ -52,6 +52,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cleanFindingText, cleanFindingTitle } from "@/lib/finding-text";
 import { statusMeta } from "@/lib/status";
 import { VULN_CLASS_LABELS, VULN_CLASS_OPTIONS, vulnClassLabel } from "@/lib/vulnclass";
+import { VulnClassBadge } from "@/components/vuln-class-badge";
+
+// 漏洞类型徽标统一由 components/vuln-class-badge 提供（两套列表共用同一张色表）。
 import type {
   ActiveFindingRetest,
   Finding,
@@ -304,18 +307,23 @@ export function FindingsTable({
                 </TableCell>
                 <TableCell className="max-w-md">
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    {f.finding_id ? (
-                      <Link
-                        href={`/function/findings/detail?id=${f.finding_id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="truncate font-medium hover:text-primary hover:underline"
-                        title="查看发现详情"
-                      >
-                        {rowTitle}
-                      </Link>
-                    ) : (
-                      <span className="truncate font-medium">{rowTitle}</span>
-                    )}
+                    {/* 标题 + 漏洞类型：类型是"这条漏洞属于哪一类"的第一识别信息，
+                        之前只在展开后的编辑框里能看到，列表上完全看不出来 —— 这里补一枚类型徽标。 */}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {f.finding_id ? (
+                        <Link
+                          href={`/function/findings/detail?id=${f.finding_id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="truncate font-medium hover:text-primary hover:underline"
+                          title="查看发现详情"
+                        >
+                          {rowTitle}
+                        </Link>
+                      ) : (
+                        <span className="truncate font-medium">{rowTitle}</span>
+                      )}
+                      <VulnClassBadge vulnclass={f.vulnclass} />
+                    </div>
                     {summaryLine ? <span className="truncate text-muted-foreground text-xs">{summaryLine}</span> : null}
                     {matchedIds && !matchedIds.includes(Number(f.finding_id)) ? (
                       <Badge variant="outline" className="w-fit">
@@ -403,6 +411,7 @@ export function FindingsTable({
                               「
                               <span className="break-all">
                                 {cleanFindingTitle(f.name) || cleanFindingText(f.summary) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : `#${f.finding_id}`)}
+                                <VulnClassBadge vulnclass={f.vulnclass} className="ml-2 align-middle" showIcon={false} />
                               </span>
                               」将被永久删除， 同时从发现列表、任务发现 Tab 与探索图中移除，此操作不可撤销。
                             </AlertDialogDescription>

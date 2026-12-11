@@ -69,7 +69,7 @@ import type {
   Severity,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { VULN_CLASS_LABELS, vulnClassLabel } from "@/lib/vulnclass";
+import { VULN_CLASS_LABELS, vulnClassLabel, vulnClassTone } from "@/lib/vulnclass";
 
 import { AssetTree, assetPathOf } from "./_components/asset-tree";
 import {
@@ -156,36 +156,8 @@ const EMPTY_STATS: FindingStats = {
 function FindingsViz({ stats, onSelectClass }: { stats: FindingStats; onSelectClass?: (label: string) => void }) {
   const classSegments = React.useMemo(() => {
     const rows = stats.by_vulnclass ?? [];
-    // 类型 → 语义色。info_leak 这类中性信息给 slate，注入类给暖色，
-    // 立足点类给 violet —— 让「最该先修的那几类」在色条上更扎眼。
-    const toneOf = (vc: string): VizTone => {
-      switch (vc) {
-        case "sqli":
-        case "rce":
-        case "deserialization":
-          return "rose";
-        case "xss":
-        case "ssrf":
-        case "xxe":
-        case "path_traversal":
-          return "red";
-        case "file_upload":
-        case "logic_flaw":
-        case "unauthorized_api":
-          return "amber";
-        case "getshell":
-        case "webshell":
-        case "reverse_shell":
-        case "privesc":
-          return "violet";
-        case "weak_credential":
-          return "yellow";
-        case "info_leak":
-          return "blue";
-        default:
-          return "slate";
-      }
-    };
+    // 类型 → 语义色：映射收敛到 lib/vulnclass.vulnClassTone（列表徽标也用同一张表）。
+    const toneOf = (vc: string): VizTone => vulnClassTone(vc) as VizTone;
     // 只画前 8 类，其余归并成「其他」—— 色条超过 8 段就分不清了。
     const sorted = [...rows].sort((a, b) => b.count - a.count);
     const head = sorted.slice(0, 8);

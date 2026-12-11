@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+### Added
+
+#### 发现列表：漏洞行显示「漏洞类型」
+
+原来「按漏洞」列表每行只有 `#id + 标题 + 摘要 + 严重度 + 状态`，**类型完全看不到**——
+用户要判断"这条是 SQL 注入还是信息泄露"必须点进详情。补一枚类型徽标：
+
+- 新增 `components/vuln-class-badge.tsx`：徽标 = 盾牌图标 + 中文类型名（`vulnClassLabel`），
+  颜色取 `vulnClassTone`，与「发现」页顶部「漏洞类型分布」色条**同一张映射表**
+  （这张表原来只存在于页面内部的 `FindingsViz.toneOf`，已上提到 `lib/vulnclass.ts`，避免漂移）；
+- 两套行渲染都接上（发现页有 4 个视图，其中 3 个走列表）：
+  - 「按漏洞」视图 → `components/finding-case-list.tsx`（卡片行，标题右侧）；
+  - 「原始上报 / 按任务分组」视图 → `findings-table.tsx`（表格行 + 展开详情头部）；
+- 没有 `vulnclass` 的历史记录显示「未分类」，不会出现空徽标。
+
+实测（Playwright，真实 409 条数据）：按漏洞视图首屏出现 **18 枚**类型徽标，
+取样 `信息泄露 / 未授权访问 / SQL 注入 / 反序列化 / 权限提升`；0 JS 错误。
+
+
 ### Fixed
 
 #### 「页面渲染失败 · Failed to execute 'removeChild' on 'Node'」

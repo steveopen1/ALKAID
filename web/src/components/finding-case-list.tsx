@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { cleanFindingText, cleanFindingTitle } from "@/lib/finding-text";
 import { vulnClassLabel } from "@/lib/vulnclass";
+import { VulnClassBadge } from "@/components/vuln-class-badge";
 import type {
   Finding,
   FindingCase,
@@ -86,12 +87,17 @@ export function FindingCaseMemberRow({
       ) : null}
       <StatusBadge domain="severity" value={f.severity} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Link
-          className="truncate font-medium hover:underline"
-          href={`/function/findings/detail?id=${id}${contextTask ? `&context_task=${contextTask}` : ""}`}
-        >
-          #{id} {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
-        </Link>
+        {/* 标题 + 漏洞类型：类型原来只在详情页/编辑框里能看到，列表上完全看不出
+            这条是 SQL 注入还是信息泄露 —— 这里补一枚类型徽标（与顶部类型色条同色）。 */}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Link
+            className="truncate font-medium hover:underline"
+            href={`/function/findings/detail?id=${id}${contextTask ? `&context_task=${contextTask}` : ""}`}
+          >
+            #{id} {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
+          </Link>
+          <VulnClassBadge vulnclass={f.vulnclass} />
+        </div>
         <span className="truncate text-muted-foreground text-xs">{cleanFindingText(f.summary)}</span>
       </div>
       {!matched ? <Badge variant="outline">未命中当前筛选</Badge> : null}
