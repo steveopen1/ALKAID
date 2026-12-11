@@ -275,7 +275,7 @@ export default function ReportsPage() {
                         {r.task_id ? (
                           <Link
                             href={`/function/tasks/detail/?id=${r.task_id}&tab=report`}
-                            className="block truncate text-xs hover:text-primary hover:underline"
+                            className="block truncate text-xs hover:text-link hover:underline"
                             title={r.task_desc}
                           >
                             {r.task_desc || `任务 #${r.task_id}`}

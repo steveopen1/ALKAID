@@ -31,6 +31,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  /* 链接文字色（与按钮用的 --primary 分开：abyss 预设的 --primary 是近白 CTA，
+     用作正文链接会在亮色白底上"发白"看不见）。 */
+  --color-link: var(--link);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -72,6 +75,7 @@ These serve as the fallback; there is no separate default.css file. */
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+  --link: oklch(0.52 0.19 258); /* 亮色链接蓝，对比度 > 4.5:1 */
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -116,6 +120,7 @@ These serve as the fallback; there is no separate default.css file. */
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
+  --link: oklch(0.80 0.12 255); /* 暗色链接：提亮一档，避免中灰底上看不清 */
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);

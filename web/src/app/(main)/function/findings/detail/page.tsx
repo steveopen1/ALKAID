@@ -455,7 +455,7 @@ function FindingDetailInner() {
                       {finding.task_id ? (
                         <Link
                           href={`/function/tasks/detail?id=${finding.task_id}`}
-                          className="inline-flex max-w-[16rem] items-center gap-1 text-primary hover:underline"
+                          className="inline-flex max-w-[16rem] items-center gap-1 text-link hover:underline"
                           title={finding.task_description}
                         >
                           <span className="truncate">{finding.task_description || `#${finding.task_id}`}</span>
@@ -501,7 +501,7 @@ function FindingDetailInner() {
               {/* 攻击现场还原的入口：链路图是简化版，这里给"完整复盘"。
                   已有缓存时文案变成「查看攻击链路」，点开就是报告。 */}
               <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 px-3 py-2">
-                <BrainIcon className="size-4 shrink-0 text-primary" />
+                <BrainIcon className="size-4 shrink-0 text-link" />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-xs">攻击现场还原</p>
                   <p className="truncate text-[11px] text-muted-foreground">

@@ -318,7 +318,7 @@ export function FindingsTable({
                         <Link
                           href={`/function/findings/detail?id=${f.finding_id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="truncate font-medium hover:text-primary hover:underline"
+                          className="truncate font-medium hover:text-link hover:underline"
                           title="查看发现详情"
                         >
                           {rowTitle}
@@ -365,7 +365,7 @@ export function FindingsTable({
                     <Link
                       href={`/function/tasks/detail?id=${f.task_id}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
+                      className="inline-flex max-w-full items-center gap-1 text-link hover:underline"
                       title={f.task_name?.trim() ? f.task_name : f.task_description}
                     >
                       <span className="truncate">{f.task_name?.trim() ? f.task_name : f.task_description}</span>
@@ -649,13 +649,13 @@ function FindingFolderTableRows({
         <TableCell>
           <div className="flex min-w-0 items-start gap-2">
             {open ? (
-              <FolderOpenIcon className="mt-0.5 size-4 shrink-0 text-primary" />
+              <FolderOpenIcon className="mt-0.5 size-4 shrink-0 text-link" />
             ) : (
               <FolderIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             )}
             <div className="flex min-w-0 flex-col gap-0.5">
               <Link
-                className="truncate font-medium hover:text-primary hover:underline"
+                className="truncate font-medium hover:text-link hover:underline"
                 title={group.title}
                 href={`/function/findings/case?id=${group.id}`}
               >
@@ -678,7 +678,7 @@ function FindingFolderTableRows({
         <TableCell>
           {group.task_id ? (
             <Link
-              className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
+              className="inline-flex max-w-full items-center gap-1 text-link hover:underline"
               title={taskLabel}
               href={`/function/tasks/detail?id=${group.task_id}`}
             >

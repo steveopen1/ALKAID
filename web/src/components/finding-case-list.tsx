@@ -603,7 +603,7 @@ export function FindingCaseFolder({
             <ChevronRightIcon className={cn(open && "rotate-90")} />
           </Button>
           {open ? (
-            <FolderOpenIcon className="size-5 shrink-0 text-primary" />
+            <FolderOpenIcon className="size-5 shrink-0 text-link" />
           ) : (
             <FolderIcon className="size-5 shrink-0 text-muted-foreground" />
           )}
