@@ -767,7 +767,7 @@ func (s *Server) StartTriggeredRunWithConversation(agentKey, title, message stri
 	return s.startTriggeredRun(agentKey, title, message, taskID, mergeable, taskDesc, taskGoal, nil, conversationID)
 }
 
-// startTriggeredRun：invocations（artex-ld finding 触发器血缘）与 conversationID
+// startTriggeredRun：invocations（finding 触发器血缘）与 conversationID
 // （ 审批旁路会话上下文）两个维度并存。
 func (s *Server) startTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string, invocations []findingInvocationRef, conversationID int64) bool {
 	if s.m.pg == nil || s.chatAgentRef() == nil {

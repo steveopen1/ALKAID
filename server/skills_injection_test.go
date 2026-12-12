@@ -37,7 +37,7 @@ func TestPortedSkillInstructionsAreUsable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadDir: %v", err)
 	}
-	// platformTools are the tool names the artex-ld runtime actually exposes.
+	// platformTools are the tool names the runtime actually exposes.
 	platformTools := map[string]bool{
 		"fetch": true, "Bash": true, "traffic_search": true, "traffic_get": true,
 		"traffic_blob": true, "intercept_request": true, "Skill": true,
@@ -68,7 +68,7 @@ func TestPortedSkillToolNamesResolveAgainstRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadDir: %v", err)
 	}
-	// Tool names the artex-ld runtime provides (server-side + norma builtin).
+	// Tool names the runtime provides (server-side + norma builtin).
 	known := map[string]bool{
 		"fetch": true, "Bash": true, "LS": true, "Read": true, "Write": true,
 		"traffic_search": true, "traffic_get": true, "traffic_blob": true,

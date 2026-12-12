@@ -677,7 +677,7 @@ func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	return s.profileConfig(p)
 }
 
-// configFromProfile 是 profileConfig 的 artex-ld 别名（保持既有调用点不变）。
+// configFromProfile 是 profileConfig 的别名（保持既有调用点不变）。
 func (s *Server) configFromProfile(p *db.LLMProfile) (agent.Config, bool) {
 	return s.profileConfig(p)
 }

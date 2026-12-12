@@ -1018,7 +1018,7 @@ export const tasksApi = {
   // index handed back to the filesystem. Evidence bound to findings is kept.
   trafficDeleteAll: () => del<{ deleted: number; reclaimed: number }>(`/traffic/all`),
 
-  // ---- 合并自 内置 v0.3.27 ----
+  // ---- 扩展能力 ----
   schedules: () => get<{ schedules: TaskSchedule[] }>("/schedules").then((r) => arr(r.schedules)),
   renameSchedule: (id: number, name: string) => patch<TaskSchedule>(`/schedules/${id}/metadata`, { name }),
   createSchedule: (input: ScheduleInput) => post<TaskSchedule>("/schedules", schedulePayload(input)),
@@ -1093,7 +1093,7 @@ export const tasksApi = {
       {},
     ),
 
-  // ---- 合并自 内置 v0.3.27 ----
+  // ---- 扩展能力 ----
   credentialTraffic: (scope: "tasks" | "assets", scopeId: string, intelligenceId: number, trafficId: string) =>
     get<CredentialTrafficDetail>(
       `/${scope}/${scopeId}/intelligence/${intelligenceId}/traffic/${encodeURIComponent(trafficId)}`,
@@ -1102,7 +1102,7 @@ export const tasksApi = {
     post<{ status: string; agent_key: string; conversation_id: number }>(`/tasks/${id}/topology-mapping`, {}),
 
   // ──  证据驱动交付：漏洞富化 / 证据截图 / 流量关联 ──
-  // 路由挂在 artex-ld 的 /api/exploration/findings/{id} 命名空间下（与既有发现页一致）。
+  // 路由挂在 /api/exploration/findings/{id} 命名空间下（与既有发现页一致）。
   findingDetail: (nodeId: string) => get<FindingDetailResp>(`/exploration/findings/${nodeId}/detail`),
   // AI 分析是异步的：POST 启动（或重新挂到已有）任务，GET status 轮询。
   // 生成在服务端 app ctx 上跑，切页面不会中断。

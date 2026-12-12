@@ -24,7 +24,7 @@ func builtinSkillDir(t *testing.T) string {
 	return dir
 }
 
-// portedSkills 是本次移植进 artex-ld 的 skill。
+// portedSkills 是本次移植进来的 skill。
 var portedSkills = []string{
 	"fingerprint-finder",
 	"api-tester",

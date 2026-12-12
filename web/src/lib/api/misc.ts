@@ -96,7 +96,7 @@ export const miscApi = {
   applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
   rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
 
-  // ---- 合并自 内置 v0.3.27 ----
+  // ---- 扩展能力 ----
   activateProxyPool: (id: string) =>
     post<{ ok: boolean; active_id: string; active_proxy: string }>(
       `/settings/proxy-pool/${encodeURIComponent(id)}/activate`,
@@ -137,7 +137,7 @@ export const miscApi = {
   retryCredentials: (taskId: number, intelligenceId: number) =>
     post<{ queued: boolean }>(`/tasks/${taskId}/intelligence/${intelligenceId}/credentials/retry`),
 
-  // ---- 合并自 内置 v0.3.27 ----
+  // ---- 扩展能力 ----
   gc: (ttl = 86400) => post<{ removed: number }>(`/gc?ttl=${ttl}`, {}),
   version: () => http<{ version: string }>("/version", { cache: "no-store" }),
 

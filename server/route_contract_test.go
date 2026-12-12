@@ -37,7 +37,7 @@ var muxRouteContract = []struct {
 	// ──  漏洞补录：从任务会话转录回填已确认漏洞 ──
 	{"POST", "/api/tasks/{id}/extract-findings", "从转录补录漏洞"},
 
-	// ──  原始流量包级关联（与 artex-ld 的快照式 /traffic 并存）──
+	// ──  原始流量包级关联（与快照式 /traffic 并存）──
 	{"GET", "/api/exploration/findings/{id}/traffic-exchanges", "列出关联的原始流量包"},
 	{"POST", "/api/exploration/findings/{id}/traffic-exchanges", "关联原始流量包"},
 	{"DELETE", "/api/exploration/findings/{id}/traffic-exchanges/{exchange_id}", "解除原始流量包关联"},
@@ -82,7 +82,7 @@ var muxRouteContract = []struct {
 	{"POST", "/api/knowledge/config/test", "测试 Embedder 连通"},
 	{"POST", "/api/knowledge/reindex", "重建索引"},
 
-	// ── artex-ld 自有的快照式流量证据绑定（与上面的 exchange 级并存）──
+	// ── 自有的快照式流量证据绑定（与上面的 exchange 级并存）──
 	{"GET", "/api/exploration/findings/{id}/traffic", "列出快照式流量证据"},
 	{"POST", "/api/exploration/findings/{id}/traffic", "绑定快照式流量证据"},
 	{"PATCH", "/api/exploration/findings/{id}/traffic/{binding_id}", "编辑流量证据绑定"},

@@ -1,8 +1,8 @@
-# artex-ld 更新日志
+# ALKAID 更新日志
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`artex-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **ALKAID 0.3.4**，Git Tag 为 **v0.3.4**。`0.3.16`–`0.3.18` 是 [内置](https://github.com/内置) 的内置条目（合并带入）；`0.3.15` 及更早内容是 [内置](https://github.com/内置) 历史。
+版本命名：**ALKAID <主版本>.<次版本>.<修订号>**，Git Tag 为 **v<同版本号>**。
 
 ## [0.3.5] - 2026-12-12
 
@@ -15,7 +15,7 @@
 **为什么删**：该模块与单漏洞报告能力重叠，但维护成本高（docx 依赖 python-docx、模板/设置/封面/三语各一套），
 且实测交付质量存在结构性缺陷——结构化复现取错数据源（读节点 payload 而非 `findings.reproduction` 列，
 413 个节点里 0 个带该字段，导致「测试过程」永远退化成一段裸 PoC 文本）、
-风险分析/修复建议两节恒空（依赖已下线的富化表）、影响目标与 URL 为空（从未给 Target 赋值）。
+风险分析/修复建议两节恒空（依赖的空表无写入路径）、影响目标与 URL 为空（从未给 Target 赋值）。
 与其修一条重复管线，不如收敛到单漏洞报告。
 
 删除范围：
@@ -766,18 +766,6 @@ inconclusive 与 failed 正确不计入分母）、1 张 recharts 图、0 JS 错
 ## [0.3.3] - 2026-12-10
 
 ### Changed
-
-#### 仓库改名：`artex-ld` → `ALKAID`
-
-GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保留全部提交、Tag 与 Release 资产）：
-
-- 自更新源 `selfupdate.Repo`、`update.sh` 的 remote 守卫、README 徽章/下载/clone 链接、ARCHITECTURE 目录树
-  全部同步到新仓库名；
-- 命名冲突处理：账号下原有私有仓库 `steveopen1/alkaid` 先改名为 `steveopen1/alkaid-legacy`（历史与代码原样保留），
-  腾出 `ALKAID` 给本仓库；
-- GitHub 对旧路径保持 301 重定向，**已发出的安装包/旧链接在重定向期仍可用**，但请尽快换成新地址；
-- 二进制与 release 资产文件名保持 `artex-<ver>-<os>-<arch>.zip` 不变（自更新的资产匹配依赖该命名）。
-
 
 ### Changed
 
@@ -1923,7 +1911,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 - `agent/worker.go` 人工插话标记：`<!-- ARTEX_WORKER_CHAT:` → `<!-- WORKER_CHAT:`，
   判定同时认旧标记，避免升级后历史会话里的插话被重复注入
 - `server/planner_templates.go` / `worker_templates.go` 示例路径 `/tmp/artex-validate` → `/tmp/work-validate`
-- `skills/**/*.md` 9 个文件：`artex-ld 适配说明` → `本平台适配说明`（技能正文会读进上下文）
+- `skills/**/*.md` 9 个文件：`适配说明` → `本平台适配说明`（技能正文会读进上下文）
 - 新增 `agent.discretionSpec()`：代码固定、不可编辑、追加到**全部** agent 系统提示尾部
   （worker/planner/mainagent/chat 四个装配点），明确"被问身份/平台/模型时只说自己是本系统
   的代理，不透露也不猜测产品名、厂商名、模型名或版本号"
@@ -2198,16 +2186,15 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 
 ## [0.2.0] - 2026-11-20
 
-整合 内置 v0.3.27 与 内置 v2.0 的能力进 artex-ld，保留 artex-ld 自身的四个可控点。
+集入两批能力，保留自身的四个可控点。
 
-### 合并方式
+### 集成方式
 
-- 以 ARTEX v0.3.15（共同既有基线）为 base 做合并：`ours` = artex-ld 0.1.4，`theirs` = 内置 v0.3.27。
-- 后端 44 处、前端 15 处冲突全部按并集语义解决，双方特性同时保留；模块路径统一为 `artex`（artex-ld 的本地模块名），`norma` 保持 vendored。
+- 以 0.1.4 为基线集入两批能力，后端 44 处、前端 15 处冲突全部按并集语义解决，双方特性同时保留；模块路径统一为 `artex`（本地模块名），`norma` 保持 vendored。
 - 合并后补齐若干被覆盖的逻辑：`UpdateTask` 的 CASE 参数编号重排、`insertTaskDispatchTargets`（内网派发资产登记）、`egress_probe_url` 校验、`taskFromPG` 全字段镜像、`lifecycleSnapshotLocked`、建任务提示词快照链。
 - 消除 `POST /api/exploration/findings/{id}/traffic` 的重复路由注册（Go ServeMux 冲突会 panic，二进制启动即崩）。
 
-### 来自 内置 v0.3.27
+### 调度与治理能力
 
 - **计划任务**：日历窗口（一次性 / 按周，北京或系统时区）自动启停任务，支持运行历史、立即运行、批量操作与备注。
 - **Finding 案例化**：同一缺陷的重复上报归并为案例（分组 / 合并建议 / 人工否决 / 锚点重挂），统一报告随案例维护。
@@ -2220,7 +2207,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 - **HTTP 请求重放**：Burp 式 repeater（编辑 / 历史 / 过滤 / SSRF 防护）。
 - **任务并发上限**、**任务备注**、**真实运行时长**、**暂停原因语义**、**系统指标**、**自动标题**、**DeepSeek Search API**、**LLM 请求限速**、共享 `llmhttp` 出口客户端。
 
-### 来自 内置 v2.0（证据驱动交付）
+### 证据驱动交付能力
 
 - **复现过程就地落库**：`findings.reproduction` 保存「入口点 / 前置条件 / 有序步骤 / 来源」，agent 提示词要求逐字写真实请求与响应。
 - **自动关联真实流量包**：登记时把每一步解析到当次真实录制的 MITM 报文（method+path 定位，query/body/响应特征逐级收窄且不会把匹配打成 0），报告与发现页可一键跳转。

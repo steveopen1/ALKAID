@@ -99,7 +99,7 @@ func (s *Server) extractFindings(w http.ResponseWriter, r *http.Request) {
 		if begin > 0 {
 			_ = t.Store.Link(begin, db.RelYields, id) // connect into the graph
 		}
-		// artex-ld 的签名多一个 name 位（漏洞可读标题）；补录时用摘要兜底。
+		// 补录签名多一个 name 位（漏洞可读标题）；补录时用摘要兜底。
 		_, _ = t.Store.AddStandaloneFinding(taskID, id, e.VulnClass, e.Summary, normalizeSeverity(e.Severity), e.Summary, e.Evidence, "补录", nil)
 		existingKeys = append(existingKeys, key)
 		created++

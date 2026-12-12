@@ -240,7 +240,7 @@ func (s *Server) findingSetupTraffic(taskID int64) string {
 	var b strings.Builder
 	seen := map[string]bool{}
 	for _, kw := range kws {
-		// artex-ld 的流量分页按 PageQuery 组织：任务 hosts 限定范围 + 关键词做宽搜。
+		// 流量分页按 PageQuery 组织：任务 hosts 限定范围 + 关键词做宽搜。
 		rows, _, err := s.m.traffic.Page(traffic.PageQuery{Hosts: hosts, Query: kw}, 0, 3)
 		if err != nil {
 			continue

@@ -2471,7 +2471,7 @@ export interface EgressReport {
   warnings?: string[];
 }
 
-// ═══ 内置 v0.3.27 类型 ═══
+// ═══ 扩展类型 ═══
 
 export type ScheduleInput = {
   name: string;

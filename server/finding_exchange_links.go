@@ -1,7 +1,7 @@
 // finding_exchange_links.go：漏洞↔**原始流量包**（exchange）级别的关联接口。
 //
 // 与 server/finding_traffic.go 的关系（两者都叫「流量关联」但语义不同，不要混）：
-//   - finding_traffic.go（artex-ld 自有）：**快照式**证据绑定。把某条流量复制成
+//   - finding_traffic.go（平台自有）：**快照式**证据绑定。把某条流量复制成
 //     不可变快照存进 traffic_evidence_snapshots，带 role/note 与乐观锁 version。
 //     适合「报告里引用这条证据」，证据内容此后不随流量记录变化。
 //   - 本文件（ 移植）：**引用式**关联。finding_traffic 表只存 exchange_id，

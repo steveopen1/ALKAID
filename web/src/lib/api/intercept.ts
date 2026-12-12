@@ -109,11 +109,11 @@ export const interceptApi = {
   interceptSetJudgeConfig: (cfg: JudgeConfig) => put<{ ok: boolean }>("/intercept/judge", cfg),
   interceptJudgeUsage: (days = 30) => get<JudgeUsage>(`/intercept/judge/usage?days=${days}`),
 
-  // ---- 合并自 内置 v0.3.27 ----
+  // ---- 扩展能力 ----
   setBasicAuthSettings: (settings: { enabled: boolean; username: string; password: string }) =>
     put<{ enabled: boolean; username: string; password_set: boolean }>("/settings/basic-auth", settings),
 
-  // ---- 合并自 内置 v0.3.27 ----
+  // ---- 扩展能力 ----
   basicAuthSettings: () => get<{ enabled: boolean; username: string; password_set: boolean }>("/settings/basic-auth"),
 };
 

@@ -472,7 +472,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			}
 			name := a.Name
 			// 【】自动标题：enabled 时用 LLM 生成 ≤40 字标题覆盖 spawn 传入的 name。
-			// 【合并】artex-ld 的 resolveSpawnTaskName 结果作为兜底底稿（autoTitle 失败时仍用它）。
+			// 【合并】resolveSpawnTaskName 的结果作为兜底底稿（autoTitle 失败时仍用它）。
 			autoTitleEnabled := s.m.pg.GetBool(db.SettingTaskAutoTitle, false)
 			if autoTitleEnabled {
 				if err := ctx.Err(); err != nil {
