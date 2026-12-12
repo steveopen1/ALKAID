@@ -358,6 +358,10 @@ const (
 	settingScreenshotTimestamp = "browser_screenshot_timestamp_enabled"
 	settingOpsecEnabled        = "opsec_enabled"
 	settingAgentTrafficBinding = "agent_traffic_binding"
+	// agent_traffic_binding 未设置时的默认值：默认开启。
+	// 关闭时 report_finding 的 traffic_refs 参数会被剥离、补绑工具被移除，
+	// 漏洞就再也拿不到流量证据（历史数据无法事后回填），因此默认开更符合预期。
+	defaultAgentTrafficBinding = true
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
@@ -2041,14 +2045,14 @@ func (m *Manager) StartTaskRunSegment(id string) error {
 // FinalizeAllRunSegments folds every open run segment before the process exits.
 // 正常重启/换版本时调用一次：否则下次启动只会把段丢掉，任务「已跑」会莫名变小。
 func (m *Manager) FinalizeAllRunSegments() {
-n, err := m.pg.FinalizeAllOpenTaskRunSegments()
-if err != nil {
-log.Printf("[runtime] 退出前归集运行段失败: %v", err)
-return
-}
-if n > 0 {
-log.Printf("[runtime] 退出前归集 %d 个运行段（时长已并入 active_run_seconds）", n)
-}
+	n, err := m.pg.FinalizeAllOpenTaskRunSegments()
+	if err != nil {
+		log.Printf("[runtime] 退出前归集运行段失败: %v", err)
+		return
+	}
+	if n > 0 {
+		log.Printf("[runtime] 退出前归集 %d 个运行段（时长已并入 active_run_seconds）", n)
+	}
 }
 
 // FinalizeTaskRunSegment is idempotent and is used by pause/terminal paths that
