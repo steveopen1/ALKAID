@@ -31,7 +31,9 @@
 
 ## 最近更新（v0.3.4）
 
-![发现 · 原始上报（409 条全量）](screenshots/findings-raw-light.png)
+> 为保护测试数据，公开仓库**不包含任何界面截图**；本地运行时界面会展示你自己任务的数据。
+
+
 
 | 变更 | 说明 |
 | --- | --- |
@@ -42,9 +44,7 @@
 | **发现模块修复** | 「原始上报」改为真正查 `findings` 表：409 条上报全量可见（此前合并组折叠只剩 331 条，任务 17 的 186 条只显示 131 条） |
 | **AI 分析下线** | 移除详情页「AI 分析」入口（与 Auto Agent / 调整报告 语义重叠，且依赖的独立 LLM 链路不可用）；「风险分析 / 修复建议」改为回退解析报告正文 |
 
-![漏洞详情 · 报告作业状态与报告回退](screenshots/finding-report-job-light.png)
 
-![任务报告 · 报告作业完成度与批量补齐](screenshots/task-report-light.png)
 
 ## 目录
 
@@ -100,44 +100,30 @@
 **仪表盘 / 任务列表 / 资产**
 
 <p align="center">
-  <img src="screenshots/dashboard-dark.png" alt="仪表盘：任务、发现、资产、流量、Token 消耗" width="49%">
-  <img src="screenshots/tasks-dark.png" alt="任务列表" width="49%">
-</p>
+    </p>
 <p align="center">
-  <img src="screenshots/assets-dark.png" alt="资产管理" width="49%">
-  <img src="screenshots/findings-vulnclass-dark.png" alt="发现：按漏洞类型筛选（受控枚举）" width="49%">
-</p>
+    </p>
 
 **二开核心：深度优先 vs 广度覆盖的仲裁**
 
 <p align="center">
-  <img src="screenshots/policy-view-board-dark.png" alt="策略视图-沙盘：目标/约束/策略三栏 + 意图流水" width="49%">
-  <img src="screenshots/policy-view-flow-dark.png" alt="策略视图-流向：有产出 vs 空转对比" width="49%">
-</p>
+    </p>
 <p align="center">
-  <img src="screenshots/policy-4tier-dark.png" alt="探索策略四档：默认/均衡/深度优先/广度优先" width="49%">
-  <img src="screenshots/policy-view-ledger-dark.png" alt="策略视图-台账：逐条意图的真实关联与空转标记" width="49%">
-</p>
+    </p>
 
 **探索过程可视化**
 
 <p align="center">
-  <img src="screenshots/broadcast-timeline-dark.png" alt="播报板泳道：执行者 × 时间，一眼看出谁在干活" width="49%">
-  <img src="screenshots/task-config-dark.png" alt="任务配置：目标/约束/资产/范围/策略/定时 左侧导航" width="49%">
-</p>
+    </p>
 <p align="center">
-  <img src="screenshots/task-timer-dark.png" alt="任务级定时开关：类似空调的定时开/关" width="49%">
-  <img src="screenshots/task-findings-export-dark.png" alt="任务内发现：筛选/排序/导出" width="49%">
-</p>
+    </p>
 
 **其余页面**
 
 <p align="center">
-  <img src="screenshots/llm-dark.png" alt="LLM 配置" width="49%">
-  <img src="screenshots/intercept-dark.png" alt="拦截规则（工具拦截/资产拦截）" width="49%">
-</p>
+    </p>
 
-> 截图为演示数据（`screenshots/` 目录），不代表真实目标。
+> 截图为演示数据（`` 目录），不代表真实目标。
 
 ---
 
@@ -468,7 +454,6 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 **复测**是追加式闭环：复测只写 `finding_retests`，不修改原始概览/复现/证据；漏洞详情新增
 「复测过程」同级 tab，派生 `已修复 / 未修复 / 无法确认` 徽标；批量复测按 worker 数队列调度。
 
-![拦截与审批](screenshots/approvals-light.png)
 
 ## 5. 架构
 

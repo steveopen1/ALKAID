@@ -64,7 +64,7 @@ type Sample = {
 const SAMPLES: Sample[] = [
   {
     id: "30",
-    name: "无锡市太湖新城资产经营管理有限公司",
+    name: "示例客户 · 某资产经营公司",
     company: "太湖新城",
     status: "done",
     progress: 100,
@@ -78,7 +78,7 @@ const SAMPLES: Sample[] = [
   },
   {
     id: "31",
-    name: "江苏某三甲医院互联网医院平台",
+    name: "示例客户 · 某三甲医院互联网医院",
     company: "汇华强盛",
     status: "running",
     progress: 62,
@@ -134,7 +134,7 @@ const SAMPLES: Sample[] = [
   },
   {
     id: "28",
-    name: "某集团 ERP 与泛微 OA 联合边界",
+    name: "某集团 ERP 与 OA 联合边界",
     company: "集团总部",
     status: "done",
     progress: 100,

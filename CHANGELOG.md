@@ -221,7 +221,7 @@ GET /api/exploration/findings/348 → 500
    `tasks.name` 一路打通：`DBFinding.TaskName`（`findingSelectCols` 增加 `COALESCE(t.name,'')`）、
    `FindingDTO.task_name`（含 node 转 DTO 的 `findingDTOsForOwner` 与 `TaskSource.Name`）、
    前端 `Finding.task_name`；列表与合并文件夹行都改成 **名称优先，空则回退描述**。
-   实测列值：`专项测试 / 汇华强盛 / 汇华强盛 …`。
+   实测列值：`专项测试 / 某支付平台 / 某支付平台 …`。
 3. **合并汇总的时间都是「统一报告」的时间**：合并后的成员行原本不显示时间，只有外层文件夹卡片
    显示一个聚合时间（MAX 成员时间），看起来"全是统一报告时间"。现在成员行显示**各自**的发现时间
    （`f.ts`，title 明确写"不是统一报告生成时间"）。实测展开一个合并汇总：18 个时间戳互不相同
@@ -876,7 +876,7 @@ GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保�
 
 全局「意图审批」页顶部新增任务下拉（首项「全部任务」），选项来自后端新增的
 `task_options`：有审批记录的任务清单 + 各自记录数，例如
-`#28 汇华强盛 · 41 条`、`#32 内网渗透… · 4 条`。
+`#28 某支付平台 · 41 条`、`#32 内网渗透任务 · 4 条`。
 
 - 选中后列表、KPI、结论分布、趋势、任务排行**全部同步收窄到该任务**（服务端一次返回同口径数据）；
 - 选中项写回 URL（`/system/intent-reviews?task=28`），刷新或分享链接都能复现同一视图；
