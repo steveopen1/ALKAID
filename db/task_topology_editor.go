@@ -26,9 +26,7 @@ import (
 // 内网拓扑编辑器（阶段 A）。
 //
 // 图 = task_topology_nodes / task_topology_edges / task_topology_groups 的忠实投影，
-// 备注沿用 task_topology_notes（node_ip 键语义不变）。旧读时投影接口
-// （task_topology_overrides + 读时计算）已下线，存量数据由
-// db/migrate_topology.go 一次性搬入这三张表。
+// 备注沿用 task_topology_notes（node_ip 键语义不变）。
 //
 // 这里强制三条不变式：
 //  1. 无游离节点：新增节点与首条边同事务写入；删边/删节点后对失去全部连线的节点

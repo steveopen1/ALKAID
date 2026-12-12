@@ -1,8 +1,7 @@
 /**
  * task-cleanup-preview.tsx：删除任务前的「影响预览」。
  *
- * 参考 Gatyusha 的 task resource cleanup：删除前先盘清楚会清掉什么、留下什么，
- * 而不是让用户在几个复选框之间猜。数量用现有接口现查：
+ * 删除前先盘清楚会清掉什么、留下什么，而不是让用户在几个复选框之间猜。数量用现有接口现查：
  *   - 资产：/assets/counts?task_id=
  *   - 流量：/traffic?task_id=&size=1 的 total
  *   - 模型调用：/llm/records?task=&size=1 的 total

@@ -63,7 +63,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
   const [editing, setEditing] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", target: "", severity: "", status: "open" });
 
-  // 载入持久化的结构化补充（enrichment）+ 结构化复现；AI 分析已下线，不再轮询富化任务。
+  // 载入持久化的结构化补充（enrichment）与结构化复现。
   React.useEffect(() => {
     let alive = true;
     api
@@ -303,9 +303,7 @@ export function FindingDetail({ finding, onChanged }: { finding: Finding; onChan
             <ReproductionSection nodeId={String(nodeId)} repro={repro} blocks={enr?.test_process ?? []} bare />
           </ReaderSection>
 
-          {/* 3. 影响与根因 + 4. 修复建议：优先 enrichment；缺失时回退读报告正文。
-              背景：结构化富化依赖「AI 分析」那条独立 LLM 链路（已下线），
-              报告 Markdown（findings.report）的「根因分析 / 修复建议」是当前唯一权威来源。 */}
+          {/* 3. 影响与根因 + 4. 修复建议：优先 enrichment，缺失时解析 findings.report 的对应小节。 */}
           {(() => {
             const risk = enr?.risk_analysis?.length ? enr.risk_analysis : reportBullets(finding.report, ["根因分析", "影响与根因", "风险分析"]);
             const fix = enr?.remediation?.length ? enr.remediation : reportBullets(finding.report, ["修复建议", "修复方案", "整改建议"]);
@@ -804,9 +802,7 @@ function Meta({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-// reportBullets 从报告 Markdown 抽某一节的要点列表。
-// 用于「AI 分析」下线后以报告正文作为根因/修复的数据源：报告是唯一权威，
-// enrichment 缺失时章节不再空白。
+// reportBullets 从报告 Markdown 中抽取某一节的要点列表，供 enrichment 缺失时回退展示。
 function reportBullets(report: string | undefined | null, headings: string[]): string[] {
   const text = report ?? "";
   const pattern = new RegExp(`^##\\s+(?:${headings.join("|")})\\s*$`, "im");

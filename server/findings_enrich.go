@@ -289,7 +289,7 @@ func (s *Server) findingUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, _ := s.m.pg.GetFindingEnrichment(id)
 
-	// 「AI 分析」已下线：不再在确认时后台起富化任务；保留 enriching 字段供旧前端兼容。
+	// enriching 恒为 false：保存字段不触发后台任务。
 	enriching := false
 	writeJSON(w, 200, map[string]any{"enrichment": dtoFromEnrichment(saved), "enriching": enriching})
 }

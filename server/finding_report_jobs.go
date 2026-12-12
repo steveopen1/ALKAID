@@ -21,7 +21,7 @@ import (
 
 const (
 	reportJobTick        = 3 * time.Second
-	reportJobConcurrency = 2 // 同时最多两份报告作业（与 Gatyusha 一致：报告是重任务，不宜并发太多）
+	reportJobConcurrency = 2 // 同时最多两份报告作业：报告是重任务，并发过高会挤占渗透主流程
 	reportJobMinChars    = 200
 )
 

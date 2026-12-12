@@ -1,7 +1,6 @@
 package reportx
 
-// 本包现只保留「漏洞复现结构」与「从对话补录漏洞」两件与交付报告无关的能力。
-// 任务级交付报告（docx/markdown 渲染、模板、报告设置）已整体下线。
+// 本包提供两件能力：漏洞复现结构解析（Reproduction/ReproStep），以及从对话补录漏洞。
 
 import (
 	"context"
