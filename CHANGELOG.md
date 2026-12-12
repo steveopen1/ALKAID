@@ -4,6 +4,40 @@
 
 版本说明：`artex-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **ALKAID 0.3.4**，Git Tag 为 **v0.3.4**。`0.3.16`–`0.3.18` 是 [内置](https://github.com/内置) 的内置条目（合并带入）；`0.3.15` 及更早内容是 [内置](https://github.com/内置) 历史。
 
+## [0.3.5] - 2026-12-12
+
+### Removed
+
+#### 任务级交付报告模块整体下线
+
+按产品决定不再提供「按任务生成一份完整交付报告（docx / Markdown）」的能力，相关链路全部移除。
+
+**为什么删**：该模块与单漏洞报告能力重叠，但维护成本高（docx 依赖 python-docx、模板/设置/封面/三语各一套），
+且实测交付质量存在结构性缺陷——结构化复现取错数据源（读节点 payload 而非 `findings.reproduction` 列，
+413 个节点里 0 个带该字段，导致「测试过程」永远退化成一段裸 PoC 文本）、
+风险分析/修复建议两节恒空（依赖已下线的富化表）、影响目标与 URL 为空（从未给 Target 赋值）。
+与其修一条重复管线，不如收敛到单漏洞报告。
+
+删除范围：
+
+| 层 | 内容 |
+| --- | --- |
+| 渲染 | `reportx/` 下 build(727) / md(247) / docx(159) / aigen(489) / content / defaults / reporti18n / skillcontent / skillseed / pybuilder，及 5 个测试 |
+| 服务 | `server/report.go`（生成/状态/下载）、`server/report_mgmt.go`（模板/设置/登记表/分享）、`server/report_share.go` |
+| 存储 | `db/report_store.go`；schema 中 `reports` / `report_templates` / `report_settings` 三张表 |
+| 路由 | `/api/report`、`/api/report/generate|status|download`、`/api/report-settings`、`/api/report-assets/*`、`/api/reports*`、`/api/report-templates*` |
+| 前端 | 任务详情「报告」tab、交付中心「报告」页、侧边栏入口、api 方法与类型、mock 端点 |
+| 启动 | `seedDemoReportTemplate`、`reportx.SeedSkillFiles` |
+
+保留：
+
+- `reportx` 精简为 `core.go` + `extract.go`：`Reproduction`/`ReproStep` 结构、单轮 LLM 调用、对话补录漏洞；
+- `report/` 包：单漏洞导出（Markdown + 证据截图打包），不受影响；
+- 报告作业（`finding_report_jobs`）与「报告作业条」：从「报告」tab **迁移到任务「总览」**，逐漏洞报告仍自动生成。
+
+验证：`go build` / `tsc` / web 构建通过；交付报告接口全部 404；报告作业、发现、任务接口 200；
+任务详情 13 个 tab（无「报告」）、总览含报告作业条、侧边栏无报告入口、0 JS 错误。
+
 ## [0.3.4] - 2026-12-12
 
 ### Fixed
