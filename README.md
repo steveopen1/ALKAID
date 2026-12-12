@@ -7,7 +7,7 @@
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
-当前版本 **0.3.4** · Git Tag **v0.3.4**
+当前版本 **0.3.5** · Git Tag **v0.3.5**
 
 > **设计重点**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关、
@@ -29,18 +29,18 @@
 
 ---
 
-## 最近更新（v0.3.4）
+## 最近更新（v0.3.5）
 
 > 为保护测试数据，公开仓库**不包含任何界面截图**；本地运行时界面会展示你自己任务的数据。
-
-
 
 | 变更 | 说明 |
 | --- | --- |
 | **报告作业化** | 每个漏洞一份持久化报告作业（`finding_report_jobs`）：发现入库同事务建作业、租约领取、失败 30/60/90s 退避重试、证据版本变化自动淘汰重写；报告不达标进「待补证」且不覆盖正式正文 |
-| **报告作业可见** | 任务「报告」页显示 `完成 / 待完善 / 待补证 / 生成中 / 失败` 与「批量补齐报告」；漏洞详情页头显示作业状态、可重试/取消 |
+| **报告作业可见** | 任务「总览」显示 `完成 / 待完善 / 待补证 / 生成中 / 失败` 与「批量补齐报告」；漏洞详情页头显示作业状态、可重试/取消 |
 | **复测闭环** | 复测只追加记录、不改原始概览/复现/证据；新增「复测过程」同级 tab；批量复测按 worker 数队列调度 |
 | **拦截与审批合并** | 「拦截规则 / 资产拦截」并入「审批记录」侧边栏，统一为「拦截与审批」；待审批意图支持跨任务汇总 |
+| **交付报告下线** | 移除任务级 docx/Markdown 交付报告链路（生成、模板、报告设置、交付中心报告页），交付收敛到单漏洞报告 + 复测闭环 |
+| **注释清理** | 去掉源码/文档中记录历史状态的冗余注释（已下线/已移除）与同类产品引用，删除失效设计文档与无引用组件 |
 | **发现模块修复** | 「原始上报」改为真正查 `findings` 表：409 条上报全量可见（此前合并组折叠只剩 331 条，任务 17 的 186 条只显示 131 条） |
 | **AI 分析下线** | 移除详情页「AI 分析」入口（与 Auto Agent / 调整报告 语义重叠，且依赖的独立 LLM 链路不可用）；「风险分析 / 修复建议」改为回退解析报告正文 |
 
@@ -75,7 +75,7 @@
 调用工具执行、记录事实、确认漏洞、沉淀证据，最后产出可交付的报告。它不是"一个聊天框套几个扫描器"，
 而是一台带**全局资产图 + 任务探索图**双图状态机、可中断可审批可复盘的自主执行引擎。
 
-`ALKAID` 从 0.1.x 迭代到 0.3.4，围绕「可自托管、可审批、可编排、可交付」持续演进：
+`ALKAID` 从 0.1.x 迭代到 0.3.5，围绕「可自托管、可审批、可编排、可交付」持续演进：
 以双图引擎为底座，补齐场景编排、意图审核、自定义执行者、证据驱动交付、报告作业化与复测闭环，
 形成一条从目标输入到交付物产出的完整链路。
 
@@ -117,9 +117,9 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.4/artex-0.3.4-linux-amd64.deploy.tar.gz
-tar xzf artex-0.3.4-linux-amd64.deploy.tar.gz
-sudo bash install.sh --server artex-0.3.4-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.5/artex-0.3.5-linux-amd64.deploy.tar.gz
+tar xzf artex-0.3.5-linux-amd64.deploy.tar.gz
+sudo bash install.sh --server artex-0.3.5-linux-amd64.deploy.tar.gz
 ```
 
 `install.sh --server` 会：安装 PostgreSQL 与运行依赖 → 幂等创建 `artex` 库/账号（密码随机生成，
@@ -163,12 +163,12 @@ Releases 提供 5 个平台的 zip，以及 linux-amd64 一键部署包：
 
 | 产物 | 平台 | 说明 |
 | --- | --- | --- |
-| `artex-0.3.4-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
-| `artex-0.3.4-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
-| `artex-0.3.4-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
-| `artex-0.3.4-darwin-amd64.zip` | macOS Intel | 免安装 |
-| `artex-0.3.4-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
-| `artex-0.3.4-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
+| `artex-0.3.5-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
+| `artex-0.3.5-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
+| `artex-0.3.5-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
+| `artex-0.3.5-darwin-amd64.zip` | macOS Intel | 免安装 |
+| `artex-0.3.5-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
+| `artex-0.3.5-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
 | `SHA256SUMS` | — | 覆盖全部 zip 与 linux-amd64 部署包 |
 
 Linux / macOS 解压后：
