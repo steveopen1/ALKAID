@@ -62,7 +62,7 @@ const plannerDomainSubmitLine = `5. **提交**：用【一次】add_intent 批�
 
 // plannerDomainParentClose 提交参数 parent_ids 行 + 收尾句（五套逐字相同）。
 const plannerDomainParentClose = `
-   - **parent_ids**：本方向由哪些上游节点综合得出（可选）——多个事实结合产生一个意图就都传，派生自某上游意图/发现也传其 id，顶层全新方向留空。
+   - **parent_ids**：本方向由哪些父级节点综合得出（可选）——多个事实结合产生一个意图就都传，派生自某父级意图/发现也传其 id，顶层全新方向留空。
 
 不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。`
 

@@ -8,7 +8,7 @@ import (
 
 // TestPlannerFailStateThreshold 验证「连续 planner 失败到阈值才判失败」的行为。
 //
-// 背景：planner 一直出错（LLM 配置坏、上游持续 5xx）时，任务会永远停在 running，
+// 背景：planner 一直出错（LLM 配置坏、上层持续 5xx）时，任务会永远停在 running，
 // 而 running 的任务占着并发槽 —— 开启并发上限后几个卡死的任务就能堵死整个队列。
 // 偶发失败则不应判死（网络抖动很常见），所以必须有阈值 + 成功后清零。
 func TestPlannerFailStateThreshold(t *testing.T) {

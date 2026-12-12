@@ -23,7 +23,7 @@ func TestCompressHonoursPerBlockTimeout(t *testing.T) {
 	if testing.Short() {
 		t.Skip("timing test")
 	}
-	// 服务端拖延 5 秒才回，模拟卡死的上游。用固定睡眠而不是等 channel 关闭：
+	// 服务端拖延 5 秒才回，模拟卡死的服务端。用固定睡眠而不是等 channel 关闭：
 	// httptest.Server.Close() 会等未完成的 handler 返回，若 handler 阻塞在测试
 	// 后置的 close() 上就自锁了。5 秒 < 外层 10 秒、> per-block 的 150ms，
 	// 足以区分"用了 per-block 预算"和"漏用了外层 ctx"。

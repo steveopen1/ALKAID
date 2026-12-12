@@ -2235,7 +2235,7 @@ CREATE TABLE IF NOT EXISTS exploration_scores (
     policy         TEXT   NOT NULL DEFAULT 'normal',
     -- factors 是 [{label, points}] 数组，解释这 100 分怎么来的。
     factors        JSONB  NOT NULL DEFAULT '[]'::jsonb,
-    -- basis_ids：支撑该节点的上游事实 id（真实因果边，不臆造）。
+    -- basis_ids：支撑该节点的上层事实 id（真实因果边，不臆造）。
     basis_ids      BIGINT[] NOT NULL DEFAULT '{}',
     confidence     TEXT   NOT NULL DEFAULT '',
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),

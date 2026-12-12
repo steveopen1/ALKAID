@@ -9,7 +9,7 @@
 //
 // 能算的是这些客观事实：
 //   - 意图 ↔ 资产（payload.asset_ids）
-//   - 意图 ↔ 上游（derived_from / spawns 边）
+//   - 意图 ↔ 上层（derived_from / spawns 边）
 //   - 意图 → 产出（yields 边）
 //   - 某意图是否「空转」（没有任何 yields）
 //   - 当前策略阈值是否越界、欠账几轮
@@ -38,7 +38,7 @@ type policyViewIntent struct {
 	TS       string `json:"ts"`
 	// AssetIDs 是本意图点名要测的资产（真实关联，来自 payload）。
 	AssetIDs []int64 `json:"asset_ids"`
-	// Upstream 是派生自哪些上游节点（真实边）。
+	// Upstream 是派生自哪些上层节点（真实边）。
 	Upstream []string `json:"upstream"`
 	// Yields 是产出了哪些事实/发现（真实边）。
 	Yields []string `json:"yields"`

@@ -1,7 +1,7 @@
 /**
  * page.tsx：任务大厅 · 五种改版方案预览（仅用于选型，不接后端）。
  *
- * 背景：现有任务大厅是「筛选条 + 表格 + 行内操作」，与上游 artex 视觉高度一致。
+ * 背景：现有任务大厅是「筛选条 + 表格 + 行内操作」，与上层 artex 视觉高度一致。
  * 这次要的是"看不出是 artex"—— 所以五个方案在**信息结构**上就彼此不同，
  * 而不是只换配色：
  *   A 指挥卡：卡片矩阵 + 进度环，适合"一眼看哪几个任务在烧资源"；
@@ -561,7 +561,7 @@ const SCHEMES = [
   { id: "B", title: "泳道看板", note: "按状态分列；排队积压与卡点一眼可见，适合每天开工先看", icon: <LayersIcon className="size-3.5" /> },
   { id: "C", title: "意图时间轴", note: "每行一条泳道，格子表达意图推进节奏；适合复盘节奏与停滞", icon: <ActivityIcon className="size-3.5" /> },
   { id: "D", title: "客户台账", note: "极密表格 + 客户分组；几十个任务同时管时的信息密度最优", icon: <CrosshairIcon className="size-3.5" /> },
-  { id: "E", title: "作战大屏", note: "深色面板 + 实时事件流；投屏/值班室场景，最不像上游", icon: <RadarIcon className="size-3.5" /> },
+  { id: "E", title: "作战大屏", note: "深色面板 + 实时事件流；投屏/值班室场景，最不像上层", icon: <RadarIcon className="size-3.5" /> },
 ] as const;
 
 export default function TaskHallPreviewPage() {

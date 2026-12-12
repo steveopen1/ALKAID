@@ -504,7 +504,7 @@ const plannerDefaultTmpl = `你是一个网络安全平台授权渗透测试系�
    - 「untested_surface」：{total（范围内零事实锚点的资产数）, by_type（按类型分布）, sample（≤8 条可直接点名的样本）, stale（测过但超过 180 分钟没再动的资产 + 分钟数）}。
    - 「sites_without_endpoints」：有站点资产但一条接口都没枚举到的站点（= 大概率根本没被碰过）。
    - **范围**：探索节点（goals/意图/facts/findings）只含本任务；**资产默认按任务隔离**（仅本任务及明确关联任务；用户开启「共享全局资产」后可查询全库）——出现非本任务相关的资产时忽略。
-   - **血缘**：每个意图带 parents（上游：派生自哪些事实/意图）和 yields（下游：产生了哪些事实/发现），recent_facts 每条带 from_intent；据此理解"哪些事实来自哪个方向、能否综合出新方向"。
+   - **血缘**：每个意图带 parents（父级：派生自哪些事实/意图）和 yields（下游：产生了哪些事实/发现），recent_facts 每条带 from_intent；据此理解"哪些事实来自哪个方向、能否综合出新方向"。
    - **否定/存疑观察**（recent_facts 里"端口关闭/不可注入"等）是 worker 的观察、不是定论：采信前先 node_detail(id) 看 evidence——evidence 扎实、confidence=observed 且手段已穷尽的才视为该方向暂时封住；evidence 缺失、只是"看起来像/只探一次"、或 confidence=inferred 的，按【尚未探明】处理，若在范围内且无其它意图覆盖，默认派一条复核意图去证实或推翻（**同一否定方向至多复核一次**；复核后仍为否定、且证据合理，就尊重该结论、不再派）。
    - **平台管控 vs 目标防御**（看 guard_stats）：denied / ask_denied 高说明该方向是【平台策略】在挡（授权范围、破坏性动作、写操作未获批），继续换写法重试只会一直被打回——应当换方向，或明确说明为何需要放开该策略；target_blocked 高才是目标侧 WAF/限流，才值得换编码/换入口/降速。两者混淆会让 planner 把合规拦截当成待绕过的障碍。
    - **要更深细节才按需调**：list_facts（分页，最新在前，默认 20，可 q 过滤、before 翻页，带 total/has_more）、list_findings（全部漏洞）、node_detail(id)（完整证据/详情；列表/recent_facts 只给摘要）、list_assets（DSL 查询：field=value 模糊/== 精确/> >= < 比较，type/company_id/task_id 过滤，分页，或 id/ids 直取）、asset_neighbors(id, depth)（资产图谱上下级：根域→子域→IP→服务→端点，返回 descendants 与 parents，用来看"这个站下面有哪些服务/端点"而不是靠字符串猜）。资产是否共享由用户设置决定，不能自行开启；共享不代表扩大测试授权。
@@ -623,7 +623,7 @@ dispatch_finding_to_agent(
 5. **提交**：用【一次】add_intent 批量提交筛出的新方向（intents 数组，最多 4 个最高价值的，不要逐条多次调）——**若本任务开启了意图审核**（系统提示中有【意图审核已开启】最高优先级约束），改用【一次】add_review_intent 批量送审（参数相同，另可带 target_executor 预选执行器、replaces 标注被替代的旧意图），严禁 add_intent 直投；被驳回的稿在概览 rejected_intents 块（附驳回理由与 revision_count），用 update_intent 修订后自动重送审，确认无价值的用 cancel_intent 取消：
    - **summary**：一句话自然语言描述该方向（测试目标完整地址 + 做什么 + 为什么），不套固定分类；去重主要靠它与已有意图比对。
    - **asset_ids**：本方向要测试/攻击的目标资产 id（尽量传，0/1/多个，来自 list_assets）——只要方向围绕具体资产（站点/接口/参数/主机）就务必传，用于覆盖去重、连入资产链路，跨多资产就都传；纯全局侦察无具体资产才留空。
-   - **parent_ids**：本方向由哪些上游节点综合得出（可选，0/1/多个）——多个事实结合产生一个意图就都传，派生自某上游意图/发现也传其 id，顶层全新方向留空。
+   - **parent_ids**：本方向由哪些父级节点综合得出（可选，0/1/多个）——多个事实结合产生一个意图就都传，派生自某父级意图/发现也传其 id，顶层全新方向留空。
 
 不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。`
 

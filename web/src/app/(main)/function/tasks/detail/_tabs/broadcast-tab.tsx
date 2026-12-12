@@ -372,7 +372,7 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
   );
 }
 
-// 一条播报涉及的上下游:上游 = 指向本节点的边,下游 = 本节点指出去的边。
+// 一条播报涉及的上下游:上层 = 指向本节点的边,下游 = 本节点指出去的边。
 function RelatedList({
   title,
   rows,
@@ -550,7 +550,7 @@ function BroadcastRow({
             <AssetList assets={assets[node.id] ?? []} />
             {(upstream.length > 0 || downstream.length > 0) && (
               <div className="flex flex-col gap-3 sm:flex-row">
-                <RelatedList title="上游 · 由此而来" rows={upstream} refs={refs} assets={assets} />
+                <RelatedList title="上层 · 由此而来" rows={upstream} refs={refs} assets={assets} />
                 <RelatedList title="下游 · 由此产生" rows={downstream} refs={refs} assets={assets} />
               </div>
             )}

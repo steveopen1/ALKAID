@@ -15,8 +15,8 @@ ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"
 # ── 可选：同步仓库到最新代码（compose/脚本/本地编译源码都靠它更新）───────
 #
 # 只允许从**本仓库**（steveopen1/ALKAID）拉取。历史坑：脚本此前用的是裸
-# `git pull`，完全依赖分支的上游跟踪配置——上游仓库一旦被配成 remote/upstream，
-# 一次"更新"就会把上游代码合进来（上游是另一套实现，会覆盖本仓库的增强功能）。
+# `git pull`，完全依赖分支的上层跟踪配置——上层仓库一旦被配成 remote/upstream，
+# 一次"更新"就会把上层代码合进来（上层是另一套实现，会覆盖本仓库的增强功能）。
 # 现在先解析 remote，确认它指向本仓库，否则拒绝拉取。
 sync_repo(){
   local self_repo="steveopen1/ALKAID"
@@ -58,7 +58,7 @@ update_docker(){
     ok "已将 ARTEX_TAG 设为 ${tag}"
   fi
 
-  # 本仓库 Compose 镜像由 Dockerfile.source 构建，不是可 pull 的上游发布镜像。
+  # 本仓库 Compose 镜像由 Dockerfile.source 构建，不是可 pull 的上层发布镜像。
   # deploy.sh 同时负责重建、数据库保护、完整健康检查和失败日志诊断。
   bash ./deploy.sh
   ok "Docker 更新完成"

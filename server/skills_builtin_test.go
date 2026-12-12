@@ -1,7 +1,7 @@
 // skills_builtin_test.go：内置 skill 目录的加载与适配约束测试。
 //
 // 这批 skill 移植自 Claude Code 工程（见 docs/HOST-ADAPTATION.txt）。
-// 方法论内容可以随上游更新，但"宿主适配"部分有硬约束：skill 正文里不能
+// 方法论内容可以随上层更新，但"宿主适配"部分有硬约束：skill 正文里不能
 // 残留 Claude Code 专属的 MCP 工具名或路径，否则 agent 会去找不存在的工具。
 package server
 
@@ -32,7 +32,7 @@ var portedSkills = []string{
 	"route-guard-bypass",
 	"response-modifier",
 	"tool-arsenal",
-	// api-authz：越权双身份差分方法论（BOLA/BFLA），不在上游 PTS 集合里，
+	// api-authz：越权双身份差分方法论（BOLA/BFLA），不在上层 PTS 集合里，
 	// 由本仓库新增，仍按内置 skill 的加载/绑定约束走同一套测试。
 	"api-authz",
 }

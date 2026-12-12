@@ -4,7 +4,7 @@
 // 写进了探索节点 payload（"name"）与 findings.name 列；但报告侧只解析了
 // vulnclass，FindingInput 也没有 Name 字段。结果交付给客户的报告里，
 // 「漏洞名称」一栏显示的是机器口径的类别代码（sqli / rce），而不是人写的
-// 名称（「SQL 注入」）。这个缺陷来自  上游（其 report/ 同样缺 Name），
+// 名称（「SQL 注入」）。这个缺陷来自  上层（其 report/ 同样缺 Name），
 // 合并后仍未修。
 //
 // 这里锁死回退链：AI 富化标题 > 漏洞可读名 > vulnclass > 摘要。

@@ -936,7 +936,7 @@ export default function SystemSettingsPage() {
                   <details className="text-xs">
                     <summary className="text-muted-foreground cursor-pointer select-none">代理工作方式</summary>
                     <p className="text-muted-foreground mt-2 max-w-4xl leading-relaxed">
-                      开启流量捕获时，此代理作为记录代理的上游；关闭时，代理会注入 Agent 的 bash / WebFetch 出网。支持
+                      开启流量捕获时，此代理作为记录代理的上层；关闭时，代理会注入 Agent 的 bash / WebFetch 出网。支持
                       http、https 和 socks5，可带账号密码。关闭流量捕获使用 socks5 时，命令行工具需支持
                       ALL_PROXY；Python urllib 等工具可能不支持，开启流量捕获可避免此限制。
                     </p>

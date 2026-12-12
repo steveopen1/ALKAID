@@ -192,7 +192,7 @@ func scoreGraph(
 		case KindIntent:
 			add("基础探索机会", scoreWeights.BaseIntent)
 			add("任务派发优先级", clampScore(n.Priority, 0, 10)*scoreWeights.PriorityFactor)
-			// 上游是否有"observed"事实做前提：有前提的意图更可能出成果。
+			// 上层是否有"observed"事实做前提：有前提的意图更可能出成果。
 			observed := 0
 			for _, upID := range incoming[n.ID] {
 				up := byID[upID]

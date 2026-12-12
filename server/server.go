@@ -5277,7 +5277,7 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"error": msg})
 }
 
-// writeErrRedacted 用于「错误来自数据库/上游、文案会泄漏 schema」的 5xx 出口。
+// writeErrRedacted 用于「错误来自数据库/上层、文案会泄漏 schema」的 5xx 出口。
 //
 // 为什么需要它：336 处 5xx 直接 writeErrRedacted(w, 500, err.Error())，把驱动原文回吐给
 // 客户端。实测 agent_id=0 时返回：
@@ -5302,7 +5302,7 @@ func writeErrRedacted(w http.ResponseWriter, code int, detail string) {
 // 与 writeErrRedacted 的分工：那个连前缀都没有（`writeErr(w, 500, err.Error())`），
 // 只能回一句固定的「数据源暂时不可用」；这里调用方已经说清了是哪一步失败
 // （保存失败 / 建目录失败 / AI 提取失败），这半句要留着 —— 用户能据此判断该
-// 重试还是换个操作。底层原因仍然只进日志：它是 os/pg/上游的措辞，常带本地
+// 重试还是换个操作。底层原因仍然只进日志：它是 os/pg/上层的措辞，常带本地
 // 绝对路径、表名和驱动细节，既看不懂也不该给出去。
 //
 // 之所以要有这个函数，是因为 writeErr 本身不脱敏：只要调用方手滑把 err.Error()
@@ -5313,7 +5313,7 @@ func writeErrInternal(w http.ResponseWriter, code int, prefix string, err error)
 
 // writeErrInternalDetail 与 writeErrInternal 同义，只是详情已经是字符串。
 // 给「原文必须先过一遍清洗才能落日志」的位置用 —— 例如代理池的错误里带
-// 形如 http://user:pass@host 的上游地址，进日志前要先 maskSecrets。
+// 形如 http://user:pass@host 的上层地址，进日志前要先 maskSecrets。
 func writeErrInternalDetail(w http.ResponseWriter, code int, prefix, detail string) {
 	prefix = strings.TrimRight(strings.TrimSpace(prefix), "：:，, ")
 	xlog.Errorf("[api] %d %s（详情仅入日志，不回客户端）: %s", code, prefix, detail)

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// 资产边关系。方向固定为“容器/上游 → 被包含/下游”：
+// 资产边关系。方向固定为“容器/上层 → 被包含/下游”：
 //
 //	root_domain --contains--> subdomain
 //	subdomain   --resolves_to--> ip

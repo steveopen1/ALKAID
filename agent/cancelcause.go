@@ -45,7 +45,7 @@ var (
 	AbortGoalMet = cause("goal_met", "规划者判定任务目标已达成",
 		"规划者判定任务目标已达成并将任务置为 done，随后取消仍在运行的 Worker；这些意图会标记为 stopped，而不是失败")
 	AbortPlannerFailed = cause("planner_failed", "规划者连续失败，任务已标记为失败",
-		"规划者连续多轮调用失败（LLM 配置错误、网络不通或上游持续报错），任务被置为 failed 终态并取消仍在运行的 Worker；这些意图会标记为 failed")
+		"规划者连续多轮调用失败（LLM 配置错误、网络不通或服务端持续报错），任务被置为 failed 终态并取消仍在运行的 Worker；这些意图会标记为 failed")
 	AbortSettleDrainTimeout = cause("settle_drain_timeout", "任务超时收尾的等待时间已用尽",
 		"任务到达 timeout 后等待正在运行的 Worker 优雅收尾，但 90 秒 drain 宽限仍不足，因此执行硬取消；意图会标记为 exhausted，收尾阶段已经写入的事实和资产会保留")
 
@@ -88,11 +88,11 @@ func AbortReason(ctx context.Context) (code, short, text string, ok bool) {
 	}
 	switch {
 	case errors.Is(c, context.DeadlineExceeded):
-		return "deadline_exceeded", "上游 context 到达 deadline",
-			"上游 context 到达 deadline，但设置方没有通过 WithTimeoutCause 附加具名原因: " + c.Error(), true
+		return "deadline_exceeded", "上层 context 到达 deadline",
+			"上层 context 到达 deadline，但设置方没有通过 WithTimeoutCause 附加具名原因: " + c.Error(), true
 	case errors.Is(c, context.Canceled):
 		return "canceled_no_cause", "取消方未附加具名原因",
-			"上游 context 被取消，但取消方没有通过 context.WithCancelCause 附加具名原因；请在 agent/cancelcause.go 登记原因并接入该取消点", true
+			"上层 context 被取消，但取消方没有通过 context.WithCancelCause 附加具名原因；请在 agent/cancelcause.go 登记原因并接入该取消点", true
 	default:
 		return "other", firstLine(c.Error(), 80), c.Error(), true
 	}

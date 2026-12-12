@@ -9,7 +9,7 @@
 //   - 扫描器（scanner）：允许指定目标与端口，但目标必须落在授权范围内；
 //   - 爆破器（brute）：允许字典，但限制并发/速率相关的开关；
 //   - POC 框架（poc）：只允许已知模板名，禁止本地路径与脚本执行；
-//   - 代理（proxy）：限制监听端口与上游地址。
+//   - 代理（proxy）：限制监听端口与上层地址。
 //
 // 管理员可以在 UI 上随时收紧（POST /api/tool-assets/{id}/limits）。
 package db
@@ -95,7 +95,7 @@ func DefaultContractForCategory(category string) *ToolContract {
 			ScopeEnforcement: ScopeEnforced,
 			Params: []ParamLimit{
 				{Flag: "p", Note: "监听端口", Risk: "caution"},
-				{Flag: "l", Note: "上游代理地址", Risk: "caution"},
+				{Flag: "l", Note: "上层代理地址", Risk: "caution"},
 				{Flag: "i", Note: "透传规则", Risk: "caution"},
 			},
 			Target: &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 10},

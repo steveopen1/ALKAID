@@ -917,7 +917,7 @@ func resetPlannerTimer(timer *time.Timer, d time.Duration) {
 }
 
 // plannerFailureThreshold 是「连续多少轮 planner 出错就判定任务失败」的阈值。
-// planner 偶发失败是正常的（网络抖动、上游限流），一轮就判失败太激进；但一直
+// planner 偶发失败是正常的（网络抖动、上层限流），一轮就判失败太激进；但一直
 // 失败说明任务不可能有进展，必须落终态，否则它会永久占着并发槽。
 const plannerFailureThreshold = 5
 
@@ -944,7 +944,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 	heartbeat := time.NewTimer(interval)
 	defer heartbeat.Stop()
 
-	// 连续 planner 失败计数。planner 一直出错(LLM 配置坏了 / 网络不通 / 上游持续
+	// 连续 planner 失败计数。planner 一直出错(LLM 配置坏了 / 网络不通 / 上层持续
 	// 5xx)时,任务会永远停在 running —— 而 running 的任务占着并发槽,开启并发上限后
 	// 几个卡死的任务就能把整个队列堵死。连续失败到阈值就落 failed 终态,让用户能
 	// 看到原因并重试。

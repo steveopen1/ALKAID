@@ -9,7 +9,7 @@
  * 设计原则：**只画真实存在的关系**。
  * 意图与目标/约束之间没有结构化边（意图只有 summary / asset_ids / source_finding_id），
  * 所以这里不臆造"这条意图推进了哪个目标"——那需要 LLM 判定，会引入成本和不确定性。
- * 能画的是：意图 ↔ 资产、意图 ↔ 上游、意图 → 产出，以及"空转/越界"这些可计算状态。
+ * 能画的是：意图 ↔ 资产、意图 ↔ 上层、意图 → 产出，以及"空转/越界"这些可计算状态。
  */
 "use client";
 
@@ -487,11 +487,11 @@ function IntentChip({ intent }: { intent: PolicyView["intents"][number] }) {
           ))}
         </div>
       )}
-      {/* 真实关联：资产 / 上游 / 产出。没有就不显示，不留空占位。 */}
+      {/* 真实关联：资产 / 上层 / 产出。没有就不显示，不留空占位。 */}
       {(intent.asset_ids.length > 0 || intent.upstream.length > 0 || intent.yields.length > 0) && (
         <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
           {intent.asset_ids.length > 0 && <span>资产 {intent.asset_ids.length}</span>}
-          {intent.upstream.length > 0 && <span>上游 {intent.upstream.length}</span>}
+          {intent.upstream.length > 0 && <span>上层 {intent.upstream.length}</span>}
           {intent.yields.length > 0 && <span>产出 {intent.yields.length}</span>}
         </div>
       )}
@@ -578,7 +578,7 @@ function LedgerView({ data }: { data: PolicyView }) {
               <th className="px-2 py-1.5 font-medium">意图</th>
               <th className="px-2 py-1.5 font-medium">状态</th>
               <th className="px-2 py-1.5 font-medium">关联资产</th>
-              <th className="px-2 py-1.5 font-medium">上游</th>
+              <th className="px-2 py-1.5 font-medium">上层</th>
               <th className="px-2 py-1.5 font-medium">产出</th>
               <th className="px-2 py-1.5 font-medium">摘要</th>
             </tr>

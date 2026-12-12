@@ -341,7 +341,7 @@ func probeOne(ctx context.Context, client *http.Client, target string) (string, 
 //
 //	捕获关 → 表单值；捕获开+已保存 → MITM；捕获开+未保存 → 表单值（跳过 MITM）
 //
-// 第三种不能走 MITM：MITM 的上游只由 SetGlobalProxy 更新，读不到请求体里的新值，
+// 第三种不能走 MITM：MITM 的上层只由 SetGlobalProxy 更新，读不到请求体里的新值，
 // 走它只会测出旧代理。viaMITM 供调用方放宽超时。
 func egressTarget(cfg string, capture, pending bool, agentProxy, agentCA string) (addr, ca string, viaMITM bool) {
 	if cfg == "" {

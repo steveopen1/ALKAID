@@ -3,7 +3,7 @@
 // artex-ld 前端整体是单语（中文）实现，没有引入 i18next；这两页从  移植过来
 // 时带了 i18next 调用，这里用一张本地表承接同样的 key，保持零新增依赖。
 //
-// 键名沿用  的 knowledge.* / findings.* / common.* 命名，便于与上游对照。
+// 键名沿用  的 knowledge.* / findings.* / common.* 命名，便于与上层对照。
 
 const KNOWLEDGE: Record<string, string> = {
   title: "知识库",
