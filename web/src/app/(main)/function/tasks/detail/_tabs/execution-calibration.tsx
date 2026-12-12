@@ -22,9 +22,12 @@ type Counts = { verified: number; denied: number; superseded: number; pendingRev
 
 export function ExecutionCalibration({
   taskId,
+  reviewEnabled = true,
   onOpenTab,
 }: {
   taskId: string;
+  /** 任务级审核总开关；关着时后端会以 409 拒绝该端点，所以不必发请求。 */
+  reviewEnabled?: boolean;
   onOpenTab?: (tab: string) => void;
 }) {
   const [counts, setCounts] = React.useState<Counts>({
@@ -41,7 +44,7 @@ export function ExecutionCalibration({
       if (typeof document !== "undefined" && document.hidden) return;
       const [graph, review] = await Promise.all([
         api.explorationGraph(taskId).catch(() => ({ nodes: [] as { type: string; state: string }[] })),
-        api.reviewProposed(taskId).catch(() => []),
+        reviewEnabled ? api.reviewProposed(taskId).catch(() => []) : Promise.resolve([]),
       ]);
       if (!alive) return;
       let verified = 0;
@@ -61,7 +64,7 @@ export function ExecutionCalibration({
       alive = false;
       clearInterval(t);
     };
-  }, [taskId]);
+  }, [taskId, reviewEnabled]);
 
   const items = [
     {

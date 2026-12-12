@@ -137,7 +137,10 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 		// /api/share/reports/* 是客户交付链接：凭签名 token 访问，本来就不该要求登录。
 		// 只豁免这个前缀，其他 /api 仍然走 JWT 校验。
 		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/basic-auth/check" ||
-			strings.HasPrefix(p, "/api/share/reports/") {
+			strings.HasPrefix(p, "/api/share/reports/") ||
+			// 站点图标只能经 <img src> 加载，浏览器不会带 Authorization 头；
+			// 它们是公开的 favicon 位图，因此放行 GET 读图（/api/asset-icons/scan 仍要登录）。
+			(r.Method == http.MethodGet && strings.HasPrefix(p, "/api/asset-icons/")) {
 			h.ServeHTTP(w, r)
 			return
 		}
