@@ -195,7 +195,6 @@ Windows 解压后运行 `start.bat`。跨平台产物与 CI 同源；**仅 linux
 | 依赖 | 必需性 | 用途 | 缺失时的行为 |
 | --- | --- | --- | --- |
 | PostgreSQL 16 | **必需** | 业务数据、探索图、持久队列、审计 | 无法启动 |
-| `python3` + `python-docx` | 可选 | 渲染交付级 `.docx` 报告 | docx 生成明确报错并说明缺什么；Markdown 交付包不受影响（纯 Go） |
 | pgvector 扩展 | 可选 | 知识库语义检索 | 自动降级为关键词检索，不阻塞启动（`knowledge.vector_available=false`） |
 | MCP 服务 | 可选 | webshell 管理、浏览器取证、资产测绘同步 | 对应场景能力不可用，其余功能正常 |
 
@@ -232,7 +231,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 | | 每步自动绑定当次真实 MITM 报文（method+path 定位，逐级收窄） | `server/finding_traffic.go`、`db/finding_traffic.go` | 内置 |
 | | 确认即富化：描述/风险/修复建议/CVSS 3.1，可人工编辑 | `enrich/`、`server/findings_enrich.go`、`db/finding_enrichment.go` | 内置 |
 | | 证据截图按步骤序号挂载；报告与发现页可跳原始流量 | `evidence/`、`server/finding_evidence.go` | 内置 |
-| | 交付级报告：docx（封面/目录/页码/属性表）+ Markdown；简中/繁中/英文 | `reportx/`（`pybuilder/report_builder.py`） | 内置 |
+| | 单漏洞交付包：Markdown + 证据截图打包；真实流量可回跳 | `report/`、`server/finding_traffic_export.go` | 内置 |
 | | 两层 RAG 知识库：全局知识 + 任务专属资料 | `knowledge/`、`agent/tools_knowledge.go` | 内置 |
 | **调度运行** | 计划任务：一次性/按周、日历窗口、运行历史、立即运行、批量操作 | `server/schedules.go`、`server/calendar_schedule.go` | 内置 |
 | | 任务并发上限与排队、任务级 `worker_count`（≤50）、真实运行时长 | `server/manager.go`、`db/tasks.go` | 内置 |
@@ -283,7 +282,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 | 意图执行 | planner 产出即执行 | `review_enabled` 下强制送审；LLM 预审 → 人工/自动处置 → 三通道 CAS 落库 |
 | 执行者 | 内置 worker | `executor_key` 路由到自定义 agent；失效自动回退 worker 并告警 |
 | 漏洞之后 | 记录 finding，人工写报告 | 触发器编排：派生子任务 / 复测 / 报告；案例化归并；证据链交付 |
-| 交付物 | 报告页面/Markdown | 三语 `.docx`（封面/目录/页码/属性表）+ Markdown；每步可跳真实流量 |
+| 交付物 | 单漏洞 Markdown | 单漏洞交付包 + 每步跳真实流量；合并报告（同根因归并） |
 | 运营 | 单任务运行 | 计划任务、并发队列、worker 池、代理池、通知、指标、自更新 |
 | 可迁移 | 数据库备份 | `export-config` / `import-config`（19 类配置 + MCP 二进制） |
 
@@ -411,13 +410,13 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
    query/body/响应特征逐级收窄，匹配不到不影响上报。
 3. 确认后自动富化（描述 / 风险 / 修复建议 / CVSS 3.1），可人工编辑。
 4. 证据截图按步骤序号挂载，图注可编辑。
-5. 报告生成时，docx 与 Markdown 都能回跳原始报文；证据版本变化会拒绝旧报告覆盖。
+5. 漏洞报告导出时可回跳原始报文；证据版本变化会拒绝旧内容覆盖。
 
 ### 4.4 工程化增强
 
 - **单二进制**：前端 `NEXT_EXPORT=1` 静态产物以 `embedui` 标签内嵌，部署只需一个 `artex` + 一个 PostgreSQL。
 - **零外部队列**：任务队列、触发器队列、审批队列都落在 PostgreSQL，进程重启可恢复。
-- **优雅降级**：无 pgvector → 关键词检索；无 python-docx → Markdown 报告；MCP 不可用 → 对应工具缺席而非启动失败。
+- **优雅降级**：无 pgvector → 关键词检索；MCP 不可用 → 对应工具缺席而非启动失败。
 - **幂等种子**：内置 agent、提示词、工具绑定、触发器、Skill 可见性在启动时幂等播种；UI 修改不会被重启覆盖。
 - **崩溃恢复**：任务归档/恢复有阶段日志；自更新有暂存件、冒烟测试与三次启动回滚。
 - **数据边界**：文件工具限制在任务目录；`.dockerignore` 排除密钥与导出包；导出配置默认不含 LLM Key。
@@ -505,7 +504,7 @@ flowchart TB
 | `intercept` | 拦截规则、ask 确认、LLM 裁判重试、shell/Python 静态解析沙箱、Jev 客户端 |
 | `traffic` | MITM 录制、流量检索、导出、证据快照 |
 | `evidence` | 证据文件落盘（fsync、原子写） |
-| `report` / `reportx` | 旧报告管线 / 交付级报告（docx + Markdown，三语） |
+| `report` / `reportx` | 单漏洞导出渲染 / 复现结构解析与对话补录 |
 | `knowledge` | 文档抽取、分块、embedding、检索（pgvector / 关键词降级） |
 | `llmpool` / `llmrec` / `llmhttp` | 模型池与健康、请求记录与用量、共享出口 HTTP 客户端 |
 | `guard` / `enrich` / `sidequestion` | 工具守卫、语义富化、旁路问题 |
@@ -625,7 +624,7 @@ flowchart LR
     T --> D
     D --> E["确认即富化<br/>描述 / 风险 / 修复建议 / CVSS 3.1"]
     E --> F["证据截图<br/>按步骤序号挂载"]
-    F --> G["交付级报告<br/>docx + Markdown"]
+    F --> G["单漏洞报告与复测闭环"]
     G --> H["简体中文 / 繁体中文 / 英文"]
     B --> I["Finding 案例化<br/>分组 / 合并 / 人工否决"]
     I --> G
@@ -765,7 +764,7 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
 - Finding 列表/详情：严重度、类型、摘要、所属任务、关联流量、复现步骤、截图、富化。
 - 案例化：同缺陷重复上报归并为案例；分组建议、合并、人工否决、锚点重挂。
 - 复测：独立会话，结论与原处置状态分开保存。
-- 报告：模板、出具方设置、Logo、测试人员、报告登记表；docx + Markdown；三语。
+
 - 富化：描述、风险、修复建议、CVSS 3.1，可人工编辑。
 
 ### 7.6 情报与知识
@@ -857,7 +856,6 @@ tar czf artex-data-$(date +%F).tar.gz -C /opt/artex data
 | 现象 | 排查 |
 | --- | --- |
 | 启动即退出 | 检查 `ARTEX_PG_DSN`、PostgreSQL 可达性；`artex` 无参数时会打印 banner 后连库 |
-| docx 报告失败 | 安装 `python3` 与 `python-docx`；或改用 Markdown 交付包 |
 | 知识库只有关键词结果 | 未装 pgvector 或未配置 embedder；见 `settings.knowledge.vector_available` |
 | 9000/8787 端口冲突 | `./start.sh -addr :9000` |
 | 更新后无法登录 | `./reset-password.sh` |
@@ -894,7 +892,7 @@ ALKAID/
 ├── intercept/            # 拦截规则、ask、LLM 裁判、静态沙箱、Jev
 ├── traffic/              # MITM 流量录制与检索
 ├── evidence/             # 证据文件存储
-├── report/ reportx/      # 报告管线与交付级 docx/markdown
+├── report/ reportx/      # 单漏洞导出渲染 / 复现结构解析
 ├── knowledge/            # 两层 RAG 知识库
 ├── llmpool/ llmrec/ llmhttp/  # 模型池、请求记录、出口客户端
 ├── notify/               # 6 类通知渠道
@@ -924,7 +922,7 @@ ALKAID/
 4. **审核不是安全边界**：预审/裁判都是 LLM，可能误判；`review_auto` 会放大误判影响。
    高敏目标建议保持人工全审。
 5. **静态沙箱 ≠ 动态隔离**：脚本分析只做语法树/AST 静态解析，不执行；实际执行仍靠目标环境与操作者约束。
-6. **可选依赖会降级**：无 pgvector → 关键词检索；无 python-docx → 仅 Markdown；无 MCP → 相关工具缺席。
+6. **可选依赖会降级**：无 pgvector → 关键词检索；无 MCP → 相关工具缺席。
    这些降级是有意设计，不是故障。
 7. **跨平台产物只做过构建验证**：Release 提供 5 平台 zip；仅 linux/amd64 在干净 PostgreSQL 上
    做过启动冒烟，arm64 / macOS / Windows 为交叉编译产物，未实机运行。Docker 镜像发布需配置

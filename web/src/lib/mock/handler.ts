@@ -1139,21 +1139,6 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     if (m === "POST" && seg[1] === "search") return { mode: "keyword", hits: [] };
   }
 
-  // ── 交付级报告（）──
-  if (m === "GET" && path === "/report-settings") {
-    return {
-      company_name: "演示安全团队",
-      company_name_en: "Demo Security Team",
-      logo_path: "",
-      personnel: [{ name: "演示工程师", role: "渗透测试工程师", contact: "demo@example.com" }],
-      cvss_version: "3.1",
-      updated_at: new Date().toISOString(),
-    };
-  }
-  if (m === "GET" && path === "/reports") return [];
-  if (m === "GET" && path === "/report-templates") return [];
-  if (m === "GET" && path === "/report/status") return { status: "idle" };
-
   // ── 计划任务（）──
   if (m === "GET" && path === "/schedules") return { schedules: [] };
 

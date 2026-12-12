@@ -173,13 +173,12 @@ export const globalModules: GlobalModule[] = [
     label: "交付中心",
     icon: Bug,
     href: "/function/findings",
-    match: ["/function/findings", "/function/retests", "/function/reports"],
+    match: ["/function/findings", "/function/retests"],
     sections: [
       {
         items: [
           { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
           { id: "retests", title: "复测", url: "/function/retests", icon: ShieldCheck },
-          { id: "reports", title: "报告", url: "/function/reports", icon: FileText },
         ],
       },
     ],

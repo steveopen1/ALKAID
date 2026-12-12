@@ -23,9 +23,6 @@ import type {
   ModelTokenStat,
   ProxyPoolEntry,
   ProxySwitchLog,
-  ReportRecord,
-  ReportSettings,
-  ReportTemplate,
   SystemMetrics,
   ToolStat,
   UpdateCheck,
@@ -50,49 +47,6 @@ export const miscApi = {
     p.set("offset", String(q?.offset ?? 0));
     return get<IntentReviewPage>(`/intent-reviews?${p.toString()}`);
   },
-  // ---- 交付级报告：生成 / 状态 / 下载 / 出具方 Logo 上传 ----
-  reportGenerate: (
-    task: string,
-    input?: {
-      title?: string;
-      client?: string;
-      locale?: string;
-      format?: string;
-      findingIds?: string[];
-      templateId?: number;
-      /** 要包含的章节编号（1–5）；缺省 = 全部。 */
-      chapters?: number[];
-    },
-  ) => {
-    const sp = new URLSearchParams();
-    if (task) sp.set("task", task);
-    if (input?.title) sp.set("title", input.title);
-    if (input?.client) sp.set("client_name", input.client);
-    if (input?.locale) sp.set("locale", input.locale);
-    if (input?.format) sp.set("format", input.format);
-    if (input?.templateId) sp.set("template_id", String(input.templateId));
-    if (input?.findingIds?.length) sp.set("finding_ids", input.findingIds.join(","));
-    if (input?.chapters?.length) sp.set("chapters", input.chapters.join(","));
-    return post<{ status: string; job_id?: string }>(`/report/generate?${sp.toString()}`, {});
-  },
-  // 客户交付链接：短期、可过期的免登录下载地址。生成动作本身需要登录。
-  reportShare: (id: number, days = 7) =>
-    post<{ token: string; url: string; expires_at: string; days: number }>(
-      `/reports/${id}/share?days=${days}`,
-      {},
-    ),
-  reportStatus: (task?: string) =>
-    get<{ status: string; error?: string; filename?: string }>(
-      `/report/status${task ? `?task=${encodeURIComponent(task)}` : ""}`,
-    ),
-  reportDownloadUrl: (task?: string) => `/api/report/download${task ? `?task=${encodeURIComponent(task)}` : ""}`,
-  uploadReportLogo: async (file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return uploadForm<{ logo_path: string; url: string }>("/api/report-assets/logo", fd);
-  },
-
-  // ---- commands (tool execution history, any tool) ----
   commands: (params?: { task?: string; q?: string; page?: number; size?: number }) => {
     const sp = new URLSearchParams();
     if (params?.task) sp.set("task", params.task);
@@ -187,18 +141,6 @@ export const miscApi = {
   gc: (ttl = 86400) => post<{ removed: number }>(`/gc?ttl=${ttl}`, {}),
   version: () => http<{ version: string }>("/version", { cache: "no-store" }),
 
-  // ──  证据驱动交付：交付级报告（docx / 三语）──
-  reportSettings: () => get<ReportSettings>(`/report-settings`),
-  saveReportSettings: (patch: Partial<ReportSettings>) => put<ReportSettings>(`/report-settings`, patch),
-  reports: () => get<ReportRecord[]>(`/reports`).then(arr),
-  reportRecordDownloadUrl: (id: number) => `/api/reports/${id}/download`,
-  deleteReport: (id: number) => del<{ ok: boolean }>(`/reports/${id}`),
-  reportTemplates: () => get<ReportTemplate[]>(`/report-templates`).then(arr),
-  createReportTemplate: (body: Partial<ReportTemplate>) => post<ReportTemplate>(`/report-templates`, body),
-  updateReportTemplate: (id: number, body: Partial<ReportTemplate>) =>
-    put<ReportTemplate>(`/report-templates/${id}`, body),
-  deleteReportTemplate: (id: number) => del<{ ok: boolean }>(`/report-templates/${id}`),
-  // ──  知识库（两层 RAG：全局通用知识 + 任务专属资料）──
   knowledgeDocs: (scope = "", task = 0) =>
     get<KnowledgeDoc[]>(`/knowledge?scope=${encodeURIComponent(scope)}&task=${task}`).then(arr),
   knowledgeDoc: (id: number) => get<KnowledgeDoc>(`/knowledge/${id}`),

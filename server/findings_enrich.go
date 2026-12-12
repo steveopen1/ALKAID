@@ -54,29 +54,6 @@ func dtoFromEnrichment(e *db.FindingEnrichment) *enrichmentDTO {
 	return d
 }
 
-// reportEnrichmentFromDB reconstructs a reportx.Enrichment from a stored row by
-// composing the JSON the report type expects and unmarshaling it — avoids
-// exporting the report package's internal block type.
-func reportEnrichmentFromDB(e *db.FindingEnrichment) *reportx.Enrichment {
-	if e == nil {
-		return nil
-	}
-	mj := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
-	obj := map[string]json.RawMessage{
-		"title": mj(e.Name), "target": mj(e.Target), "module": mj(e.Module),
-		"cvss_score": mj(e.CVSSScore), "cvss_vector": mj(e.CVSSVector),
-		"cvss_metrics":  rawOrRM(e.CVSSMetrics, "{}"),
-		"description":   rawOrRM(e.Description, "[]"),
-		"test_process":  rawOrRM(e.TestProcess, "[]"),
-		"risk_analysis": rawOrRM(e.RiskAnalysis, "[]"),
-		"remediation":   rawOrRM(e.Remediation, "[]"),
-	}
-	b, _ := json.Marshal(obj)
-	var enr reportx.Enrichment
-	_ = json.Unmarshal(b, &enr)
-	return &enr
-}
-
 func rawOrRM(r json.RawMessage, def string) json.RawMessage {
 	if len(r) == 0 {
 		return json.RawMessage(def)
@@ -91,7 +68,8 @@ func nodeIDFromPath(r *http.Request) (int64, bool) {
 
 // resolveFindingNodeID 把路径里的 id 解析成**规范节点 id**（exploration_nodes.id）。
 //
-//  交付域三张表（finding_enrichment / finding_evidence / finding_traffic）
+//	交付域三张表（finding_enrichment / finding_evidence / finding_traffic）
+//
 // 全部以探索节点 id 为键，且已挂 REFERENCES exploration_nodes(id) ON DELETE CASCADE。
 // 但调用方（前端漏洞详情页）手里可能只有独立 findings 表的**行 id**：
 // 两种 id 空间并不相等，直接拿路径 id 当节点 id 写库会撞外键（或更糟：写到别的节点上）。

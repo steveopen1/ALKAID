@@ -16,7 +16,6 @@ import (
 	"artex/llmpool"
 	"artex/llmrec"
 	"artex/report"
-	"artex/reportx"
 	"artex/traffic"
 	"artex/xlog" // 【增强·P-LOG】DEBUG 开关（04 册 H1）
 	"context"
@@ -74,9 +73,6 @@ type Server struct {
 	// free slots off the same snapshot and over-promote past the limit.
 	concMu sync.Mutex
 
-	// reportMu/reportJobs 跟踪「生成交付报告」异步任务（docx/markdown）。
-	reportMu   sync.Mutex
-	reportJobs map[string]*reportJob
 	// docxProbe 缓存「本机能否渲染 docx」的探测结果（python3 + python-docx）。
 	// 探测要 fork 子进程，不能每次点生成都做；once 保证只探一次。
 	docxProbe sync.Once
@@ -210,7 +206,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, baseDir: keyDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{}, chatReasoning: map[string]string{}, reportJobs: map[string]*reportJob{}, loginLimiter: newLoginLimiter(),
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, baseDir: keyDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{}, chatReasoning: map[string]string{}, loginLimiter: newLoginLimiter(),
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{}, proxyPoolWake: make(chan struct{}, 1), proxyPoolProbeSem: make(chan struct{}, proxyPoolMaxProbeConcurrency),
 		profChatAgents: map[int64]*agent.ChatAgent{},
@@ -356,12 +352,6 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go newScheduler(s).Run(s.ctx)     // P3 触发器调度(定时/finding/目标事件),仅自定义 agent
 		go s.runRetestDispatchLoop(s.ctx) // 批量复测队列：并发上限跟 worker 数走
 		go s.runFindingReportJobs(s.ctx)  // 报告作业调度：租约领取 + 有界重试 + 并发 2
-		// 报告生成 skill：把内置骨架/prompt 落成可编辑文件（仅缺失时写，不覆盖用户编辑）。
-		// 缺了这一步，交付级报告会一直走 Go 内置兜底骨架，运营改不动模板。
-		if err := reportx.SeedSkillFiles(skillDir); err != nil {
-			log.Printf("[report] seed skill files: %v", err)
-		}
-		s.seedDemoReportTemplate() // 首启预置一个演示模版（marker 文件保证仅一次）
 		// Calendar scheduler starts after persisted tasks are restored.
 		// 【增强·P-REVIEW·S5】起 —— review 预审 runner（周期扫描待审意图，物理只读预审）
 		// 【增强·审核流 PR1/§2.6】server 持有句柄：送审/重送成功可经 wakeReviewRunner 即时唤醒
@@ -1252,7 +1242,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/settings/proxy-pool/test-all", s.testAllProxyPool)
 	mux.HandleFunc("POST /api/settings/proxy-pool/{id}/activate", s.activateProxyPool)
 	mux.HandleFunc("POST /api/tasks/{id}/proxy/test", s.testTaskProxy)
-	mux.HandleFunc("GET /api/report", s.getReport)
 	// ──  知识库（两层 RAG：全局漏洞库 + 任务授权书）──
 	mux.HandleFunc("GET /api/knowledge", s.listKnowledge)
 	mux.HandleFunc("POST /api/knowledge", s.createKnowledge)
@@ -1267,25 +1256,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/knowledge/config", s.saveKnowledgeConfig)
 	mux.HandleFunc("POST /api/knowledge/config/test", s.testKnowledgeEmbedder)
 	mux.HandleFunc("POST /api/knowledge/reindex", s.reindexKnowledge)
-	// ──  证据驱动交付：交付级报告（docx / 三语）──
-	mux.HandleFunc("POST /api/report/generate", s.generateReport)
-	mux.HandleFunc("GET /api/report/status", s.reportStatus)
-	mux.HandleFunc("GET /api/report/download", s.downloadReport)
-	mux.HandleFunc("GET /api/report-settings", s.getReportSettings)
-	mux.HandleFunc("PUT /api/report-settings", s.putReportSettings)
-	mux.HandleFunc("POST /api/report-assets/logo", s.uploadReportLogo)
-	mux.HandleFunc("GET /api/report-assets/{file}", s.serveReportAsset)
-	mux.HandleFunc("GET /api/reports", s.listReports)
-	mux.HandleFunc("GET /api/reports/{id}/download", s.downloadReportByID)
-	mux.HandleFunc("DELETE /api/reports/{id}", s.deleteReportByID)
 	// 客户交付链接：生成需要登录；两个公开读取路由在 requireAuth 中豁免。
-	mux.HandleFunc("POST /api/reports/{id}/share", s.shareReport)
-	mux.HandleFunc("GET /api/share/reports/{token}", s.publicReportView)
-	mux.HandleFunc("GET /api/share/reports/{token}/download", s.publicReportDownload)
-	mux.HandleFunc("GET /api/report-templates", s.listReportTemplates)
-	mux.HandleFunc("POST /api/report-templates", s.createReportTemplate)
-	mux.HandleFunc("PUT /api/report-templates/{id}", s.updateReportTemplate)
-	mux.HandleFunc("DELETE /api/report-templates/{id}", s.deleteReportTemplate)
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
 	mux.HandleFunc("POST /api/chat/upload", s.chatUpload) // 方式1 文件上传:落到会话/任务工作目录 uploads/
@@ -5194,29 +5165,6 @@ func (s *Server) fallbackChat(t *Task, msg string) string {
 		fr, _ := t.Store.Frontier(1000)
 		return fmt.Sprintf("（规则模式，未配置 LLM）当前态势：资产 %d，待领意图 %d，确认发现 %d。\n可用指令：以\"意图 ...\"注入意图，\"提示 ...\"给规划者提示。", assets, len(fr), len(fnd))
 	}
-}
-
-func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
-	t := s.m.ResolveTask(r.URL.Query().Get("task"))
-	if t == nil {
-		writeErr(w, 404, "当前没有进行中的任务")
-		return
-	}
-	findings, _ := t.Store.ListByKind(db.KindFinding, 1000) // 纯漏洞（事实是独立的 KindFact，不进报告）
-	counts := map[string]int{}
-	for _, ty := range []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint"} {
-		ns, _ := s.m.Assets().QueryByType(ty, 100000, 0, db.AssetSort{})
-		if len(ns) > 0 {
-			counts[ty] = len(ns)
-		}
-	}
-	md := report.Markdown(report.Input{
-		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
-		AssetCounts: counts, Findings: findings,
-	})
-	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-	w.WriteHeader(200)
-	_, _ = w.Write([]byte(md))
 }
 
 func (s *Server) getAudit(w http.ResponseWriter, r *http.Request) {

@@ -126,7 +126,6 @@ export const sidebarItems: NavGroup[] = [
         subItems: [
           { id: "findings", title: "发现", url: "/function/findings", icon: Bug },
           { id: "retests", title: "复测", url: "/function/retests", icon: ShieldCheck },
-          { id: "reports", title: "报告", url: "/function/reports", icon: FileText },
         ],
       },
       {

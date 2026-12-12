@@ -68,7 +68,6 @@ import { InterceptTab } from "./_tabs/intercept-tab";
 import { EfficiencyTab } from "./_tabs/efficiency-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
 import { PolicyViewTab } from "./_tabs/policy-view-tab";
-import { ReportTab } from "./_tabs/report-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
 import { TaskConfigTab } from "./_tabs/task-config-tab";
 import { formatRemaining } from "./_tabs/task-timer-panel";
@@ -128,7 +127,6 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "assets", label: "资产" },
       { value: "coverage", label: "覆盖图" },
       { value: "intercept", label: "拦截审批" },
-      { value: "report", label: "报告" },
     ],
   },
   {
@@ -880,9 +878,6 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="intercept" className="mt-0">
           <InterceptTab taskId={id} />
-        </TabsContent>
-        <TabsContent value="report" className="mt-0">
-          <ReportTab taskId={id} />
         </TabsContent>
       </div>
     </Tabs>

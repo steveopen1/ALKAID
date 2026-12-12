@@ -2032,42 +2032,6 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_id ON audit_logs(id DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_category ON audit_logs(category, action);
 
--- ═══  交付级报告：出具方信息 / 报告登记表 / 可复用封面模板 ═══
-CREATE TABLE IF NOT EXISTS report_settings (
-    id              INT PRIMARY KEY DEFAULT 1,
-    company_name    TEXT NOT NULL DEFAULT '',   -- 报告出具方(中文)
-    company_name_en TEXT NOT NULL DEFAULT '',
-    logo_path       TEXT NOT NULL DEFAULT '',   -- 相对路径(data/report_assets 下)
-    personnel_json  JSONB NOT NULL DEFAULT '[]'::jsonb, -- [{name,role,contact}]
-    cvss_version    TEXT NOT NULL DEFAULT '3.1',
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT report_settings_singleton CHECK (id = 1)
-);
-CREATE TABLE IF NOT EXISTS reports (
-    id         BIGSERIAL PRIMARY KEY,
-    task_id    BIGINT,
-    task_desc  TEXT NOT NULL DEFAULT '',
-    filename   TEXT NOT NULL DEFAULT '',
-    path       TEXT NOT NULL DEFAULT '',
-    size       BIGINT NOT NULL DEFAULT 0,
-    company    TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(created_at DESC);
-CREATE TABLE IF NOT EXISTS report_templates (
-    id              BIGSERIAL PRIMARY KEY,
-    name            TEXT NOT NULL DEFAULT '',
-    company_name    TEXT NOT NULL DEFAULT '',
-    company_name_en TEXT NOT NULL DEFAULT '',
-    logo_path       TEXT NOT NULL DEFAULT '',
-    personnel_json  JSONB NOT NULL DEFAULT '[]'::jsonb,
-    cvss_version    TEXT NOT NULL DEFAULT '3.1',
-    locale          TEXT NOT NULL DEFAULT 'zh-CN',  -- 默认报告语言
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_report_templates_created ON report_templates(created_at DESC);
-
 -- ═══  知识库（两层 RAG：全局漏洞库 + 任务授权书）═══
 CREATE TABLE IF NOT EXISTS knowledge_docs (
     id         BIGSERIAL PRIMARY KEY,

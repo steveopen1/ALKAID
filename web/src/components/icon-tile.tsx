@@ -58,7 +58,6 @@ export function IconTile({
 export function toneForPath(pathname: string): IconTone {
   const p = pathname || "";
   if (p.startsWith("/function/findings")) return "rose";
-  if (p.startsWith("/function/reports")) return "blue";
   if (p.startsWith("/function/assets")) return "teal";
   if (p.startsWith("/function/commands") || p.startsWith("/function/llm-records")) return "sky";
   if (p.startsWith("/function/traffic") || p.startsWith("/function/repeater")) return "cyan";
