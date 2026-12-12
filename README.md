@@ -7,11 +7,12 @@
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
-当前版本 **0.3.3** · Git Tag **v0.3.3**
+当前版本 **0.3.4** · Git Tag **v0.3.4**
 
 > **本分支重点二开**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
-> 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关。
-> 详见 [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测)。
+> 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关、
+> **漏洞报告作业化**（持久化队列 / 租约 / 有界重试 / 待补证）与**复测闭环**。
+> 详见 [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测) 与 [4.2.5 报告作业与复测闭环](#425-报告作业与复测闭环)。
 
 [![Release](https://img.shields.io/github/v/release/steveopen1/ALKAID?display_name=tag&sort=semver)](https://github.com/steveopen1/ALKAID/releases)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
@@ -28,6 +29,23 @@
 
 ---
 
+## 最近更新（v0.3.4）
+
+![发现 · 原始上报（409 条全量）](screenshots/findings-raw-light.png)
+
+| 变更 | 说明 |
+| --- | --- |
+| **报告作业化** | 每个漏洞一份持久化报告作业（`finding_report_jobs`）：发现入库同事务建作业、租约领取、失败 30/60/90s 退避重试、证据版本变化自动淘汰重写；报告不达标进「待补证」且不覆盖正式正文 |
+| **报告作业可见** | 任务「报告」页显示 `完成 / 待完善 / 待补证 / 生成中 / 失败` 与「批量补齐报告」；漏洞详情页头显示作业状态、可重试/取消 |
+| **复测闭环** | 复测只追加记录、不改原始概览/复现/证据；新增「复测过程」同级 tab；批量复测按 worker 数队列调度 |
+| **拦截与审批合并** | 「拦截规则 / 资产拦截」并入「审批记录」侧边栏，统一为「拦截与审批」；待审批意图支持跨任务汇总 |
+| **发现模块修复** | 「原始上报」改为真正查 `findings` 表：409 条上报全量可见（此前合并组折叠只剩 331 条，任务 17 的 186 条只显示 131 条） |
+| **AI 分析下线** | 移除详情页「AI 分析」入口（与 Auto Agent / 调整报告 语义重叠，且依赖的独立 LLM 链路不可用）；「风险分析 / 修复建议」改为回退解析报告正文 |
+
+![漏洞详情 · 报告作业状态与报告回退](screenshots/finding-report-job-light.png)
+
+![任务报告 · 报告作业完成度与批量补齐](screenshots/task-report-light.png)
+
 ## 目录
 
 - [1. 这是什么](#1-这是什么)
@@ -38,6 +56,7 @@
   - [4.2.2 策略视图](#422-策略视图三视图看清调度)
   - [4.2.3 漏洞上报规范化](#423-漏洞上报规范化)
   - [4.2.4 任务执行控制](#424-任务执行控制)
+  - [4.2.5 报告作业与复测闭环](#425-报告作业与复测闭环)
 - [5. 架构](#5-架构)
 - [6. 核心流程](#6-核心流程)
 - [7. 功能地图](#7-功能地图)
@@ -128,9 +147,9 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.3/artex-0.3.3-linux-amd64.deploy.tar.gz
-tar xzf artex-0.3.3-linux-amd64.deploy.tar.gz
-sudo bash install.sh --server artex-0.3.3-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.4/artex-0.3.4-linux-amd64.deploy.tar.gz
+tar xzf artex-0.3.4-linux-amd64.deploy.tar.gz
+sudo bash install.sh --server artex-0.3.4-linux-amd64.deploy.tar.gz
 ```
 
 `install.sh --server` 会：安装 PostgreSQL 与运行依赖 → 幂等创建 `artex` 库/账号（密码随机生成，
@@ -174,12 +193,12 @@ Releases 提供 5 个平台的 zip，以及 linux-amd64 一键部署包：
 
 | 产物 | 平台 | 说明 |
 | --- | --- | --- |
-| `artex-0.3.3-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
-| `artex-0.3.3-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
-| `artex-0.3.3-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
-| `artex-0.3.3-darwin-amd64.zip` | macOS Intel | 免安装 |
-| `artex-0.3.3-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
-| `artex-0.3.3-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
+| `artex-0.3.4-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
+| `artex-0.3.4-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
+| `artex-0.3.4-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
+| `artex-0.3.4-darwin-amd64.zip` | macOS Intel | 免安装 |
+| `artex-0.3.4-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
+| `artex-0.3.4-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
 | `SHA256SUMS` | — | 覆盖全部 zip 与 linux-amd64 部署包 |
 
 Linux / macOS 解压后：
@@ -434,6 +453,22 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 - **数据边界**：文件工具限制在任务目录；`.dockerignore` 排除密钥与导出包；导出配置默认不含 LLM Key。
 
 ---
+
+### 4.2.5 报告作业与复测闭环
+
+**报告作业**把「漏洞入库 → 详细报告」从事件触发的内存队列，改成可恢复的持久化作业：
+
+- 作业与发现**同一事务**创建（`finding_report_jobs`，幂等键 `finding_id + evidence_version`）；
+- 后台调度器 3s 取作业：租约 120s + `FOR UPDATE SKIP LOCKED`，**并发 2**，进程重启后租约过期自动回收；
+- 失败退避 **30/60/90s**，最多 3 次；证据版本变化 → 旧作业 `superseded`、按新版本重建；
+- 报告落库前跑**宿主校验**（必需章节 / 正文长度 / 复现步骤分步 / 无省略占位）；不达标只存草稿进
+  `need_evidence`，**不覆盖**正式报告；取消后的会话也写不进去；
+- 任务「报告」页与漏洞详情页均可见状态，支持重试 / 取消 / 批量补齐（dry_run 预检、每批 ≤20、幂等）。
+
+**复测**是追加式闭环：复测只写 `finding_retests`，不修改原始概览/复现/证据；漏洞详情新增
+「复测过程」同级 tab，派生 `已修复 / 未修复 / 无法确认` 徽标；批量复测按 worker 数队列调度。
+
+![拦截与审批](screenshots/approvals-light.png)
 
 ## 5. 架构
 

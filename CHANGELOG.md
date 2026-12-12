@@ -2,9 +2,9 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`artex-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **ALKAID 0.3.3**，Git Tag 为 **v0.3.3**。`0.3.16`–`0.3.18` 是 [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) 的上游条目（合并带入）；`0.3.15` 及更早内容是 [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) 历史。
+版本说明：`artex-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **ALKAID 0.3.4**，Git Tag 为 **v0.3.4**。`0.3.16`–`0.3.18` 是 [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) 的上游条目（合并带入）；`0.3.15` 及更早内容是 [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) 历史。
 
-## [Unreleased]
+## [0.3.4] - 2026-12-12
 
 ### Fixed
 
