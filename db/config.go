@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp" // 【二开·P-EXEC·D10】executor_key 格式校验
+	"regexp" // 【增强·P-EXEC·D10】executor_key 格式校验
 	"strconv"
 	"strings"
 	"time"
@@ -507,17 +507,17 @@ type Agent struct {
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
-	// 【二开·P-EXEC·D10】起 —— 执行器标识（空 = 本 agent 行为不变，K23；仅自定义 agent 可声明，内置禁止 K18）
+	// 【增强·P-EXEC·D10】起 —— 执行器标识（空 = 本 agent 行为不变，K23；仅自定义 agent 可声明，内置禁止 K18）
 	ExecutorKey string `json:"executor_key,omitempty"`
-	// 【二开·P-EXEC·D10】止
+	// 【增强·P-EXEC·D10】止
 }
 
-const agentCols = `id,key,name,COALESCE(description,''),role,builtin,enabled,COALESCE(max_turns,0),COALESCE(run_seconds,600),COALESCE(web_search,false),COALESCE(interactive_shell,false),COALESCE(wrapup_prompt,''),COALESCE(wrapup_max_turns,0),COALESCE(task_timeout_wrapup_prompt,''),COALESCE(task_timeout_wrapup_max_turns,0),COALESCE(trigger_run_mode,'serial'),COALESCE(trigger_merge_mode,'all'),COALESCE(trigger_max_parallel,5),llm_profile_id,COALESCE(executor_key,'')` // 【二开·P-EXEC·D10】尾部加 executor_key
+const agentCols = `id,key,name,COALESCE(description,''),role,builtin,enabled,COALESCE(max_turns,0),COALESCE(run_seconds,600),COALESCE(web_search,false),COALESCE(interactive_shell,false),COALESCE(wrapup_prompt,''),COALESCE(wrapup_max_turns,0),COALESCE(task_timeout_wrapup_prompt,''),COALESCE(task_timeout_wrapup_max_turns,0),COALESCE(trigger_run_mode,'serial'),COALESCE(trigger_merge_mode,'all'),COALESCE(trigger_max_parallel,5),llm_profile_id,COALESCE(executor_key,'')` // 【增强·P-EXEC·D10】尾部加 executor_key
 
 func scanAgent(sc interface{ Scan(...any) error }) (*Agent, error) {
 	var a Agent
 	var prof sql.NullInt64 // llm_profile_id 可空:未绑定时为 NULL
-	// 【二开·P-EXEC·D10】Scan 尾部加 executor_key（agentCols 已 COALESCE('') 兜底空串）
+	// 【增强·P-EXEC·D10】Scan 尾部加 executor_key（agentCols 已 COALESCE('') 兜底空串）
 	err := sc.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.Role, &a.Builtin, &a.Enabled, &a.MaxTurns, &a.RunSecs, &a.WebSearch, &a.InteractiveShell, &a.WrapupPrompt, &a.WrapupMaxTurns, &a.TaskTimeoutWrapupPrompt, &a.TaskTimeoutWrapupMaxTurns, &a.TriggerRunMode, &a.TriggerMergeMode, &a.TriggerMaxParallel, &prof, &a.ExecutorKey)
 	if err == nil && prof.Valid {
 		v := prof.Int64
@@ -554,9 +554,9 @@ func (d *DB) GetAgentByKey(key string) (*Agent, error) {
 	return a, nil
 }
 
-// ═══ ARTEX 二开 · [P-EXEC·D10 executor_key 查询] ═══
+// ═══ ALKAID 增强 · [P-EXEC·D10 executor_key 查询] ═══
 // 功能介绍：GetAgentByExecutorKey——S2 resolveExecutor 的 DB 查询；executor_key 经 agentCols COALESCE('') 空串兼容
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // GetAgentByExecutorKey 按 executor_key 找 agent（不存在/空返回 nil,nil）。
 func (d *DB) GetAgentByExecutorKey(key string) (*Agent, error) {
@@ -592,7 +592,7 @@ func (d *DB) SetAgentExecutorKey(agentKey, executorKey string) error {
 	return nil
 }
 
-// 【二开·P-EXEC·D10】止
+// 【增强·P-EXEC·D10】止
 
 // AgentBindingCounts returns per-agent binding counts in a few grouped queries
 // (NO N+1): visible MCP servers and skills keyed by agent id, and bound tools
@@ -1184,12 +1184,12 @@ ON CONFLICT (agent_id,resource_kind,resource_id,mcp_tool_name) DO UPDATE SET ena
 	return err
 }
 
-// ═══ ARTEX 二开 · [P-TPL·D11 planner_templates 数据层] ═══
+// ═══ ALKAID 增强 · [P-TPL·D11 planner_templates 数据层] ═══
 // 功能介绍：planner 提示词模板库 CRUD（List/Get/Create/Update/Delete/SetDefault/DefaultPlannerTemplateBody 七方法）
 //           + 内置/默认删除保护 + seed 首插入；仿制 db/task_templates.go 的 nkey 归一/原子合并/哨兵错风格
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
-// 【二开·P-TPL·D11】起
+// 【增强·P-TPL·D11】起
 const (
 	MaxPlannerTemplateNameRunes = 120
 	MaxPlannerTemplateBodyBytes = 32 << 10 // 32KB 上限（按字节计，含中文）；S11 试渲染同口径
@@ -1356,11 +1356,11 @@ func (d *DB) DefaultPlannerTemplateBody() (string, error) {
 // SeedPlannerTemplateIfEmpty 首插入 only：nkey 已存在即 no-op，用户后续操作（换默认/新建/删除自定义）
 // 重启不被重置。调用方见 server/assembly.go seedPrompts（D11-d）；正文单源=agent/planner.go
 // plannerDefaultTmpl 与 agent/planner_domain_templates.go 五领域模板（经 agent 包透出）——db 不 import agent，否则成环。
-// 【二开·P-LOG·S11】返回值改为 (inserted bool, err error)：供调用方只在首插时记 INFO（04 册 S11①）。
-// 【二开·P-TPL·DOMAIN】isDefault 参数化：五领域模板传 false，全库默认仍只有「内置默认」一行
+// 【增强·P-LOG·S11】返回值改为 (inserted bool, err error)：供调用方只在首插时记 INFO（04 册 S11①）。
+// 【增强·P-TPL·DOMAIN】isDefault 参数化：五领域模板传 false，全库默认仍只有「内置默认」一行
 // （部分唯一索引 uq_planner_templates_default 保证；重复播种同名默认也不会违反）。
 func (d *DB) SeedPlannerTemplateIfEmpty(name, nkey, body string, isDefault bool) (bool, error) {
 	return seedTemplateIfEmptyRow(d, "planner_templates", name, nkey, body, isDefault)
 }
 
-// 【二开·P-TPL·D11】止
+// 【增强·P-TPL·D11】止

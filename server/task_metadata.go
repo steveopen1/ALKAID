@@ -30,8 +30,8 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		Remark            *string `json:"remark"`
 		Pinned            *bool   `json:"pinned"`
 		ShareGlobalAssets *bool   `json:"share_global_assets"`
-		ReviewAuto        *bool   `json:"review_auto"`    // 【二开·P-REVIEW·D2b】自动审核开关
-		ReviewEnabled     *bool   `json:"review_enabled"` // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934）
+		ReviewAuto        *bool   `json:"review_auto"`    // 【增强·P-REVIEW·D2b】自动审核开关
+		ReviewEnabled     *bool   `json:"review_enabled"` // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
 		ModelFallbackApproval *bool `json:"model_fallback_approval"` // 任务级模型兜底审批开关
 	}
 	if err := decode(r, &request); err != nil {
@@ -60,7 +60,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		request.Name = &name
 	}
 	if request.Remark != nil {
-		// 【RuoJi6】备注归一：去空白 + 长度上限校验（server 侧拦一次，db 侧再兜一层）。
+		// 【】备注归一：去空白 + 长度上限校验（server 侧拦一次，db 侧再兜一层）。
 		remark, err := normalizeRemark(*request.Remark)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())
@@ -68,7 +68,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		request.Remark = &remark
 	}
-	// 【二开·审核流 §2.9.6】关闭审核前必须清空待审队列（pending）与待修订稿（rejected）：
+	// 【增强·审核流 §2.9.6】关闭审核前必须清空待审队列（pending）与待修订稿（rejected）：
 	// 任一存在时返回 409 + 数量，要求先批准、修订重送或显式取消；否则 ReviewRunner 停用后
 	// 会留下再也无法处置的孤儿稿。开启审核不校验（不回改已有 open，见 §10.1）。
 	if request.ReviewEnabled != nil && !*request.ReviewEnabled {

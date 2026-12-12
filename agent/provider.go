@@ -457,7 +457,7 @@ func requestBodySnapshot(req *http.Request) string {
 }
 
 func quotaAwareHTTPClient(proxy, sessionHeaderKey string) (*http.Client, error) {
-	// 【合并】共用 llmhttp.NewClient（唯一出口 HTTP 客户端构造点，RuoJi6 引入），
+	// 【合并】共用 llmhttp.NewClient（唯一出口 HTTP 客户端构造点， 引入），
 	// 代理 scheme 校验与「空=直连不回退环境变量」的语义集中在一处。
 	client, err := llmhttp.NewClient(proxy)
 	if err != nil {

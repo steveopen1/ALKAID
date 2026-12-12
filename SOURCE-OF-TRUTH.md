@@ -20,8 +20,8 @@
 
 旧目录 2026-12-03 改名归档，`.git` 完整保留，需要查历史可以去那里 `git log`。
 
-同机还有 `ARTEX` / `RuoJi6-ARTEX` / `CodeScan-Artex` 等**上游不同项目**，
-它们的 `go.mod` module 是 `github.com/Autumn-27/artex`，与本项目
+同机还有 `ARTEX` / `内置-ARTEX` / `CodeScan-Artex` 等**内置不同项目**，
+它们的 `go.mod` module 是 `github.com//artex`，与本项目
 （module `artex`）无关，不要混用。它们的 docker 容器均已 Exited。
 
 ## 改完代码后怎么上线

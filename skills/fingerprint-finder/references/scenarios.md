@@ -42,10 +42,10 @@
    │  7. [response-modifier] → 响应篡改（登录绕过/验证码劫持等）
    │  8. 综合报告生成
    │
-   ├─ 【C 类（开源二开）】
+   ├─ 【C 类（开源增强）】
    │  2. [poc-scan] ⭐ 硬钩子 → 原项目 CVE POC 匹配
    │  3. [sensitive-info-leak] → 扫描敏感信息
-   │  4. [api-tester] → 聚焦二开代码业务逻辑 + 凭据获取
+   │  4. [api-tester] → 聚焦增强代码业务逻辑 + 凭据获取
    │  5. [sqli-tester] + [response-modifier] → 视情况
    │  6. 综合报告生成
    │
@@ -71,7 +71,7 @@
 
 **触发条件**：
 - **用户输入关键词**：快速 / 常见漏洞 / 快速扫 / 轻量扫描
-- **fingerprint 输出驱动**：A 类（已知商业产品）、C 类（已知开源二开）→ 快速 POC 扫描；D 类 → 跳过 POC；B 类 → 仅组件 POC
+- **fingerprint 输出驱动**：A 类（已知商业产品）、C 类（已知开源增强）→ 快速 POC 扫描；D 类 → 跳过 POC；B 类 → 仅组件 POC
 - **适用场景**：已知目标性质、快速验证已知漏洞
 
 ```
@@ -168,7 +168,7 @@
       2. [api-tester] → 接口发现
       3. [api-tester] → JS 逆向分析
       4. [api-tester] → 凭据获取
-      5. [api-tester] → 聚焦二开代码业务逻辑
+      5. [api-tester] → 聚焦增强代码业务逻辑
       6. 【子目标发现检查点】→ 接口发现 / JS 分析中若发现独立子系统入口
          ↳ 触发后走 [system-category-routing.md §子目标发现与路由](system-category-routing.md#子目标发现与路由)
       7. 生成 API 安全报告
@@ -179,12 +179,12 @@
 ## 场景 5：深度指纹探测 + 商业系统 POC 匹配
 
 **触发条件**：
-- **用户输入关键词**：深度探测 / 深度指纹 / 二开系统指纹 / 识别什么系统
+- **用户输入关键词**：深度探测 / 深度指纹 / 增强系统指纹 / 识别什么系统
 - **fingerprint 输出驱动**：A 类产品名模糊（如"类似用友但不确定"）→ 深度指纹确认；首次 fingerprint-finder 判定证据不足 → 自动升级到场景 5
-- **适用场景**：目标指纹不明确、需要深度 Fuzz 确认、二开系统组件发现
+- **适用场景**：目标指纹不明确、需要深度 Fuzz 确认、增强系统组件发现
 
 ```
-用户："深度探测 example.com 的指纹，特别是二次开发系统"
+用户："深度探测 example.com 的指纹，特别是迭代开发系统"
 主编排器：
 1. [fingerprint-finder] → 基础指纹识别 + 系统分类判定
    ↓
@@ -241,8 +241,8 @@
 | 1. 完整渗透测试 | "完整 / 全量 / 综合测试 xxx.com" | **默认回退**：B类/C类/无法判定时自动回退；A类中间件时走POC主路径 | 全部 | fingerprint → **分类检查点** → A类(poc-scan主路径) / B类(双线并行) / C类(poc-scan硬钩子) / D类(业务逻辑主路径) / E类(按主导归并) | 是（贯穿全程） |
 | 2. 快速漏洞扫描 | "快速扫一下常见漏洞" | A类/C类 → 快速POC；D类 → 跳过POC；B类 → 仅组件POC | fingerprint + poc-scan + sqli + api | fingerprint → **分类检查点** → A/C类(poc-scan硬钩子) / B类(软触发) / D类(跳过poc-scan) | 低概率 |
 | 3. 定向漏洞测试 | "测一下 SQL 注入 / XXE / SSRF" | fingerprint识别出已知漏洞组件(struts2/log4j)→自动定向 | sqli-tester（专项）| fingerprint → **分类检查点** → A/C类(poc-scan+sqli) / B类(软触发+sqli) / D类(直接sqli) | 低概率 |
-| 4. API 安全测试 | "API 接口测试 / 接口安全" | **D类（纯自研）→ 默认推荐**；B类 → api-tester并行线 | api-tester | fingerprint → **分类检查点** → A类(仅凭据获取) / B/D类(全流程) / C类(聚焦二开逻辑) | **是**（接口发现时触发） |
-| 5. 深度指纹 + 商业系统 | "深度探测 / 二开系统指纹" | A类产品名模糊 → 深度确认；首次fingerprint证据不足 → 自动升级 | fingerprint 深度 + poc-scan | fingerprint → **分类检查点** → A/C类(深度指纹+poc-scan) / B/D类(深度指纹，仅B类组件命中时poc-scan) | **是**（深度Fuzz时触发） |
+| 4. API 安全测试 | "API 接口测试 / 接口安全" | **D类（纯自研）→ 默认推荐**；B类 → api-tester并行线 | api-tester | fingerprint → **分类检查点** → A类(仅凭据获取) / B/D类(全流程) / C类(聚焦增强逻辑) | **是**（接口发现时触发） |
+| 5. 深度指纹 + 商业系统 | "深度探测 / 增强系统指纹" | A类产品名模糊 → 深度确认；首次fingerprint证据不足 → 自动升级 | fingerprint 深度 + poc-scan | fingerprint → **分类检查点** → A/C类(深度指纹+poc-scan) / B/D类(深度指纹，仅B类组件命中时poc-scan) | **是**（深度Fuzz时触发） |
 | 6. 商业 OA 定向 | "用友 / 致远 / 泛微 / 通达 定向测试" | **指纹命中商业OA产品名 → 自动切换**（即使输入是场景1） | poc-scan 主战场 | 用户已指定 → 隐含 A 类，直接走 poc-scan 主路径 | 低概率 |
 
 > 用户输入超出 6 个场景时，回退到 **场景 1（完整渗透测试）** 作为默认入口。

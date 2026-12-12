@@ -5,7 +5,7 @@ package server
 // （审核关着、却把自动处置打开）同样造出僵尸开关：面板显示「自动审核中」，
 // 而 sweep 只拾取 review_enabled=true 的任务，审核轮永远不会跑。
 // 实测对 review_enabled=false 的任务 PATCH {"review_auto":true} 曾能成功落库。
-// 二开日期：2026-11-21
+// 日期：2026-11-21
 
 import (
 	"encoding/json"

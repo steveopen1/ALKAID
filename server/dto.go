@@ -84,9 +84,9 @@ type TaskDTO struct {
 	ArchiveBlockedBy   string             `json:"archive_blocked_by_task_id,omitempty"`
 	CompanyIDs         []int64            `json:"company_ids"`
 	CoverageEnabled    bool               `json:"coverage_enabled"` // 资产覆盖度功能开关(创建时定)
-	ReviewAuto         bool               `json:"review_auto"`      // 【二开·P-REVIEW·D2b】自动审核开关（审核面板 Switch 读写）
-	ReviewEnabled      bool               `json:"review_enabled"`   // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934）
-	AssetMode          string             `json:"asset_mode"`       // 【二开·P-REVIEW·D12】资产图模式标签（m04039）
+	ReviewAuto         bool               `json:"review_auto"`      // 【增强·P-REVIEW·D2b】自动审核开关（审核面板 Switch 读写）
+	ReviewEnabled      bool               `json:"review_enabled"`   // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
+	AssetMode          string             `json:"asset_mode"`       // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
 	ShareGlobalAssets  bool               `json:"share_global_assets"`
 	WorkerCount        int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
 }
@@ -186,9 +186,9 @@ func taskDTO(t *Task, status string) TaskDTO {
 		CoverageEnabled:    t.CoverageEnabled,
 		ShareGlobalAssets:  lifecycle.ShareGlobalAssets,
 		WorkerCount:        t.WorkerCount,
-		ReviewAuto:         t.ReviewAuto,    // 【二开·P-REVIEW·D2b】
-		ReviewEnabled:      t.ReviewEnabled, // 【二开·P-REVIEW·D2c】
-		AssetMode:          t.AssetMode,     // 【二开·P-REVIEW·D12】
+		ReviewAuto:         t.ReviewAuto,    // 【增强·P-REVIEW·D2b】
+		ReviewEnabled:      t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
+		AssetMode:          t.AssetMode,     // 【增强·P-REVIEW·D12】
 	}
 }
 
@@ -672,7 +672,7 @@ type AgentDTO struct {
 	WebSearch        bool   `json:"web_search"`
 	InteractiveShell bool   `json:"interactive_shell"`
 	LLMProfileID     *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
-	// 【二开·P-EXEC·U5】执行器标识（K18：仅自定义 agent；空=行为不变 K23）——列表/详情 DTO 都要带，
+	// 【增强·P-EXEC·U5】执行器标识（K18：仅自定义 agent；空=行为不变 K23）——列表/详情 DTO 都要带，
 	// 否则建任务抽屉的种子执行器下拉（filter a.executor_key）永远为空（m05023 bug）
 	ExecutorKey string `json:"executor_key,omitempty"`
 	// P3 触发后处理策略(仅自定义 agent 有意义)。

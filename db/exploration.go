@@ -82,7 +82,7 @@ type Node struct {
 	Owner         string          `json:"owner,omitempty"`
 	BlockedReason string          `json:"blocked_reason,omitempty"`
 	DeleteReason  string          `json:"delete_reason,omitempty"` // 仅意图假删除(state='deleted')时非空
-	// 【二开·审核流 PR2】content_version 乐观锁版本号：正文编辑/送审状态翻转时递增；
+	// 【增强·审核流 PR2】content_version 乐观锁版本号：正文编辑/送审状态翻转时递增；
 	// 审核元数据（review_note/pre_review/reviewed_version）不推版本（§8.2）。
 	ContentVersion int       `json:"content_version"`
 	Anchors        []int64   `json:"anchors,omitempty"`
@@ -184,7 +184,7 @@ type ExplorationStore struct {
 
 // DB returns the underlying database handle (read-only accessor).
 // Used by subsystems that need the DB from a store handle, e.g. the knowledge
-// base service (【AntiFox 知识库】).
+// base service (【 知识库】).
 func (s *ExplorationStore) DB() *DB { return s.db }
 
 // CreateExploration creates a new exploration root and returns its id.
@@ -422,7 +422,7 @@ func (s *ExplorationStore) SoftDeleteIntent(id int64, reason string) (string, er
 		}
 		return "", err
 	}
-	if state != "running" && state != "paused" && state != "open" && state != "proposed" { // 【二开·P-INTENT·D4】白名单加 proposed（待审意图可假删除）
+	if state != "running" && state != "paused" && state != "open" && state != "proposed" { // 【增强·P-INTENT·D4】白名单加 proposed（待审意图可假删除）
 		return "", fmt.Errorf("%w: intent state %s cannot be deleted", ErrIntentStateConflict, state)
 	}
 	if _, err := tx.Exec(`UPDATE exploration_nodes
@@ -816,11 +816,11 @@ func (s *ExplorationStore) countByKindFiltered(kind, q string) (int, error) {
 	return n, err
 }
 
-// ═══ ARTEX 二开 · [LIST-INTENTS·D2 状态过滤意图分页] ═══
+// ═══ ALKAID 增强 · [LIST-INTENTS·D2 状态过滤意图分页] ═══
 // 功能介绍：listIntentsPageFiltered/countIntentsFiltered——仿 listByKindPageFiltered/countByKindFiltered，
 //           固定 kind=intent，多一个 states 白名单 IN 过滤（空=全部状态）；仅供 ListIntentsPageWithSources
 //           （db/exploration_sources.go）调用。动态 $N 占位符拼法与 :769 同款。
-// 二开日期：2026-10-22
+// 日期：2026-10-22
 
 // listIntentsPageFiltered 分页列意图（before 游标、states 过滤、summary ILIKE 关键词，最新在前，多取一行探 hasMore）。
 func (s *ExplorationStore) listIntentsPageFiltered(states []string, before int64, limit int, q string) ([]*Node, error) {
@@ -2200,16 +2200,16 @@ func (s *ExplorationStore) AddStandaloneFinding(taskID, nodeID int64, vulnclass,
 
 // SetFindingReproduction stores the agent-captured structured reproduction recipe onto
 // the standalone finding row (by node id). Written inline by report_finding.
-// 【AntiFox 证据驱动交付】复现过程就地落库，不再事后靠报告文字反推。
+// 【 证据驱动交付】复现过程就地落库，不再事后靠报告文字反推。
 func (s *ExplorationStore) SetFindingReproduction(nodeID int64, repro json.RawMessage) error {
 	return s.db.SetFindingReproduction(nodeID, repro)
 }
 
-// ═══ ARTEX 二开 · [P-INTENT·D3 proposed 查询/写入方法] ═══
+// ═══ ALKAID 增强 · [P-INTENT·D3 proposed 查询/写入方法] ═══
 // 功能介绍：意图人工审核闸门的 db 层数据口（01 册 D3）。审核模式双条件（m00960/m00973 拍板）：
 //           state='proposed' 且 payload->>'executor'='review'——executor≠'review' 的 proposed
 //           意图不进审核面板（那是留给自定义 agent 领取路由的）。本组方法全部带该过滤。
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // withTx 在单个事务内执行 fn，fn 返回 nil 时提交、否则回滚。
 func (s *ExplorationStore) withTx(fn func(tx *sql.Tx) error) error {
@@ -2403,7 +2403,7 @@ WHERE id=$1 AND exploration_id=$2 AND `+ProposedPendingFilter+` AND content_vers
 	return ok, err
 }
 
-// 【二开·审核流 PR3】版本化审核写回（§8.1）：所有审核处置走 expected_version CAS。
+// 【增强·审核流 PR3】版本化审核写回（§8.1）：所有审核处置走 expected_version CAS。
 // 版本翻转只有三种会推 content_version：正文编辑、pending→rejected、rejected→pending（§8.2）；
 // 批准转 open 是状态机迁移也推版本；review_note/pre_review/reviewed_version 属审核元数据，不推版本。
 
@@ -2646,7 +2646,7 @@ func reviewStatusOf(m map[string]any) string {
 }
 
 // AddProposedIntent 落一条待审意图（state=proposed，池领不走——Frontier/ClaimIntent 只认 open）。
-// 【二开·审核流 PR1】防御性补齐 review_status='pending'（调用方 createIntent 内核已写，双保险）；
+// 【增强·审核流 PR1】防御性补齐 review_status='pending'（调用方 createIntent 内核已写，双保险）；
 // executor='review' 占位与 pending_executor 由调用方保证。
 func (s *ExplorationStore) AddProposedIntent(payload map[string]any, priority int, anchors []int64, origin string) (int64, error) {
 	if origin == "" {
@@ -2661,4 +2661,4 @@ func (s *ExplorationStore) AddProposedIntent(payload map[string]any, priority in
 	return s.AddNode("intent", payload, priority, "proposed", origin, anchors)
 }
 
-// 【二开·P-INTENT·D3】止
+// 【增强·P-INTENT·D3】止

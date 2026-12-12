@@ -14,7 +14,7 @@ services:
       retries: 10
 
   artex:
-    # 从当前源码构建二开版本；不要用上游 latest 镜像替代本服务。
+    # 从当前源码构建增强版本；不要用上游 latest 镜像替代本服务。
     build:
       context: .
       dockerfile: Dockerfile.source

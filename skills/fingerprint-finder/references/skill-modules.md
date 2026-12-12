@@ -13,8 +13,8 @@
   - 识别 CMS 系统（WordPress、DedeCMS、Discuz 等）
   - 识别前端技术（Vue、React、jQuery 等）
   - 识别服务器组件（nginx、Apache、Tomcat 等）
-  - 深度探测二次开发系统的隐藏指纹
-  - **识别自研 / 二开 / 通用三类系统的差异化入口**
+  - 深度探测迭代开发系统的隐藏指纹
+  - **识别自研 / 增强 / 通用三类系统的差异化入口**
   - **识别 JS 加解密 / OAuth2 / SSO 等认证侧指纹**
   - **识别 WAF 品牌（阿里云/玄武盾/腾讯云/Cloudflare）**
   - **子域名探测（主站加固时子域名往往裸奔）**
@@ -92,7 +92,7 @@
 - **功能**：从本地 POC 库（约 2.5 万文件，跨源未去重，已冻结）中匹配目标系统的已知漏洞，弥补 agent 内置 POC 不足
 - **适用场景**：
   - 商业 OA 系统（用友 / 致远 / 泛微 / 通达 / 万户 / 金蝶 / 蓝凌 / JEPaaS 等）已知漏洞匹配
-  - 二开框架（人人权限框架 / JeecgBoot / 若依 RuoYi / CAS 单点登录）历史 nday + Shiro 反序列化
+  - 增强框架（人人权限框架 / JeecgBoot / 若依 RuoYi / CAS 单点登录）历史 nday + Shiro 反序列化
   - 通用组件（Struts2 / Shiro / Weblogic / Spring / Solr / Log4j / Fastjson 等）CVE POC
   - 开源 CMS（WordPress / Drupal / Joomla / DedeCMS / Discuz 等）历史漏洞
   - 短链接系统 / 表单系统（手动测试无通用 POC → api-tester 联动）
@@ -125,13 +125,13 @@
 **触发条件（满足任一即执行硬钩子）**：
 
 - `fingerprint-finder` 输出命中 **商业 OA**：用友 / 致远 / 泛微 / 通达 / 万户 / 金蝶 / 蓝凌 / JEPaaS
-- `fingerprint-finder` 输出命中 **二开框架**：人人权限框架(renren-fast/security) / JeecgBoot / 若依 RuoYi / CAS 单点登录
+- `fingerprint-finder` 输出命中 **增强框架**：人人权限框架(renren-fast/security) / JeecgBoot / 若依 RuoYi / CAS 单点登录
 - `fingerprint-finder` 输出命中 **通用组件**：Struts2 / Shiro / Weblogic / Solr / ActiveMQ / Fastjson / Spring / Log4j
 - `fingerprint-finder` 输出命中 **开源 CMS**：WordPress / Discuz / DedeCMS / Drupal / Joomla
 - 用户在 query 中直接给出 **CVE 编号**（独立复现场景）
 - 识别出 **WAF**（阿里云 / 玄武盾 / 腾讯云 / Cloudflare / AWS WAF）
 
-**二开框架关键词映射**：
+**增强框架关键词映射**：
 | 系统 | 指纹关键词 | poc-scan 检索词 |
 |---|---|---|
 | 人人权限框架 | `renren`、`rememberMe`、`/admin`、`/generator` | `renren`、`shiro` |
@@ -240,7 +240,7 @@
   - 盲注无回显，需要 DNSLog 截图
   - 截图失败 / 模糊 / 缺要素，需重做或补证
 - **综合利用率**：⭐⭐⭐⭐⭐
-  - 上游 sqli-tester / api-tester / sensitive-info-leak / poc-scan / response-modifier 等所有漏洞验证 skill 出图时 → 全部交由本 skill 处理
+  - 内置 sqli-tester / api-tester / sensitive-info-leak / poc-scan / response-modifier 等所有漏洞验证 skill 出图时 → 全部交由本 skill 处理
   - 加密场景下，与 decryption-strategies + complex-scenarios 协同
   - 与 MCP `evidence-screenshot-mcp` `take_evidence` 强绑定（最终截图）
 - **与 MCP 协同**：
@@ -273,7 +273,7 @@
 - **功能**：从本地 POC 库（约 2.5 万文件，跨源未去重，已冻结）中匹配目标系统的已知漏洞
 - **适用场景**：
   - 商业 OA 系统（用友/致远/泛微/通达/万户/金蝶/蓝凌/JEPaaS 等）
-  - 二开框架（人人权限框架/JeecgBoot/若依 RuoYi/CAS 单点登录）
+  - 增强框架（人人权限框架/JeecgBoot/若依 RuoYi/CAS 单点登录）
   - 通用组件（Struts2/Shiro/Weblogic/Spring/Solr/Log4j/Fastjson 等）
   - 开源 CMS（WordPress/Drupal/Joomla/DedeCMS/Discuz 等）
 - **触发词**：

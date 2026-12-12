@@ -4,8 +4,8 @@ import "testing"
 
 // 回归：更新链路只允许本仓库自己的 Release。
 //
-// 历史坑：Repo 曾指向上游 RuoJi6/ARTEX。上游 Release 是**另一套代码**，从那里
-// "更新"下来会把本仓库的二开功能（意图审批、情报、覆盖图、报表…）整体覆盖掉，
+// 历史坑：Repo 曾指向上游 内置。上游 Release 是**另一套代码**，从那里
+// "更新"下来会把本仓库的增强功能（意图审批、情报、覆盖图、报表…）整体覆盖掉，
 // 等于自毁。这条测试把「唯一更新源」钉死，谁改回去就红。
 func TestUpdateSourceIsOwnRepository(t *testing.T) {
 	const want = "steveopen1/ALKAID"

@@ -1,10 +1,10 @@
 package server
 
-// ═══ ARTEX 二开 · [审核流 PR3/PR5/§2.9.6 HTTP 集成测试] ═══
+// ═══ ALKAID 增强 · [审核流 PR3/PR5/§2.9.6 HTTP 集成测试] ═══
 // 覆盖人工审核 HTTP 面：approve（pending_executor 转正 + expected_version CAS）、
 // reject（退回修订三件套）、待审列表 DTO（content_version）、关闭审核守卫（409+数量）。
 // 需要 ARTEX_PG_DSN（无则 skip）。
-// 二开日期：2026-10-27
+// 日期：2026-10-27
 
 import (
 	"encoding/json"

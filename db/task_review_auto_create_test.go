@@ -5,7 +5,7 @@ package db
 // ReviewAuto 字段、INSERT 也不写 review_auto 列。后果：父任务开着自动处置，
 // 派生出的子任务却永远 review_auto=false，意图全堆到人工面板 —— 与
 // 「开了自动处置却不生效」是同一个故障，只是发生在子任务上。
-// 二开日期：2026-11-21
+// 日期：2026-11-21
 
 import "testing"
 

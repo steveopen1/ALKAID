@@ -89,7 +89,7 @@ HTML / JS 源码中暴露：
 | 游客/匿名 token | /guest /anonymous /visitor/token |
 | 短信/邮箱登录 | /sms/login /email/login |
 | 找回/重置密码 | /forgot /resetPassword /retrieve |
-| 第三方回调 | /callback /oauth/callback /sso/acs |
+| 第回调 | /callback /oauth/callback /sso/acs |
 | 切换租户/身份 | /switchTenant /impersonate /sudo |
 | 开发/调试发 token | /dev/token /test/login /mock/auth |
 

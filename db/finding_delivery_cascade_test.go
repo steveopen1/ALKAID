@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// TestFindingDeliveryTablesCascadeWithNode 验证 AntiFox 交付域三张表
+// TestFindingDeliveryTablesCascadeWithNode 验证  交付域三张表
 // （finding_enrichment / finding_evidence / finding_traffic）随探索节点一起被清理。
 //
 // 这三张表以**探索节点 id** 为键。删任务时节点随 exploration 级联删除；若这三张表

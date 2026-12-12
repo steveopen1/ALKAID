@@ -52,7 +52,7 @@ const mockTasks = structuredClone(D.tasks);
 const mockFindings = structuredClone(D.findings);
 const mockLLMRecords = structuredClone(D.llmRecords);
 const mockTaskTemplates = structuredClone(D.taskTemplates);
-// 【二开·P-TPL·U6】起 —— planner 模板 mock 样例（内置默认 + 一条自定义）
+// 【增强·P-TPL·U6】起 —— planner 模板 mock 样例（内置默认 + 一条自定义）
 const mockPlannerTemplates = [
   {
     id: 1,
@@ -73,7 +73,7 @@ const mockPlannerTemplates = [
     updated_at: "2026-10-21T01:00:00Z",
   },
 ];
-// 【二开·P-TPL·U6】止
+// 【增强·P-TPL·U6】止
 const mockTaskCategories = structuredClone(D.taskCategories);
 const mockConversations = structuredClone(D.conversations);
 const mockRetests: FindingRetest[] = [];
@@ -1082,7 +1082,7 @@ export async function mockHandle<T>(method: string, rawPath: string, body?: Body
 function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Record<string, unknown>): unknown {
   const task = q.get("task") ?? undefined;
 
-  // ── 知识库（AntiFox 证据驱动交付）──
+  // ── 知识库（ 证据驱动交付）──
   // 演示模式不落库，但端点形状必须与后端一致，否则页面会因 .map/.find 抛错白屏。
   if (seg[0] === "knowledge") {
     if (m === "GET" && seg.length === 1) {
@@ -1139,7 +1139,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     if (m === "POST" && seg[1] === "search") return { mode: "keyword", hits: [] };
   }
 
-  // ── 交付级报告（AntiFox）──
+  // ── 交付级报告（）──
   if (m === "GET" && path === "/report-settings") {
     return {
       company_name: "演示安全团队",
@@ -1154,10 +1154,10 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (m === "GET" && path === "/report-templates") return [];
   if (m === "GET" && path === "/report/status") return { status: "idle" };
 
-  // ── 计划任务（RuoJi6）──
+  // ── 计划任务（）──
   if (m === "GET" && path === "/schedules") return { schedules: [] };
 
-  // ── 通知推送（RuoJi6）──
+  // ── 通知推送（）──
   if (m === "GET" && path === "/notify/meta") {
     return {
       enabled: false,
@@ -1390,8 +1390,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       llm_failover_state: profileIDs.length ? "ready" : "default",
       source_task_ids: sourceTaskIDs,
       company_ids: companyIDs,
-      review_enabled: b.review_enabled === true, // 【二开·P-REVIEW·D2c】
-      asset_mode: typeof b.asset_mode === "string" && b.asset_mode ? b.asset_mode : "pentest", // 【二开·P-REVIEW·D12】
+      review_enabled: b.review_enabled === true, // 【增强·P-REVIEW·D2c】
+      asset_mode: typeof b.asset_mode === "string" && b.asset_mode ? b.asset_mode : "pentest", // 【增强·P-REVIEW·D12】
       share_global_assets: b.share_global_assets === true,
     };
     const numericTaskID = nextMockTaskAssetID++;
@@ -1424,7 +1424,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       id: mockTaskCategories.reduce((maximum, item) => Math.max(maximum, item.id), 0) + 1,
       name,
       task_count: 0,
-      default_review_enabled: false, // 【二开·P-REVIEW·D12】分类预设包
+      default_review_enabled: false, // 【增强·P-REVIEW·D12】分类预设包
       default_planner_template_id: 0,
       asset_mode: "pentest",
       created_at: now,
@@ -1436,7 +1436,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (seg[0] === "task-categories" && seg.length === 2 && m === "PATCH") {
     const category = mockTaskCategories.find((item) => item.id === Number(seg[1]));
     if (!category) throw new Error("任务分类不存在");
-    // 【二开·P-REVIEW·D12】name 与预设包可同时/单独更新
+    // 【增强·P-REVIEW·D12】name 与预设包可同时/单独更新
     if (b.name !== undefined) {
       const name = normalizedTemplateName(b.name);
       if (!name) throw new Error("分类名称不能为空");
@@ -1583,7 +1583,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     if (index >= 0) mockTaskTemplates.splice(index, 1);
     return { deleted: id };
   }
-  // 【二开·P-TPL·U6】起 —— planner 模板六端点 mock（03 册 S11）
+  // 【增强·P-TPL·U6】起 —— planner 模板六端点 mock（03 册 S11）
   if (path === "/planner-templates" && m === "GET") return { templates: mockPlannerTemplates };
   if (path === "/planner-templates" && m === "POST") {
     const now = new Date().toISOString();
@@ -1628,8 +1628,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     if (index >= 0) mockPlannerTemplates.splice(index, 1);
     return { deleted: id };
   }
-  // 【二开·P-TPL·U6】止
-  // 【二开·P-INTENT·U6】起 —— 审核五端点 mock（00 册 U6；样例数据带预审摘要/预选执行器/替代血缘）
+  // 【增强·P-TPL·U6】止
+  // 【增强·P-INTENT·U6】起 —— 审核五端点 mock（00 册 U6；样例数据带预审摘要/预选执行器/替代血缘）
   if (seg[0] === "tasks" && seg[2] === "review" && seg[3] === "proposed" && m === "GET") {
     return {
       intents: [
@@ -1684,8 +1684,8 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       ],
     };
   }
-  // 【二开·P-INTENT·U6】止
-  // 任务/资产关联情报（AntiFox 证据驱动交付）：形状必须与后端 IntelligencePage 一致。
+  // 【增强·P-INTENT·U6】止
+  // 任务/资产关联情报（ 证据驱动交付）：形状必须与后端 IntelligencePage 一致。
   // 此前 mock 没有这个路由，落到"读兜底 {}"——前端拿到 {} 后读 data.counts 直接抛
   // "Cannot convert undefined or null to object"，整个任务详情页白屏。
   if ((seg[0] === "tasks" || seg[0] === "assets") && seg[2] === "intelligence" && m === "GET") {

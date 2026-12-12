@@ -18,7 +18,7 @@ import (
 	"artex/report"
 	"artex/reportx"
 	"artex/traffic"
-	"artex/xlog" // 【二开·P-LOG】DEBUG 开关（04 册 H1）
+	"artex/xlog" // 【增强·P-LOG】DEBUG 开关（04 册 H1）
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,7 +66,7 @@ type Server struct {
 	jwtKey    []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
 	basicAuth basicAuthGate
 
-	// loginLimiter throttles login attempts per IP + account (AntiFox 暴力破解防护).
+	// loginLimiter throttles login attempts per IP + account ( 暴力破解防护).
 	loginLimiter *loginLimiter
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
@@ -107,7 +107,7 @@ type Server struct {
 	// 一旦 Thinking 段落 flush 成 activity（或工具/文本/结果开始），就清空。
 	// 全部读写都在 chatMu 下，和 chatBusy 同一把锁，避免额外同步原语。
 	chatReasoning map[string]string
-	// 【二开·审核流 PR1/§2.6】reviewRunner 句柄：add_review_intent / update_intent 送审后
+	// 【增强·审核流 PR1/§2.6】reviewRunner 句柄：add_review_intent / update_intent 送审后
 	// 即时唤醒审核轮（原 60s ticker 唯一唤醒源退化为兜底）。
 	reviewRunner *ReviewRunner
 	// chatCancel holds the cancel func for each in-flight conversation run (keyed by
@@ -202,7 +202,7 @@ type triggeredRun struct {
 	taskDesc    string                 // 任务描述(任务级,同任务相同);合并时只渲染一次
 	taskGoal    string                 // 任务目标(任务级,同任务相同);合并时只渲染一次
 	mergeable   bool                   // true for finding/goal event triggers (merge by taskID)
-	invocations []findingInvocationRef // 【二开·P-FINDING·触发器】finding 触发血缘
+	invocations []findingInvocationRef // 【增强·P-FINDING·触发器】finding 触发血缘
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string) *Server {
@@ -224,7 +224,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	m.scopeCheckerFactory = s.scopeCheckerForTask
 	// 代理层闸门是后置设置：forward proxy 在 Manager 构造时就建好了。
 	m.SetProxyScopeGate(s.proxyScopeGate)
-	// 【二开·P-EXEC·S1】engine.providerFn：执行器 agent 的 LLM 装配回调（走 providerForProfile 缓存链）
+	// 【增强·P-EXEC·S1】engine.providerFn：执行器 agent 的 LLM 装配回调（走 providerForProfile 缓存链）
 	s.engine.providerFn = s.providerForProfile
 	s.initSideQuestions()
 	if m.pg != nil {
@@ -280,7 +280,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return t, true
 		}
-		// 【二开·P-TPL·A4】起 —— planner 提示词四级链第③级：planner_templates 默认模板正文
+		// 【增强·P-TPL·A4】起 —— planner 提示词四级链第③级：planner_templates 默认模板正文
 		// （无默认行/读失败→""，落④内置兜底；P-LOG 由 plannerSystem 命中/回退行覆盖，此处仅读失败补一条 WARN）
 		agent.PlannerDefaultTemplateBodyFn = func() string {
 			body, err := m.pg.DefaultPlannerTemplateBody()
@@ -298,7 +298,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return body
 		}
-		// 【二开·P-TPL·A4】止
+		// 【增强·P-TPL·A4】止
 		// Wire DB-stored wrap-up (settlement) prompts. Empty column → built-in default.
 		agent.WrapupOverride = func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
@@ -340,9 +340,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// 放在 seedPrompts 之后（新库播种的是已去标识的代码默认，无需再改），
 		// 且只做等价替换、不重置默认 —— 用户对提示词的其它编辑必须保留。
 		s.migrateDeidentifyPrompts()
-		// 【二开·P-REVIEW·D9】起 —— 审核写工具 intercept ask 化（启用集+三条内置规则，幂等）
+		// 【增强·P-REVIEW·D9】起 —— 审核写工具 intercept ask 化（启用集+三条内置规则，幂等）
 		s.seedReviewIntercept()
-		// 【二开·P-REVIEW·D9】止
+		// 【增强·P-REVIEW·D9】止
 		s.seedOrchestrationTools()      // P2 跨任务编排工具 seed 进 tools 表(可按 agent 绑定)
 		s.backfillTaskDispatchTargets() // 旧内网任务按 description 中 finding #N / finding_id=N 回填资产去重目标
 		if err := s.seedFindingForensics(); err != nil {
@@ -363,11 +363,11 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		s.seedDemoReportTemplate() // 首启预置一个演示模版（marker 文件保证仅一次）
 		// Calendar scheduler starts after persisted tasks are restored.
-		// 【二开·P-REVIEW·S5】起 —— review 预审 runner（周期扫描待审意图，物理只读预审）
-		// 【二开·审核流 PR1/§2.6】server 持有句柄：送审/重送成功可经 wakeReviewRunner 即时唤醒
+		// 【增强·P-REVIEW·S5】起 —— review 预审 runner（周期扫描待审意图，物理只读预审）
+		// 【增强·审核流 PR1/§2.6】server 持有句柄：送审/重送成功可经 wakeReviewRunner 即时唤醒
 		s.reviewRunner = newReviewRunner(s)
 		go s.reviewRunner.Run(s.ctx)
-		// 【二开·P-REVIEW·S5】止
+		// 【增强·P-REVIEW·S5】止
 		// 漏洞 IM 推送投递引擎。与 Scheduler 并列但独立：推送的实时性要求(3s)
 		// 与触发器的业务节奏不同，且两者失败互不牵连——推送卡住不该影响 agent 触发。
 		go newNotifier(s).Run(s.ctx)
@@ -977,14 +977,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/task-templates", s.pgCreateTaskTemplate)
 	mux.HandleFunc("PATCH /api/task-templates/{id}", s.pgUpdateTaskTemplate)
 	mux.HandleFunc("DELETE /api/task-templates/{id}", s.pgDeleteTaskTemplate)
-	// 【二开·P-TPL·S11】起 —— 规划模板库五端点 + 试渲染干跑端点（实现见 server/planner_templates.go）
+	// 【增强·P-TPL·S11】起 —— 规划模板库五端点 + 试渲染干跑端点（实现见 server/planner_templates.go）
 	mux.HandleFunc("GET /api/planner-templates", s.pgListPlannerTemplates)
 	mux.HandleFunc("POST /api/planner-templates", s.pgCreatePlannerTemplate)
 	mux.HandleFunc("PATCH /api/planner-templates/{id}", s.pgUpdatePlannerTemplate)
 	mux.HandleFunc("DELETE /api/planner-templates/{id}", s.pgDeletePlannerTemplate)
 	mux.HandleFunc("POST /api/planner-templates/{id}/default", s.pgSetDefaultPlannerTemplate)
 	mux.HandleFunc("POST /api/planner-templates/validate", s.pgValidatePlannerTemplate)
-	// 【二开·P-TPL·S11】止
+	// 【增强·P-TPL·S11】止
 	mux.HandleFunc("GET /api/worker-templates", s.pgListWorkerTemplates)
 	mux.HandleFunc("POST /api/worker-templates", s.pgCreateWorkerTemplate)
 	mux.HandleFunc("PATCH /api/worker-templates/{id}", s.pgUpdateWorkerTemplate)
@@ -1015,7 +1015,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/task-archives", s.listTaskArchives)
 	mux.HandleFunc("GET /api/task-archives/{id}", s.getTaskArchive)
 	mux.HandleFunc("POST /api/tasks/{id}/archive", s.queueTaskArchive)
-	// 【二开·P-REVIEW·S6】起 —— 审核五端点（U3 ReviewPanel 数据源）
+	// 【增强·P-REVIEW·S6】起 —— 审核五端点（U3 ReviewPanel 数据源）
 	mux.HandleFunc("GET /api/tasks/{id}/review/proposed", s.reviewListProposed)
 	mux.HandleFunc("POST /api/tasks/{id}/review/{intentID}/approve", s.reviewApprove)
 	mux.HandleFunc("POST /api/tasks/{id}/review/{intentID}/reject", s.reviewReject)
@@ -1024,7 +1024,7 @@ func (s *Server) Handler() http.Handler {
 	// 意图审批全局审计：安全审计页与任务页「意图审批记录」共用。
 	mux.HandleFunc("GET /api/intent-reviews", s.intentReviewList)
 	mux.HandleFunc("GET /api/intent-reviews/pending", s.pendingIntentReviews)
-	// 【二开·P-REVIEW·S6】止
+	// 【增强·P-REVIEW·S6】止
 	mux.HandleFunc("POST /api/tasks/archive/batch", s.queueTaskArchivesBatch)
 	mux.HandleFunc("POST /api/task-archives/{id}/restore", s.queueTaskArchiveRestore)
 	mux.HandleFunc("POST /api/task-archives/restore/batch", s.restoreTaskArchivesBatch)
@@ -1137,7 +1137,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerFindingTraffic(mux)
 	s.registerRepeater(mux)
 	mux.HandleFunc("GET /api/exploration/findings/{id}", s.getFinding)
-	// ── AntiFox 证据驱动交付：漏洞富化 / 证据截图 / 流量包关联 ──
+	// ──  证据驱动交付：漏洞富化 / 证据截图 / 流量包关联 ──
 	mux.HandleFunc("GET /api/exploration/findings/{id}/detail", s.findingDetail)
 	mux.HandleFunc("PUT /api/exploration/findings/{id}", s.findingUpdate)
 	// 原始流量包（exchange）级关联：只存 exchange_id 引用，报文正文实时取。
@@ -1253,7 +1253,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/settings/proxy-pool/{id}/activate", s.activateProxyPool)
 	mux.HandleFunc("POST /api/tasks/{id}/proxy/test", s.testTaskProxy)
 	mux.HandleFunc("GET /api/report", s.getReport)
-	// ── AntiFox 知识库（两层 RAG：全局漏洞库 + 任务授权书）──
+	// ──  知识库（两层 RAG：全局漏洞库 + 任务授权书）──
 	mux.HandleFunc("GET /api/knowledge", s.listKnowledge)
 	mux.HandleFunc("POST /api/knowledge", s.createKnowledge)
 	mux.HandleFunc("GET /api/knowledge/{id}", s.getKnowledge)
@@ -1267,7 +1267,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/knowledge/config", s.saveKnowledgeConfig)
 	mux.HandleFunc("POST /api/knowledge/config/test", s.testKnowledgeEmbedder)
 	mux.HandleFunc("POST /api/knowledge/reindex", s.reindexKnowledge)
-	// ── AntiFox 证据驱动交付：交付级报告（docx / 三语）──
+	// ──  证据驱动交付：交付级报告（docx / 三语）──
 	mux.HandleFunc("POST /api/report/generate", s.generateReport)
 	mux.HandleFunc("GET /api/report/status", s.reportStatus)
 	mux.HandleFunc("GET /api/report/download", s.downloadReport)
@@ -2032,7 +2032,7 @@ type createTaskReq struct {
 	WorkerCount          int              `json:"worker_count,omitempty"`     // 本任务 Worker 数;0/省略=用全局默认;上限50
 	// InterceptRules 任务级资产拦截/允许规则(创建时录入,存 task_intercept_rules,不进全局表)。
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
-	// 【二开·P-INTENT·S7】起 —— 建任务四新字段（00 册 S7）
+	// 【增强·P-INTENT·S7】起 —— 建任务四新字段（00 册 S7）
 	PreAgent          string `json:"pre_agent,omitempty"`           // 种子意图预选执行器 executor_key（仅 seed_first_intent=true 时有意义）
 	PlannerPrompt     string `json:"planner_prompt,omitempty"`      // planner 提示词全文快照（≤32KB；与 planner_template_id 同传时本字段优先 K22）
 	PlannerTemplateID int64  `json:"planner_template_id,omitempty"` // 仅模板 id：建任务时取正文快照（03 册 S13）
@@ -2040,7 +2040,7 @@ type createTaskReq struct {
 	WorkerTemplateID  int64  `json:"worker_template_id,omitempty"`  // Worker 模板 id：建任务时取正文快照
 	ReviewEnabled     *bool  `json:"review_enabled,omitempty"`      // 任务级意图审核总开关（m03934/D2c；nil=未传→分类预设兜底→默认关）
 	AssetMode         string `json:"asset_mode,omitempty"`          // 资产图模式标签（m04039/D12；空=分类带出→pentest）
-	// 【二开·P-INTENT·S7】止
+	// 【增强·P-INTENT·S7】止
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
@@ -2082,7 +2082,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	}
 	req.CompanyIDs = companyIDs
 	reviewEnabled := req.ReviewEnabled != nil && *req.ReviewEnabled
-	// 【二开·P-REVIEW·D12】分类预设快照（m04039）：分类只给默认值——落任务字段后再改分类不影响本任务
+	// 【增强·P-REVIEW·D12】分类预设快照（m04039）：分类只给默认值——落任务字段后再改分类不影响本任务
 	if req.CategoryID != nil {
 		if cat, catErr := s.m.PG().GetTaskCategory(*req.CategoryID); catErr == nil && cat != nil {
 			if req.PlannerTemplateID == 0 && cat.DefaultPlannerTemplateID > 0 {
@@ -2100,7 +2100,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			if req.ReviewEnabled == nil && cat.DefaultReviewEnabled {
 				reviewEnabled = true // 场景预设"默认开审核"（人显式传了则以人为准）
 			}
-			// 【二开·P-SCENARIO·MERGE】种子意图预设快照（m03167 场景并入分类）：人显式传了则以人为准
+			// 【增强·P-SCENARIO·MERGE】种子意图预设快照（m03167 场景并入分类）：人显式传了则以人为准
 			if req.SeedFirstIntent == nil && cat.SeedFirstIntent {
 				seed := true
 				req.SeedFirstIntent = &seed
@@ -2146,7 +2146,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, fmt.Sprintf("Worker 运行数量最多 %d", db.MaxTaskWorkerCount))
 		return
 	}
-	// 【二开·P-TPL·S13】起 —— planner 提示词三级快照链（K22：手改 prompt > template_id 模板 > 默认模板）。
+	// 【增强·P-TPL·S13】起 —— planner 提示词三级快照链（K22：手改 prompt > template_id 模板 > 默认模板）。
 	// 解析结果快照进 options.PlannerPrompt → 落 tasks.planner_prompt_override（00 册 D2），
 	// 此后模板改/删/换默认都不影响本任务（D11-b 快照语义）；仍为空 → 运行期走 00 册 A4 链兜底。
 	pg := s.pg(w)
@@ -2160,7 +2160,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "规划提示词覆盖无效："+err.Error())
 			return
 		}
-		// 【二开·P-LOG·S13】快照来源=手改（K22 最高优先）。
+		// 【增强·P-LOG·S13】快照来源=手改（K22 最高优先）。
 		xlog.Debugf("[task] 提示词快照来源：手改 planner_prompt（%dB）", len(plannerPrompt))
 	} else if req.PlannerTemplateID > 0 {
 		tpl, err := pg.GetPlannerTemplate(req.PlannerTemplateID)
@@ -2178,7 +2178,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		plannerPrompt = tpl.Body // 快照：此后该模板改/删不影响本任务
-		// 【二开·P-LOG·S13】INFO 记模板快照（排障：这个任务的提示词是哪来的）。
+		// 【增强·P-LOG·S13】INFO 记模板快照（排障：这个任务的提示词是哪来的）。
 		log.Printf("[task] 提示词快照：模板 #%d %q（%dB；此后模板改/删不影响本任务）", tpl.ID, tpl.Name, len(tpl.Body))
 	} else {
 		body, err := defaultPlannerPrompt(pg)
@@ -2187,7 +2187,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		plannerPrompt = body // 默认模板（首任=内置默认）快照；表为空则 ''，落 A4 运行时链兜底
-		// 【二开·P-LOG·S13】快照来源=默认模板。
+		// 【增强·P-LOG·S13】快照来源=默认模板。
 		xlog.Debugf("[task] 提示词快照来源：默认模板（%dB）", len(body))
 	}
 	workerPrompt := strings.TrimSpace(req.WorkerPrompt)
@@ -2218,7 +2218,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		workerPrompt = body
 		xlog.Debugf("[task] Worker 提示词快照来源：默认模板（%dB）", len(body))
 	}
-	// 【合并】worker_count 上限统一走 db.MaxTaskWorkerCount（RuoJi6 的硬上限），
+	// 【合并】worker_count 上限统一走 db.MaxTaskWorkerCount（ 的硬上限），
 	// 与 db 层校验口径一致；负数/超限均在此拦下。
 	if req.WorkerCount < 0 {
 		writeErr(w, 400, "worker_count 不能为负数（0=跟随全局）")
@@ -2228,14 +2228,14 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, fmt.Sprintf("worker_count 最多 %d（0=跟随全局）", db.MaxTaskWorkerCount))
 		return
 	}
-	// 【二开·P-TPL·S13】止
+	// 【增强·P-TPL·S13】止
 
-	// 【二开·P-INTENT·S7】起 —— 四新字段校验（00 册 S7）
-	// 【二开·P-LOG·S13】DEBUG 记二开字段入参（排障：建任务 400 是哪儿拦的）。
-	xlog.Debugf("[task] createTask 二开字段：pre_agent=%q planner_prompt=%dB planner_template_id=%d worker_count=%d review_enabled=%v", req.PreAgent, len(strings.TrimSpace(req.PlannerPrompt)), req.PlannerTemplateID, req.WorkerCount, reviewEnabled)
+	// 【增强·P-INTENT·S7】起 —— 四新字段校验（00 册 S7）
+	// 【增强·P-LOG·S13】DEBUG 记增强字段入参（排障：建任务 400 是哪儿拦的）。
+	xlog.Debugf("[task] createTask 增强字段：pre_agent=%q planner_prompt=%dB planner_template_id=%d worker_count=%d review_enabled=%v", req.PreAgent, len(strings.TrimSpace(req.PlannerPrompt)), req.PlannerTemplateID, req.WorkerCount, reviewEnabled)
 	if req.PreAgent != "" {
 		if err := validatePreAgent(s.m.PG(), req.PreAgent); err != nil {
-			// 【二开·P-LOG·S7】pre_agent 校验不予通过（WARN 级；排障：建任务 400 是哪儿拦的）
+			// 【增强·P-LOG·S7】pre_agent 校验不予通过（WARN 级；排障：建任务 400 是哪儿拦的）
 			log.Printf("[task] createTask 不予通过 ⚠ pre_agent=%q 无效（须为已启用自定义 agent 声明的 executor_key）", req.PreAgent)
 			writeErr(w, 400, fmt.Sprintf("前置执行器 %q 不可用（须为已启用自定义 agent 的 executor_key）", req.PreAgent))
 			return
@@ -2250,8 +2250,8 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		ShareGlobalAssets: req.ShareGlobalAssets,
 		Remark:            remark,
 		Schedule:          schedule,
-		// 【二开·P-INTENT·S7】透传（K22：prompt 快照优先于模板 id）
-		// 【二开·P-TPL·S13】PlannerPrompt 改传快照链解析结果（手改/模板/默认模板正文）
+		// 【增强·P-INTENT·S7】透传（K22：prompt 快照优先于模板 id）
+		// 【增强·P-TPL·S13】PlannerPrompt 改传快照链解析结果（手改/模板/默认模板正文）
 		PreAgent: req.PreAgent, PlannerPrompt: plannerPrompt,
 		PlannerTemplateID: req.PlannerTemplateID, WorkerCount: req.WorkerCount,
 		WorkerPrompt: workerPrompt, WorkerTemplateID: req.WorkerTemplateID,
@@ -2269,7 +2269,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErrRedacted(w, 500, err.Error())
 		return
 	}
-	// 【二开·P-LOG·S13】INFO 记建任务全貌（在既有 [task] 行上补二开字段）。
+	// 【增强·P-LOG·S13】INFO 记建任务全貌（在既有 [task] 行上补增强字段）。
 	log.Printf("[task] 新建任务 #%s «%s» 目标: %s（pre_agent=%q 	worker_count=%d planner_template_id=%d review_enabled=%v asset_mode=%s）", t.ID, req.Description, req.Goal, req.PreAgent, req.WorkerCount, req.PlannerTemplateID, reviewEnabled, assetMode)
 	// 共享的建后流程(seed + 种子意图 + 后台目标分解 + engine.Run),与 spawn_task 复用同一段。
 	// launchTask 内部异步,不阻塞 UI —— 目标分解在后台可见地进行。
@@ -2463,9 +2463,9 @@ func (s *Server) seed(t *Task, text string) {
 // origin fact (RelDerivedFrom) so it still traces back to a fact node. Best-effort —
 // a failure just falls back to the normal planner-driven flow.
 func (s *Server) seedFirstIntent(t *Task) {
-	// ═══ ARTEX 二开 · [P-INTENT·S10 种子意图改造] ═══
+	// ═══ ALKAID 增强 · [P-INTENT·S10 种子意图改造] ═══
 	// 功能介绍：种子意图永远 open 落库（m00973：seed_review 废除，种子不送审）；pre_agent 非空时 payload.executor=executor_key 直发自定义 agent；不设 pre_agent 走现状 AddIntent 路径零变化（K23）
-	// 二开日期：2026-10-21
+	// 日期：2026-10-21
 	summary := fmt.Sprintf("完成任务目标：%s（任务：%s）", t.Goal, t.Description)
 	payload := map[string]any{"summary": summary}
 	if t.PreAgent != "" { // D7 字段（00 册）：预选执行器，池领取时 pickExecutor（S1）读取路由
@@ -4521,7 +4521,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.EgressProbeURL != nil {
-		// 【RuoJi6】探测 URL 校验：只放行绝对 http(s) 且非本机/链路本地地址。
+		// 【】探测 URL 校验：只放行绝对 http(s) 且非本机/链路本地地址。
 		value := strings.TrimSpace(*req.EgressProbeURL)
 		if value != "" {
 			checked, err := validateProbeURL(value)

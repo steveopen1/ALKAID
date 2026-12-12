@@ -184,7 +184,7 @@ next: combine_all_apis
 | 游客/匿名 token | /guest /anonymous /visitor/token | 权限是否等同正式用户 |
 | 短信/邮箱登录 | /sms/login /email/login | 验证码回显、爆破限制、固定码 |
 | 找回/重置密码 | /forgot /resetPassword /retrieve | reset token 是否可猜/可换 userid |
-| 第三方回调 | /callback /oauth/callback /sso/acs | 见 g；code 重放 |
+| 第回调 | /callback /oauth/callback /sso/acs | 见 g；code 重放 |
 | 切换租户/身份 | /switchTenant /impersonate /sudo | 普通用户调是否提权 |
 | 开发/调试发 token | /dev/token /test/login /mock/auth | 生产残留 |
 | 微信/小程序 | code2session / wx/login | openid 绑定劫持、unionid 替换 |

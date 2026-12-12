@@ -19,7 +19,7 @@ import (
 // behavior is identical until a user edits a prompt in the UI.
 var PromptOverride func(agentKey string) (string, bool)
 
-// 【二开·P-TPL·A4】起 —— PlannerDefaultTemplateBodyFn 是 planner 提示词四级链第③级
+// 【增强·P-TPL·A4】起 —— PlannerDefaultTemplateBodyFn 是 planner 提示词四级链第③级
 // （planner_templates 默认模板正文）的运行时来源；server 启动时接线到 pg.DefaultPlannerTemplateBody。
 // nil 或返回 "" → 落第④级内置默认（plannerDefaultTmpl）。
 var PlannerDefaultTemplateBodyFn func() string
@@ -27,7 +27,7 @@ var PlannerDefaultTemplateBodyFn func() string
 // WorkerDefaultTemplateBodyFn 是 Worker 四级提示词链的模板库默认值。
 var WorkerDefaultTemplateBodyFn func() string
 
-// 【二开·P-TPL·A4】止
+// 【增强·P-TPL·A4】止
 
 // OpsecEnabled is wired by the server to the persisted global setting. Keeping
 // the block here makes it a code-owned runtime tail: database-edited prompts

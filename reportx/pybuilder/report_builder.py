@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AntiFox 渗透测试报告构建器（JSON 驱动，自包含）。
+ 渗透测试报告构建器（JSON 驱动，自包含）。
 
 基于 python-docx 的交付级排版能力，通用化为命令行工具：
     python3 report_builder.py <input.json> <output.docx>

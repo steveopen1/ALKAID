@@ -792,7 +792,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.searchAllWorkerTraces(), t.getWorkerTrace(),
 		// node_detail：worker 拿到 intent_id/节点 id 后可查该节点完整详情（配合上面的回看）。
 		t.nodeDetail(),
-		// 【AntiFox 知识库】search_knowledge / list_knowledge_categories：
+		// 【 知识库】search_knowledge / list_knowledge_categories：
 		// worker 执行前可检索全局漏洞库与本任务专属资料（授权书/评分规则/检查项），
 		// 让方法选择与判定标准有据可依，而不是凭记忆猜。
 		t.searchKnowledge(), t.listKnowledgeCategories(),
@@ -805,7 +805,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 	return []actool.CoreTool{
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
-		t.listIntents(),  // 【二开·LIST-INTENTS·A3】mainagent 默认绑定
+		t.listIntents(),  // 【增强·LIST-INTENTS·A3】mainagent 默认绑定
 		t.expandDigest(), // cold-digest §6.1
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.addHint(), t.addIntent(),
 		// update_intent/cancel_intent：人可修订/取消 open 意图（驳回稿修订权在 planner，§5.4）。
@@ -822,7 +822,7 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
 		t.listUntestedAssets(),
-		// 【AntiFox 知识库】规划期可检索知识库以确定方法论与判定标准。
+		// 【 知识库】规划期可检索知识库以确定方法论与判定标准。
 		t.searchKnowledge(), t.listKnowledgeCategories(),
 	}
 }

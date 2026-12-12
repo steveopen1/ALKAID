@@ -24,7 +24,7 @@ import (
 // complete runs one system+user → text completion on the report-role LLM profile.
 // Returns an error when no profile is configured (caller falls back to skeleton).
 //
-// 【合并说明】AntiFox 原实现走其自研 engine/agentcore.Run；本仓库保留 ARTEX 原生的
+// 【合并说明】 原实现走其自研 engine/agentcore.Run；本仓库保留 ARTEX 原生的
 // planner-worker 双图架构（无 engine/ 目录），故这里改用 artex-ld 的
 // agent.Config → llm.Provider → Complete 单轮调用。语义等价：一次 system + 一次 user、
 // 无工具、只取正文，且**不依赖任何被重写的 agent 内核**。

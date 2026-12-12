@@ -63,7 +63,7 @@ import { DistributionBar, RankBars, type VizTone } from "@/components/biz-viz";
 import { DateSelect } from "@/components/date-select";
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { RefreshingBar } from "@/components/loading-indicator";
-// 【二开·P-TPL·U2】起
+// 【增强·P-TPL·U2】起
 import { PlannerTemplateControls, WorkerTemplateControls } from "@/components/prompt-template-controls";
 import { RemarkEditor } from "@/components/remark-editor";
 import { SelectAllControl, SelectAllToolbarButton } from "@/components/select-all-control";
@@ -71,9 +71,9 @@ import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
 import { TaskTemplateControls } from "@/components/task-template-controls";
-// 【二开·P-TPL·U2】止
-// 【二开·P-SCENARIO·U3】起 —— 任务管理页直接打开场景管理面板（场景=建任务预设打包）
-// 【二开·P-SCENARIO·U3】止
+// 【增强·P-TPL·U2】止
+// 【增强·P-SCENARIO·U3】起 —— 任务管理页直接打开场景管理面板（场景=建任务预设打包）
+// 【增强·P-SCENARIO·U3】止
 import { TimeSelect } from "@/components/time-select";
 import {
   AlertDialog,
@@ -126,7 +126,7 @@ import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"; // 【二开·P-INTENT·U2】种子执行方式 RadioGroup
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"; // 【增强·P-INTENT·U2】种子执行方式 RadioGroup
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -152,14 +152,14 @@ import { archivePhaseLabel } from "@/lib/archive-phase";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { type SortDirection, useStoredSortPreference } from "@/lib/sort-preference";
 import type {
-  Agent, // 【二开·P-INTENT·U2】执行器下拉列表类型
+  Agent, // 【增强·P-INTENT·U2】执行器下拉列表类型
   AssetInterceptRuleInput,
   ChatAttachment,
   Company,
   DeleteTaskOptions,
   DeleteTaskResult,
   LLMProfile,
-  PlannerTemplate, // 【二开·P-REVIEW·D12】分类预设模板下拉
+  PlannerTemplate, // 【增强·P-REVIEW·D12】分类预设模板下拉
   ScheduleInput,
   Task,
   TaskArchive,
@@ -429,8 +429,8 @@ export default function TasksPage() {
   const listFetchedAtSec = React.useRef(0);
   const [batchControlling, setBatchControlling] = React.useState<"pause" | "resume" | null>(null);
   const [movingCategory, setMovingCategory] = React.useState(false);
-  // 【二开·P-SCENARIO·MERGE】场景管理=分类管理面板（m03167 合并）；场景预设字段在 CategoryManagementSheet 内维护
-  // 【二开·P-SCENARIO·U3】止
+  // 【增强·P-SCENARIO·MERGE】场景管理=分类管理面板（m03167 合并）；场景预设字段在 CategoryManagementSheet 内维护
+  // 【增强·P-SCENARIO·U3】止
   const [visibleColumns, setVisibleColumns] = React.useState<Record<TaskColumnKey, boolean>>(DEFAULT_TASK_COLUMNS);
   React.useEffect(() => {
     const raw = getLocalStorageValue(TASK_COLUMNS_PREFERENCE_KEY);
@@ -3254,13 +3254,13 @@ function CategoryManagementSheet({
   const [open, setOpen] = React.useState(false);
   const [selectedView, setSelectedView] = React.useState<CategoryManagementView>("new");
   const [draftName, setDraftName] = React.useState("");
-  // 【二开·P-REVIEW·D12】起 —— 分类预设包编辑态（m04039）
+  // 【增强·P-REVIEW·D12】起 —— 分类预设包编辑态（m04039）
   const [draftReviewEnabled, setDraftReviewEnabled] = React.useState(false);
   const [draftTemplateID, setDraftTemplateID] = React.useState(0);
   const [draftWorkerTemplateID, setDraftWorkerTemplateID] = React.useState(0);
   const [draftAssetMode, setDraftAssetMode] = React.useState("pentest");
   const [draftDescription, setDraftDescription] = React.useState("");
-  // 【二开·P-SCENARIO·MERGE】种子意图预设编辑态（m03167 场景并入分类）
+  // 【增强·P-SCENARIO·MERGE】种子意图预设编辑态（m03167 场景并入分类）
   const [draftSeedFirstIntent, setDraftSeedFirstIntent] = React.useState(false);
   const [draftSeedExecutor, setDraftSeedExecutor] = React.useState("");
   const [presetAgents, setPresetAgents] = React.useState<Agent[]>([]);
@@ -3281,7 +3281,7 @@ function CategoryManagementSheet({
       .then((l) => setPresetAgents(l.filter((a) => a.executor_key)))
       .catch(() => {});
   }, [open]);
-  // 【二开·P-REVIEW·D12】止
+  // 【增强·P-REVIEW·D12】止
   const [saving, setSaving] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -3329,13 +3329,13 @@ function CategoryManagementSheet({
   const selectCategory = (category: TaskCategory) => {
     setSelectedView(category.id);
     setDraftName(category.name);
-    // 【二开·P-REVIEW·D12】带出预设包
+    // 【增强·P-REVIEW·D12】带出预设包
     setDraftReviewEnabled(category.default_review_enabled ?? false);
     setDraftTemplateID(category.default_planner_template_id ?? 0);
     setDraftWorkerTemplateID(category.default_worker_template_id ?? 0);
     setDraftAssetMode(category.asset_mode || "pentest");
     setDraftDescription(category.default_description ?? "");
-    // 【二开·P-SCENARIO·MERGE】带出种子意图预设
+    // 【增强·P-SCENARIO·MERGE】带出种子意图预设
     setDraftSeedFirstIntent(category.seed_first_intent ?? false);
     setDraftSeedExecutor(category.seed_executor ?? "");
   };
@@ -3348,7 +3348,7 @@ function CategoryManagementSheet({
   const startNew = () => {
     setSelectedView("new");
     setDraftName("");
-    // 【二开·P-REVIEW·D12】重置预设包
+    // 【增强·P-REVIEW·D12】重置预设包
     setDraftReviewEnabled(false);
     setDraftTemplateID(0);
     setDraftWorkerTemplateID(0);
@@ -3365,7 +3365,7 @@ function CategoryManagementSheet({
     try {
       if (selectedView === "new") {
         const created = await api.createTaskCategory(name);
-        // 【二开·P-REVIEW·D12】创建后立即写预设包（m04039）
+        // 【增强·P-REVIEW·D12】创建后立即写预设包（m04039）
         await api.renameTaskCategory(created.id, {
           default_review_enabled: draftReviewEnabled,
           default_planner_template_id: draftTemplateID,
@@ -3534,7 +3534,7 @@ function CategoryManagementSheet({
                       </FieldDescription>
                     </Field>
                   )}
-                  {/* 【二开·P-REVIEW·D12】起 —— 分类预设包（m04039）：建任务选中本分类时带出三默认 */}
+                  {/* 【增强·P-REVIEW·D12】起 —— 分类预设包（m04039）：建任务选中本分类时带出三默认 */}
                   {selectedView !== "uncategorized" && (
                     <Field>
                       <FieldLabel>场景预设（建任务默认值）</FieldLabel>
@@ -3603,7 +3603,7 @@ function CategoryManagementSheet({
                           rows={2}
                         />
                       </div>
-                      {/* 【二开·P-SCENARIO·MERGE】起 —— 种子意图预设：建任务带出「直接下发首个意图」+可选自定义执行器 */}
+                      {/* 【增强·P-SCENARIO·MERGE】起 —— 种子意图预设：建任务带出「直接下发首个意图」+可选自定义执行器 */}
                       <label htmlFor="cat-seed-intent" className="flex items-center gap-2 text-sm">
                         <Checkbox
                           id="cat-seed-intent"
@@ -3633,13 +3633,13 @@ function CategoryManagementSheet({
                           </Select>
                         </div>
                       )}
-                      {/* 【二开·P-SCENARIO·MERGE】止 */}
+                      {/* 【增强·P-SCENARIO·MERGE】止 */}
                       <FieldDescription>
                         仅作建任务时的默认值（快照进任务）；之后改场景预设不影响在建任务。
                       </FieldDescription>
                     </Field>
                   )}
-                  {/* 【二开·P-REVIEW·D12】止 */}
+                  {/* 【增强·P-REVIEW·D12】止 */}
                   {selectedView !== "new" && (
                     <Field>
                       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -3762,20 +3762,20 @@ function CreateTaskSheet({
   const [timeoutMin, setTimeoutMin] = React.useState(""); // 任务级超时(分钟);空/0 = 不限时
   const [heartbeatMin, setHeartbeatMin] = React.useState("10"); // planner 心跳(分钟);默认10,下限10(与后端一致)
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认关闭,走标准先规划再执行
-  const [reviewEnabled, setReviewEnabled] = React.useState(false); // 【二开·P-REVIEW·D2c】任务级意图审核总开关（m03934；默认关）
-  const [assetMode, setAssetMode] = React.useState("pentest"); // 【二开·P-REVIEW·D12】资产模式（m04039：选分类带出，可改）
-  // 【二开·P-TPL·U2】起 —— planner 模板/提示词覆盖/worker 数三控件状态
+  const [reviewEnabled, setReviewEnabled] = React.useState(false); // 【增强·P-REVIEW·D2c】任务级意图审核总开关（m03934；默认关）
+  const [assetMode, setAssetMode] = React.useState("pentest"); // 【增强·P-REVIEW·D12】资产模式（m04039：选分类带出，可改）
+  // 【增强·P-TPL·U2】起 —— planner 模板/提示词覆盖/worker 数三控件状态
   const [plannerTemplateID, setPlannerTemplateID] = React.useState<number | null>(null); // 选中的规划模板；null=跟随模板库默认
   const [plannerPrompt, setPlannerPrompt] = React.useState(""); // 规划提示词覆盖；''=不覆盖（选模板后自动灌入正文，可再手改）
   const [workerTemplateID, setWorkerTemplateID] = React.useState<number | null>(null);
   const [workerPrompt, setWorkerPrompt] = React.useState("");
   const [workerCount, setWorkerCount] = React.useState(""); // 任务级 worker 数输入态；''=0=跟随全局默认
-  // 【二开·P-TPL·U2】止
-  // 【二开·P-INTENT·U2】起 —— 种子意图预选执行器（K23 opt-in，默认 worker；m00973：种子不送审，选中即直发）
+  // 【增强·P-TPL·U2】止
+  // 【增强·P-INTENT·U2】起 —— 种子意图预选执行器（K23 opt-in，默认 worker；m00973：种子不送审，选中即直发）
   const [preAgent, setPreAgent] = React.useState("");
   const [execMode, setExecMode] = React.useState<"worker" | "custom">("worker");
   const [executorAgents, setExecutorAgents] = React.useState<Agent[]>([]);
-  // 【二开·P-INTENT·U2】止
+  // 【增强·P-INTENT·U2】止
   const [shareGlobalAssets, setShareGlobalAssets] = React.useState(false);
   const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 资产覆盖度功能;默认开。关闭=不计算/展示覆盖度、不累积范围、隐藏范围类工具(company 关联不受影响)
   const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 任务级资产拦截规则(仅本任务生效,不进全局表)
@@ -3854,7 +3854,7 @@ function CreateTaskSheet({
         name: name.trim(),
         remark: remark.trim(),
         categoryId: categoryID,
-        assetMode, // 【二开·P-REVIEW·D12】
+        assetMode, // 【增强·P-REVIEW·D12】
         description: description.trim(),
         goal: goal.trim(),
         llmProfileIds: llmProfileIDs.map(Number),
@@ -3862,18 +3862,18 @@ function CreateTaskSheet({
         companyIds: companyIDs,
         timeoutSeconds: timeoutSec,
         seedFirstIntent,
-        // 【二开·P-INTENT·U2】起 —— 种子意图预选执行器透传（选中即种子带 payload.executor 直发 open，不经审核，m00973）
+        // 【增强·P-INTENT·U2】起 —— 种子意图预选执行器透传（选中即种子带 payload.executor 直发 open，不经审核，m00973）
         preAgent: seedFirstIntent && execMode === "custom" ? preAgent : "",
-        // 【二开·P-INTENT·U2】止
+        // 【增强·P-INTENT·U2】止
         planHeartbeatSeconds: heartbeatSec,
         coverageEnabled,
-        // 【二开·P-TPL·U2】起
+        // 【增强·P-TPL·U2】起
         plannerPrompt: plannerPrompt.trim(),
         plannerTemplateId: plannerTemplateID ?? 0,
         workerPrompt: workerPrompt.trim(),
         workerTemplateId: workerTemplateID ?? 0,
-        // 【二开·P-TPL·U2】止
-        reviewEnabled, // 【二开·P-REVIEW·D2c】
+        // 【增强·P-TPL·U2】止
+        reviewEnabled, // 【增强·P-REVIEW·D2c】
         shareGlobalAssets,
         workerCount: workerCountNum,
         schedule: scheduleEnabled ? { ...schedule, task_ids: [] } : undefined,
@@ -3894,16 +3894,16 @@ function CreateTaskSheet({
       setTimeoutMin("");
       setHeartbeatMin("10");
       setSeedFirstIntent(false);
-      // 【二开·P-TPL·U2】起
+      // 【增强·P-TPL·U2】起
       setPlannerTemplateID(null);
       setPlannerPrompt("");
       setWorkerTemplateID(null);
       setWorkerPrompt("");
       setWorkerCount("");
-      // 【二开·P-TPL·U2】止
-      setReviewEnabled(false); // 【二开·P-REVIEW·D2c】
-      setAssetMode("pentest"); // 【二开·P-REVIEW·D12】
-      // 【二开·P-INTENT·U2】种子执行方式子区状态复位
+      // 【增强·P-TPL·U2】止
+      setReviewEnabled(false); // 【增强·P-REVIEW·D2c】
+      setAssetMode("pentest"); // 【增强·P-REVIEW·D12】
+      // 【增强·P-INTENT·U2】种子执行方式子区状态复位
       setPreAgent("");
       setExecMode("worker");
       setCoverageEnabled(true);
@@ -4001,7 +4001,7 @@ function CreateTaskSheet({
                 value={categoryID}
                 onValueChange={(v) => {
                   setCategoryID(v);
-                  // 【二开·P-REVIEW·D12】分类预设快照（m04039）：带出三默认，人仍可改
+                  // 【增强·P-REVIEW·D12】分类预设快照（m04039）：带出三默认，人仍可改
                   const cat = categories.find((c) => c.id === v);
                   if (cat) {
                     setReviewEnabled(cat.default_review_enabled ?? false);
@@ -4015,7 +4015,7 @@ function CreateTaskSheet({
                     if (!workerPrompt.trim() && (cat.default_worker_template_id ?? 0) > 0) {
                       setWorkerTemplateID(cat.default_worker_template_id ?? null);
                     }
-                    // 【二开·P-SCENARIO·MERGE】种子意图预设带出（m03167 场景并入分类）
+                    // 【增强·P-SCENARIO·MERGE】种子意图预设带出（m03167 场景并入分类）
                     setSeedFirstIntent(cat.seed_first_intent ?? false);
                     if (cat.seed_first_intent && (cat.seed_executor ?? "")) {
                       setExecMode("custom");
@@ -4033,7 +4033,7 @@ function CreateTaskSheet({
                 可选，单个场景；用于任务列表筛选和归档，并带出场景预设（模板/审核/种子意图等建任务默认值，带出后仍可逐项调整）。
               </FieldDescription>
             </Field>
-            {/* 【二开·P-REVIEW·D12】起 —— 资产模式选择（m04039 占位） */}
+            {/* 【增强·P-REVIEW·D12】起 —— 资产模式选择（m04039 占位） */}
             <Field>
               <FieldLabel htmlFor="asset-mode">资产模式</FieldLabel>
               <Select value={assetMode} onValueChange={setAssetMode}>
@@ -4050,7 +4050,7 @@ function CreateTaskSheet({
                 资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。
               </FieldDescription>
             </Field>
-            {/* 【二开·P-REVIEW·D12】止 */}
+            {/* 【增强·P-REVIEW·D12】止 */}
             <FieldSet>
               <FieldLegend>计划启动（可选）</FieldLegend>
               <label htmlFor="task-schedule-enabled" className="flex items-center gap-2 text-sm">
@@ -4286,7 +4286,7 @@ function CreateTaskSheet({
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
                 高级设置
-                {/* 【二开·P-TPL·U2】尾注加「规划」 */}
+                {/* 【增强·P-TPL·U2】尾注加「规划」 */}
                 <span className="text-muted-foreground ml-auto text-xs font-normal">超时 · 心跳 · 规划 · 首个意图</span>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-5 pt-5">
@@ -4321,7 +4321,7 @@ function CreateTaskSheet({
                     worker）。下限 10 分钟。
                   </p>
                 </div>
-                {/* 【二开·P-TPL·U2】起 —— 规划模板/提示词覆盖/Worker 数量三控件（样例 planner模板样例.html 转换） */}
+                {/* 【增强·P-TPL·U2】起 —— 规划模板/提示词覆盖/Worker 数量三控件（样例 planner模板样例.html 转换） */}
                 <PlannerTemplateControls
                   plannerTemplateID={plannerTemplateID}
                   onPlannerTemplateIDChange={setPlannerTemplateID}
@@ -4338,7 +4338,7 @@ function CreateTaskSheet({
                   onWorkerPromptChange={setWorkerPrompt}
                   portalContainer={sheetContentRef}
                 />
-                {/* 【二开·P-TPL·U2】止 */}
+                {/* 【增强·P-TPL·U2】止 */}
                 <div className="grid gap-2">
                   <Label htmlFor="worker-count">Worker 运行数量（可选）</Label>
                   <Input
@@ -4370,9 +4370,9 @@ function CreateTaskSheet({
                     接手判定/补充。CTF 等常一个 work 直接解决的场景推荐开启；关闭则走标准的先规划再执行。
                   </p>
                 </div>
-                {/* ═══ ARTEX 二开 · [P-INTENT·U2 种子意图执行方式子区] ═══
+                {/* ═══ ALKAID 增强 · [P-INTENT·U2 种子意图执行方式子区] ═══
                     功能介绍：种子意图勾选后展开——执行方式 RadioGroup（默认 worker / 自定义执行器）+ executor Select；选中即种子带 payload.executor 直发 open，池领取后 pickExecutor 路由，全程无审核停留（m00973）
-                    二开日期：2026-10-21 */}
+                    日期：2026-10-21 */}
                 {seedFirstIntent && (
                   <div className="ml-6 grid gap-3 rounded-lg border bg-muted/40 p-3">
                     <Label className="text-sm">执行方式</Label>
@@ -4429,7 +4429,7 @@ function CreateTaskSheet({
                     )}
                   </div>
                 )}
-                {/* 【二开·P-REVIEW·D2c】起 —— 意图审核总开关（m03934：默认关；开=该任务挂审核 tab，review agent 用任务 LLM 预审/会话/自动处置） */}
+                {/* 【增强·P-REVIEW·D2c】起 —— 意图审核总开关（m03934：默认关；开=该任务挂审核 tab，review agent 用任务 LLM 预审/会话/自动处置） */}
                 <div className="grid gap-2">
                   <label htmlFor="review-enabled" className="flex items-center gap-2 text-sm">
                     <Checkbox
@@ -4445,7 +4445,7 @@ function CreateTaskSheet({
                     planner 直发执行，无审核停留，runner 不扫描本任务。
                   </p>
                 </div>
-                {/* 【二开·P-REVIEW·D2c】止 */}
+                {/* 【增强·P-REVIEW·D2c】止 */}
                 <div className="grid gap-2">
                   <label htmlFor="coverage-enabled" className="flex items-center gap-2 text-sm">
                     <Checkbox

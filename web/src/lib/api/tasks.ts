@@ -151,7 +151,7 @@ function normAll(v: string | undefined): string {
 }
 
 export const tasksApi = {
-  // ---- 漏洞↔原始流量包关联（AntiFox 语义：只存 exchange_id 引用，报文正文实时取）----
+  // ---- 漏洞↔原始流量包关联（ 语义：只存 exchange_id 引用，报文正文实时取）----
   // 注意与上面的「快照式」绑定（getFindingTraffic / bindFindingTraffic / editFindingTraffic /
   // removeFindingTraffic，路径同为 /traffic）区分：那套把报文复制成不可变快照存库，这套只引用。
   // 后端用 /traffic-exchanges 独立命名空间承载，避免同模式重复注册。
@@ -196,16 +196,16 @@ export const tasksApi = {
     coverageEnabled?: boolean;
     interceptRules?: AssetInterceptRuleInput[];
     schedule?: ScheduleInput;
-    // 【二开·P-INTENT·U1】起 —— createTask 四新字段透传（00 册 S7）
+    // 【增强·P-INTENT·U1】起 —— createTask 四新字段透传（00 册 S7）
     preAgent?: string; // 种子意图预选执行器 executor_key（配合 seedFirstIntent）
     plannerPrompt?: string; // planner 提示词全文快照（≤32KB；同传 plannerTemplateId 时本字段优先 K22）
     plannerTemplateId?: number; // 仅模板 id：后端取正文快照（03 册 S13）
     workerPrompt?: string; // Worker 提示词全文快照；优先于 workerTemplateId
     workerTemplateId?: number; // Worker 模板 id：创建时保存正文快照
     workerCount?: number; // 任务级 worker 池：0=跟随全局，1~16 专属
-    reviewEnabled?: boolean; // 【二开·P-REVIEW·D2c】任务级意图审核总开关（m04034；默认关）
-    assetMode?: string; // 【二开·P-REVIEW·D12】资产图模式（m04039；空=分类带出）
-    // 【二开·P-INTENT·U1】止
+    reviewEnabled?: boolean; // 【增强·P-REVIEW·D2c】任务级意图审核总开关（m04034；默认关）
+    assetMode?: string; // 【增强·P-REVIEW·D12】资产图模式（m04039；空=分类带出）
+    // 【增强·P-INTENT·U1】止
   }) =>
     post<Task>("/tasks", {
       name: input.name ?? "",
@@ -223,7 +223,7 @@ export const tasksApi = {
       coverage_enabled: input.coverageEnabled ?? true, // 默认开;false=关闭资产覆盖度功能
       intercept_rules: input.interceptRules ?? [], // 任务级资产拦截规则
       schedule: input.schedule ? schedulePayload(input.schedule) : undefined, // 建任务同时挂计划（计划任务功能）
-      // 【二开·P-INTENT·U1】透传四新字段（00 册 S7）
+      // 【增强·P-INTENT·U1】透传四新字段（00 册 S7）
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。
       pre_agent: input.preAgent || undefined,
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。
@@ -235,11 +235,11 @@ export const tasksApi = {
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。
       worker_template_id: input.workerTemplateId || undefined,
       worker_count: input.workerCount ?? 0,
-      review_enabled: input.reviewEnabled ?? false, // 【二开·P-REVIEW·D2c】
+      review_enabled: input.reviewEnabled ?? false, // 【增强·P-REVIEW·D2c】
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。
-      asset_mode: input.assetMode || undefined, // 【二开·P-REVIEW·D12】
+      asset_mode: input.assetMode || undefined, // 【增强·P-REVIEW·D12】
     }),
-  // 【二开·P-INTENT·U1】起 —— 审核五端点（00 册 U1；01 册 S6）
+  // 【增强·P-INTENT·U1】起 —— 审核五端点（00 册 U1；01 册 S6）
   reviewProposed: (taskId: string) =>
     get<{ intents: ReviewProposedIntent[] }>(`/tasks/${taskId}/review/proposed`).then((r) => arr(r.intents)),
   reviewApprove: (taskId: string, intentId: number, expectedVersion?: number, note?: string, risk?: string) =>
@@ -278,7 +278,7 @@ export const tasksApi = {
   // 全局待审批意图（跨任务）：审批人在「意图审批」页直接用，不用先选任务。
   pendingIntentReviews: (limit = 200) =>
     get<{ items: PendingIntentReview[]; total: number }>(`/intent-reviews/pending?limit=${limit}`),
-  // 【二开·P-INTENT·U1】止
+  // 【增强·P-INTENT·U1】止
   taskCategories: () => get<{ categories: TaskCategory[] }>("/task-categories").then((r) => arr(r.categories)),
   updateTask: (
     id: string,
@@ -326,7 +326,7 @@ export const tasksApi = {
           seed_executor?: string;
         },
   ) =>
-    // 【二开·P-REVIEW·D12】兼容字符串（仅改名）与对象（改名+预设包，m04039）
+    // 【增强·P-REVIEW·D12】兼容字符串（仅改名）与对象（改名+预设包，m04039）
     patch<TaskCategory>(`/task-categories/${id}`, typeof input === "string" ? { name: input } : input),
   deleteTaskCategory: (id: number) => del<{ deleted: number }>(`/task-categories/${id}`),
   updateTaskCategory: (taskId: string, categoryId?: number) =>
@@ -346,7 +346,7 @@ export const tasksApi = {
     input: Partial<Pick<TaskTemplate, "name" | "description" | "goal" | "category_id" | "intercept_rules">>,
   ) => patch<TaskTemplate>(`/task-templates/${id}`, input),
   deleteTaskTemplate: (id: number) => del<{ deleted: number }>(`/task-templates/${id}`),
-  // 【二开·P-TPL·U1】起 —— planner 模板库六封装（03 册 S11 五端点 + S11-v 试渲染干跑）
+  // 【增强·P-TPL·U1】起 —— planner 模板库六封装（03 册 S11 五端点 + S11-v 试渲染干跑）
   plannerTemplates: () => get<{ templates: PlannerTemplate[] }>("/planner-templates").then((r) => arr(r.templates)),
   createPlannerTemplate: (input: { name: string; body: string }) => post<PlannerTemplate>("/planner-templates", input),
   updatePlannerTemplate: (id: number, input: { name?: string; body?: string }) =>
@@ -361,7 +361,7 @@ export const tasksApi = {
   deleteWorkerTemplate: (id: number) => del<{ deleted: number }>(`/worker-templates/${id}`),
   setDefaultWorkerTemplate: (id: number) => post<WorkerTemplate>(`/worker-templates/${id}/default`, {}),
   validateWorkerTemplate: (body: string) => post<{ ok: boolean }>("/worker-templates/validate", { body }),
-  // 【二开·P-TPL·U1】止
+  // 【增强·P-TPL·U1】止
   updateTaskLLMProfiles: (id: string, llmProfileIds: number[], activeLLMProfileId?: number) =>
     put<{
       id: string;
@@ -1018,7 +1018,7 @@ export const tasksApi = {
   // index handed back to the filesystem. Evidence bound to findings is kept.
   trafficDeleteAll: () => del<{ deleted: number; reclaimed: number }>(`/traffic/all`),
 
-  // ---- 合并自 RuoJi6/ARTEX v0.3.27 ----
+  // ---- 合并自 内置 v0.3.27 ----
   schedules: () => get<{ schedules: TaskSchedule[] }>("/schedules").then((r) => arr(r.schedules)),
   renameSchedule: (id: number, name: string) => patch<TaskSchedule>(`/schedules/${id}/metadata`, { name }),
   createSchedule: (input: ScheduleInput) => post<TaskSchedule>("/schedules", schedulePayload(input)),
@@ -1093,7 +1093,7 @@ export const tasksApi = {
       {},
     ),
 
-  // ---- 合并自 RuoJi6/ARTEX v0.3.27 ----
+  // ---- 合并自 内置 v0.3.27 ----
   credentialTraffic: (scope: "tasks" | "assets", scopeId: string, intelligenceId: number, trafficId: string) =>
     get<CredentialTrafficDetail>(
       `/${scope}/${scopeId}/intelligence/${intelligenceId}/traffic/${encodeURIComponent(trafficId)}`,
@@ -1101,7 +1101,7 @@ export const tasksApi = {
   startTopologyMapping: (id: string) =>
     post<{ status: string; agent_key: string; conversation_id: number }>(`/tasks/${id}/topology-mapping`, {}),
 
-  // ── AntiFox 证据驱动交付：漏洞富化 / 证据截图 / 流量关联 ──
+  // ──  证据驱动交付：漏洞富化 / 证据截图 / 流量关联 ──
   // 路由挂在 artex-ld 的 /api/exploration/findings/{id} 命名空间下（与既有发现页一致）。
   findingDetail: (nodeId: string) => get<FindingDetailResp>(`/exploration/findings/${nodeId}/detail`),
   // AI 分析是异步的：POST 启动（或重新挂到已有）任务，GET status 轮询。

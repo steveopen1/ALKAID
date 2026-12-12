@@ -25,7 +25,7 @@
 | HTTP `Server` 头 | 常被反代 / CDN / WAF 改写，只反映边缘节点 |
 | 页面 title / copyright / ICP / 版权署名 | 只反映"谁运营"，可能是白标反代 |
 | 品牌名 / 产品名出现在跳转链接、JS 引用、帮助文档 | 只证明"被引用"，不证明"可打" |
-| 扫描器 banner（UrlScan / FOFA 等第三方结果） | 未经验证的单点特征 |
+| 扫描器 banner（UrlScan / FOFA 等第结果） | 未经验证的单点特征 |
 | SPA 路由列表、favicon、字体 | 前端资源，无后端指向性 |
 | 前端字符串（如页面上写的 "RSA 1024"） | 未解析验证前不可信 |
 
@@ -94,7 +94,7 @@
 
 ## 5. 关联
 
-- [system-categories.md](system-categories.md) — 系统形态（自研 / 二开 / 通用）与 A/B/C/D/E 分类（**分类前必须先完成定栈**）
+- [system-categories.md](system-categories.md) — 系统形态（自研 / 增强 / 通用）与 A/B/C/D/E 分类（**分类前必须先完成定栈**）
 - [framework-signatures.md](framework-signatures.md) — 框架信号库（本文件是它的使用前提）
 - [deep-discovery.md](deep-discovery.md) — 关联路径 Fuzz
 - [auth-fingerprint.md](auth-fingerprint.md) — 认证结构指纹

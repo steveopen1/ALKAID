@@ -1,6 +1,6 @@
 package agent
 
-// ═══ ARTEX 二开 · 审核流 PR4 工具行为测试 ═══
+// ═══ ALKAID 增强 · 审核流 PR4 工具行为测试 ═══
 // 两层覆盖：
 //  1. nil store：needExploration 守卫必须先于一切逻辑触发，工具返回
 //     「需要任务上下文」业务错误而不是 panic（无 PG 也能跑）。

@@ -11,7 +11,7 @@ import (
 	"artex/db"
 )
 
-// 意图审批审计 HTTP 层（二开·意图审批留痕）。
+// 意图审批审计 HTTP 层（增强·意图审批留痕）。
 //
 // GET /api/intent-reviews?task_id=&decision=&source=&q=&from=&to=&limit=&offset=
 // 一次返回「列表 + 聚合」，与审计日志页同构：筛完看到的行与图表里的数是同一口径。

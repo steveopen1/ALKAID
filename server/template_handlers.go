@@ -129,7 +129,7 @@ func (a *templateAPI[T, In, P]) list(s *Server, w http.ResponseWriter, _ *http.R
 		writeErrRedacted(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	// 【二开·P-LOG·S11】DEBUG 记列表（排障：前端下拉数据哪来的）。
+	// 【增强·P-LOG·S11】DEBUG 记列表（排障：前端下拉数据哪来的）。
 	xlog.Debugf("[tpl] %s-templates list：共 %d 个", a.kind, len(templates))
 	writeJSON(w, http.StatusOK, map[string]any{"templates": templates})
 }
@@ -157,7 +157,7 @@ func (a *templateAPI[T, In, P]) create(s *Server, w http.ResponseWriter, r *http
 		a.writeErrM(w, err)
 		return
 	}
-	// 【二开·P-LOG·S11】INFO 记创建（排障：这个模板什么时候进来的）。
+	// 【增强·P-LOG·S11】INFO 记创建（排障：这个模板什么时候进来的）。
 	id, name, nkey, body := a.fields.id(tpl), a.fields.name(tpl), a.fields.nkey(tpl), a.fields.body(tpl)
 	log.Printf("[tpl] %s 模板创建：#%d %q（nkey=%s，%dB）", a.kind, id, name, nkey, len(body))
 	writeJSON(w, http.StatusCreated, tpl)
@@ -197,7 +197,7 @@ func (a *templateAPI[T, In, P]) update(s *Server, w http.ResponseWriter, r *http
 		a.writeErrM(w, err)
 		return
 	}
-	// 【二开·P-LOG·S11】INFO 记更新（审计：谁改了提示词）。
+	// 【增强·P-LOG·S11】INFO 记更新（审计：谁改了提示词）。
 	id, name := a.fields.id(tpl), a.fields.name(tpl)
 	log.Printf("[tpl] %s 模板更新：#%d %q", a.kind, id, name)
 	writeJSON(w, http.StatusOK, tpl)
@@ -224,7 +224,7 @@ func (a *templateAPI[T, In, P]) delete(s *Server, w http.ResponseWriter, r *http
 		writeErr(w, http.StatusNotFound, a.notFoundMsg())
 		return
 	}
-	// 【二开·P-LOG·S11】WARN 记删除（排障：模板怎么没了；已选用任务不受影响=快照语义 D11-b）。
+	// 【增强·P-LOG·S11】WARN 记删除（排障：模板怎么没了；已选用任务不受影响=快照语义 D11-b）。
 	log.Printf("[tpl] %s 模板删除 ⚠ #%d（已选用任务持有快照不受影响）", a.kind, id)
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": id})
 }
@@ -245,7 +245,7 @@ func (a *templateAPI[T, In, P]) setDefault(s *Server, w http.ResponseWriter, r *
 		a.writeErrM(w, err)
 		return
 	}
-	// 【二开·P-LOG·S11】INFO 记默认切换（排障：默认模板什么时候换的）。
+	// 【增强·P-LOG·S11】INFO 记默认切换（排障：默认模板什么时候换的）。
 	id, name := a.fields.id(tpl), a.fields.name(tpl)
 	log.Printf("[tpl] %s 默认模板切换 → #%d %q", a.kind, id, name)
 	writeJSON(w, http.StatusOK, tpl)
@@ -261,7 +261,7 @@ func (a *templateAPI[T, In, P]) validateDryRun(_ *Server, w http.ResponseWriter,
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	// 【二开·P-LOG·S11】DEBUG 记试渲染（高频，默认关）。
+	// 【增强·P-LOG·S11】DEBUG 记试渲染（高频，默认关）。
 	xlog.Debugf("[tpl] %s 模板试渲染通过（%dB）", a.kind, len(stringValue(req.Body)))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

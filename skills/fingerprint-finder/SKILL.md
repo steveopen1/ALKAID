@@ -1,6 +1,6 @@
 ---
 name: "fingerprint-finder"
-description: "Web指纹识别工具，用于识别目标网站使用的框架、CMS、技术栈、组件和认证结构（OAuth2/SSO/JWT）。覆盖自研系统/二开系统/通用系统三类差异化识别策略。⚠️ 与主动探针（平台 fetch / 流量录制 / 浏览器 MCP）并行使用、穿插调用；skill 提供指纹 SOP 和系统分类 A/B/C/D/E 判定，探针提供主动验证和经验加载；禁止只调其一，禁止串行等待。当用户需要对网站进行指纹识别、技术侦察、识别认证结构或深挖注册/越权入口时调用此技能。"
+description: "Web指纹识别工具，用于识别目标网站使用的框架、CMS、技术栈、组件和认证结构（OAuth2/SSO/JWT）。覆盖自研系统/增强系统/通用系统三类差异化识别策略。⚠️ 与主动探针（平台 fetch / 流量录制 / 浏览器 MCP）并行使用、穿插调用；skill 提供指纹 SOP 和系统分类 A/B/C/D/E 判定，探针提供主动验证和经验加载；禁止只调其一，禁止串行等待。当用户需要对网站进行指纹识别、技术侦察、识别认证结构或深挖注册/越权入口时调用此技能。"
 ---
 
 # Web 指纹识别技能
@@ -28,14 +28,14 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 **本 skill 的核心任务**：不是写一份"指纹报告"，而是为后续测试指明方向。
 
 **最重要的事情**：识别完成后必须回答三个问题：
-1. **这是自研 / 二开 / 通用系统？**（系统形态，决定测试策略）
+1. **这是自研 / 增强 / 通用系统？**（系统形态，决定测试策略）
 2. **推荐哪个测试策略类别（A/B/C/D/E】？**（详见 [references/system-categories.md §2](references/system-categories.md#2-系统形态--测试策略映射aberde)）
 
-   ⚠️ **A类极易误判**：A类=第三方商业产品（用友/致远/泛微/Jenkins等），**不是"有CVE的自研系统"**。
+   ⚠️ **A类极易误判**：A类=第商业产品（用友/致远/泛微/Jenkins等），**不是"有CVE的自研系统"**。
    - "memory有CVE记录" → ❌ 不能反推A类
    - "自研+商业组件嵌入" → 应判B类（双线并行）
-   - "系统建设方自研" → 按自研/二开判定，不是A类
-   - 系统形态=自研/二开，即使命中CVE也走B/C类
+   - "系统建设方自研" → 按自研/增强判定，不是A类
+   - 系统形态=自研/增强，即使命中CVE也走B/C类
 
 3. **版本是多少？**（决定打哪个 CVE/联网搜索方向）
 4. **下一步调哪个 skill？**（api-tester / poc-scan / sqli-tester）
@@ -66,7 +66,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 └───────────────────────────────────────────────┘
         ↓ 否
 ┌───────────────────────────────────────────────┐
-│ ② 二开系统？                                   │
+│ ② 增强系统？                                   │
 │  - 有框架指纹 + 组件关联路径                   │
 │  - JeecgBoot / RuoYi / 人人 / JEPaaS / CAS 等│
 │  → 关联路径探测 → poc-scan → 互联网搜索兜底   │
@@ -103,7 +103,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 满足 ≥3 项 → 自研系统
 ```
 
-### ② 二开系统识别 Checklist
+### ② 增强系统识别 Checklist
 
 ```
 [ ] 有框架指纹（Spring Boot / ThinkPHP / Vue 等）
@@ -111,7 +111,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 [ ] Shiro rememberMe Cookie 共存
 [ ] 框架版本号过期（如 Spring Boot 2.0.x）
 [ ] 默认账号可能仍可登录（admin/123456）
-满足 ≥2 项 → 二开系统
+满足 ≥2 项 → 增强系统
 ```
 
 ### ③ 通用系统识别 Checklist
@@ -126,9 +126,9 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 
 ---
 
-## 二开系统识别模式（高频目标）
+## 增强系统识别模式（高频目标）
 
-**国内政务/教育/医疗 80%+ 系统都是二开**。识别重点不是"表面特征"，而是**底层组件关联路径**。
+**国内政务/教育/医疗 80%+ 系统都是增强**。识别重点不是"表面特征"，而是**底层组件关联路径**。
 
 **识别思维链**：
 ```
@@ -143,7 +143,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 ⑤ poc-scan 0 命中 → 后续由 poc-scan 执行互联网兜底搜索
 ```
 
-**常见二开系统识别模式（示例）**：
+**常见增强系统识别模式（示例）**：
 
 | 看到 | 判定 | 立即做 |
 |---|---|---|
@@ -189,7 +189,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 - **被动指纹识别**：从公开资源收集信息
 - **框架指纹识别**：识别各类 Web 框架
 - **组件指纹识别**：识别前端组件、库和插件
-- **深度指纹发现**：通过 JS 和接口进行二次开发系统探测
+- **深度指纹发现**：通过 JS 和接口进行迭代开发系统探测
 - **目录 Fuzz**：基于框架特征的目录探测
 - **JS 加解密指纹识别**：识别 RSA / AES / HMAC / OAuth2 / SSO / JWT 等
 - **小程序 / APP 关键字识别**
@@ -304,7 +304,7 @@ X-ThinkPHP-Version   - ThinkPHP 版本
 - `crt.sh` - 证书搜索
 - `shodan.io` - IoT 搜索引擎
 
-#### 2.3 第三方服务指纹
+#### 2.3 第服务指纹
 
 **追踪代码**：Google Analytics、百度统计、CNZZ、51LA
 
@@ -312,10 +312,10 @@ X-ThinkPHP-Version   - ThinkPHP 版本
 
 ### 3. 深度指纹发现（重点）
 
-⚠️ **核心原则**：基于框架特征进行目录 Fuzz，尤其适用于二次开发系统。
+⚠️ **核心原则**：基于框架特征进行目录 Fuzz，尤其适用于迭代开发系统。
 
 **问题说明**：
-- 二次开发的系统往往会弱化原始系统的指纹特征
+- 迭代开发的系统往往会弱化原始系统的指纹特征
 - 管理员可能修改了默认的 logo、标题等表面特征
 - 但底层框架代码和目录结构往往保持不变
 
@@ -357,12 +357,12 @@ ThinkPHP:
 
 ### 5. 系统类别视角 → system-categories.md（必做的第一步）
 
-⚠️ **核心原则**：所有指纹识别完成后，第一时间回答："这是 **自研系统** / **二开系统** / **通用系统**？"
+⚠️ **核心原则**：所有指纹识别完成后，第一时间回答："这是 **自研系统** / **增强系统** / **通用系统**？"
 不同类别对应完全不同的识别策略与测试入口。
 
-**二开系统是最高频目标**：国内政务/教育/医疗 80%+ 的系统都是二开——即在 Spring Boot / ThinkPHP / JeecgBoot / RuoYi / 人人框架 / CAS 等基础上二次开发。**识别重点不是"表面特征"，而是"底层组件关联路径"**。
+**增强系统是最高频目标**：国内政务/教育/医疗 80%+ 的系统都是增强——即在 Spring Boot / ThinkPHP / JeecgBoot / RuoYi / 人人框架 / CAS 等基础上迭代开发。**识别重点不是"表面特征"，而是"底层组件关联路径"**。
 
-**二开系统识别思维链**：
+**增强系统识别思维链**：
 ```
 ① 先找 1 个已知路径（/actuator、/login、/druid）
          ↓
@@ -375,7 +375,7 @@ ThinkPHP:
 ⑤ 按 ROI 打 POC（未授权 > SQL注入 > RCE）
 ```
 
-**常见二开系统识别模式**：
+**常见增强系统识别模式**：
 
 | 看到 | 判定 | 立即做 |
 |---|---|---|
@@ -390,12 +390,12 @@ ThinkPHP:
 | 类别 | 测试入口偏好 | 详见 |
 |---|---|---|
 | **自研系统** | 鉴权结构 a–i / 注册·发 token / 鉴权字段 / **签名伪造** → 交 `api-tester` 矩阵验证 | [auth-fingerprint.md](references/auth-fingerprint.md) + [api-tester 06 矩阵](../api-tester/references/06-self-dev-auth-matrix.md) |
-| **二开系统** | 框架组件关联路径 + 版本探测 + 历史 nday + **Shiro rememberMe 高危** | [deep-discovery.md](references/deep-discovery.md) + [system-categories.md](references/system-categories.md) |
+| **增强系统** | 框架组件关联路径 + 版本探测 + 历史 nday + **Shiro rememberMe 高危** | [deep-discovery.md](references/deep-discovery.md) + [system-categories.md](references/system-categories.md) |
 | **通用系统** | nday / 0day 直接打（调 `poc-scan` 系列） | [system-categories.md §4](references/system-categories.md#4-通用系统--nday--0day) |
 
 详见 [references/system-categories.md](references/system-categories.md)：
-- 三类系统识别 Checklist（自研 / 二开 / 通用）
-- 二开框架速查（JeecgBoot / RuoYi / Guns / iBase4J / FastAdmin / Discuz / WordPress）
+- 三类系统识别 Checklist（自研 / 增强 / 通用）
+- 增强框架速查（JeecgBoot / RuoYi / Guns / iBase4J / FastAdmin / Discuz / WordPress）
 - 通用系统直接调 `poc-scan` 系列打 nday（本地约 2.5 万文件 POC 语料，跨源未去重）
 - 系统类别采集模板
 
@@ -484,7 +484,7 @@ Web 服务器：nginx 1.18.0
 
 ### 基础层（既有）
 - [框架特征指纹库](references/framework-signatures.md) - Java/Python/PHP/JS 各框架详细特征
-- [深度指纹发现](references/deep-discovery.md) - JS 挖掘、接口分析、Fuzz 策略、二开组件关联字典
+- [深度指纹发现](references/deep-discovery.md) - JS 挖掘、接口分析、Fuzz 策略、增强组件关联字典
 - [指纹库建设](references/fingerprint-library.md) - CMS、框架、组件指纹库表格
 
 ### 认证结构层（本轮新增）
@@ -495,7 +495,7 @@ Web 服务器：nginx 1.18.0
 
 ### 方法论层（本轮新增，从 SKILL.md 抽出）
 - [**JS 指纹识别**](references/js-fingerprint.md) - JS 加解密关键字识别 + 小程序关键字命中后的路由指引 + 识别结果 → 测试动作映射表
-- [**系统类别视角**](references/system-categories.md) - 自研 / 二开 / 通用三类系统差异化识别 + 二开框架速查 + POC 库联动
+- [**系统类别视角**](references/system-categories.md) - 自研 / 增强 / 通用三类系统差异化识别 + 增强框架速查 + POC 库联动
 - [**定栈证据分级与反证 SOP**](references/stack-evidence-grading.md) - **防指纹误报**：壳信号 / 芯信号分级 + 后端语言判定规则 + 常见误报映射 + 可靠定栈信号清单
 
 > ⚠️ **调用顺序**：先看方法论层（js-fingerprint / system-categories）确定识别策略 → 再用基础层（framework-signatures / deep-discovery）做细节探测 → 最后用认证结构层（auth-fingerprint / oauth2-bypass / sso-bypass）打认证侧。
@@ -504,7 +504,7 @@ Web 服务器：nginx 1.18.0
 
 - **系统性**：按照测试流程逐步探测
 - **全面性**：不遗漏任何可能的指纹
-- **深度性**：尤其注意二次开发系统的深层指纹
+- **深度性**：尤其注意迭代开发系统的深层指纹
 - **关联性**：利用已知特征发现更多特征
 - **隐蔽性**：控制请求频率，避免被检测
 

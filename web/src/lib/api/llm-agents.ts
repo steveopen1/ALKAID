@@ -283,7 +283,7 @@ export const llmAgentsApi = {
       trigger_run_mode?: "serial" | "parallel";
       trigger_merge_mode?: "by_task" | "all" | "none";
       trigger_max_parallel?: number;
-      executor_key?: string; // 【二开·P-EXEC·U1】执行器标识透传（空串=清除；仅自定义 agent，K18）
+      executor_key?: string; // 【增强·P-EXEC·U1】执行器标识透传（空串=清除；仅自定义 agent，K18）
     },
   ) => put<{ ok: boolean }>(`/agents/${key}/config`, patch),
   previewAgentPrompt: (key: string, template: string, sample?: Record<string, string>) =>
@@ -367,14 +367,14 @@ export const llmAgentsApi = {
   toggleSkillVisibility: (agentId: string, skillName: string, visible: boolean) =>
     post<{ ok: boolean }>("/visibility/skill/toggle", { agent_id: agentId, skill_name: skillName, visible }),
 
-  // ---- 合并自 RuoJi6/ARTEX v0.3.27 ----
+  // ---- 合并自 内置 v0.3.27 ----
   getAgentVisibility: (key: string) => get<{ mcp: number[]; skill: string[] }>(`/agents/${key}/visibility`),
   agentPromptVersions: (key: string) =>
     get<{ versions: PromptVersion[] }>(`/agents/${key}/prompts`).then((r) => arr(r.versions)),
   agentVariables: (key: string) =>
     get<{ variables: PromptVar[] }>(`/agents/${key}/variables`).then((r) => arr(r.variables)),
 
-  // ---- 合并自 RuoJi6/ARTEX v0.3.27 ----
+  // ---- 合并自 内置 v0.3.27 ----
   skillFiles: (name: string) => get<{ files: string[] }>(`/skills/${name}/files`).then((r) => r.files),
   updateAgent: (key: string, name: string, description = "") =>
     patch<{ ok: boolean }>(`/agents/${key}`, { name, description }),

@@ -297,7 +297,7 @@ curl -X GET "https://example.com/api/v1/data?user_id=12345&action=getData&timest
 | 注册接口 | JS分析、枚举 | ⚠️ 最高 |
 | Token生成接口 | JS分析 | ⚠️ 最高 |
 | OAuth/SSO接口 | JS分析 | 高 |
-| 第三方登录 | JS分析、页面观察 | 高 |
+| 第登录 | JS分析、页面观察 | 高 |
 | 密码重置接口 | JS分析、枚举 | 中 |
 
 ### 7.2 凭据接口发现示例

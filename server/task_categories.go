@@ -22,13 +22,13 @@ const maxTaskCategoryRequestBytes = 16 << 10
 
 type taskCategoryRequest struct {
 	Name *string `json:"name"`
-	// 【二开·P-REVIEW·D12】分类预设包（m04039）：三预设字段，nil=不动
+	// 【增强·P-REVIEW·D12】分类预设包（m04039）：三预设字段，nil=不动
 	DefaultReviewEnabled     *bool   `json:"default_review_enabled"`
 	DefaultPlannerTemplateID *int64  `json:"default_planner_template_id"`
 	DefaultWorkerTemplateID  *int64  `json:"default_worker_template_id"`
 	AssetMode                *string `json:"asset_mode"`
 	DefaultDescription       *string `json:"default_description"`
-	// 【二开·P-SCENARIO·MERGE】种子意图预设（m03167 场景并入分类）
+	// 【增强·P-SCENARIO·MERGE】种子意图预设（m03167 场景并入分类）
 	SeedFirstIntent *bool   `json:"seed_first_intent"`
 	SeedExecutor    *string `json:"seed_executor"`
 }
@@ -136,7 +136,7 @@ func (s *Server) pgRenameTaskCategory(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// 【二开·P-REVIEW·D12】name 与预设包可同时/单独更新（m04039）
+	// 【增强·P-REVIEW·D12】name 与预设包可同时/单独更新（m04039）
 	if request.Name != nil {
 		if _, err := s.m.RenameTaskCategory(id, *request.Name); err != nil {
 			writeTaskCategoryError(w, err)
@@ -144,7 +144,7 @@ func (s *Server) pgRenameTaskCategory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if request.DefaultReviewEnabled != nil || request.DefaultPlannerTemplateID != nil || request.DefaultWorkerTemplateID != nil || request.AssetMode != nil || request.DefaultDescription != nil || request.SeedFirstIntent != nil || request.SeedExecutor != nil {
-		// 【二开·P-SCENARIO·MERGE】种子执行器引用校验：非空须为已启用、非内置、已声明 executor_key 的自定义 agent
+		// 【增强·P-SCENARIO·MERGE】种子执行器引用校验：非空须为已启用、非内置、已声明 executor_key 的自定义 agent
 		if request.SeedExecutor != nil && *request.SeedExecutor != "" {
 			ea, eaErr := s.m.PG().GetAgentByExecutorKey(*request.SeedExecutor)
 			if eaErr != nil || ea == nil || !ea.Enabled || ea.Builtin {

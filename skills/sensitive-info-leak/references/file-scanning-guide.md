@@ -260,7 +260,7 @@ rg -t json "aws_access_key_id|aws_secret_access_key"
 # 3. 扫描数据库配置
 rg -t json '"(mongodb|mysql|postgres|redis|sqlserver)":\s*"'
 
-# 4. 扫描第三方服务配置
+# 4. 扫描第服务配置
 rg -t json '"(stripe|sendgrid|twilio|slack)":\s*"'
 
 # 5. 扫描环境变量定义
@@ -403,7 +403,7 @@ rg -t env "^DATABASE_|^DB_"
 # 3. 扫描云服务配置
 rg -t env "^AWS_|^AZURE_|^GCP_|^HEROKU_"
 
-# 4. 扫描第三方服务
+# 4. 扫描第服务
 rg -t env "^(STRIPE|SENDGRID|TWILIO|SLACK|REDIS)"
 
 # 5. 扫描私钥配置
@@ -428,7 +428,7 @@ AWS_ACCESS_KEY_ID=AKIA<AWS_KEY_ID_EXAMPLE>
 AWS_SECRET_ACCESS_KEY=<AWS_SECRET_KEY_EXAMPLE>
 AWS_REGION=us-east-1
 
-# 第三方服务
+# 第服务
 STRIPE_SECRET_KEY=sk_live_<STRIPE_KEY_EXAMPLE>
 SENDGRID_API_KEY=SG.<SENDGRID_KEY_EXAMPLE>
 SLACK_BOT_TOKEN=xoxb-<SLACK_TOKEN_EXAMPLE>
@@ -624,7 +624,7 @@ gitrob clone <repo_url>
 gitrob analyze -commits
 ```
 
-#### 步骤8: 扫描第三方依赖
+#### 步骤8: 扫描第依赖
 ```bash
 # 检查package-lock.json
 rg package-lock.json -i "(password|token|key|secret)"

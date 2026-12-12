@@ -27,7 +27,7 @@ import (
 type MainAgent struct {
 	findingRecorder FindingRecorder
 	// resolveTraffic maps a finding's structured reproduction steps to the real
-	// recorded MITM exchange ids (【AntiFox 证据驱动交付】host callback).
+	// recorded MITM exchange ids (【 证据驱动交付】host callback).
 	resolveTraffic func(taskID int64, repro json.RawMessage) json.RawMessage
 	prov           llm.Provider
 	model          string

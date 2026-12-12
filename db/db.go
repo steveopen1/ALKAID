@@ -208,7 +208,7 @@ func Open(dsn string) (*DB, error) {
 		}
 		return nil
 	})
-	// 【AntiFox 知识库】pgvector 扩展 + knowledge_chunks 表（语义层）是 best-effort：
+	// 【 知识库】pgvector 扩展 + knowledge_chunks 表（语义层）是 best-effort：
 	// CREATE EXTENSION vector 需要超级用户预先安装，没装上时知识库降级为关键词检索，
 	// 绝不影响启动。结果记在 settings "knowledge.vector_available"。
 	d.ensureKnowledgeVectorSchema()
@@ -260,9 +260,9 @@ var builtinAgents = []builtinAgent{
 	{"asset_mapper", "资产梳理", "assistant", "资产梳理助手：汇总公网、边界与内网资产关系，基于真实资产数据解释入站路径，不凭空推断连接。", nil, false, nil},
 	// 渗透测试:内置「独立渗透」agent。经对话页驱动,一人从侦察到收尾走完整条渗透链,自己规划自己执行自己验证。默认开启交互式 shell。
 	{"pentest", "渗透测试", "assistant", "独立渗透 agent：一人从侦察→找攻击面→深入利用→验证→收尾走完整条链，自己规划、自己执行、自己对抗式验证。", nil, true, intp(0)},
-	// ═══ ARTEX 二开 · [P-AGENT·D6 内置review agent种子] ═══
+	// ═══ ALKAID 增强 · [P-AGENT·D6 内置review agent种子] ═══
 	// 功能介绍：builtinAgents 追加 review 行——意图审核 agent（AI预审+人对话协作者），role=assistant 免 CHECK 迁移
-	// 二开日期：2026-10-21
+	// 日期：2026-10-21
 	{"review", "审核", "assistant", "意图审核 agent：AI 预审待审意图（proposed+executor=review 双条件，质量/重复/危险度/executor 适配）并与人对话整理优化点；写动作经按钮确认卡由人放行。", []promptVar{
 		{"Goal", "当前任务目标", "拿下 example.com 的管理员权限", "exploration"},
 	}, false, nil},

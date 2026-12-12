@@ -58,7 +58,7 @@ SSO 登录后跳转回原页面，但 `redirect_uri` / `ReturnUrl` / `from` 参�
    - returnUrl=https://attacker.com/
    - returnUrl=javascript:alert(1)
    - returnUrl=//attacker.com/
-3. 第三方账号登录后 → 跳转到 attacker.com
+3. 第账号登录后 → 跳转到 attacker.com
 4. 如果跳转 + URL 上携带了 code / token / sso_token → 一键登入他人账号
 ```
 

@@ -69,7 +69,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [skillVisible, setSkillVisible] = React.useState<string[]>([]);
   const [preview, setPreview] = React.useState("");
   const [maxTurns, setMaxTurns] = React.useState("0");
-  const [executorKey, setExecutorKey] = React.useState(""); // 【二开·P-EXEC·U7】执行器标识（空=行为不变）
+  const [executorKey, setExecutorKey] = React.useState(""); // 【增强·P-EXEC·U7】执行器标识（空=行为不变）
   const [runSecs, setRunSecs] = React.useState("600");
   // "" = 跟随(未绑定)；否则为 profile id 字符串
   const [llmProfileId, setLlmProfileId] = React.useState("");
@@ -123,7 +123,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         setMaxTurns(String(d.agent?.max_turns ?? 0));
         setRunSecs(String(d.agent?.run_seconds ?? 600));
         setLlmProfileId(d.agent?.llm_profile_id != null ? String(d.agent.llm_profile_id) : "");
-        // 【二开·P-EXEC·U7】执行器标识回填（executor_key；空=行为不变 K23）
+        // 【增强·P-EXEC·U7】执行器标识回填（executor_key；空=行为不变 K23）
         setExecutorKey(d.agent?.executor_key ?? "");
         setLlmProfiles(d.llm_profiles ?? []);
         setWebSearch(!!d.agent?.web_search);
@@ -222,9 +222,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       }
       if (showWebSearch) patch.web_search = webSearch;
       if (showInteractiveShell) patch.interactive_shell = interactiveShell;
-      // 【二开·P-EXEC·U7】起 —— executor_key 透传（空串=清除，K23 不设置则行为不变；仅自定义 agent 生效）
+      // 【增强·P-EXEC·U7】起 —— executor_key 透传（空串=清除，K23 不设置则行为不变；仅自定义 agent 生效）
       patch.executor_key = executorKey.trim();
-      // 【二开·P-EXEC·U7】止
+      // 【增强·P-EXEC·U7】止
       await api.saveAgentConfig(agentKey, patch);
       toast.success("已保存运行配置（立即生效）");
       reload();
@@ -380,7 +380,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                         onChange={(e) => setRunSecs(e.target.value)}
                       />
                     </div>
-                    {/* 【二开·P-EXEC·U7】起 —— 执行器标识输入区（仅自定义 agent 展示） */}
+                    {/* 【增强·P-EXEC·U7】起 —— 执行器标识输入区（仅自定义 agent 展示） */}
                     {!detail?.agent?.builtin && (
                       <div className="grid gap-1.5">
                         <Label htmlFor="executor-key" className="text-xs">
@@ -399,7 +399,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                         </p>
                       </div>
                     )}
-                    {/* 【二开·P-EXEC·U7】止 */}
+                    {/* 【增强·P-EXEC·U7】止 */}
                   </>
                 )}
                 <Button size="sm" variant="outline" onClick={saveConfig}>

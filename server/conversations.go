@@ -762,13 +762,13 @@ func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64
 	return s.startTriggeredRun(agentKey, title, message, taskID, mergeable, taskDesc, taskGoal, nil, 0)
 }
 
-// StartTriggeredRunWithConversation 以指定会话作为触发上下文（RuoJi6：审批旁路对话复用会话）。
+// StartTriggeredRunWithConversation 以指定会话作为触发上下文（：审批旁路对话复用会话）。
 func (s *Server) StartTriggeredRunWithConversation(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string, conversationID int64) bool {
 	return s.startTriggeredRun(agentKey, title, message, taskID, mergeable, taskDesc, taskGoal, nil, conversationID)
 }
 
 // startTriggeredRun：invocations（artex-ld finding 触发器血缘）与 conversationID
-// （RuoJi6 审批旁路会话上下文）两个维度并存。
+// （ 审批旁路会话上下文）两个维度并存。
 func (s *Server) startTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string, invocations []findingInvocationRef, conversationID int64) bool {
 	if s.m.pg == nil || s.chatAgentRef() == nil {
 		return false
@@ -784,7 +784,7 @@ func (s *Server) startTriggeredRun(agentKey, title, message string, taskID int64
 	s.queueMu.Lock()
 	s.triggerCfg[agentKey] = cfg
 	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], triggeredRun{conversationID: conversationID, agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable, invocations: invocations})
-	// 【二开·P-LOG·O3】INFO 记触发入队（排障：触发器收到没有、排队还是立即跑）。
+	// 【增强·P-LOG·O3】INFO 记触发入队（排障：触发器收到没有、排队还是立即跑）。
 	log.Printf("[trigger] 触发入队：agent %s task#%d（%s，队列 %d 条）", agentKey, taskID, firstLine(title, 40), len(s.triggerQ[agentKey]))
 	s.pumpLocked(agentKey)
 	s.queueMu.Unlock()
@@ -996,7 +996,7 @@ func (s *Server) runTriggeredRun(item triggeredRun) {
 			log.Printf("[trigger] run for %s panicked: %v", item.agentKey, r)
 		}
 	}()
-	// 【二开·P-LOG·O3】INFO 记会话启动（排障：触发器起来了没有）。
+	// 【增强·P-LOG·O3】INFO 记会话启动（排障：触发器起来了没有）。
 	log.Printf("[trigger] 触发自定义 agent 启动：%s task#%d（%s）", item.agentKey, item.taskID, firstLine(item.title, 40))
 	pg := s.m.pg
 	var c *db.Conversation

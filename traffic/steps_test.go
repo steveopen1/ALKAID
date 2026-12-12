@@ -17,7 +17,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 }
 
 // TestResolveStepsMatchesRecordedExchange 验证：复现步骤里逐字写的请求，
-// 能被解析到真实录制的那个包（这是 AntiFox「每步关联真实流量包」的基础）。
+// 能被解析到真实录制的那个包（这是 「每步关联真实流量包」的基础）。
 func TestResolveStepsMatchesRecordedExchange(t *testing.T) {
 	tr, err := Open(t.TempDir(), "127.0.0.1:0")
 	if err != nil {

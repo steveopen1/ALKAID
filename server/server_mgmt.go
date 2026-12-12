@@ -388,7 +388,7 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		TriggerRunMode     *string `json:"trigger_run_mode"`
 		TriggerMergeMode   *string `json:"trigger_merge_mode"`
 		TriggerMaxParallel *int    `json:"trigger_max_parallel"`
-		// 【二开·P-EXEC·U7】执行器标识：缺省=不动；""=清除；非空=声明（K18 仅自定义 agent）
+		// 【增强·P-EXEC·U7】执行器标识：缺省=不动；""=清除；非空=声明（K18 仅自定义 agent）
 		ExecutorKey *string `json:"executor_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -450,7 +450,7 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// 【二开·P-EXEC·U7】executor_key 持久化（m05023 bug：前端透传但 server 无接收入口）。
+	// 【增强·P-EXEC·U7】executor_key 持久化（m05023 bug：前端透传但 server 无接收入口）。
 	// 校验与 db/schema.sql:862 agents_executor_key_ck 同口径；唯一性预检换友好 409。
 	if req.ExecutorKey != nil {
 		ek := strings.TrimSpace(*req.ExecutorKey)

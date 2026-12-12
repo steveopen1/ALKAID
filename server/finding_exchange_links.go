@@ -4,7 +4,7 @@
 //   - finding_traffic.go（artex-ld 自有）：**快照式**证据绑定。把某条流量复制成
 //     不可变快照存进 traffic_evidence_snapshots，带 role/note 与乐观锁 version。
 //     适合「报告里引用这条证据」，证据内容此后不随流量记录变化。
-//   - 本文件（AntiFox 移植）：**引用式**关联。finding_traffic 表只存 exchange_id，
+//   - 本文件（ 移植）：**引用式**关联。finding_traffic 表只存 exchange_id，
 //     报文正文按需从流量库实时取。适合「跳回当时录制的那个原始包」。
 //
 // 两者共用 `/api/exploration/findings/{id}/traffic` 前缀会撞路由（Go 的 ServeMux

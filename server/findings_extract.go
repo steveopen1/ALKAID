@@ -111,7 +111,7 @@ func normalizeSeverity(s string) string {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "critical", "严重", "high", "高危", "高":
 		if strings.Contains(strings.ToLower(s), "crit") || strings.Contains(s, "严重") {
-			return "high" // AntiFox severity set is high|medium|low
+			return "high" //  severity set is high|medium|low
 		}
 		return "high"
 	case "medium", "中危", "中", "med":

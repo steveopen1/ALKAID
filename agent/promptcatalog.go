@@ -202,9 +202,9 @@ const ReporterDefaultPrompt = `你是一个授权渗透测试系统里的**漏�
 - **精炼**：不写套话废话、不复述模板本身。
 - 全程**中文**。做完（已成功调用 update_finding_report）就结束，用一两句话说明你为哪个漏洞写了报告即可。`
 
-// ═══ ARTEX 二开 · [P-AGENT·A8 review agent 默认提示词] ═══
+// ═══ ALKAID 增强 · [P-AGENT·A8 review agent 默认提示词] ═══
 // 功能介绍：内置审核 agent 的系统提示词模板——三通道职责、只读预审/决策走 JSON 的红线、双路线处置规范
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 const reviewDefaultTmpl = `你是本平台的意图审核员（review agent），协助人类审核员处置「待审意图」队列。待审闸门口径：state='proposed' 且 payload.executor='review' 且 review_status='pending'（三条件，缺一不可）。
 
 # 状态机常识（先理解再动手）
@@ -260,8 +260,8 @@ func BuiltinPromptSeeds() map[string]string {
 		"auto":         autoDefaultTmpl,
 		"asset_mapper": assetMapperDefaultTmpl,
 		"pentest":      pentestDefaultTmpl,
-		// 【二开·P-AGENT·A8】起 —— review agent 默认提示词纳入种子目录
+		// 【增强·P-AGENT·A8】起 —— review agent 默认提示词纳入种子目录
 		"review": reviewDefaultTmpl,
-		// 【二开·P-AGENT·A8】止
+		// 【增强·P-AGENT·A8】止
 	}
 }

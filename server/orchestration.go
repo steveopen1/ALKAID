@@ -11,7 +11,7 @@ import (
 	"artex/agent"
 	"artex/db"
 	"artex/intercept"
-	"artex/xlog" // 【二开·P-LOG·S8】spawn_task 四参数接收 DEBUG
+	"artex/xlog" // 【增强·P-LOG·S8】spawn_task 四参数接收 DEBUG
 	"context"
 	"encoding/json"
 	"fmt"
@@ -100,7 +100,7 @@ func (s *Server) orchestrationTools() []actool.CoreTool {
 		s.toolGetFindingTraffic(),
 		s.toolBindFindingTraffic(),
 		s.toolDispatchFindingToAgent(),
-		s.toolListTaskConstraints(), // 【二开·P-INTENT·U22】跨任务只读约束查询
+		s.toolListTaskConstraints(), // 【增强·P-INTENT·U22】跨任务只读约束查询
 	}, s.findingCaseTools()...)
 }
 
@@ -280,13 +280,13 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			"timeout_seconds":        map[string]any{"type": "integer", "description": "可选：任务级超时(秒)。到点后触发优雅收尾并进入 timeout 终态；留空或 0 = 不限时"},
 			"plan_heartbeat_seconds": map[string]any{"type": "integer", "description": "可选：planner 心跳触发间隔(秒)。距上轮规划结束/任务开始满该值且期间无触发 → 触发一轮规划(兜底死锁 + 唤醒去监督飞行中的 worker)。留空或 0 = 默认 600(10min)；"},
 			"seed_first_intent":      map[string]any{"type": "boolean", "description": "可选：对于简单任务可开启，创建时直接下发一条种子意图(内容=描述+目标)让 worker 免等首轮 planner 直接开跑测试；默认 false(走标准先规划再执行)。"},
-			// 【二开·P-ORCH·S8】起
+			// 【增强·P-ORCH·S8】起
 			"pre_agent":             strParam("可选：种子意图的自定义执行器 executor_key（该 agent 须已启用、非内置、已声明 executor_key）；留空=默认 worker 执行种子意图"),
 			"planner_prompt":        strParam("可选：子任务 planner 提示词任务级覆盖【全文】（上限 32KB）。创建时原子写入 tasks.planner_prompt_override，运行中无修改入口；与 planner_template_id 同传时本字段优先"),
 			"planner_template_id":   map[string]any{"type": "integer", "description": "可选（兼容旧调用）：从 planner 模板库按数字 id 选预设模板，正文在创建时快照进 planner_prompt_override；新调用优先使用 planner_template_nkey"},
 			"planner_template_nkey": strParam("可选：从 planner 模板库按稳定规范化名 nkey 选预设模板，正文在创建时快照；与 planner_template_id 互斥，与 planner_prompt 同传时 planner_prompt 优先"),
 			"worker_count":          map[string]any{"type": "integer", "description": "可选：任务级 worker 并发数，合法区间 0~16；0 或省略=跟随全局默认"},
-			// 【二开·P-ORCH·S8】止
+			// 【增强·P-ORCH·S8】止
 		}, "description", "goal"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -300,27 +300,27 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				TimeoutSeconds       int             `json:"timeout_seconds"`
 				PlanHeartbeatSeconds int             `json:"plan_heartbeat_seconds"`
 				SeedFirstIntent      bool            `json:"seed_first_intent"`
-				// 【二开·P-ORCH·S8】起
+				// 【增强·P-ORCH·S8】起
 				PreAgent            string `json:"pre_agent"`
 				PlannerPrompt       string `json:"planner_prompt"`
 				PlannerTemplateID   int64  `json:"planner_template_id"`
 				PlannerTemplateNKey string `json:"planner_template_nkey"`
 				WorkerCount         int    `json:"worker_count"`
-				// 【二开·P-ORCH·S8】止
-				// 【二开·P-INTENT·U23】可选审核开关：只能加强不能减弱
+				// 【增强·P-ORCH·S8】止
+				// 【增强·P-INTENT·U23】可选审核开关：只能加强不能减弱
 				ReviewEnabled *bool `json:"review_enabled"`
 			}
 			_ = json.Unmarshal(in, &a)
-			// 【二开·P-LOG·S8】起 —— 四参数接收留痕（DEBUG 级；排障：LLM 到底传了什么）
+			// 【增强·P-LOG·S8】起 —— 四参数接收留痕（DEBUG 级；排障：LLM 到底传了什么）
 			xlog.Debugf("[spawn] spawn_task 收到参数：pre_agent=%q planner_template_id=%d planner_template_nkey=%q worker_count=%d planner_prompt_bytes=%d", a.PreAgent, a.PlannerTemplateID, a.PlannerTemplateNKey, a.WorkerCount, len(a.PlannerPrompt))
-			// 【二开·P-LOG·S8】止
+			// 【增强·P-LOG·S8】止
 			if strings.TrimSpace(a.Description) == "" {
 				a.Description = "未命名任务"
 			}
 			if strings.TrimSpace(a.Goal) == "" {
 				return actool.Errorf("goal 为必填"), nil
 			}
-			// 【二开·P-ORCH·S8】起 —— 四参数校验（与 00 册 S7 createTask 同款规则；工具侧失败=错误文本回 LLM）
+			// 【增强·P-ORCH·S8】起 —— 四参数校验（与 00 册 S7 createTask 同款规则；工具侧失败=错误文本回 LLM）
 			if a.PreAgent != "" {
 				if err := validatePreAgent(s.m.PG(), a.PreAgent); err != nil {
 					log.Printf("[spawn] spawn_task 不予通过 ⚠ pre_agent=%q 无效（须为已启用自定义 agent 声明的 executor_key）", a.PreAgent)
@@ -338,7 +338,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			// planner_prompt 优先；模板引用只负责在创建时取正文快照，之后改/删模板不影响子任务。
 			plannerPrompt := a.PlannerPrompt
 			if plannerPrompt == "" && a.PlannerTemplateID == 0 && plannerNKey == "" {
-				// 【二开·P-TPL·S13】与 createTask 同型快照链第三级：两者皆不传 → 默认模板正文快照
+				// 【增强·P-TPL·S13】与 createTask 同型快照链第三级：两者皆不传 → 默认模板正文快照
 				// （子任务出生即带快照，无"先建后改"窗口期）；表为空则 ''，落 A4 运行时链兜底。
 				if body, dErr := defaultPlannerPrompt(s.m.PG()); dErr == nil {
 					plannerPrompt = body
@@ -426,7 +426,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 					pin = pt.LLMProfileID
 				}
 			}
-			// 【二开·P-DISPATCH·阶段0①】ReviewEnabled 继承父任务（04 册 §5.1①：spawn_task 不透传
+			// 【增强·P-DISPATCH·阶段0①】ReviewEnabled 继承父任务（04 册 §5.1①：spawn_task 不透传
 			// 会让 vuln_dispatcher 派出的内网子任务绕过审核闸门）。无 parent_ref 时保持默认关。
 			// ①b 修订（用户拍板 2026-10-25，m00799「父任务不需要开启审核」）：父任务关审 ≠
 			// 子任务连坐——父关时按 planner 模板 nkey 反查同 nkey 分类的 default_review_enabled
@@ -471,7 +471,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				llmIDs = []int64{*pin}
 			}
 			name := a.Name
-			// 【RuoJi6】自动标题：enabled 时用 LLM 生成 ≤40 字标题覆盖 spawn 传入的 name。
+			// 【】自动标题：enabled 时用 LLM 生成 ≤40 字标题覆盖 spawn 传入的 name。
 			// 【合并】artex-ld 的 resolveSpawnTaskName 结果作为兜底底稿（autoTitle 失败时仍用它）。
 			autoTitleEnabled := s.m.pg.GetBool(db.SettingTaskAutoTitle, false)
 			if autoTitleEnabled {
@@ -507,12 +507,12 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				LLMProfileIDs:        llmIDs,
 				TimeoutSeconds:       a.TimeoutSeconds,
 				PlanHeartbeatSeconds: a.PlanHeartbeatSeconds,
-				// 【二开·P-ORCH·S8】起
+				// 【增强·P-ORCH·S8】起
 				PreAgent:      a.PreAgent,    // 一次性透传（不落 tasks 列；01 册 S10 seedFirstIntent 消费）
 				PlannerPrompt: plannerPrompt, // 模板快照/手改全文已归一（K22 prompt 优先）
 				WorkerCount:   a.WorkerCount, // 0=跟随全局；03 册 S12 Engine.Run 读列
-				// 【二开·P-ORCH·S8】止
-				ReviewEnabled:     reviewEnabled, // 【二开·P-DISPATCH·阶段0①】硬继承父任务审核总开关（人定，无参数）
+				// 【增强·P-ORCH·S8】止
+				ReviewEnabled:     reviewEnabled, // 【增强·P-DISPATCH·阶段0①】硬继承父任务审核总开关（人定，无参数）
 				ReviewAuto:        reviewAuto,    // 连同自动处置一起继承，否则子任务意图全堆人工面板
 				DispatchAssetKeys: dispatchAssetKeys,
 				DispatchFindingID: a.FindingID,
@@ -520,9 +520,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			// 【二开·P-LOG·S8】起 —— 子任务出生（INFO 级；编排链终点锚点）
+			// 【增强·P-LOG·S8】起 —— 子任务出生（INFO 级；编排链终点锚点）
 			log.Printf("[spawn] spawn_task 子任务出生：task_id=%s name=%q parent_ref=%q pre_agent=%q worker_count=%d prompt_snapshot_bytes=%d", t.ID, t.Name, a.ParentRef, a.PreAgent, a.WorkerCount, len(plannerPrompt))
-			// 【二开·P-LOG·S8】止
+			// 【增强·P-LOG·S8】止
 			if a.ParentRef != "" {
 				t.ParentRef = a.ParentRef
 				if id, e := strconv.ParseInt(t.ID, 10, 64); e == nil {
@@ -846,12 +846,12 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradeExternalFindingPrompts() // 外网内置 Planner/Worker 提示词加入 Finding 证据与显式派发规则
 	s.upgradeReviewAutoContract()     // review 提示词:自动处置「省略=放弃处置」契约(一次性)
 	s.seedReporterAgent()             // 预置「报告撰写」agent + 工具绑定 + finding 触发器(一次性)
-	s.seedVulnDispatcherAgent()       // 【二开·P-DISPATCH】预置「漏洞派发」agent + finding 触发器(一次性)
+	s.seedVulnDispatcherAgent()       // 【增强·P-DISPATCH】预置「漏洞派发」agent + finding 触发器(一次性)
 	if err := s.seedTraceCleanerAgent(); err != nil {
 		log.Printf("[trace_cleaner] seed: %v", err)
 	}
-	s.upgradeVulnDispatcherV2()            // 【二开·P-INTENT·U22】存量库升级：约束工具绑定+提示词/触发消息迁移(一次性；提示词现为 v4：审核由人决定)
-	s.upgradeVulnDispatcherV5()            // 【二开·P-DISPATCH·阶段0②】存量库升级：提示词 v5 同资产去重强化(一次性，血统未改才覆盖)
+	s.upgradeVulnDispatcherV2()            // 【增强·P-INTENT·U22】存量库升级：约束工具绑定+提示词/触发消息迁移(一次性；提示词现为 v4：审核由人决定)
+	s.upgradeVulnDispatcherV5()            // 【增强·P-DISPATCH·阶段0②】存量库升级：提示词 v5 同资产去重强化(一次性，血统未改才覆盖)
 	s.upgradeVulnDispatcherNKey()          // v6：场景模板改用稳定 nkey，清除跨环境失效数字 ID
 	s.upgradeVulnDispatcherFindingPrompt() // 默认血统改为 Planner 显式派发入口
 	s.upgradeVulnDispatcherIndependentGraph()
@@ -956,7 +956,7 @@ func (s *Server) refreshBuiltinToolSchemas() {
 	//     SeedTool 首插入only，旧库已 seed 的 schema 否则收不到这个新参数。
 	//   - list_facts：改为分页，新增 limit/before/q 入参；旧库已 seed 的空 schema 否则
 	//     在工具管理页显示「无参数」，模型也拿不到这几个参数说明。
-	refreshBuiltin := map[string]bool{"goal_met": true, "insert_assets": true, "list_facts": true, "report_finding": true} // 【二开·P-ORCH·§4.2.8】report_finding：vulnclass 词表描述（m03215 九类两档，触发条件=乱写率>20%，101 实测约 90% 已命中）
+	refreshBuiltin := map[string]bool{"goal_met": true, "insert_assets": true, "list_facts": true, "report_finding": true} // 【增强·P-ORCH·§4.2.8】report_finding：vulnclass 词表描述（m03215 九类两档，触发条件=乱写率>20%，101 实测约 90% 已命中）
 	for _, sd := range agent.BuiltinToolSeeds() {
 		if !refreshBuiltin[sd.Key] {
 			continue
@@ -1233,7 +1233,7 @@ func (s *Server) resolveVulnDispatcherPrompt(tmpl string) string {
 	return prompt
 }
 
-// upgradeVulnDispatcherV2 存量库一次性升级（【二开·P-INTENT·U22】）：
+// upgradeVulnDispatcherV2 存量库一次性升级（【增强·P-INTENT·U22】）：
 //  1. 给 vuln_dispatcher 绑定 list_task_constraints（幂等）；
 //  2. 提示词升级到 v3（约束检查+场景映射+审核建议），仅当当前提示词仍是旧血统（含特征句且无「审核建议」章节）
 //     才替换，用户改过的版本不动（日志提示可手动「恢复默认」）；
@@ -1282,9 +1282,9 @@ func (s *Server) upgradeVulnDispatcherV2() {
 	}
 }
 
-// 【二开·P-INTENT·U22】止
+// 【增强·P-INTENT·U22】止
 
-// 【二开·P-DISPATCH·阶段0②】upgradeVulnDispatcherV5 存量库一次性升级：同资产去重强化（用户反馈 m00837：
+// 【增强·P-DISPATCH·阶段0②】upgradeVulnDispatcherV5 存量库一次性升级：同资产去重强化（用户反馈 m00837：
 // 多个 finding 指向同一资产时派了多个内网渗透子任务）。仅当当前提示词仍是 v4 默认血统（含「审核开关由人决定」
 // 且不含 v5 特征句「去重的键是」）才整段覆盖；用户改过的版本不动。
 func (s *Server) upgradeVulnDispatcherV5() {
@@ -1536,10 +1536,10 @@ func (s *Server) seedAutoDefaultBindings() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
-// ═══ ARTEX 二开 · [P-ORCH·S8 spawn_task 四参数配套 helper] ═══
+// ═══ ALKAID 增强 · [P-ORCH·S8 spawn_task 四参数配套 helper] ═══
 // 功能介绍：matchForbiddenRule 约束轻校验 + executorKeyList/plannerTemplateList 可用清单
 //           （校验失败时回给 LLM 自重试）。
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // executorKeyList 列出可用的 executor_key（已启用、非内置、已声明），供校验失败文案。
 func (s *Server) executorKeyList() string {
@@ -1575,4 +1575,4 @@ func (s *Server) plannerTemplateList() string {
 	return strings.Join(items, ", ")
 }
 
-// 【二开·P-ORCH·S8】止
+// 【增强·P-ORCH·S8】止

@@ -27,7 +27,7 @@ func (w *Worker) SetFindingRecorder(r FindingRecorder)    { w.findingRecorder = 
 func (p *Planner) SetFindingRecorder(r FindingRecorder)   { p.findingRecorder = r }
 func (m *MainAgent) SetFindingRecorder(r FindingRecorder) { m.findingRecorder = r }
 
-// ── 【AntiFox 证据驱动交付】复现步骤 → 真实流量包 解析回调 ──
+// ── 【 证据驱动交付】复现步骤 → 真实流量包 解析回调 ──
 //
 // resolveTraffic 把 report_finding 传入的结构化复现步骤映射到「当时真实录制的
 // MITM 报文」，让每一步一开始就带上可跳转的真实流量链接（而不是事后由 AI 复述）。

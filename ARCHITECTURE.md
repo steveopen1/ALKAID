@@ -494,7 +494,7 @@ ALKAID/
 │   └── scopesentry/
 │       └── SKILL.md  # ScopeSentry 数据查询/同步 Skill 的使用说明。
 ├── third_party/
-│   └── norma/  # 本地 Agent/LLM/tool harness 第三方源码（未逐文件展开）。
+│   └── norma/  # 本地 Agent/LLM/tool harness 第源码（未逐文件展开）。
 ├── traffic/  # 流量捕获、证据与归档。
 │   ├── archive.go  # 将本地流量数据纳入归档和恢复流程。
 │   ├── archive_test.go  # 验证 `archive` 对应实现的单元、边界或集成行为；不参与生产运行。

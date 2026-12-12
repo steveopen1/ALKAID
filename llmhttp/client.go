@@ -14,7 +14,7 @@ import (
 // http, https, and socks5, matching the profile configuration contract.
 func NewClient(rawProxy string) (*http.Client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	// 【二开·review chat 卡死排查】禁用自动 gzip：SSE 流被 gzip 压缩后经中转代理
+	// 【增强·review chat 卡死排查】禁用自动 gzip：SSE 流被 gzip 压缩后经中转代理
 	// （Clash 等）缓冲不冲刷，SSE 实时性被破坏，客户端永远阻塞在 flate inflate
 	// （goroutine dump 实锤：http2gzipReader→flate）。与 llm.defaultHTTPClient 同理。
 	transport.DisableCompression = true

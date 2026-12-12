@@ -142,7 +142,7 @@ export const miscApi = {
   applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
   rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
 
-  // ---- 合并自 RuoJi6/ARTEX v0.3.27 ----
+  // ---- 合并自 内置 v0.3.27 ----
   activateProxyPool: (id: string) =>
     post<{ ok: boolean; active_id: string; active_proxy: string }>(
       `/settings/proxy-pool/${encodeURIComponent(id)}/activate`,
@@ -183,11 +183,11 @@ export const miscApi = {
   retryCredentials: (taskId: number, intelligenceId: number) =>
     post<{ queued: boolean }>(`/tasks/${taskId}/intelligence/${intelligenceId}/credentials/retry`),
 
-  // ---- 合并自 RuoJi6/ARTEX v0.3.27 ----
+  // ---- 合并自 内置 v0.3.27 ----
   gc: (ttl = 86400) => post<{ removed: number }>(`/gc?ttl=${ttl}`, {}),
   version: () => http<{ version: string }>("/version", { cache: "no-store" }),
 
-  // ── AntiFox 证据驱动交付：交付级报告（docx / 三语）──
+  // ──  证据驱动交付：交付级报告（docx / 三语）──
   reportSettings: () => get<ReportSettings>(`/report-settings`),
   saveReportSettings: (patch: Partial<ReportSettings>) => put<ReportSettings>(`/report-settings`, patch),
   reports: () => get<ReportRecord[]>(`/reports`).then(arr),
@@ -198,7 +198,7 @@ export const miscApi = {
   updateReportTemplate: (id: number, body: Partial<ReportTemplate>) =>
     put<ReportTemplate>(`/report-templates/${id}`, body),
   deleteReportTemplate: (id: number) => del<{ ok: boolean }>(`/report-templates/${id}`),
-  // ── AntiFox 知识库（两层 RAG：全局通用知识 + 任务专属资料）──
+  // ──  知识库（两层 RAG：全局通用知识 + 任务专属资料）──
   knowledgeDocs: (scope = "", task = 0) =>
     get<KnowledgeDoc[]>(`/knowledge?scope=${encodeURIComponent(scope)}&task=${task}`).then(arr),
   knowledgeDoc: (id: number) => get<KnowledgeDoc>(`/knowledge/${id}`),

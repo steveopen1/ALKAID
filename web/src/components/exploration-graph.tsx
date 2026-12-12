@@ -33,7 +33,7 @@ import "@xyflow/react/dist/style.css";
 
 import {
   Bug,
-  Cog as CogIcon, // 【二开·P-INTENT·U4】executor 角标图标
+  Cog as CogIcon, // 【增强·P-INTENT·U4】executor 角标图标
   Compass,
   Flag,
   FlaskConical,
@@ -356,7 +356,7 @@ function ExploreNode({ data, selected }: NodeProps<ExploreRFNode>) {
   const showState = n.type === "goal" || n.type === "intent";
   const showPriority = (n.type === "goal" || n.type === "intent") && n.priority > 0;
   const isLive = !n.inherited && n.type === "intent" && n.state === "running";
-  // 【二开·P-INTENT·U4】起 —— 待审意图的视觉区分（proposed 状态）
+  // 【增强·P-INTENT·U4】起 —— 待审意图的视觉区分（proposed 状态）
   const isProposed = n.type === "intent" && n.state === "proposed";
   // 审核流 PR2：proposed 节点按 payload.review_status 分 pending(待审)/rejected(待修订)
   const payloadObj = (() => {
@@ -367,13 +367,13 @@ function ExploreNode({ data, selected }: NodeProps<ExploreRFNode>) {
     }
   })();
   const isRejectedReview = isProposed && payloadObj.review_status === "rejected";
-  // 【二开·P-INTENT·U4】止
+  // 【增强·P-INTENT·U4】止
 
   return (
     <div
       className={cn(
         "w-[240px] cursor-pointer rounded-2xl border-2 transition-colors",
-        // 【二开·P-INTENT·U4】起 —— proposed=琥珀色虚线框（待审）/红色虚线框（待修订），优先于 live 蓝框展示
+        // 【增强·P-INTENT·U4】起 —— proposed=琥珀色虚线框（待审）/红色虚线框（待修订），优先于 live 蓝框展示
         selected
           ? "border-blue-500"
           : isRejectedReview
@@ -383,7 +383,7 @@ function ExploreNode({ data, selected }: NodeProps<ExploreRFNode>) {
               : isLive
                 ? "border-blue-400/70"
                 : "border-transparent",
-        // 【二开·P-INTENT·U4】止
+        // 【增强·P-INTENT·U4】止
       )}
     >
       <div className="group relative rounded-[14px] border border-black/[0.06] bg-white shadow-sm transition-shadow hover:shadow-lg dark:border-white/10 dark:bg-popover">
@@ -434,7 +434,7 @@ function ExploreNode({ data, selected }: NodeProps<ExploreRFNode>) {
           ) : (
             <span className="text-[10px] text-neutral-400 dark:text-neutral-500">{meta.label}</span>
           )}
-          {/* 【二开·P-INTENT·U4】起 —— 待审/待修订徽 + executor/pending_executor 角标 */}
+          {/* 【增强·P-INTENT·U4】起 —— 待审/待修订徽 + executor/pending_executor 角标 */}
           {isRejectedReview ? (
             <Badge
               className="border-red-400 bg-red-50 text-red-700"
@@ -474,7 +474,7 @@ function ExploreNode({ data, selected }: NodeProps<ExploreRFNode>) {
             }
             return null;
           })()}
-          {/* 【二开·P-INTENT·U4】止 */}
+          {/* 【增强·P-INTENT·U4】止 */}
           <span className="shrink-0 font-mono text-[10px] text-neutral-400 dark:text-neutral-500">#{n.id}</span>
         </div>
         <Handle

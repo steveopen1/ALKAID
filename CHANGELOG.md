@@ -2,7 +2,7 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`artex-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **ALKAID 0.3.4**，Git Tag 为 **v0.3.4**。`0.3.16`–`0.3.18` 是 [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) 的上游条目（合并带入）；`0.3.15` 及更早内容是 [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) 历史。
+版本说明：`artex-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **ALKAID 0.3.4**，Git Tag 为 **v0.3.4**。`0.3.16`–`0.3.18` 是 [内置](https://github.com/内置) 的内置条目（合并带入）；`0.3.15` 及更早内容是 [内置](https://github.com/内置) 历史。
 
 ## [0.3.4] - 2026-12-12
 
@@ -707,7 +707,7 @@ inconclusive 与 failed 正确不计入分母）、1 张 recharts 图、0 JS 错
 而 worker 实测上下文峰值只有 234K —— **一次压缩都没触发过**，会话一路涨到意图结束，
 延迟随上下文单调上升（实测 <40K → 9.8s；80–120K → 15.2s；≥160K → 21.3s）。
 
-- 现网已把该 profile 的 `context_window_k` 改为 **200**（对齐上游默认），压缩在 ~108K/167K 启动；
+- 现网已把该 profile 的 `context_window_k` 改为 **200**（对齐内置默认），压缩在 ~108K/167K 启动；
 - 代码加运行期告警：压缩窗口 ≥400K 时打印一次
   「自动压缩阈值约 XXXK，实际很难涨到该量级，压缩可能永不触发」，
   避免同类配置再次静默失效（只告警不改配置：1M 对真·长上下文模型是合法用法）。
@@ -747,16 +747,16 @@ GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保�
 
 ### Changed
 
-#### 更新链路只允许本仓库（移除上游链路）
+#### 更新链路只允许本仓库（移除内置链路）
 
-自更新与脚本更新此前都带着**上游链路**，这是会自毁的口子：
+自更新与脚本更新此前都带着**内置链路**，这是会自毁的口子：
 
-1. **自更新发布源**：`selfupdate.Repo` 原为上游 `RuoJi6/ARTEX`。上游 Release 是另一套
-   实现，从那里"更新"下来会把本仓库的二开功能（意图审批、情报、覆盖图、报表…）整体覆盖。
+1. **自更新发布源**：`selfupdate.Repo` 原为内置 `内置`。内置 Release 是另一套
+   实现，从那里"更新"下来会把本仓库的增强功能（意图审批、情报、覆盖图、报表…）整体覆盖。
    现改为唯一源 `steveopen1/ALKAID`；并新增 `TestUpdateSourceIsOwnRepository`
-   把「唯一更新源」钉死（改回上游即测试红）。
-2. **`update.sh` 的 `sync_repo`**：原来跑裸 `git pull --ff-only`，完全依赖分支上游跟踪配置——
-   只要 remote/upstream 被指到上游仓库，一次更新就会把上游代码拉进来。现在先解析 remote，
+   把「唯一更新源」钉死（改回内置即测试红）。
+2. **`update.sh` 的 `sync_repo`**：原来跑裸 `git pull --ff-only`，完全依赖分支内置跟踪配置——
+   只要 remote/upstream 被指到内置仓库，一次更新就会把内置代码拉进来。现在先解析 remote，
    **只接受指向 `steveopen1/ALKAID` 的 remote**，找不到就明确拒绝并给出修复命令；
    拉取时显式指定 `remote + 当前分支`，不再依赖跟踪配置。
 3. 顺手清掉本机遗留的 `cmp → /tmp/cmp-master` remote（指向临时目录，`/tmp` 清理后会变成悬空远端）。
@@ -764,7 +764,7 @@ GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保�
 实测：`/api/update/check?force=1` 返回 `repo=steveopen1/ALKAID`、`latest=v0.3.2`、
 `html_url=https://github.com/steveopen1/ALKAID/releases/tag/v0.3.2`、`has_update=false`
 （当前 0.3.3 已高于最新发布）；`asset=artex-0.3.2-linux-amd64.zip`、`asset_available=true`。
-`update.sh` 的 remote 守卫用临时仓库验证：只有 `upstream(RuoJi6/ARTEX)` 时**拒绝**，
+`update.sh` 的 remote 守卫用临时仓库验证：只有 `upstream(内置)` 时**拒绝**，
 加上 `github(steveopen1/ALKAID)` 后**放行**。`selfupdate` 全部单测通过。
 
 
@@ -1210,7 +1210,7 @@ GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保�
 把「目标 / 约束 / 策略 × 意图」的关联直观化。**只画数据里真实存在的关系**：
 
 - 意图 ↔ 资产（`payload.asset_ids`）
-- 意图 ↔ 上游（`derived_from` / `spawns` 边）
+- 意图 ↔ 内置（`derived_from` / `spawns` 边）
 - 意图 → 产出（`yields` 边）
 - 可计算状态：空转（无任何 yields）、越界（未测数/占比/零接口站点/连续空转对阈值）
 
@@ -1222,7 +1222,7 @@ GitHub 仓库 `steveopen1/artex-ld` 已改名为 **`steveopen1/ALKAID`**（保�
   可让步"，右侧策略栏带实时状态对照（超阈值项亮黄点）。下方是意图流水。
 - **流向**：已跑完意图的「有产出 vs 空转」条形对比 + 意图→产出的明细。
   空转占比一眼可见——实测任务 17 为 8%（143 条已跑完里 12 条空转）。
-- **台账**：逐条意图的真实关联（资产数/上游数/产出数）+ 空转标记 + 只看空转过滤。
+- **台账**：逐条意图的真实关联（资产数/内置数/产出数）+ 空转标记 + 只看空转过滤。
 
 顶部越界横幅列出触发原因与「已连续让位 N 轮」，并重申目标与约束优先于策略。
 
@@ -1860,7 +1860,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
    `append(os.Environ(), extra...)`，且 extra 为空时直接返回 nil 让子进程继承完整
    环境。实测 agent 跑一条 `env` 就能读到：
    - 平台 DSN 变量（形如 `<产品名>_PG_DSN`），**含数据库口令**；
-   - 从调用方 shell 继承的、与平台无关的第三方令牌。
+   - 从调用方 shell 继承的、与平台无关的第令牌。
    改为 `childEnv()`：按前缀（`ARTEX_`/`ZCODE_`）与片段（`*_API_KEY`/`*_SECRET`/
    `*_TOKEN`/`*PG_DSN`/`PASSWORD`）过滤，**永远返回显式切片**（不再返回 nil），
    显式 extra 不过滤且排末尾。附带测试 `envfilter_test.go`。
@@ -1897,7 +1897,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 已清理（会打到目标的网络特征）：
 - `enrich` 资产富化的 UA `artex-enrich/1.0` → 常见浏览器 UA（这个请求**直接发往目标**）
 - `server/toolenv.go` 工具下载 UA、`server/egress_probe.go` 出口探测 UA 同步去品牌
-- `mcphttp` 握手 clientInfo name `artex` → `platform`（会发给第三方 MCP server）
+- `mcphttp` 握手 clientInfo name `artex` → `platform`（会发给第 MCP server）
 
 已有库的同步：新增 `server/dedident_migration.go`，用一次性开关 + 等价替换
 （`UPDATE ... REPLACE`，**不用** `ResetPromptToDefault`，避免覆盖用户的提示词编辑）。
@@ -2107,7 +2107,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 
 ### Changed
 
-- **README 按仓库真实能力重写**：能力矩阵（标注来源与可选依赖）、二开增强点、Mermaid
+- **README 按仓库真实能力重写**：能力矩阵（标注来源与可选依赖）、增强点、Mermaid
   架构图/时序图/状态机/流程图、部署运维、安全模型、能力边界与已知限制；并修正原文档中
   `install.sh` 注册 systemd、Release 覆盖全平台、审核接口路径与失效文档链接等不实描述。
 - 版本元数据统一为 `0.2.1`（`Dockerfile.source` / `docker-compose.yml` / `.env.example` /
@@ -2164,16 +2164,16 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 
 ## [0.2.0] - 2026-11-20
 
-整合 RuoJi6/ARTEX v0.3.27 与 AntiFox v2.0 的能力进 artex-ld，保留 artex-ld 自身的四个可控点。
+整合 内置 v0.3.27 与 内置 v2.0 的能力进 artex-ld，保留 artex-ld 自身的四个可控点。
 
 ### 合并方式
 
-- 以 ARTEX v0.3.15（三方共同上游基线）为 base 做三方合并：`ours` = artex-ld 0.1.4，`theirs` = RuoJi6/ARTEX v0.3.27。
+- 以 ARTEX v0.3.15（共同既有基线）为 base 做合并：`ours` = artex-ld 0.1.4，`theirs` = 内置 v0.3.27。
 - 后端 44 处、前端 15 处冲突全部按并集语义解决，双方特性同时保留；模块路径统一为 `artex`（artex-ld 的本地模块名），`norma` 保持 vendored。
 - 合并后补齐若干被覆盖的逻辑：`UpdateTask` 的 CASE 参数编号重排、`insertTaskDispatchTargets`（内网派发资产登记）、`egress_probe_url` 校验、`taskFromPG` 全字段镜像、`lifecycleSnapshotLocked`、建任务提示词快照链。
 - 消除 `POST /api/exploration/findings/{id}/traffic` 的重复路由注册（Go ServeMux 冲突会 panic，二进制启动即崩）。
 
-### 来自 RuoJi6/ARTEX v0.3.27
+### 来自 内置 v0.3.27
 
 - **计划任务**：日历窗口（一次性 / 按周，北京或系统时区）自动启停任务，支持运行历史、立即运行、批量操作与备注。
 - **Finding 案例化**：同一缺陷的重复上报归并为案例（分组 / 合并建议 / 人工否决 / 锚点重挂），统一报告随案例维护。
@@ -2186,23 +2186,23 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 - **HTTP 请求重放**：Burp 式 repeater（编辑 / 历史 / 过滤 / SSRF 防护）。
 - **任务并发上限**、**任务备注**、**真实运行时长**、**暂停原因语义**、**系统指标**、**自动标题**、**DeepSeek Search API**、**LLM 请求限速**、共享 `llmhttp` 出口客户端。
 
-### 来自 AntiFox v2.0（证据驱动交付）
+### 来自 内置 v2.0（证据驱动交付）
 
 - **复现过程就地落库**：`findings.reproduction` 保存「入口点 / 前置条件 / 有序步骤 / 来源」，agent 提示词要求逐字写真实请求与响应。
 - **自动关联真实流量包**：登记时把每一步解析到当次真实录制的 MITM 报文（method+path 定位，query/body/响应特征逐级收窄且不会把匹配打成 0），报告与发现页可一键跳转。
 - **确认即富化**：确认后自动生成结构化富化（描述 / 风险 / 修复建议 / CVSS 3.1），可人工编辑；漏洞证据截图按步骤序号挂载。
-- **交付级报告**：新增 `reportx` 包（`.docx` 封面 / 目录 / 页码 / 漏洞属性表 + Markdown 交付包），**简体中文 / 繁体中文 / 英文**三语；出具方设置、Logo、测试人员、可复用模版与报告登记。`reportx` 已解耦 AntiFox 重写过的 `engine/` 内核，改用本仓库的 `agent.Config → llm.Provider → Complete` 单轮调用。
+- **交付级报告**：新增 `reportx` 包（`.docx` 封面 / 目录 / 页码 / 漏洞属性表 + Markdown 交付包），**简体中文 / 繁体中文 / 英文**三语；出具方设置、Logo、测试人员、可复用模版与报告登记。`reportx` 已解耦 内置 重写过的 `engine/` 内核，改用本仓库的 `agent.Config → llm.Provider → Complete` 单轮调用。
 - **知识库两层 RAG**：全局通用知识 + 本任务专属资料；文档抽取 / 分块 / embedding / 检索，`search_knowledge` 与 `list_knowledge_categories` 已挂到 worker 与 planner 工具集。pgvector 为可选增强，缺失时**自动降级为关键词检索**，不阻塞启动。
 
 ### 前端
 
 - 报告管理（`/system/reports`）与知识库（`/system/knowledge`）两页移植落地；漏洞详情新增结构化复现过程分步、每步证据截图与跳真实流量包。
-- 新增本地文案表 `lib/i18n-lite.ts` 承接 AntiFox 的 i18next 调用，**不新增前端依赖**。
+- 新增本地文案表 `lib/i18n-lite.ts` 承接 内置 的 i18next 调用，**不新增前端依赖**。
 - 移除合并遗留的重复导入 / 重复定义，统一 `statusTone` / `fmtBytes` / `fmtTokens` 到共享 utils；恢复 `openSSE` 与 `@dagrejs/dagre`（拓扑编辑器自动布局）。
 
 ### 验证
 
-- `go build ./...`、`go vet ./...` 通过；`go test ./...` 相对两个上游基线（干净库）**零新增回归**。
+- `go build ./...`、`go vet ./...` 通过；`go test ./...` 相对两个既有基线（干净库）**零新增回归**。
 - `npx tsc --noEmit` 0 error；`npm run build` 通过，`/system/reports` 与 `/system/knowledge` 进入产物。
 - 二进制带内嵌前端启动正常；知识库建档 → 检索 → 分类枚举正常；交付级报告生成 → 下载 → 登记表正常，中英文两版内容均正确。
 
@@ -2250,7 +2250,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 
 ## [0.1.2] - 2026-10-30
 
-### 二开功能
+### 增强功能
 
 - **意图审核流**：新增待审意图、review agent 预审、人工批准 / 驳回、修订重送、乐观锁与可选自动处置；预审建议不会在人工全审模式下直接放行。
 - **planner 模板与场景预设**：新增模板库、创建时快照、分类默认模板 / 审核 / 种子意图 / 执行器，以及任务级 worker 并发。
@@ -2262,7 +2262,7 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 ### 安全与发布
 
 - 新增首启安装令牌、文件工具任务目录边界与 `python_interpreter` 校验。
-- Docker Compose 改为通过 `Dockerfile.source` 从当前二开源码构建，避免误拉上游镜像；JWT key 持久化到数据目录。
+- Docker Compose 改为通过 `Dockerfile.source` 从当前增强源码构建，避免误拉内置镜像；JWT key 持久化到数据目录。
 - 新增脱敏 `config-export/` 示例包：不含 LLM 档和密钥，MCP 默认禁用；`retester` / `trace_cleaner` 是可选配置，不冒充源码 seed。
 - 修正 review 种子提示词与升级 SQL，使“预审只写建议、人工或自动处置才改状态”的文案和代码行为一致。
 

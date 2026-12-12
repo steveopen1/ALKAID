@@ -7,7 +7,7 @@
 //
 // 与 finding_prompt_migration.go 同模式：按 setting 标记只跑一次；
 // 只升级「与上一版内置正文一致」的提示词，用户改过的不动。
-// 二开日期：2026-11-21
+// 日期：2026-11-21
 
 package server
 

@@ -179,11 +179,11 @@ func (d *DB) DefaultWorkerTemplateBody() (string, error) {
 // SeedWorkerTemplateIfEmpty 首插入 only：nkey 已存在即 no-op，用户后续操作（换默认/新建/删除自定义）
 // 重启不被重置。调用方见 server/assembly.go seedPrompts（D11-d）；正文单源=agent/worker.go
 // workerDefaultTmpl 与 agent/worker_domain_templates.go 五领域模板（经 agent 包透出）——db 不 import agent，否则成环。
-// 【二开·P-LOG·S11】返回值改为 (inserted bool, err error)：供调用方只在首插时记 INFO（04 册 S11①）。
-// 【二开·P-TPL·DOMAIN】isDefault 参数化：五领域模板传 false，全库默认仍只有「内置默认」一行
+// 【增强·P-LOG·S11】返回值改为 (inserted bool, err error)：供调用方只在首插时记 INFO（04 册 S11①）。
+// 【增强·P-TPL·DOMAIN】isDefault 参数化：五领域模板传 false，全库默认仍只有「内置默认」一行
 // （部分唯一索引 uq_worker_templates_default 保证；重复播种同名默认也不会违反）。
 func (d *DB) SeedWorkerTemplateIfEmpty(name, nkey, body string, isDefault bool) (bool, error) {
 	return seedTemplateIfEmptyRow(d, "worker_templates", name, nkey, body, isDefault)
 }
 
-// 【二开·P-TPL·D11】止
+// 【增强·P-TPL·D11】止

@@ -148,7 +148,7 @@ X-Powered-By: Express              - 响应头
 ### Vue
 ```
 /static/js/app.xxx.js              - 主应用文件
-/static/js/chunk-vendors.xxx.js    - 第三方库
+/static/js/chunk-vendors.xxx.js    - 第库
 <div id="app">                     - DOM 特征
 ```
 

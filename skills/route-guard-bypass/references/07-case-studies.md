@@ -13,7 +13,7 @@
 | **运营方** | 某物联网设备厂商 |
 | **部署环境** | Apache Tomcat 7.0.35 + Spring MVC(端口 8095) + 老 BI 服务(端口 9930) |
 | **技术栈** | jQuery 1.9.1 + layui 2.x + echarts + 百度地图 API |
-| **系统类别** | C 类(开源二开)/ B 类(自研含组件) — 混合判断 |
+| **系统类别** | C 类(开源增强)/ B 类(自研含组件) — 混合判断 |
 | **测试日期** | 2025-XX-XX (Round 18) |
 | **测试目标** | 打路由守卫,展示大屏/IOT/能源/无人机械危害 + 写 EXP |
 
@@ -413,7 +413,7 @@ work-space/xishanagripark.com/
 | jQuery + layui + guard.js + 产业园大屏 | 恺易智慧园区 | 智慧农业 |
 | Vue 2 SPA + router.beforeEach + 大屏 | 各类智慧城市平台 | 政务/园区 |
 | ASP.NET + Handler 后台 + 设备大屏 | 锡慧停/汇泊 | 智慧停车 |
-| Spring Boot + Vue + Actuator | RuoYi 二开 | 政务/企业 |
+| Spring Boot + Vue + Actuator | RuoYi 增强 | 政务/企业 |
 
 ### 类似绕过 SOP
 

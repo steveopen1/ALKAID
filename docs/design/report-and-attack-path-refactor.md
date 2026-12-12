@@ -1,7 +1,7 @@
 # 报告模块重构设计：从「漏洞清单」到「攻击路径 + 成因叙事」
 
 > 状态：设计提案（待评审）
-> 背景：交付时"一堆洞、不知道谁是谁的上游、哪些能合并、每个洞怎么产生的"，需要人工二次整理。
+> 背景：交付时"一堆洞、不知道谁是谁的内置、哪些能合并、每个洞怎么产生的"，需要人工二次整理。
 > 目标：把报告从"并列罗列漏洞"升级为"讲清楚攻击怎么走过来的"，并让 agent 承担这部分梳理工作。
 
 ---
@@ -31,7 +31,7 @@
 
 | 用户原话 | 现状 | 缺口 |
 | --- | --- | --- |
-| 不知道哪些洞的上游是哪些 | 单漏洞 lineage 可回溯到任务起点 | 只覆盖单条；没有"这条洞是踩着哪条洞/哪个凭据来的" |
+| 不知道哪些洞的内置是哪些 | 单漏洞 lineage 可回溯到任务起点 | 只覆盖单条；没有"这条洞是踩着哪条洞/哪个凭据来的" |
 | 哪些洞利用了什么东西 | finding 上有 asset_ids、traffic bindings、intelligence 里可能有凭据 | 没有把「利用的前置条件」结构化成边 |
 | 哪些可以合并 | 已有 merge/suggest 机制 | 只在"同根因"维度，没有"同一攻击链"维度 |
 | 让人明白这个洞是怎么产生的 | 复现过程（how）很完整 | 缺「为什么会有这个洞 / 什么条件下成立」的成因层（why） |
@@ -64,11 +64,11 @@
 | [AttackGraph](https://github.com/samartha-2601/AttackGraph) | SAST findings 关联 + 可利用性分析 + MITRE ATT&CK 映射 + 路径可视化 | ATT&CK/阶段标签让非技术读者也能读懂 |
 | [code-atlas](https://github.com/galyoss/code-atlas) | 代码流图 → 追踪攻击路径 → 交叉校验 findings | 图先于结论，结论可从图上复核 |
 
-### 2.3 artex 二开生态现状（是否已有人做好）
+### 2.3 artex 增强生态现状（是否已有人做好）
 
-检索到的 ARTEX 系二开：[BaaRai/ARTEX](https://github.com/BaaRai/ARTEX)（社区延续版）、[jiwoochris/artex-global](https://github.com/jiwoochris/artex-global)（多语言）、[failsafe-security/artex](https://github.com/failsafe-security/artex)（审计加固版）、[ARTEX-CC](https://github.com/sresarehumantoo/ARTEX-CC)（MCP 化，71 工具，**exploration graph + findings + 可打印报告**）、[artex-ko-plus](https://github.com/bdg9412/artex-ko-plus)。
+检索到的 ARTEX 系增强：[BaaRai/ARTEX](https://github.com/BaaRai/ARTEX)（社区延续版）、[jiwoochris/artex-global](https://github.com/jiwoochris/artex-global)（多语言）、[failsafe-security/artex](https://github.com/failsafe-security/artex)（审计加固版）、[ARTEX-CC](https://github.com/sresarehumantoo/ARTEX-CC)（MCP 化，71 工具，**exploration graph + findings + 可打印报告**）、[artex-ko-plus](https://github.com/bdg9412/artex-ko-plus)。
 
-**结论：没有现成的"漏洞梳理/攻击路径"二开实现可抄。** ARTEX-CC 的 `prove_goal`（目标由 finding 证据证明）+ live printable report 是最接近的机制，但仍只是"目标-证据"，没有跨漏洞链路与成因。所以我们参考 2.1/2.2 的模式，自己在这套图上实现。
+**结论：没有现成的"漏洞梳理/攻击路径"增强实现可抄。** ARTEX-CC 的 `prove_goal`（目标由 finding 证据证明）+ live printable report 是最接近的机制，但仍只是"目标-证据"，没有跨漏洞链路与成因。所以我们参考 2.1/2.2 的模式，自己在这套图上实现。
 
 ---
 
@@ -105,7 +105,7 @@
 ## 4. 数据模型（DDL 草案）
 
 ```sql
--- 4.1 关系层：一条边 = 一个"上游→下游"的可利用关系，必须带证据与置信度
+-- 4.1 关系层：一条边 = 一个"内置→下游"的可利用关系，必须带证据与置信度
 CREATE TABLE IF NOT EXISTS finding_links (
     id            BIGSERIAL PRIMARY KEY,
     task_id       BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -236,7 +236,7 @@ type Chapter struct {
    - 图：findings 为节点，links 为边，按 confidence 用实线/虚线/灰线区分
    - 左列表：路径卡片（标题 / 长度 / 影响 / 评分 / 断链建议）
 3. **漏洞详情**
-   - 「概览」加两行：`所属路径`（可跳转）、`上游/下游`（links）
+   - 「概览」加两行：`所属路径`（可跳转）、`内置/下游`（links）
    - 新增「成因」区块（category + narrative + preconditions）
 4. **复测/报告联动**：路径上某条漏洞被复测为"已修复"时，路径标记「已断链（第 k 跳）」
 
@@ -271,9 +271,9 @@ type Chapter struct {
 
 ---
 
-## 10. 与"artex 上游"的差异点（对外可讲的卖点）
+## 10. 与"artex 内置"的差异点（对外可讲的卖点）
 
-上游/各二开版本能给的：漏洞清单 + 单条复现 + 目标-证据链（ARTEX-CC 的 `prove_goal`）。
+内置/各增强版本能给的：漏洞清单 + 单条复现 + 目标-证据链（ARTEX-CC 的 `prove_goal`）。
 我们能给的：**跨漏洞攻击路径 + 成因归类 + 断链修复优先级 + 每条边可追溯到流量/事实证据**——这正是开源报告平台与 ARTEX 生态共同的空白。
 
 ---

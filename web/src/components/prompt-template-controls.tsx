@@ -72,9 +72,9 @@ export function PromptTemplateControls({
   const [templates, setTemplates] = React.useState<PlannerTemplate[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [inputValue, setInputValue] = React.useState("");
-  // 【二开·P-TPL·U9】起 —— 模板管理面板开合状态（就地管理，不再跳页）
+  // 【增强·P-TPL·U9】起 —— 模板管理面板开合状态（就地管理，不再跳页）
   const [mgrOpen, setMgrOpen] = React.useState(false);
-  // 【二开·P-TPL·U9】止
+  // 【增强·P-TPL·U9】止
 
   const loadTemplates = React.useCallback(() => {
     adapter
@@ -123,12 +123,12 @@ export function PromptTemplateControls({
       <Field>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <FieldLabel htmlFor={adapter.pickerId}>{adapter.pickerLabel}</FieldLabel>
-          {/* 【二开·P-TPL·U9】起 —— 就地打开模板管理面板（原跳转 /system/agents 再点 chip 两步操作）；关闭后刷新列表让新建立即可选 */}
+          {/* 【增强·P-TPL·U9】起 —— 就地打开模板管理面板（原跳转 /system/agents 再点 chip 两步操作）；关闭后刷新列表让新建立即可选 */}
           <Button type="button" variant="ghost" size="sm" onClick={() => setMgrOpen(true)}>
             <Settings2Icon data-icon="inline-start" />
             管理
           </Button>
-          {/* 【二开·P-TPL·U9】止 */}
+          {/* 【增强·P-TPL·U9】止 */}
         </div>
         <Combobox
           items={templates}
@@ -183,7 +183,7 @@ export function PromptTemplateControls({
       {/* 扩展区（如 planner 的 Worker 数量控件） */}
       {children}
 
-      {/* 【二开·P-TPL·U9】起 —— 模板管理面板（Sheet 内再开 Sheet 走 portal，互不干扰）；关闭后刷新列表 */}
+      {/* 【增强·P-TPL·U9】起 —— 模板管理面板（Sheet 内再开 Sheet 走 portal，互不干扰）；关闭后刷新列表 */}
       <adapter.Manager
         open={mgrOpen}
         onOpenChange={(o) => {
@@ -191,7 +191,7 @@ export function PromptTemplateControls({
           if (!o) loadTemplates();
         }}
       />
-      {/* 【二开·P-TPL·U9】止 */}
+      {/* 【增强·P-TPL·U9】止 */}
     </>
   );
 }

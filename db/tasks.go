@@ -66,7 +66,7 @@ type Task struct {
 	// (task_scope kind=company)与此开关无关，永不受影响。见 db/task_scope.go。
 	CoverageEnabled   bool `json:"coverage_enabled"`
 	ShareGlobalAssets bool `json:"share_global_assets"`
-	// 【二开·P-TPL·D2】起 —— tasks 两新列（planner 提示词快照 + 任务级 worker 池大小）
+	// 【增强·P-TPL·D2】起 —— tasks 两新列（planner 提示词快照 + 任务级 worker 池大小）
 	// PlannerPromptOverride 是 planner 提示词的任务级快照（建任务时由模板/手填灌入，之后与模板库脱钩；空=走全局/默认链）。
 	PlannerPromptOverride string `json:"planner_prompt_override,omitempty"`
 	// WorkerPromptOverride 是 Worker 提示词任务级快照；空值走全局 Agent/默认模板链。
@@ -96,8 +96,8 @@ type Task struct {
 	DryRunStreak     int `json:"dry_run_streak"`
 	// AssetMode 资产图模式标签（m04039/D12 占位）：pentest/vuln_research/code_audit；建任务从分类快照，展示层后做。
 	AssetMode string `json:"asset_mode"`
-	// 【二开·P-TPL·D2】止
-	// 【二开·P-INTENT·D7】PreAgent 不列表（不落 tasks 表）：仅经 TaskCreateOptions 建任务时透传给 seedFirstIntent（S10）写意图 payload。
+	// 【增强·P-TPL·D2】止
+	// 【增强·P-INTENT·D7】PreAgent 不列表（不落 tasks 表）：仅经 TaskCreateOptions 建任务时透传给 seedFirstIntent（S10）写意图 payload。
 	PreAgent string `json:"pre_agent,omitempty"`
 }
 
@@ -235,7 +235,7 @@ type TaskCreateOptions struct {
 	Remark string
 	// InterceptRules 是任务级资产拦截规则,创建时随任务在同一事务内写入 task_intercept_rules。
 	InterceptRules []TaskInterceptRuleInput
-	// 【二开·P-INTENT·D7】起 —— TaskCreateOptions 五新字段（00 册 D7；pre_agent 种子 executor + planner 快照/模板 + worker 池）
+	// 【增强·P-INTENT·D7】起 —— TaskCreateOptions 五新字段（00 册 D7；pre_agent 种子 executor + planner 快照/模板 + worker 池）
 	// PreAgent 种子意图 executor_key（01 册 S10：种子落 open 时写 payload.executor；空=默认 worker）。
 	PreAgent string
 	// PlannerPrompt 提示词全文快照（与 PlannerTemplateID 同传时本字段优先，K22）。
@@ -260,7 +260,7 @@ type TaskCreateOptions struct {
 	DispatchFindingID int64
 	// CopyFindingChain 仅复制 DispatchFindingID 的血缘祖先，不建立来源任务关系。
 	CopyFindingChain bool
-	// 【二开·P-INTENT·D7】止
+	// 【增强·P-INTENT·D7】止
 }
 
 // CreateTaskWithOptions creates an exploration, task, direct source relations,
@@ -339,7 +339,7 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 		CoverageEnabled:   coverageEnabled,
 		ShareGlobalAssets: opts.ShareGlobalAssets,
 		Remark:            opts.Remark,
-		// 【二开·P-INTENT·D7】透传：prompt 快照优先于模板 id（K22）；WorkerCount 原样落列
+		// 【增强·P-INTENT·D7】透传：prompt 快照优先于模板 id（K22）；WorkerCount 原样落列
 		PlannerPromptOverride: opts.PlannerPrompt,
 		WorkerPromptOverride:  opts.WorkerPrompt,
 		WorkerCount:           opts.WorkerCount,
@@ -353,7 +353,7 @@ VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
 RETURNING id, status, paused, created_at`, opts.Name, opts.Remark, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled, opts.ShareGlobalAssets, opts.WorkerCount, opts.PlannerPrompt, opts.WorkerPrompt, opts.ReviewEnabled, opts.AssetMode, opts.ReviewAuto).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
 		return nil, err
 	}
-	// 【二开·P-INTENT·D7】内网派发：分发目标资产登记（唯一键防跨父任务/并发的同资产重复派发）。
+	// 【增强·P-INTENT·D7】内网派发：分发目标资产登记（唯一键防跨父任务/并发的同资产重复派发）。
 	if len(opts.DispatchAssetKeys) > 0 && categoryNKey != "内网渗透" {
 		return nil, fmt.Errorf("dispatch asset targets require the internal-pentest category")
 	}
@@ -503,11 +503,11 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 const taskCols = `id, COALESCE(name,''), remark, category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0)` // 【二开·P-TPL·D2】尾部追加两列【二开·P-REVIEW·D2b】再追加 review_auto【二开·P-REVIEW·D2c】再追加 review_enabled【二开·P-REVIEW·D12】再追加 asset_mode
+description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0)` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
+	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak); err != nil { // 【增强·P-TPL·D2】尾部追加两个 Scan 目标【增强·P-REVIEW·D2b】再追加 ReviewAuto【增强·P-REVIEW·D2c】再追加 ReviewEnabled【增强·P-REVIEW·D12】再追加 AssetMode
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -581,9 +581,9 @@ type TaskPatch struct {
 	Remark            *string
 	Pinned            *bool
 	ShareGlobalAssets *bool
-	// 【二开·P-REVIEW·D2b】ReviewAuto 自动审核开关（审核聊天窗 Switch 经 PATCH /api/tasks/{id} 翻它）。
+	// 【增强·P-REVIEW·D2b】ReviewAuto 自动审核开关（审核聊天窗 Switch 经 PATCH /api/tasks/{id} 翻它）。
 	ReviewAuto *bool
-	// 【二开·P-REVIEW·D2c】ReviewEnabled 任务级审核总开关（m03934；建任务抽屉勾选，PATCH 可改）。
+	// 【增强·P-REVIEW·D2c】ReviewEnabled 任务级审核总开关（m03934；建任务抽屉勾选，PATCH 可改）。
 	ReviewEnabled *bool
 	// ModelFallbackApproval 模型兜底审批开关（PATCH /api/tasks/{id} 翻它）。
 	ModelFallbackApproval *bool
@@ -1230,13 +1230,13 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 	return result, tx.Commit()
 }
 
-// ═══ ARTEX 二开 · [P-INTENT·D3] ═══
+// ═══ ALKAID 增强 · [P-INTENT·D3] ═══
 // 功能介绍：TasksWithProposed——任务列表"有待审意图"徽标数据源（01 册 D3 第七法；
 //           双条件过滤与 exploration.go 的 proposedReviewFilter 一致）。
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // TasksWithProposed 返回存在待审意图的任务 id 集合，供任务列表打"待审"标记/未读计数。
-// 【二开·审核流 PR2】过滤片段复用 ProposedPendingFilter（pending 单一闸门，§3.6）。
+// 【增强·审核流 PR2】过滤片段复用 ProposedPendingFilter（pending 单一闸门，§3.6）。
 func (d *DB) TasksWithProposed() (map[int64]int, error) {
 	rows, err := d.Query(`SELECT t.id, COUNT(n.id) FROM tasks t
 JOIN exploration_nodes n ON n.exploration_id=t.exploration_id
@@ -1260,7 +1260,7 @@ GROUP BY t.id`)
 	return out, rows.Err()
 }
 
-// 【二开·P-INTENT·D3】止
+// 【增强·P-INTENT·D3】止
 
 // TaskStallPolicy 读取停滞反思配置（0/空 = 用默认值）。
 //

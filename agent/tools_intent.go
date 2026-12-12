@@ -7,7 +7,7 @@
 
 package agent
 
-// ═══ ARTEX 二开 · 审核流 PR4 ═══
+// ═══ ALKAID 增强 · 审核流 PR4 ═══
 // update_intent / cancel_intent 工具（§5/§9）：
 //   - update_intent：修订 open 意图或被驳回（rejected）意图原稿；pending（审核中）一律
 //     拒绝；带 expected_version 乐观锁与产出锁；驳回稿改后自动重送审核（review_status

@@ -275,7 +275,7 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
-	// AntiFox 交付域三张表按**探索节点 id** 关联（finding_enrichment / finding_evidence /
+	//  交付域三张表按**探索节点 id** 关联（finding_enrichment / finding_evidence /
 	// finding_traffic），必须在 exploration_nodes 之后插，否则外键不成立。
 	// 这三张表的外键是 ON DELETE CASCADE：节点没了，行也该跟着没。
 	for _, table := range []string{"finding_enrichment", "finding_evidence", "finding_traffic"} {

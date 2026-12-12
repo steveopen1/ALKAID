@@ -70,26 +70,26 @@ export interface Task {
   company_ids?: number[]; // associated company scopes; current company assets join the task at creation
   share_global_assets?: boolean; // opt-in global asset visibility; default false
   coverage_enabled?: boolean; // 资产覆盖度功能开关(创建时定,默认开)；false=不计算/不展示覆盖度
-  // 【二开·P-INTENT·U5】起 —— 任务级新字段（00 册 U5 / D2 / D7）
+  // 【增强·P-INTENT·U5】起 —— 任务级新字段（00 册 U5 / D2 / D7）
   planner_prompt_override?: string; // planner 提示词任务级快照（D2 列；空=走全局/默认链）
   worker_prompt_override?: string; // Worker 提示词任务级快照；创建后不受模板修改影响
   review_auto?: boolean; // 自动审核开关（审核聊天窗 Switch；true=预审轮自动处置）
-  review_enabled?: boolean; // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934：默认关；开=审核 tab+runner+端点启用，LLM 随任务）
+  review_enabled?: boolean; // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934：默认关；开=审核 tab+runner+端点启用，LLM 随任务）
   model_fallback_approval?: boolean; // 任务级模型兜底审批：命中拦截后由任务 LLM 再做一次放行判断
-  asset_mode?: string; // 【二开·P-REVIEW·D12】资产图模式标签（m04039：pentest/vuln_research/code_audit）
-  // 【二开·P-INTENT·U5】止
+  asset_mode?: string; // 【增强·P-REVIEW·D12】资产图模式标签（m04039：pentest/vuln_research/code_audit）
+  // 【增强·P-INTENT·U5】止
 }
 
 export interface TaskCategory {
   id: number;
   name: string;
-  // 【二开·P-REVIEW·D12】分类预设包（m04039）
+  // 【增强·P-REVIEW·D12】分类预设包（m04039）
   default_review_enabled?: boolean;
   default_planner_template_id?: number;
   default_worker_template_id?: number;
   asset_mode?: string;
   default_description?: string;
-  // 【二开·P-SCENARIO·MERGE】种子意图预设（m03167 场景并入分类）
+  // 【增强·P-SCENARIO·MERGE】种子意图预设（m03167 场景并入分类）
   seed_first_intent?: boolean;
   seed_executor?: string; // ''=默认 worker；否则=自定义 agent 的 executor_key
   task_count: number;
@@ -110,7 +110,7 @@ export interface TaskTemplate {
   updated_at: string;
 }
 
-// 【二开·P-TPL·U5】起 —— planner 模板（对应 db.PlannerTemplate；快照语义见 03 册 D11-b）
+// 【增强·P-TPL·U5】起 —— planner 模板（对应 db.PlannerTemplate；快照语义见 03 册 D11-b）
 export interface PlannerTemplate {
   id: number;
   name: string;
@@ -120,7 +120,7 @@ export interface PlannerTemplate {
   created_at: string;
   updated_at: string;
 }
-// 【二开·P-TPL·U5】止
+// 【增强·P-TPL·U5】止
 export type WorkerTemplate = PlannerTemplate;
 
 export interface DeleteTaskOptions {
@@ -742,7 +742,7 @@ export interface Finding {
   inherited?: boolean;
   assets?: FindingAsset[];
   ts: string;
-  // ── AntiFox 证据驱动交付：报告生成与富化视图所需字段 ──
+  // ──  证据驱动交付：报告生成与富化视图所需字段 ──
   /** 探索图节点 id（报告生成按它关联复现过程与证据截图）。 */
   node_id?: string;
   /** 富化后的漏洞名（finding_enrichment.name，缺省回退 name/vulnclass）。 */
@@ -1164,7 +1164,7 @@ export interface LogLine {
   seq: number;
   db_id?: number; // server_logs.id; present for DB-persisted lines
   ts: string;
-  level: "debug" | "info" | "warn" | "error"; // 【二开·P-LOG】debug 档（日志级别热切换）
+  level: "debug" | "info" | "warn" | "error"; // 【增强·P-LOG】debug 档（日志级别热切换）
   tag: string;
   text: string;
 }
@@ -1623,9 +1623,9 @@ export interface Agent {
   trigger_run_mode?: "serial" | "parallel"; // 串行排队 / 每次触发各自并发一个会话
   trigger_merge_mode?: "by_task" | "all" | "none"; // 仅 serial：同任务合并 / 全部合并 / 不合并
   trigger_max_parallel?: number; // 仅 parallel：每 agent 并发上限；0=不限
-  // 【二开·P-EXEC·U5】起 —— executor_key（K18：仅自定义 agent 可声明；空=行为不变 K23）
+  // 【增强·P-EXEC·U5】起 —— executor_key（K18：仅自定义 agent 可声明；空=行为不变 K23）
   executor_key?: string;
-  // 【二开·P-EXEC·U5】止
+  // 【增强·P-EXEC·U5】止
   // 绑定数量(仅列表接口返回)：可见 MCP / 可见 Skill / 绑定工具
   mcp_count?: number;
   skill_count?: number;
@@ -1897,8 +1897,8 @@ export interface InterceptApprovalRow extends InterceptPending {
   rule_name: string; // "" if rule was deleted
 }
 
-// ── 二开类型（P-INTENT 审核域，01 册 S6/U3）──────────────────────────
-// 【二开·P-INTENT·U5】起 —— 审核面板数据类型
+// ── 增强类型（P-INTENT 审核域，01 册 S6/U3）──────────────────────────
+// 【增强·P-INTENT·U5】起 —— 审核面板数据类型
 /** 待审意图（GET /tasks/{id}/review/proposed 行）。 */
 export interface ReviewProposedIntent {
   id: number;
@@ -1921,7 +1921,7 @@ export interface ReviewMessage {
   is_error: boolean; // 错误红卡样式
   created_at: number; // unix 秒
 }
-// 【二开·P-INTENT·U5】止
+// 【增强·P-INTENT·U5】止
 
 // ConvTokenSummary — one conversation's token total (+ profile/date) for merging
 // chat usage into the dashboard token stats. GET /api/tokens/conversations.
@@ -2471,7 +2471,7 @@ export interface EgressReport {
   warnings?: string[];
 }
 
-// ═══ RuoJi6/ARTEX v0.3.27 类型 ═══
+// ═══ 内置 v0.3.27 类型 ═══
 
 export type ScheduleInput = {
   name: string;
@@ -2487,7 +2487,7 @@ export type ScheduleInput = {
   task_ids: number[];
 };
 
-// ═══ AntiFox 证据驱动交付 / 知识库 ═══
+// ═══  证据驱动交付 / 知识库 ═══
 export interface Personnel {
   name: string;
   role: string;
@@ -2695,7 +2695,7 @@ export interface ToolAssetRun {
   created_at: string;
 }
 
-// ── 意图审批审计（二开） ──
+// ── 意图审批审计（增强） ──
 // decision: approve 通过 / reject 驳回 / undecided 未决 / advice 预审建议
 // source:   auto 审核 agent / manual 人工
 export interface IntentReview {

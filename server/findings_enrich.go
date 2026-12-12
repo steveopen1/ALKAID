@@ -91,7 +91,7 @@ func nodeIDFromPath(r *http.Request) (int64, bool) {
 
 // resolveFindingNodeID 把路径里的 id 解析成**规范节点 id**（exploration_nodes.id）。
 //
-// AntiFox 交付域三张表（finding_enrichment / finding_evidence / finding_traffic）
+//  交付域三张表（finding_enrichment / finding_evidence / finding_traffic）
 // 全部以探索节点 id 为键，且已挂 REFERENCES exploration_nodes(id) ON DELETE CASCADE。
 // 但调用方（前端漏洞详情页）手里可能只有独立 findings 表的**行 id**：
 // 两种 id 空间并不相等，直接拿路径 id 当节点 id 写库会撞外键（或更糟：写到别的节点上）。

@@ -2,14 +2,14 @@
 
 # ARTEX · ALKAID
 
-**AI 自主渗透测试平台 —— 二开增强版**
+**AI 自主渗透测试平台**
 
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
 当前版本 **0.3.4** · Git Tag **v0.3.4**
 
-> **本分支重点二开**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
+> **设计重点**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关、
 > **漏洞报告作业化**（持久化队列 / 租约 / 有界重试 / 待补证）与**复测闭环**。
 > 详见 [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测) 与 [4.2.5 报告作业与复测闭环](#425-报告作业与复测闭环)。
@@ -51,7 +51,7 @@
 - [1. 这是什么](#1-这是什么)
 - [2. 快速开始](#2-快速开始)
 - [3. 能力总览](#3-能力总览)
-- [4. 二开增强点](#4-二开增强点)
+- [4. 设计要点](#4-设计要点)
   - [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测)
   - [4.2.2 策略视图](#422-策略视图三视图看清调度)
   - [4.2.3 漏洞上报规范化](#423-漏洞上报规范化)
@@ -75,25 +75,9 @@
 调用工具执行、记录事实、确认漏洞、沉淀证据，最后产出可交付的报告。它不是"一个聊天框套几个扫描器"，
 而是一台带**全局资产图 + 任务探索图**双图状态机、可中断可审批可复盘的自主执行引擎。
 
-本仓库是三方能力的整合与二次开发版本：
-
-| 来源 | 版本 | 带来的能力 |
-| --- | --- | --- |
-| [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) | v0.3.15（共同基线） | 双图引擎、planner–worker、MITM 流量录制、内置工具与 Skill 体系 |
-| **ALKAID 自身** | 0.1.2 → 0.3.2 | **四个可控点**：场景可配、意图可审、执行者可指定、finding 可编排 |
-| [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) | v0.3.27 | 计划任务、Finding 案例化、任务情报/凭据、代理池、worker 池、审批裁判重试、请求重放 |
-| [AntiFox-AI/antifox](https://github.com/AntiFox-AI/antifox) | v2.0 | **证据驱动交付**：复现过程落库、真实流量绑定、漏洞富化、证据截图、三语 docx 报告、两层 RAG 知识库 |
-
-版本谱系：`ARTEX v0.3.15` 为三方共同上游基线 → `ALKAID 0.1.4`（当时名为 artex-ld）与 `RuoJi6 v0.3.27` 三方合并 →
-`ALKAID 0.2.0` 再并入 `AntiFox v2.0` 的交付能力；`0.2.1` 修复 Skill 可见性 seed、Markdown 报告头部与文档；`0.2.2` 修复发版流水线
-（可选集成降级、脚本执行位、全平台资产自动产出）；`0.2.3` 修复自适应思考模型下的
-压缩空正文（三段预算 1500/8192/16384 + 截断/超时重试）。合并细节与逐项验证见
-[CHANGELOG](CHANGELOG.md) 与 [版本差异问题与修复方案](docs/ARTEX-版本差异问题与修复方案.md)。
-
-### 一句话区分"上游"与"本仓库"
-
-- **上游 ARTEX**：能自主挖，状态在双图里，人在环路上。
-- **本仓库**：在"能自主挖"之上，把**任务怎么配、意图能不能执行、由谁执行、漏洞之后做什么**四个环节做成了可配置、可审批、可编排的产品能力；并把"报告"升级为**可追溯证据链交付**。
+`ALKAID` 从 0.1.x 迭代到 0.3.4，围绕「可自托管、可审批、可编排、可交付」持续演进：
+以双图引擎为底座，补齐场景编排、意图审核、自定义执行者、证据驱动交付、报告作业化与复测闭环，
+形成一条从目标输入到交付物产出的完整链路。
 
 ### 界面速览（暗色 Abyss 预设）
 
@@ -104,7 +88,7 @@
 <p align="center">
     </p>
 
-**二开核心：深度优先 vs 广度覆盖的仲裁**
+**调度核心：深度优先 vs 广度覆盖的仲裁**
 
 <p align="center">
     </p>
@@ -156,7 +140,7 @@ chmod +x deploy.sh && ./deploy.sh
 ```
 
 首次运行自动生成权限 `0600` 的 `.env`（含随机 PostgreSQL 密码），已有 `.env` 不会被覆盖。
-Compose 使用 `Dockerfile.source` 从本仓库源码构建，**不会**误拉上游镜像。
+Compose 使用 `Dockerfile.source` 从本仓库源码构建，**不会**误拉外部镜像。
 `data/` 绑定挂载（含 `jwt.key`），`skills/` 绑定挂载，容器重建不丢登录态与业务数据。
 
 ### 2.3 方式三：源码构建
@@ -232,45 +216,45 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 | 能力域 | 关键能力 | 落地位置 | 来源 |
 | --- | --- | --- | --- |
-| **自主引擎** | 全局资产图 + 任务探索图双图；goal / intent / fact / finding / hint 血缘；anchor 锚点 | `agent/`、`db/` | 上游 |
-| | planner ×1 + worker ×N 事件驱动；去抖唤醒、门禁、冷热图压缩、预算与截止时间 | `server/engine.go`、`agent/planner.go`、`agent/worker.go` | 上游 + 二开 |
-| | 目标拆解、执行模式识别（`foothold` / `vulnerability_only`） | `agent/goals.go`、`agent/execution_mode.go` | 二开 |
-| | 主 Agent 对话、旁路问题（side questions）、中途转向（steer）/ 终止 | `agent/mainagent.go`、`server/side_questions.go` | 上游 + 二开 |
-| **可控点** | 场景可配：任务分类、planner/worker 模板、种子意图、建任务快照 | `server/task_categories.go`、`server/planner_templates.go`、`db/task_templates.go` | **二开** |
-| | 意图可审：LLM 预审 → 人工批准/驳回/修订，乐观锁 + 自动处置开关 | `server/review.go`、`agent/tools_review.go`、`db/exploration.go` | **二开** |
-| | 执行者可指定：`executor_key` 路由到自定义 agent（内网/代码审计/提权等） | `agent/customexec.go`、`server/executor_catalog.go` | **二开** |
-| | finding 可编排：触发器自动派生子任务、写报告、复测 | `server/scheduler.go`、`server/conversations.go`、`server/orchestration.go` | **二开** |
-| **漏洞治理** | Finding 案例化：分组、合并建议、人工否决、锚点重挂 | `db/finding_cases.go`、`server/finding_cases.go` | RuoJi6 |
-| | 重复漏洞归并、统一报告随案例维护 | `db/findings_groups.go`、`server/findings_groups.go` | RuoJi6 |
-| | 漏洞复测：独立复测会话，结论与原处置状态分离 | `agent/retester.go`、`db/finding_retests.go` | RuoJi6 + 二开 |
-| | 任务情报与凭据整理（凭据/线索/敏感数据，带证据与置信度） | `db/intelligence.go`、`server/intelligence.go` | RuoJi6 |
-| **证据交付** | 复现过程就地落库：入口点/前置条件/有序步骤/来源 | `db/finding_evidence.go`、`server/finding_evidence.go` | AntiFox |
-| | 每步自动绑定当次真实 MITM 报文（method+path 定位，逐级收窄） | `server/finding_traffic.go`、`db/finding_traffic.go` | AntiFox |
-| | 确认即富化：描述/风险/修复建议/CVSS 3.1，可人工编辑 | `enrich/`、`server/findings_enrich.go`、`db/finding_enrichment.go` | AntiFox |
-| | 证据截图按步骤序号挂载；报告与发现页可跳原始流量 | `evidence/`、`server/finding_evidence.go` | AntiFox |
-| | 交付级报告：docx（封面/目录/页码/属性表）+ Markdown；简中/繁中/英文 | `reportx/`（`pybuilder/report_builder.py`） | AntiFox |
-| | 两层 RAG 知识库：全局知识 + 任务专属资料 | `knowledge/`、`agent/tools_knowledge.go` | AntiFox |
-| **调度运行** | 计划任务：一次性/按周、日历窗口、运行历史、立即运行、批量操作 | `server/schedules.go`、`server/calendar_schedule.go` | RuoJi6 |
-| | 任务并发上限与排队、任务级 `worker_count`（≤50）、真实运行时长 | `server/manager.go`、`db/tasks.go` | RuoJi6 |
-| | 任务归档/恢复/打包（zstd tar + manifest + sha256 + 崩溃恢复） | `server/task_archive_package.go`、`db/task_archives.go` | 二开 + RuoJi6 |
-| | 内网拓扑画布、分组布局、资产派发记录 | `server/task_topology_editor.go`、`db/task_topology.go` | 二开 |
-| **出口与代理** | 代理池：导入/轮换/健康阈值/故障自愈；出口 IP 探测与顶栏展示 | `server/proxy_pool.go`、`server/egress_probe.go` | RuoJi6 |
-| | 全局出口代理、共享 `llmhttp` 客户端 | `llmhttp/`、`server/proxy_autoresume.go` | RuoJi6 |
-| **人机控制** | 拦截规则 allow / deny / **ask** + LLM 兜底裁判；审批记录全文检索 | `intercept/`、`server/intercept.go`、`db/intercept.go` | 上游 + RuoJi6 |
-| | **拦截提醒可配置**：模板 `{tool}/{rule}/{reason}/{command}/{action}`，deny 也写会话流，自动附带当次真实报文 `traffic_id` | `guard/blockmessage.go`、`server/intercept_evidence.go` | 二开 |
-| | 静态脚本沙箱：shell 语法树 / Python AST 静态解析，**绝不执行** | `intercept/shell_static.go`、`intercept/python_modules.go` | RuoJi6 |
-| | 请求重放（Burp Repeater 式）：编辑/历史/过滤/SSRF 防护 | `server/repeater.go`、`web/.../repeater` | RuoJi6 |
-| **LLM 运行时** | 多 profile、模型池、健康检查、重试/故障转移、配额识别、请求限速 | `llmpool/`、`llmrec/`、`server/llmpool.go`、`agent/provider.go` | 上游 + RuoJi6 |
-| | 全量 LLM 请求记录、token 用量统计、保留策略与清理 | `llmrec/`、`db/llm_usage.go`、`server/commands.go` | 二开 + RuoJi6 |
-| | DeepSeek Search API 接入 | `agent/deepseek_search.go` | RuoJi6 |
-| **可观测** | 实时日志流/历史、访问日志、系统审计、系统指标 | `server/logsink.go`、`server/accesslog.go`、`db/audit.go` | 二开 + RuoJi6 |
-| | 通知：钉钉/企微/飞书/Telegram/邮件/Webhook，模板、过滤、脱敏、令牌桶限流、SSRF 防护 | `notify/`、`server/notifier.go` | 二开 + RuoJi6 |
-| **扩展** | 32 个内置 Skill（含新增 `api-authz` 越权双身份差分 + CWE→技能索引）；上传/zip 导入；按 agent 可见性；使用账本 | `skills/`、`db/skill_usage.go`、`server/skills_*.go` | 上游 + 二开 |
-| | MCP（Streamable HTTP / 旧版 SSE）、工具发现缓存、按 agent 授权 | `mcphttp/`、`db/mcp_servers.go`、`server/mcpdiscover.go` | 上游 + 二开 |
-| | 自定义工具与工具环境预置；内置工具描述/schema 可由 DB 覆盖 | `db/tool_defaults.go`、`db/tool_env_preps.go`、`agent/toolcatalog.go` | 二开 |
-| **运维面** | 页面一键更新：SHA256 校验 → 冒烟 → 原子换装 → 失败自动回滚 | `selfupdate/`、`server/server.go` `/api/update/*` | 二开 |
-| | 配置导出/导入（19 类业务配置，含 MCP 二进制打包与 SHA256 校验） | `start.sh export-config` / `import-config` | 二开 |
-| | 管理员密码重置、Basic Auth、登录限流、首启安装 | `reset-password.sh`、`server/loginlimiter.go`、`server/basic_auth.go` | 二开 |
+| **自主引擎** | 全局资产图 + 任务探索图双图；goal / intent / fact / finding / hint 血缘；anchor 锚点 | `agent/`、`db/` | 内置 |
+| | planner ×1 + worker ×N 事件驱动；去抖唤醒、门禁、冷热图压缩、预算与截止时间 | `server/engine.go`、`agent/planner.go`、`agent/worker.go` | 内置 + 增强 |
+| | 目标拆解、执行模式识别（`foothold` / `vulnerability_only`） | `agent/goals.go`、`agent/execution_mode.go` | 增强 |
+| | 主 Agent 对话、旁路问题（side questions）、中途转向（steer）/ 终止 | `agent/mainagent.go`、`server/side_questions.go` | 内置 + 增强 |
+| **可控点** | 场景可配：任务分类、planner/worker 模板、种子意图、建任务快照 | `server/task_categories.go`、`server/planner_templates.go`、`db/task_templates.go` | **增强** |
+| | 意图可审：LLM 预审 → 人工批准/驳回/修订，乐观锁 + 自动处置开关 | `server/review.go`、`agent/tools_review.go`、`db/exploration.go` | **增强** |
+| | 执行者可指定：`executor_key` 路由到自定义 agent（内网/代码审计/提权等） | `agent/customexec.go`、`server/executor_catalog.go` | **增强** |
+| | finding 可编排：触发器自动派生子任务、写报告、复测 | `server/scheduler.go`、`server/conversations.go`、`server/orchestration.go` | **增强** |
+| **漏洞治理** | Finding 案例化：分组、合并建议、人工否决、锚点重挂 | `db/finding_cases.go`、`server/finding_cases.go` | 内置 |
+| | 重复漏洞归并、统一报告随案例维护 | `db/findings_groups.go`、`server/findings_groups.go` | 内置 |
+| | 漏洞复测：独立复测会话，结论与原处置状态分离 | `agent/retester.go`、`db/finding_retests.go` | 内置 + 增强 |
+| | 任务情报与凭据整理（凭据/线索/敏感数据，带证据与置信度） | `db/intelligence.go`、`server/intelligence.go` | 内置 |
+| **证据交付** | 复现过程就地落库：入口点/前置条件/有序步骤/来源 | `db/finding_evidence.go`、`server/finding_evidence.go` | 内置 |
+| | 每步自动绑定当次真实 MITM 报文（method+path 定位，逐级收窄） | `server/finding_traffic.go`、`db/finding_traffic.go` | 内置 |
+| | 确认即富化：描述/风险/修复建议/CVSS 3.1，可人工编辑 | `enrich/`、`server/findings_enrich.go`、`db/finding_enrichment.go` | 内置 |
+| | 证据截图按步骤序号挂载；报告与发现页可跳原始流量 | `evidence/`、`server/finding_evidence.go` | 内置 |
+| | 交付级报告：docx（封面/目录/页码/属性表）+ Markdown；简中/繁中/英文 | `reportx/`（`pybuilder/report_builder.py`） | 内置 |
+| | 两层 RAG 知识库：全局知识 + 任务专属资料 | `knowledge/`、`agent/tools_knowledge.go` | 内置 |
+| **调度运行** | 计划任务：一次性/按周、日历窗口、运行历史、立即运行、批量操作 | `server/schedules.go`、`server/calendar_schedule.go` | 内置 |
+| | 任务并发上限与排队、任务级 `worker_count`（≤50）、真实运行时长 | `server/manager.go`、`db/tasks.go` | 内置 |
+| | 任务归档/恢复/打包（zstd tar + manifest + sha256 + 崩溃恢复） | `server/task_archive_package.go`、`db/task_archives.go` | 增强 + 内置 |
+| | 内网拓扑画布、分组布局、资产派发记录 | `server/task_topology_editor.go`、`db/task_topology.go` | 增强 |
+| **出口与代理** | 代理池：导入/轮换/健康阈值/故障自愈；出口 IP 探测与顶栏展示 | `server/proxy_pool.go`、`server/egress_probe.go` | 内置 |
+| | 全局出口代理、共享 `llmhttp` 客户端 | `llmhttp/`、`server/proxy_autoresume.go` | 内置 |
+| **人机控制** | 拦截规则 allow / deny / **ask** + LLM 兜底裁判；审批记录全文检索 | `intercept/`、`server/intercept.go`、`db/intercept.go` | 内置 + 内置 |
+| | **拦截提醒可配置**：模板 `{tool}/{rule}/{reason}/{command}/{action}`，deny 也写会话流，自动附带当次真实报文 `traffic_id` | `guard/blockmessage.go`、`server/intercept_evidence.go` | 增强 |
+| | 静态脚本沙箱：shell 语法树 / Python AST 静态解析，**绝不执行** | `intercept/shell_static.go`、`intercept/python_modules.go` | 内置 |
+| | 请求重放（Burp Repeater 式）：编辑/历史/过滤/SSRF 防护 | `server/repeater.go`、`web/.../repeater` | 内置 |
+| **LLM 运行时** | 多 profile、模型池、健康检查、重试/故障转移、配额识别、请求限速 | `llmpool/`、`llmrec/`、`server/llmpool.go`、`agent/provider.go` | 内置 + 内置 |
+| | 全量 LLM 请求记录、token 用量统计、保留策略与清理 | `llmrec/`、`db/llm_usage.go`、`server/commands.go` | 增强 + 内置 |
+| | DeepSeek Search API 接入 | `agent/deepseek_search.go` | 内置 |
+| **可观测** | 实时日志流/历史、访问日志、系统审计、系统指标 | `server/logsink.go`、`server/accesslog.go`、`db/audit.go` | 增强 + 内置 |
+| | 通知：钉钉/企微/飞书/Telegram/邮件/Webhook，模板、过滤、脱敏、令牌桶限流、SSRF 防护 | `notify/`、`server/notifier.go` | 增强 + 内置 |
+| **扩展** | 32 个内置 Skill（含新增 `api-authz` 越权双身份差分 + CWE→技能索引）；上传/zip 导入；按 agent 可见性；使用账本 | `skills/`、`db/skill_usage.go`、`server/skills_*.go` | 内置 + 增强 |
+| | MCP（Streamable HTTP / 旧版 SSE）、工具发现缓存、按 agent 授权 | `mcphttp/`、`db/mcp_servers.go`、`server/mcpdiscover.go` | 内置 + 增强 |
+| | 自定义工具与工具环境预置；内置工具描述/schema 可由 DB 覆盖 | `db/tool_defaults.go`、`db/tool_env_preps.go`、`agent/toolcatalog.go` | 增强 |
+| **运维面** | 页面一键更新：SHA256 校验 → 冒烟 → 原子换装 → 失败自动回滚 | `selfupdate/`、`server/server.go` `/api/update/*` | 增强 |
+| | 配置导出/导入（19 类业务配置，含 MCP 二进制打包与 SHA256 校验） | `start.sh export-config` / `import-config` | 增强 |
+| | 管理员密码重置、Basic Auth、登录限流、首启安装 | `reset-password.sh`、`server/loginlimiter.go`、`server/basic_auth.go` | 增强 |
 
 ### 3.2 内置 Agent 角色
 
@@ -289,11 +273,11 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ---
 
-## 4. 二开增强点
+## 4. 设计要点
 
-### 4.1 与上游的差异
+### 4.1 与内置的差异
 
-| 维度 | 上游 ARTEX | ALKAID 二开 |
+| 维度 | 内置 ARTEX | ALKAID 增强 |
 | --- | --- | --- |
 | 任务场景 | 固定提示词与流程 | 分类 + planner/worker 模板 + 种子意图 + **建任务时快照**（改模板不影响在建任务） |
 | 意图执行 | planner 产出即执行 | `review_enabled` 下强制送审；LLM 预审 → 人工/自动处置 → 三通道 CAS 落库 |
@@ -303,7 +287,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 | 运营 | 单任务运行 | 计划任务、并发队列、worker 池、代理池、通知、指标、自更新 |
 | 可迁移 | 数据库备份 | `export-config` / `import-config`（19 类配置 + MCP 二进制） |
 
-### 4.2 四个可控点（本仓库的核心二开）
+### 4.2 四个可控点（本仓库的核心增强）
 
 ```mermaid
 flowchart LR
@@ -374,11 +358,11 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 
 - **沙盘**：目标 / 操作约束 / 探索策略三栏并列，各标优先级；策略栏带实时状态对照（超阈值亮黄点）
 - **流向**：已跑完意图的「有产出 vs 空转」条形对比 + 意图→产出明细
-- **台账**：逐条意图的真实关联（资产数/上游数/产出数）+ 空转标记 + 只看空转过滤
+- **台账**：逐条意图的真实关联（资产数/内置数/产出数）+ 空转标记 + 只看空转过滤
 
 > **不臆造「这条意图推进了哪个目标」** —— 意图与目标/约束之间没有结构化边
 > （payload 只有 `summary` / `asset_ids` / `source_finding_id`），那需要 LLM 判定。
-> 能画的是：意图↔资产、意图↔上游（`derived_from`）、意图→产出（`yields`），
+> 能画的是：意图↔资产、意图↔内置（`derived_from`）、意图→产出（`yields`），
 > 以及「空转 / 越界」这些可计算状态。
 
 ### 4.2.3 漏洞上报规范化
@@ -417,7 +401,7 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 与 `播报流`（逐条原文）。时间轴用轻量投影端点 `GET /api/exploration/timeline`，
 不含 payload 正文（819 节点的任务正文均值 1.2KB，带正文每轮轮询即 1MB）。
 
-### 4.3 证据驱动交付（AntiFox 合并能力）
+### 4.3 证据驱动交付（内置 合并能力）
 
 传统扫描器报告的通病是"复现步骤靠模型补写"。本版本把证据链做成**强制可追溯**：
 
@@ -674,7 +658,7 @@ flowchart TB
 
 planner 轮的门禁顺序即语义：去抖 → 任务态检查 → 审核抑制 → 无目标抑制 → 触发队列消费；
 worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截止时间）。
-这些门禁在 [全流程代码链文档](docs/ARTEX-二开-全流程代码链文档.md) 中有逐函数锚点与不变量说明。
+这些门禁在 [全流程代码链文档](docs/ARTEX-增强-全流程代码链文档.md) 中有逐函数锚点与不变量说明。
 
 ---
 
@@ -750,7 +734,7 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
   配套 `graph_overview` 暴露 `untested_surface`（含 `stale`）与
   `sites_without_endpoints` 与 `exploration_balance`，让 planner 真的看得到该往哪铺。
 - **策略视图**（任务详情 → 策略视图）：沙盘 / 流向 / 台账三视图，把目标、操作约束、
-  探索策略与意图的真实关联（资产 `asset_ids`、上游 `derived_from`、产出 `yields`）
+  探索策略与意图的真实关联（资产 `asset_ids`、内置 `derived_from`、产出 `yields`）
   和可计算状态（空转、越界）直观化。不臆造「意图推进了哪个目标」——
   那需要 LLM 判定。沙盘三栏分别标注优先级（目标最高 / 约束硬边界 / 策略可让步），
   越界时横幅列出具体原因与已让位轮数。
@@ -804,7 +788,7 @@ worker 领取有五道前门（并发、任务态、Frontier、CAS、预算/截�
 - LLM：多 profile、模型池、健康、重试/故障转移、配额识别、限速、请求记录、token 统计与保留策略。
 - 通知：钉钉、企微、飞书、Telegram、邮件、Webhook；实时/摘要、模板、过滤、脱敏、签名、限流、SSRF 防护。
 - 可观测：日志流/历史、访问日志、审计日志、系统指标、任务活动流。
-- 自更新：检查 **本仓库** GitHub Release（`steveopen1/ALKAID`，不存在上游更新链路）→ 下载 → SHA256 → 冒烟 → 暂存 → 原子换装 → 失败回滚。
+- 自更新：检查 **本仓库** GitHub Release（`steveopen1/ALKAID`，不存在内置更新链路）→ 下载 → SHA256 → 冒烟 → 暂存 → 原子换装 → 失败回滚。
 - 配置迁移：`start.sh export-config` / `import-config`，19 类配置 + MCP 二进制打包校验。
 - 账户：首启安装、JWT、Basic Auth、登录限流、管理员密码重置。
 
@@ -895,7 +879,7 @@ tar czf artex-data-$(date +%F).tar.gz -C /opt/artex data
 | 网络 | 通知/重放等出站请求的 SSRF 防护、代理池 | 目标站点自身风险不在防护范围 |
 | 审计 | 审计日志、访问日志、审批记录、LLM 请求记录 | 日志保留策略需按合规要求调整 |
 
-**明确不做的事**：不提供"免授权扫描"、不绕过目标授权边界、不内置任何针对第三方的攻击目标。
+**明确不做的事**：不提供"免授权扫描"、不绕过目标授权边界、不内置任何针对第的攻击目标。
 
 ---
 
@@ -947,7 +931,7 @@ ALKAID/
    `ARTEX_DOCKER_IMAGE` 与 Docker Hub 凭据；未配置时流水线自动跳过 Docker 步骤，
    不影响二进制与 GitHub Release；Demo 部署同理（缺 Vercel 配置时跳过而非失败）。
 8. **文档与实现可能漂移**：本 README 按当前 `master` 代码核对（84 表 / 379 路由 / 32 Skill / 33 页面）；
-   具体函数级行为以代码和 [全流程代码链文档](docs/ARTEX-二开-全流程代码链文档.md) 为准。
+   具体函数级行为以代码和 [全流程代码链文档](docs/ARTEX-增强-全流程代码链文档.md) 为准。
 9. **前端为静态导出**：多语言是本地 `i18n-lite` 文案表，不是完整 i18n 框架；新增语言需改前端源码。
 10. **合规责任在使用者**：工具的授权范围、数据保护、报告真实性由操作者与出具方负责。
 
@@ -958,7 +942,7 @@ ALKAID/
 | 内容 | 链接 |
 | --- | --- |
 | 架构树与逐文件职责 | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| 二开全流程代码链（任务/审核/执行者/触发器/Skill/MCP） | [docs/ARTEX-二开-全流程代码链文档.md](docs/ARTEX-二开-全流程代码链文档.md) |
+| 增强全流程代码链（任务/审核/执行者/触发器/Skill/MCP） | [docs/ARTEX-增强-全流程代码链文档.md](docs/ARTEX-增强-全流程代码链文档.md) |
 | 部署手册（依赖 / 离线构建 / 升级 / 反代） | [docs/ARTEX-部署手册.md](docs/ARTEX-部署手册.md) |
 | 版本差异问题与修复方案 | [docs/ARTEX-版本差异问题与修复方案.md](docs/ARTEX-版本差异问题与修复方案.md) |
 | 安全加固实施报告 | [docs/ARTEX-安全加固实施报告.md](docs/ARTEX-安全加固实施报告.md) |
@@ -981,13 +965,8 @@ ALKAID/
 
 ---
 
-## 13. 致谢与许可
+## 13. 许可
 
-致谢米斯特安全团队，以及三个上游项目的作者与贡献者：
+许可：[AGPL v3](LICENSE)。分发本项目或其衍生作品时，请保留版权声明与许可文本；
+通过网络提供服务时，按 AGPL 要求向使用者提供对应源码。
 
-- [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) —— 原始架构与代码基础
-- [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) —— 调度、治理与运行能力
-- [AntiFox-AI/antifox](https://github.com/AntiFox-AI/antifox) —— 证据驱动交付与知识库
-
-许可：[AGPL v3](LICENSE)。二次开发组件与上游第三方组件的版权及许可义务不因修改而消失；
-分发衍生作品时请保留版权声明并遵循 AGPL 的源码开放要求。

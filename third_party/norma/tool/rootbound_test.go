@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 【二开·安全·修🔴-2】Root 钳制：文件工具不允许解析出 Root 树外的路径。
+// 【增强·安全·修🔴-2】Root 钳制：文件工具不允许解析出 Root 树外的路径。
 func TestResolvePathRootConfinement(t *testing.T) {
 	root := t.TempDir()
 	outside := filepath.Join(filepath.Dir(root), "outside-secret.txt")

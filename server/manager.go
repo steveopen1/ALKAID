@@ -27,7 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic" // 【二开·P-REVIEW·S6】reviewBusy
+	"sync/atomic" // 【增强·P-REVIEW·S6】reviewBusy
 	"time"
 )
 
@@ -76,16 +76,16 @@ type Task struct {
 	PlanHeartbeatSeconds int  `json:"plan_heartbeat_seconds"` // planner 心跳触发间隔(秒)
 	CoverageEnabled      bool `json:"coverage_enabled"`       // 资产覆盖度功能开关(创建时定,默认开)
 	ShareGlobalAssets    bool `json:"share_global_assets"`
-	// 【二开·P-INTENT·D7】起 —— db.Task 镜像（taskFromPG 透传；S10 种子 executor / P3 模板快照 / 任务级 worker 池）
+	// 【增强·P-INTENT·D7】起 —— db.Task 镜像（taskFromPG 透传；S10 种子 executor / P3 模板快照 / 任务级 worker 池）
 	PreAgent              string `json:"pre_agent,omitempty"`               // 种子意图预选执行器 executor_key（空=默认 worker）
 	PlannerPromptOverride string `json:"planner_prompt_override,omitempty"` // planner 提示词任务级快照（空=走全局/默认链）
 	WorkerPromptOverride  string `json:"worker_prompt_override,omitempty"`  // Worker 提示词任务级快照（空=走全局/默认链）
 	WorkerCount           int    `json:"worker_count"`                      // 任务级 worker 池：0=跟随全局，上限 db.MaxTaskWorkerCount
-	ReviewAuto            bool   `json:"review_auto"`                       // 【二开·P-REVIEW·D2b】自动审核开关（审核聊天窗 Switch）
-	ReviewEnabled         bool   `json:"review_enabled"`                    // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934）
+	ReviewAuto            bool   `json:"review_auto"`                       // 【增强·P-REVIEW·D2b】自动审核开关（审核聊天窗 Switch）
+	ReviewEnabled         bool   `json:"review_enabled"`                    // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
 	ModelFallbackApproval bool   `json:"model_fallback_approval"`           // 任务级模型兜底审批：命中拦截后由任务 LLM 再做一次放行判断
-	AssetMode             string `json:"asset_mode"`                        // 【二开·P-REVIEW·D12】资产图模式标签（m04039）
-	// 【二开·P-INTENT·D7】止
+	AssetMode             string `json:"asset_mode"`                        // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
+	// 【增强·P-INTENT·D7】止
 	FirstRunAt          int64                  `json:"first_run_at,omitempty"`
 	DeadlineAt          int64                  `json:"deadline_at,omitempty"`
 	ActiveRunSeconds    int64                  `json:"active_run_seconds"`
@@ -93,7 +93,7 @@ type Task struct {
 	Store               *pgdb.ExplorationStore `json:"-"`
 	Guard               *guard.Guard           `json:"-"`
 	notify              chan struct{}
-	// 【二开·P-REVIEW·S6】reviewBusy：review 会话单飞门（同任务同刻只允许一个 review 对话在跑）
+	// 【增强·P-REVIEW·S6】reviewBusy：review 会话单飞门（同任务同刻只允许一个 review 对话在跑）
 	reviewBusy   atomic.Bool
 	reviewMu     sync.Mutex
 	reviewCancel context.CancelFunc
@@ -1281,7 +1281,7 @@ func taskFromPG(m *Manager, pt *pgdb.Task, store *pgdb.ExplorationStore, ic *int
 		CompanyIDs:     append([]int64(nil), pt.CompanyIDs...),
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled, ShareGlobalAssets: pt.ShareGlobalAssets, WorkerCount: pt.WorkerCount,
-		// 【二开·P-INTENT·D7 / P-REVIEW】db.Task 镜像：提示词快照、审核开关、资产图模式。
+		// 【增强·P-INTENT·D7 / P-REVIEW】db.Task 镜像：提示词快照、审核开关、资产图模式。
 		PlannerPromptOverride: pt.PlannerPromptOverride,
 		WorkerPromptOverride:  pt.WorkerPromptOverride,
 		ReviewAuto:            pt.ReviewAuto,
@@ -1368,7 +1368,7 @@ func (m *Manager) UpdateTaskMetadata(taskID string, patch pgdb.TaskPatch) (*Task
 		state.Remark = updated.Remark
 		state.PinnedAt = unixOrZero(updated.PinnedAt)
 	})
-	// 【二开·P-REVIEW】自动审核开关同步到内存对象（PATCH 后立即生效，不等任务重载）
+	// 【增强·P-REVIEW】自动审核开关同步到内存对象（PATCH 后立即生效，不等任务重载）
 	if patch.ReviewAuto != nil {
 		task.ReviewAuto = updated.ReviewAuto
 	}
@@ -1403,7 +1403,7 @@ func (m *Manager) CreateTaskWithOptions(description, goal string, opts pgdb.Task
 		return nil, err
 	}
 	t := taskFromPG(m, pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
-	// 【二开·P-INTENT·D7】PreAgent 不落 tasks 表（仅建任务时透传）：db 侧 RETURNING 不回读，这里直接从 opts 补镜像
+	// 【增强·P-INTENT·D7】PreAgent 不落 tasks 表（仅建任务时透传）：db 侧 RETURNING 不回读，这里直接从 opts 补镜像
 	t.PreAgent = opts.PreAgent
 	m.mu.Lock()
 	m.tasks[t.ID] = t
@@ -2602,7 +2602,7 @@ func (t *Task) NotifyDone(intentID int64) {
 // NotifyFinding records that a worker reported a finding on intentID (summary),
 // then wakes the planner — so the round spells out which intent found what.
 func (t *Task) NotifyFinding(intentID int64, summary string) {
-	// 【二开·P-LOG·O1】INFO 记 finding 入账（排障：finding 到子任务派发链断在哪环；触发器命中见 P-LOG·O2）。
+	// 【增强·P-LOG·O1】INFO 记 finding 入账（排障：finding 到子任务派发链断在哪环；触发器命中见 P-LOG·O2）。
 	// 日志留在入口侧（enqueueTrigger 只管入账 + 唤醒）。
 	log.Printf("[finding] finding 入账：task %s 意图 #%d %s（派发链：planner 唤醒 + on_finding 触发器广播）", t.ID, intentID, firstLine(summary, 60))
 	t.enqueueTrigger(agent.TriggerEvent{Kind: "finding", IntentID: intentID, Detail: summary})
@@ -2633,7 +2633,7 @@ func (t *Task) NotifyHint(texts []string) {
 	t.enqueueTrigger(agent.TriggerEvent{Kind: "hint", Hints: texts})
 }
 
-// 【二开·审核流 PR5/§4.2.3】NotifyRevisionRequested 记录「意图被审核驳回、退回修订」事件
+// 【增强·审核流 PR5/§4.2.3】NotifyRevisionRequested 记录「意图被审核驳回、退回修订」事件
 // 并唤醒 planner：不复用 hint（其文案会诱导新建意图），不落任何图节点（修订循环靠
 // rejected 意图本身做持久兼底——进程重启后 planner 概览仍能发现待改稿）。
 // 三入口统一调用：自动审核 reject / 人工面板 reject / 对话 set_intent_status reject。
@@ -2693,7 +2693,7 @@ func (t *Task) drainTriggers() []agent.TriggerEvent {
 	return ev
 }
 
-// drainTriggersRetaining 清空触发队列但保留指定种类（【二开·审核流 PR5/§4.2.4】）：
+// drainTriggersRetaining 清空触发队列但保留指定种类（【增强·审核流 PR5/§4.2.4】）：
 // 审核抑制分支用它留住 revision_requested/hint（send_planner_hint 入队的 Kind 是 "hint"），
 // 抑制解除后随下一轮送达 planner，其余易再生触发（done/finding 等）仍丢弃以防无界累积。
 func (t *Task) drainTriggersRetaining(kinds ...string) {

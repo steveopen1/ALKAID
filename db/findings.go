@@ -43,7 +43,7 @@ type DBFinding struct {
 	AssetIDs             []int64
 	Status               string
 	Report               string          // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
-	Reproduction         json.RawMessage `json:"reproduction,omitempty"` // 结构化复现过程(AntiFox 证据驱动交付);仅 GetFinding 填充
+	Reproduction         json.RawMessage `json:"reproduction,omitempty"` // 结构化复现过程( 证据驱动交付);仅 GetFinding 填充
 	ReportConversationID *int64          `json:"report_conversation_id,omitempty"`
 	CreatedAt            time.Time
 	TaskDescription      string // populated via LEFT JOIN on tasks
@@ -1059,7 +1059,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 	return out, rows.Err()
 }
 
-// ═══ AntiFox 证据驱动交付：结构化复现过程 ═══
+// ═══  证据驱动交付：结构化复现过程 ═══
 //
 // SetFindingReproduction stores the agent-captured structured reproduction recipe
 // for the finding at nodeID (report_finding writes it inline). No-op on empty input.

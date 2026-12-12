@@ -1,6 +1,6 @@
-// steps.go：把「复现步骤」解析到真实录制的流量报文（AntiFox 证据驱动交付）。
+// steps.go：把「复现步骤」解析到真实录制的流量报文（ 证据驱动交付）。
 //
-// 思路（与 AntiFox 同源，但按本仓库 traffic 包的表结构/索引适配）：
+// 思路（与  同源，但按本仓库 traffic 包的表结构/索引适配）：
 // agent 在挖洞时把每一步的**逐字**请求/响应写进 findings.reproduction；
 // 报告生成时需要把每一步关联到「当时真实录制的那个包」，而不是让 AI 复述或编造。
 //
@@ -56,7 +56,7 @@ func (t *Traffic) ResolveSteps(sinceUnix, untilUnix int64, steps []StepRef) []st
 //
 // 注意：exchanges.url 存的是**完整 URL**（http://host/path?query），而 exchanges.path
 // 是报文在磁盘上的文件路径（host/GET/<id>），两者都不是「URL 路径」。所以这里按
-// AntiFox 的做法在 url 上做**包含**匹配（而不是等值/前缀），再用 query/body/响应特征
+//  的做法在 url 上做**包含**匹配（而不是等值/前缀），再用 query/body/响应特征
 // 逐级收窄。
 func (t *Traffic) resolveStepInWindow(sinceUnix, untilUnix, cursor int64, method, path, query, bodyToken, respText string, used []string) (string, int64, bool) {
 	where := `e.method=? AND e.url LIKE ? ESCAPE '\' AND e.ts BETWEEN ? AND ? AND e.ts >= ?`

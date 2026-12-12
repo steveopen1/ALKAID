@@ -1,6 +1,6 @@
 package xlog
 
-// ═══ ARTEX 二开 · [P-LOG·M0] xlog 级别过滤/解析/去重单测 ═══
+// ═══ ALKAID 增强 · [P-LOG·M0] xlog 级别过滤/解析/去重单测 ═══
 
 import (
 	"bytes"

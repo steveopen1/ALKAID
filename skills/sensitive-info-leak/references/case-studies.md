@@ -432,7 +432,7 @@ window.APP_CONFIG = {
   window.TOKEN = 'ghp_xxx';
 </script>
 
-// 3. 第三方SDK配置
+// 3. 第SDK配置
 <script src="https://sdk.example.com/sdk.js?key=xxx&secret=yyy"></script>
 
 // 4. Firebase配置
@@ -455,7 +455,7 @@ rg "window\.(CONFIG|APP|API|ENV)" . -t js
 # 扫描环境变量模式
 rg "\.(env|process\.env)\." . -t js
 
-# 扫描第三方服务初始化
+# 扫描第服务初始化
 rg "(stripe|firebase|aws|sentry)\.init" . -t js
 ```
 

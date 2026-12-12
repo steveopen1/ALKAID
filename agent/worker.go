@@ -49,7 +49,7 @@ type WebSearchOpts struct {
 	Proxy     string
 	// DeepSeek* 来自当前激活的 LLM 配置(仅 anthropic 格式的 DeepSeek 官方端点)，
 	// 不单独配置，随 LLM 配置切换而变。
-	// 【合并】RuoJi6 另有一条独立 DeepSeek Search API 通道（agent/deepseek_search.go），
+	// 【合并】 另有一条独立 DeepSeek Search API 通道（agent/deepseek_search.go），
 	// 走 web_search 之外的独立工具；两套并存：server-tool 走这三个字段，
 	// 独立工具走 DeepSeekAPIKey + Proxy。
 	DeepSeekBaseURL string
@@ -60,7 +60,7 @@ type WebSearchOpts struct {
 type Worker struct {
 	findingRecorder FindingRecorder
 	// resolveTraffic maps a finding's structured reproduction steps to the real
-	// recorded MITM exchange ids (【AntiFox 证据驱动交付】host callback).
+	// recorded MITM exchange ids (【 证据驱动交付】host callback).
 	resolveTraffic func(taskID int64, repro json.RawMessage) json.RawMessage
 	prov           llm.Provider
 	model          string
@@ -447,9 +447,9 @@ func intentAssetIDs(intent *db.Node) []int64 {
 	return p.AssetIDs
 }
 
-// ═══ ARTEX 二开 · [P-EXEC·A1 意图任务渲染导出] ═══
+// ═══ ALKAID 增强 · [P-EXEC·A1 意图任务渲染导出] ═══
 // 功能介绍：renderIntentTask 改名导出为 RenderIntentTask，供 RunCustomExecutor（A2）复用同一意图任务块文案
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 func RenderIntentTask(intent *db.Node) string {
 	block := fmt.Sprintf("\n\n【你领到的意图（本次唯一任务：只做这一条、只产生事实、做完即停）】：\n%s\n意图 id: %d（写回 record_fact / report_finding 时传它）", string(intent.Payload), intent.ID)
 	// 审批备注单独成段：payload 里的 approval_note 混在 JSON 里容易被模型忽略，
@@ -568,7 +568,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		sysBody += constraintBlock(ts)
 	}
 	// 意图块 → 意图锚定资产块 → 启动指令，依次追加到 system 尾部（与 constraintBlock 同一套追加法）。
-	sysBody += RenderIntentTask(intent) // 【二开·P-EXEC·A1】导出改名
+	sysBody += RenderIntentTask(intent) // 【增强·P-EXEC·A1】导出改名
 	if as != nil {
 		if ids := intentAssetIDs(intent); len(ids) > 0 {
 			if assets, err := as.GetByIDsInScope(taskID, ids); err == nil && len(assets) > 0 {

@@ -4,7 +4,7 @@
 //   - PlannerDomainSeeds：返回五套模板的 name→body 映射，供 seedPrompts 幂等播种。
 package agent
 
-// ═══ ARTEX 二开 · [P-TPL·DOMAIN planner 五领域模板] ═══
+// ═══ ALKAID 增强 · [P-TPL·DOMAIN planner 五领域模板] ═══
 // 功能介绍：planner 提示词模板库的五套内置领域模板——内网渗透/权限提升/漏洞利用/
 //   漏洞挖掘/代码审计。正文单源在本文件（与 plannerDefaultTmpl 同包同风格），由
 //   server/assembly.go seedPrompts 幂等播种进 planner_templates 表（builtin=true、
@@ -14,7 +14,7 @@ package agent
 // 约束：模板正文只用 {{.Goal}} 一个变量（planner 运行时只填充 Goal/DataDir/Now，
 //   正文不得引用目录外变量，否则试渲染 missingkey=error 被拒）；
 //   名称 ≤120 字符、正文 ≤32KB；Go raw string 故正文禁止含反引号。
-// 二开日期：2026-10-24
+// 日期：2026-10-24
 
 // 公共段常量化（精简方案 2.2）：按实际分叉点切段——首段在「绝不在 plan 里把活干了」句后分叉
 // （代码审计追加 plannerDomainAuditClause，其余四套接「。」）；本轮产出底线块/态势行/范围血缘/

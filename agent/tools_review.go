@@ -6,13 +6,13 @@
 //   - RunReviewChat：审核会话轮，处置队列中的待审意图。
 //   - RunReviewAuto：自动审核轮，无人值守产出审核决定。
 
-// ═══ ARTEX 二开 · [P-REVIEW·A3 审核工具组] ═══
+// ═══ ALKAID 增强 · [P-REVIEW·A3 审核工具组] ═══
 // 功能介绍：review agent 的四个图工具——list_intents（读，K4=取代原 get_proposed_intents，m03206）/set_intent_status（处置）/
 //
 //	send_planner_hint（优化点下发）/add_review_intent（送审唯一入口+优化版替代）；
 //	双模式工具子集：预审轮物理只读（K14），会话轮写动作全走 intercept ask（K15）
 //
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 package agent
 
 import (
@@ -20,7 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log" // 【二开·P-LOG·A3】工具被调 DEBUG/INFO
+	"log" // 【增强·P-LOG·A3】工具被调 DEBUG/INFO
 	"strconv"
 	"strings"
 	"time"
@@ -53,7 +53,7 @@ func (t *ToolSet) ReviewReadOnlyTools() []actool.CoreTool {
 		t.GraphOverviewTool(),
 		t.ListFindingsTool(),
 		t.NodeDetailTool(),
-		t.listIntents(), // 【二开·K4】取代 get_proposed_intents（待审视图=states=["proposed"]）
+		t.listIntents(), // 【增强·K4】取代 get_proposed_intents（待审视图=states=["proposed"]）
 	}
 }
 
@@ -64,7 +64,7 @@ func (t *ToolSet) ReviewTools() []actool.CoreTool {
 		t.setIntentStatus(),
 		t.sendPlannerHint(),
 		t.addReviewIntent(),
-		// 【二开·审核流 PR4/§5.4】review 对话可修订/取消，但全部挂 ask 确认卡；
+		// 【增强·审核流 PR4/§5.4】review 对话可修订/取消，但全部挂 ask 确认卡；
 		// pending（审核中）稿的修改由 db 层状态门禁一律拒绝。
 		t.updateIntent(),
 		t.cancelIntent(),
@@ -73,11 +73,11 @@ func (t *ToolSet) ReviewTools() []actool.CoreTool {
 
 // getProposedIntents 列出当前任务待审意图（id/summary/priority/pending_executor/review_note/replaces；
 // D3 ProposedIntents 已按 m00973/K24 双条件过滤，仅 executor='review' 的审核模式意图）。
-// 【二开·K4】get_proposed_intents 已废除：由通用 list_intents（states=["proposed"]）取代（m03206 拍板）。
+// 【增强·K4】get_proposed_intents 已废除：由通用 list_intents（states=["proposed"]）取代（m03206 拍板）。
 // 如需撤销本取代，从 git 历史恢复此函数并把 ReviewReadOnlyTools 的 t.listIntents() 换回。
 
 // setIntentStatus 批准/驳回一条待审意图（会话轮写工具，D9 ask 规则挂起等人确认）。
-// 【二开·审核流 PR3/PR5】全部走版本化 CAS：approve=ApproveIntentAt（执行器由
+// 【增强·审核流 PR3/PR5】全部走版本化 CAS：approve=ApproveIntentAt（执行器由
 // pending_executor 转正，不再接受外部 executor 参数）；reject=RequestRevisionAt
 // （退回修订：state 保持 proposed、review_status='rejected'，不再是软删），成功后经
 // notifyRevision 发 revision_requested 触发（§4.2.3 三件套）。
@@ -121,7 +121,7 @@ func (t *ToolSet) setIntentStatus() actool.CoreTool {
 				}
 				log.Printf("[review] review 批准意图 #%d（proposed → open，pending_executor 转正）", req.IntentID)
 				if t.notify != nil {
-					t.notify() // 【二开·审核流 PR1/§2.6.1】批准放行 → 唤醒 planner/worker 立即领取
+					t.notify() // 【增强·审核流 PR1/§2.6.1】批准放行 → 唤醒 planner/worker 立即领取
 				}
 				return jsonResult(map[string]any{"approved": req.IntentID})
 			case "reject":
@@ -201,7 +201,7 @@ func (t *ToolSet) sendPlannerHint() actool.CoreTool {
 		})
 }
 
-// addReviewIntent 送审唯一入口（m00339，ARTEX 二开·审核流 PR1 重写）：任何 agent 想把意图送入
+// addReviewIntent 送审唯一入口（m00339，ALKAID 增强·审核流 PR1 重写）：任何 agent 想把意图送入
 // 人工审核，只能调它——落 proposed 且强制 review_status='pending' + executor='review' 占位
 // （§2.9.5 闸门双条件）。与 add_intent（直投 open 立即入池）严格分工：本工具只送审、不执行。
 // 资产与血缘走公共内核 createIntent（§2.3）：asset_ids → exploration_anchors + payload.asset_ids；
@@ -298,7 +298,7 @@ func (t *ToolSet) addReviewIntent() actool.CoreTool {
 					ids[i] = id
 					createdAny = true
 				}
-				// 【二开·P-LOG·A3】INFO 记批量送审。
+				// 【增强·P-LOG·A3】INFO 记批量送审。
 				log.Printf("[review] add_review_intent 批量送审 %d 条（失败 %d）", len(ids)-len(errs), len(errs))
 				if createdAny {
 					t.wakeReview() // §2.6：批量合并为一次唤醒（收口在 wakeReview）
@@ -315,15 +315,15 @@ func (t *ToolSet) addReviewIntent() actool.CoreTool {
 				return actool.Errorf(fmt.Sprintf("%v", err)), nil
 			}
 			t.wakeReview() // §2.6：送审成功立即唤醒 ReviewRunner（ticker 仍是兜底）
-			// 【二开·P-LOG·A3】INFO 记送审（排障：这条 proposed 哪来的）。
+			// 【增强·P-LOG·A3】INFO 记送审（排障：这条 proposed 哪来的）。
 			log.Printf("[review] add_review_intent 送审意图 #%d（origin=%s）", id, t.worker)
 			return jsonResult(map[string]any{"created": true, "proposed": true, "intent_id": id})
 		})
 }
 
-// ═══ ARTEX 二开 · [P-AGENT·S5 预审装配] ═══
+// ═══ ALKAID 增强 · [P-AGENT·S5 预审装配] ═══
 // 功能介绍：RunReviewPreScreen——只读预审一轮，产出 {意图id: {verdict, note}}（§3.3 契约）
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // PreScreenVerdict 预审单条建议（§3.3）：pass=建议放行；revise=建议修订。两种结论的 note 均必填，且只落标注，意图保持待审。
 type PreScreenVerdict struct {
@@ -343,7 +343,7 @@ type ReviewPreScreenConfig struct {
 
 // RunReviewPreScreen 只读预审一轮：review 提示词 + ReviewReadOnlyTools（K14 物理只读），
 // 让 LLM 逐条看 FreshIDs 的意图并输出裁决 JSON。
-// 【二开·审核流 PR6/§3.3】输出契约从 {id: 摘要} 改为 {id: {verdict: pass|revise, note}}：
+// 【增强·审核流 PR6/§3.3】输出契约从 {id: 摘要} 改为 {id: {verdict: pass|revise, note}}：
 // 人工全审下 pass / revise 均只写预审建议，不调用 ApproveIntentAt；由人工在面板或审核对话中最终处置。
 // id 严格解析（#123 / "123" 两种）且只认 FreshIDs 白名单——幻觉出的意图号整条丢弃。
 func RunReviewPreScreen(ctx context.Context, cfg ReviewPreScreenConfig) (map[int64]PreScreenVerdict, error) {
@@ -434,9 +434,9 @@ func parseReviewID(s string) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-// ═══ ARTEX 二开 · [P-AGENT·S6 会话轮装配] ═══
+// ═══ ALKAID 增强 · [P-AGENT·S6 会话轮装配] ═══
 // 功能介绍：RunReviewChat——人在场审核对话轮，挂 ReviewTools 全组（写工具由 intercept ask 挂起，K15）
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // ReviewChatConfig 会话轮输入。Hooks 传任务 Guard.Hooks()（D9 ask 规则在此生效）。
 type ReviewChatConfig struct {
@@ -447,11 +447,11 @@ type ReviewChatConfig struct {
 	Message        string
 	Hooks          harness.HookRunner // 任务 Guard 的 hook 注册表（intercept ask 挂起点）
 	Emit           func(db.Activity)
-	Notify         func() // 【二开·审核流 PR1】planner/worker 唤醒（批准放行后领取）
+	Notify         func() // 【增强·审核流 PR1】planner/worker 唤醒（批准放行后领取）
 	NotifyHint     func([]string)
-	NotifyReview   func(taskID int64)                  // 【二开·审核流 PR1/§2.6】ReviewRunner 专用唤醒
-	NotifyRevision func(intentID int64, reason string) // 【二开·审核流 PR5/§4.2.3】revision_requested 触发
-	// 【二开·审核流 PR8/审核-2 P1】target_executor 校验器：review 对话里送审/修订也要
+	NotifyReview   func(taskID int64)                  // 【增强·审核流 PR1/§2.6】ReviewRunner 专用唤醒
+	NotifyRevision func(intentID int64, reason string) // 【增强·审核流 PR5/§4.2.3】revision_requested 触发
+	// 【增强·审核流 PR8/审核-2 P1】target_executor 校验器：review 对话里送审/修订也要
 	// 校验建议执行器（否则非法 pending_executor 落库后批准时无条件转正）。
 	CheckExecutor func(key string) error
 }
@@ -467,7 +467,7 @@ func RunReviewChat(ctx context.Context, cfg ReviewChatConfig) error {
 	ts.SetNotifyRevision(cfg.NotifyRevision)
 	ts.SetExecutorChecker(cfg.CheckExecutor)
 	tools := ts.ReviewTools() // 只读子集 + 五个写工具（写工具走 ask）
-	// 【二开·审核流 PR1/§2.8】绑定任务上下文（agentName="review"）：K15 审核写闸门
+	// 【增强·审核流 PR1/§2.8】绑定任务上下文（agentName="review"）：K15 审核写闸门
 	// 靠它识别调用来源——只有 review 会话的三件写工具才弹人工确认卡，planner 送审
 	// 等同名调用由 guard 侧 SkipReviewGateFor 绕过（不进规则匹配/LLM 判官）。
 	ctx = intercept.WithTaskContext(ctx, cfg.TaskID, "review", cfg.Emit)
@@ -486,15 +486,15 @@ func RunReviewChat(ctx context.Context, cfg ReviewChatConfig) error {
 	return err
 }
 
-// ═══ ARTEX 二开 · [P-REVIEW·S5b 自动审核] ═══
+// ═══ ALKAID 增强 · [P-REVIEW·S5b 自动审核] ═══
 // 功能介绍：RunReviewAuto——任务开了「自动处置」（tasks.review_auto，审核聊天窗 Switch）后，
 // ReviewRunner 预审轮走这里：LLM 只读研判 + 输出决策 JSON，server 端解析后经 D3 CAS 执行。
 // 关键设计：LLM 自始至终不碰写工具（工具组仍是 ReviewReadOnlyTools），决策以数据形式返回，
 // 由 server 执行 ApproveIntentAt/RequestRevisionAt——拦截 ask 规则零冲突，格式强约束，留痕完整。
-// 二开日期：2026-10-22
+// 日期：2026-10-22
 
 // ReviewDecision 自动审核单条处置决定。
-// 【二开·审核流 PR6/§3.5】收窄为 approve/reject 两态：拿不准=不输出该 id（未决），
+// 【增强·审核流 PR6/§3.5】收窄为 approve/reject 两态：拿不准=不输出该 id（未决），
 // 不再 skip 也不落研判批注；未决不做任何写操作。执行器不开放指定——批准时
 // pending_executor 自动转正（§8）。
 type ReviewDecision struct {
@@ -576,7 +576,7 @@ risk 标注你的风险判断（low/medium/high，approve 也要标）。
 		}
 		action := strings.ToLower(strings.TrimSpace(d.Action))
 		if action != "approve" && action != "reject" {
-			continue // 【二开·审核流 PR6/§3.5】无 skip：非法/犹豫动作一律视为未决（不输出）
+			continue // 【增强·审核流 PR6/§3.5】无 skip：非法/犹豫动作一律视为未决（不输出）
 		}
 		out2 = append(out2, ReviewDecision{ID: id, Action: action, Note: strings.TrimSpace(d.Note), Risk: normalizeRisk(d.Risk)})
 	}

@@ -11,11 +11,11 @@ package agent
 import (
 	"artex/db"
 	"artex/intercept"
-	"artex/xlog" // 【二开·P-TPL·A4】四级链命中 DEBUG
+	"artex/xlog" // 【增强·P-TPL·A4】四级链命中 DEBUG
 	"context"
 	"encoding/json"
 	"fmt"
-	"log" // 【二开·P-TPL·A4】四级链回退 WARN
+	"log" // 【增强·P-TPL·A4】四级链回退 WARN
 	"norma/agentcore"
 	"norma/hook"
 	"norma/llm"
@@ -50,15 +50,15 @@ type Planner struct {
 	// 策略配置与运行时统计都从 server 侧读（planner 不该直接依赖 db/tasks）。
 	stallPolicyFn func(taskID int64) StallPolicy
 	stallStatsFn  func(taskID int64) StallStats
-	// 【二开·P-TPL·A4】起 —— 任务级 planner 提示词快照读取器（tasks.planner_prompt_override；
+	// 【增强·P-TPL·A4】起 —— 任务级 planner 提示词快照读取器（tasks.planner_prompt_override；
 	// 建任务时原子写入，运行中无修改入口；每轮现读保持与其它 resolver 同风格）
 	taskPromptFn func() string
-	// 【二开·P-TPL·A4】止
+	// 【增强·P-TPL·A4】止
 	nonStreamingFn func() bool // resolver: use non-streaming (Complete) path? (nil = streaming)
 	noaEnabledFn   func() bool // resolver: use experimental noa compaction? (nil = off)
 	maxTokensFn    func() int  // resolver: per-reply output cap (nil/0 = send no cap)
 	compactor      *Compactor  // cold-node compaction (§7); nil = disabled
-	// 【二开·审核流 PR1】planner 侧审核流回调：每轮 Plan 注入 ToolSet。
+	// 【增强·审核流 PR1】planner 侧审核流回调：每轮 Plan 注入 ToolSet。
 	notifyReview    func(taskID int64)      // §2.6：送审成功唤醒 ReviewRunner（nil = 只靠 60s ticker 兜底）
 	reviewEnabledFn func(taskID int64) bool // §2.4：任务级审核总开关即时解析（nil = 不校验）
 	// explorationPolicyFn 任务级探索策略即时解析（每轮现读，跟随任务实时配置）。
@@ -74,7 +74,7 @@ type Planner struct {
 	executorCatalogFn func() string
 	checkExecutor     func(key string) error // §2.9.3：target_executor 合法性校验（nil = 不校验）
 	// resolveTraffic maps a finding's structured reproduction steps to the real
-	// recorded MITM exchange ids (【AntiFox 证据驱动交付】host callback).
+	// recorded MITM exchange ids (【 证据驱动交付】host callback).
 	resolveTraffic func(taskID int64, repro json.RawMessage) json.RawMessage
 	// guardStatsFn returns the task's platform-governance counters for
 	// graph_overview (blocked / ask / denied). nil = omit the block.
@@ -152,12 +152,12 @@ func (p *Planner) SetWebSearch(o WebSearchOpts) { p.webSearch = o }
 // settings toggle takes effect without rebuilding the agent. nil = inject (default).
 func (p *Planner) SetConstraintInject(fn func() bool) { p.injectConstraints = fn }
 
-// ═══ ARTEX 二开 · [P-TPL·A4 planner 提示词四级链] ═══
+// ═══ ALKAID 增强 · [P-TPL·A4 planner 提示词四级链] ═══
 // 功能介绍：SetTaskPromptOverride 接线任务级提示词快照读取器（四级链第①级来源），
 //
 //	仿 :101 SetConstraintInject 风格；nil = 无任务级覆盖（落②③④）。
 //
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 // SetStallReview 注入停滞反思的策略读取与运行时统计。
 //
 // 两者分开注入而不是合并成一个：策略是慢变的（用户配置），
@@ -272,11 +272,11 @@ func (p *Planner) SetKillWork(fn func(intentID int64) error) { p.killWork = fn }
 // steer_work tool can inject a mid-run course-correction into a running worker.
 func (p *Planner) SetSteerWork(fn func(intentID int64, msg string) error) { p.steerWork = fn }
 
-// 【二开·审核流 PR1/§2.6】SetNotifyReview wires the ReviewRunner wake channel for
+// 【增强·审核流 PR1/§2.6】SetNotifyReview wires the ReviewRunner wake channel for
 // the planner's add_review_intent（送审即唤醒，不再空等一个扫描周期）。
 func (p *Planner) SetNotifyReview(fn func(taskID int64)) { p.notifyReview = fn }
 
-// 【二开·审核流 PR1/§2.4】SetReviewEnabled wires the per-task review gate resolver
+// 【增强·审核流 PR1/§2.4】SetReviewEnabled wires the per-task review gate resolver
 // (tasks.review_enabled，落库前即时现读)。
 func (p *Planner) SetReviewEnabled(fn func(taskID int64) bool) { p.reviewEnabledFn = fn }
 
@@ -294,7 +294,7 @@ func (p *Planner) SetPolicyDebt(fn func(taskID int64, currentUntested int) (db.P
 // executors exist and what each is good at.
 func (p *Planner) SetExecutorCatalog(fn func() string) { p.executorCatalogFn = fn }
 
-// 【二开·审核流 PR1+PR8/§2.9.3】SetExecutorChecker wires the target_executor validator
+// 【增强·审核流 PR1+PR8/§2.9.3】SetExecutorChecker wires the target_executor validator
 // (server 侧复用 engine.resolveExecutor)。
 func (p *Planner) SetExecutorChecker(fn func(key string) error) { p.checkExecutor = fn }
 
@@ -330,7 +330,7 @@ func renderPlannerTodos(items []actool.Todo) string {
 //	"cancelled" — the human deleted intent IntentID (Detail = 删除原因). The intent is
 //	            stopped (not deleted) and the reason is attached to it as a fact.
 //	"revision_requested" — 意图 IntentID 被审核驳回退回修订（Detail = 驳回理由）。
-//	            【二开·审核流 PR5/§4.2.3】三件套之一：本 case 必须存在——switch 无枚举
+//	            【增强·审核流 PR5/§4.2.3】三件套之一：本 case 必须存在——switch 无枚举
 //	            校验，漏加 case 会静默落进 default(="done") 文案，既不报错也不像驳回。
 type TriggerEvent struct {
 	Kind     string
@@ -381,7 +381,7 @@ func renderTriggers(ts *db.ExplorationStore, evs []TriggerEvent) string {
 			}
 			b.WriteString(fmt.Sprintf("\n- 意图 #%d 由用户删除，意图内容是：%s、删除原因是：%s。该意图已删除（不再执行）；请据此重新规划。", ev.IntentID, sm, ev.Detail))
 		case "revision_requested":
-			// 【二开·审核流 PR5/§4.2.3】驳回退回修订：明确指向修订同一节点，禁止新建替代。
+			// 【增强·审核流 PR5/§4.2.3】驳回退回修订：明确指向修订同一节点，禁止新建替代。
 			b.WriteString(fmt.Sprintf(
 				"\n- 意图 #%d 被审核驳回，理由：%s。请用 update_intent 修改这条意图本身"+
 					"（不要新建替代意图，不要丢掉它的资产与血缘），改完会自动重新送审。",
@@ -627,7 +627,7 @@ dispatch_finding_to_agent(
 
 不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。`
 
-// ═══ ARTEX 二开 · [P-TPL·A4 planner 提示词四级链] ═══
+// ═══ ALKAID 增强 · [P-TPL·A4 planner 提示词四级链] ═══
 // 功能介绍：plannerSystem 四级优先级链（m00521 拍板）——
 //
 //	① 任务级覆盖（tasks.planner_prompt_override 快照：手改 planner_prompt / 模板正文快照）
@@ -636,17 +636,17 @@ dispatch_finding_to_agent(
 //	④ 内置默认（plannerDefaultTmpl）
 //	渲染失败逐级回退；代码占有的尾部规约（artifactSpec）渲染后追加，任何一级不可覆盖。
 //
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 	vars := PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()}
 	// ① 任务级覆盖快照
 	if strings.TrimSpace(taskOverride) != "" {
 		if out, err := renderTmpl(taskOverride, vars); err == nil {
-			// 【二开·P-LOG·A4】命中①任务级覆盖（DEBUG 级）
+			// 【增强·P-LOG·A4】命中①任务级覆盖（DEBUG 级）
 			xlog.Debugf("[planner] plannerSystem 命中①任务级覆盖：bytes=%d", len(taskOverride))
 			return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir) + discretionSpec()
 		} else {
-			// 【二开·P-LOG·A4】渲染失败回退（WARN 级）
+			// 【增强·P-LOG·A4】渲染失败回退（WARN 级）
 			log.Printf("[planner] plannerSystem 渲染失败 ⚠ 回退下一级：level=1 err=%v", err)
 		}
 	}
@@ -654,7 +654,7 @@ func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 	if PromptOverride != nil {
 		if t, ok := PromptOverride("planner"); ok && t != "" {
 			if out, err := renderTmpl(t, vars); err == nil {
-				// 【二开·P-LOG·A4】命中②全局 DB 覆盖（DEBUG 级）
+				// 【增强·P-LOG·A4】命中②全局 DB 覆盖（DEBUG 级）
 				xlog.Debugf("[planner] plannerSystem 命中②全局 DB 覆盖：bytes=%d", len(t))
 				return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir) + discretionSpec()
 			} else {
@@ -666,7 +666,7 @@ func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 	if PlannerDefaultTemplateBodyFn != nil {
 		if body := PlannerDefaultTemplateBodyFn(); body != "" {
 			if out, err := renderTmpl(body, vars); err == nil {
-				// 【二开·P-LOG·A4】命中③模板库默认模板（DEBUG 级）
+				// 【增强·P-LOG·A4】命中③模板库默认模板（DEBUG 级）
 				xlog.Debugf("[planner] plannerSystem 命中③模板库默认模板：bytes=%d", len(body))
 				return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir) + discretionSpec()
 			} else {
@@ -675,7 +675,7 @@ func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 		}
 	}
 	// ④ 内置默认（渲染失败=模板自身坏，返回未渲染原文兜底）
-	// 【二开·P-LOG·A4】命中④内置默认模板（DEBUG 级）
+	// 【增强·P-LOG·A4】命中④内置默认模板（DEBUG 级）
 	xlog.Debugf("[planner] plannerSystem 命中④内置默认模板")
 	if out, err := renderTmpl(plannerDefaultTmpl, vars); err == nil {
 		return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir) + discretionSpec()
@@ -723,7 +723,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	tsx.SetArbitrationEnabled(ArbitrationEnabled(policyForTools))
 	tsx.killWork = p.killWork   // enable kill_work tool (nil = unavailable)
 	tsx.steerWork = p.steerWork // enable steer_work tool (nil = unavailable)
-	// 【二开·审核流 PR1】审核流三回调注入 planner ToolSet（每轮现接，跟随任务实时配置）。
+	// 【增强·审核流 PR1】审核流三回调注入 planner ToolSet（每轮现接，跟随任务实时配置）。
 	tsx.SetNotifyReview(p.notifyReview)
 	if p.reviewEnabledFn != nil {
 		tsx.SetReviewEnabled(func() bool { return p.reviewEnabledFn(taskID) })
@@ -766,8 +766,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// 本任务的工作目录 <workDir>/tasks/<taskID>，先建好。
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
-	sysBody := plannerSystem(goal, p.workDir, taskDir, p.taskPromptOverride()) // 【二开·P-TPL·A4】第①级任务级快照
-	// 【二开·审核流 PR1/审核-2 P0】开审核的任务必须显式送审：该指令对全部四级模板一律追加
+	sysBody := plannerSystem(goal, p.workDir, taskDir, p.taskPromptOverride()) // 【增强·P-TPL·A4】第①级任务级快照
+	// 【增强·审核流 PR1/审核-2 P0】开审核的任务必须显式送审：该指令对全部四级模板一律追加
 	// （含用户自定义模板），保证 add_intent 直投不会在审核任务里绕过待审队列。
 	if p.reviewEnabledFn != nil && p.reviewEnabledFn(taskID) {
 		sysBody += "\n\n【意图审核已开启（最高优先级约束）】：本任务开启了人工审核流——创建新意图必须改用 add_review_intent 送审（参数同 add_intent，另可带 target_executor 预选执行器、replaces 标注替代的旧意图）；不要用 add_intent 直投 open。被驳回的意图（概览 rejected_intents 块，附驳回理由）用 update_intent 修订原稿后自动重送审；确认无价值的用 cancel_intent 取消（reason 必填）。"

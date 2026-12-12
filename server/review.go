@@ -567,7 +567,7 @@ func (s *Server) reviewListProposed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.ReviewEnabled {
-		// 【二开·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
+		// 【增强·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
 		writeErr(w, 409, "该任务未开启意图审核（review_enabled=false）")
 		return
 	}
@@ -614,7 +614,7 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.ReviewEnabled {
-		// 【二开·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
+		// 【增强·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
 		writeErr(w, 409, "该任务未开启意图审核（review_enabled=false）")
 		return
 	}
@@ -675,7 +675,7 @@ func (s *Server) reviewReject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.ReviewEnabled {
-		// 【二开·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
+		// 【增强·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
 		writeErr(w, 409, "该任务未开启意图审核（review_enabled=false）")
 		return
 	}
@@ -745,7 +745,7 @@ func (s *Server) reviewChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.ReviewEnabled {
-		// 【二开·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
+		// 【增强·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
 		writeErr(w, 409, "该任务未开启意图审核（review_enabled=false）")
 		return
 	}
@@ -840,7 +840,7 @@ func (s *Server) reviewMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.ReviewEnabled {
-		// 【二开·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
+		// 【增强·P-REVIEW·D2c】任务级总开关（m03934）：未开启审核的任务拒绝审核域请求
 		writeErr(w, 409, "该任务未开启意图审核（review_enabled=false）")
 		return
 	}

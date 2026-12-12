@@ -170,7 +170,7 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 	if g.interceptor == nil {
 		return hook.Result{}
 	}
-	// 【二开·审核流 PR1/§2.8】K15 审核写工具闸门来源校验：非 review 会话（如 planner
+	// 【增强·审核流 PR1/§2.8】K15 审核写工具闸门来源校验：非 review 会话（如 planner
 	// 调 add_review_intent 送审）直接绕过，不进规则匹配/LLM 判官——否则 planner 每次
 	// 送审都会弹人工确认卡（种子规则把这三件工具加进了全局启用集）。
 	if intercept.SkipReviewGateFor(ctx, ev.ToolName) {

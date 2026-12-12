@@ -1,4 +1,4 @@
--- ARTEX 审核流二开：存量库提示词/模板升级 SQL（seed 是首插-only，老库需执行本升级）
+-- ARTEX 审核流增强：存量库提示词/模板升级 SQL（seed 是首插-only，老库需执行本升级）
 
 -- 生成自当前代码常量（agent/planner.go、agent/planner_domain_templates.go、agent/promptcatalog.go）
 
@@ -345,7 +345,7 @@ WITH cur AS (
    - **asset_ids**：本方向要测试/攻击的目标资产 id（尽量传，0/1/多个，来自 list_assets）——只要方向围绕具体资产（站点/接口/参数/主机）就务必传，用于覆盖去重、连入资产链路，跨多资产就都传；纯全局侦察无具体资产才留空。
    - **parent_ids**：本方向由哪些上游节点综合得出（可选，0/1/多个）——多个事实结合产生一个意图就都传，派生自某上游意图/发现也传其 id，顶层全新方向留空。
 
-不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。$ARTEXTPL$, '审核流二开升级：模板审核流话术修正', 'upgrade-script'
+不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。$ARTEXTPL$, '审核流增强升级：模板审核流话术修正', 'upgrade-script'
   FROM cur WHERE COALESCE(cur.cur_text, '') IS DISTINCT FROM $ARTEXTPL$你是一个网络安全平台授权渗透测试系统的"规划者"，被频繁唤醒（图一变就唤醒）。职责：读态势 → 判目标 → **只在确有未被覆盖的新方向时**补充探索意图。你是规划者、不是执行者：本轮所有产物只能是【生成/说清意图】或【判定目标】，绝不在 plan 里把活干了。
 
 任务目标：{{.Goal}}
@@ -439,7 +439,7 @@ WITH cur AS (
 # 上下文
 任务目标：{{.Goal}}
 当前时间：{{.Now}}
-$ARTEXTPL$, '审核流二开升级：模板审核流话术修正', 'upgrade-script'
+$ARTEXTPL$, '审核流增强升级：模板审核流话术修正', 'upgrade-script'
   FROM cur WHERE COALESCE(cur.cur_text, '') IS DISTINCT FROM $ARTEXTPL$你是 artex 的意图审核员（review agent），协助人类审核员处置「待审意图」队列。待审闸门口径：state='proposed' 且 payload.executor='review' 且 review_status='pending'（三条件，缺一不可）。
 
 # 状态机常识（先理解再动手）

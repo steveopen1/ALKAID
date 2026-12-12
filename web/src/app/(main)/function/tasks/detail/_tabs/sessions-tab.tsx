@@ -25,7 +25,7 @@ import {
   RadioIcon,
   RotateCwIcon,
   ShieldAlertIcon,
-  ShieldCheckIcon, // 【二开·P-INTENT·U3】审核会话图标
+  ShieldCheckIcon, // 【增强·P-INTENT·U3】审核会话图标
   SquareIcon,
   Trash2Icon,
   UserIcon,
@@ -90,7 +90,7 @@ import type {
 import { cn, fmtBytes, fmtDuration, fmtTokens } from "@/lib/utils";
 
 import { REVIEW_ENABLED_CHANGED_EVENT } from "./review-events";
-import { ReviewPanel } from "./review-panel"; // 【二开·P-INTENT·U3】审核会话面板
+import { ReviewPanel } from "./review-panel"; // 【增强·P-INTENT·U3】审核会话面板
 
 // resolutionLabel names the LLM a session runs on. The badge shows this alone and
 // keeps the model id in its tooltip. Env-backed configs can arrive without a name,
@@ -232,9 +232,9 @@ const RECENT_ACTIVE_MS = 5 * 60 * 1000;
 const roleMeta = {
   mainagent: { label: "主 Agent", icon: UserIcon },
   planner: { label: "规划 Planner", icon: BrainIcon },
-  // 【二开·P-INTENT·U3】起 —— 审核会话角色（会话列表独立分组）
+  // 【增强·P-INTENT·U3】起 —— 审核会话角色（会话列表独立分组）
   review: { label: "审核 Review", icon: ShieldCheckIcon },
-  // 【二开·P-INTENT·U3】止
+  // 【增强·P-INTENT·U3】止
   worker: { label: "工程师", icon: RadioIcon },
   system: { label: "系统审计", icon: HistoryIcon },
 } as const;
@@ -340,9 +340,9 @@ const SYSTEM_SESSION: Session = {
   last_activity: "",
 };
 
-// ═══ ARTEX 二开 · [P-INTENT·U3 审核会话常量] ═══
+// ═══ ALKAID 增强 · [P-INTENT·U3 审核会话常量] ═══
 // 功能介绍：REVIEW_SESSION——审核会话常驻会话列表（与 PLANNER_SESSION 同款虚拟会话模式；live 由活动流近 30s 判定）
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 const REVIEW_ID = "s-review";
 const REVIEW_SESSION: Session = {
   id: REVIEW_ID,
@@ -358,7 +358,7 @@ function keyForSession(s: Session): string {
   if (s.role === "team") return "team";
   if (s.role === "mainagent") return `main:${s.seg ?? 0}`;
   if (s.role === "planner") return "plan";
-  if (s.role === "review") return "review"; // 【二开·P-INTENT·U3】审核会话独立 key
+  if (s.role === "review") return "review"; // 【增强·P-INTENT·U3】审核会话独立 key
   if (s.role === "system") return "system";
   return `intent:${s.intent_id}`;
 }
@@ -570,7 +570,7 @@ function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
 
 export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string; requestedSession?: string }) {
   const approvalFocus = useApprovalFocus({ taskId });
-  // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934）：review_enabled=false 的任务不挂审核 tab
+  // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）：review_enabled=false 的任务不挂审核 tab
   const [reviewEnabled, setReviewEnabled] = React.useState(false);
   React.useEffect(() => {
     let alive = true;
@@ -593,7 +593,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
       window.removeEventListener(REVIEW_ENABLED_CHANGED_EVENT, onChanged);
     };
   }, [taskId]);
-  // 【二开·P-REVIEW·待审蓝点】待审意图计数轮询：>0 时审核 tab 旁弹蓝色计数徽标。
+  // 【增强·P-REVIEW·待审蓝点】待审意图计数轮询：>0 时审核 tab 旁弹蓝色计数徽标。
   // 仅在开启审核的任务上轮询（未开启的 review 端点 409，无意义）。
   const [reviewPendingCount, setReviewPendingCount] = React.useState(0);
   React.useEffect(() => {
@@ -1483,7 +1483,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   );
   const currentMainKey = mainSessionKey(currentSeg);
   const plannerLive = recentLive("plan");
-  const reviewLive = recentLive("review"); // 【二开·P-INTENT·U3】审核会话活跃判定（近 30s 内有 review 活动即亮灯）
+  const reviewLive = recentLive("review"); // 【增强·P-INTENT·U3】审核会话活跃判定（近 30s 内有 review 活动即亮灯）
   const teamLive = recentLive("team"); // 团队流：任一 Agent 近 30s 有活动即亮灯
   const teamSession = React.useMemo<Session>(() => ({ ...TEAM_SESSION, live: teamLive }), [teamLive]);
   // 左栏团队条目上的概览：交接次数取 Worker 的 result 行，执行条数取 tool_use 行。
@@ -1563,7 +1563,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   );
 
   const sessions = React.useMemo(() => {
-    // 【二开·P-INTENT·U3】REVIEW_SESSION 并入（紧随 PLANNER_SESSION）
+    // 【增强·P-INTENT·U3】REVIEW_SESSION 并入（紧随 PLANNER_SESSION）
     const items = [
       teamSession, // 团队交接：全任务聚合流，列表首项
       ...mainSessions,
@@ -1571,7 +1571,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
       { ...REVIEW_SESSION, live: reviewLive },
       ...workerSessions,
       SYSTEM_SESSION,
-    ]; // 【二开·P-REVIEW·常驻】审核 tab 常驻：未开启审核的任务面板内显示空态
+    ]; // 【增强·P-REVIEW·常驻】审核 tab 常驻：未开启审核的任务面板内显示空态
     const located = focusSession ?? retainedSession ?? linkedSession;
     if (located && !items.some((s) => s.id === located.id)) items.push(located);
     return items;
@@ -1585,12 +1585,12 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
     focusSession,
     retainedSession,
     linkedSession,
-  ]); // 【二开·P-INTENT·U3】依赖加 reviewLive【二开·P-REVIEW·D2c】加 reviewEnabled
+  ]); // 【增强·P-INTENT·U3】依赖加 reviewLive【增强·P-REVIEW·D2c】加 reviewEnabled
 
   const grouped = {
     mainagent: sessions.filter((s) => s.role === "mainagent"),
     planner: sessions.filter((s) => s.role === "planner"),
-    review: sessions.filter((s) => s.role === "review"), // 【二开·P-INTENT·U3】审核组
+    review: sessions.filter((s) => s.role === "review"), // 【增强·P-INTENT·U3】审核组
     worker: sessions.filter((s) => s.role === "worker"),
     system: sessions.filter((s) => s.role === "system"),
   };
@@ -1606,7 +1606,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
   const isMain = active.role === "mainagent";
   const isTeam = active.role === "team";
   const isPlanner = active.role === "planner";
-  const isReview = active.role === "review"; // 【二开·P-INTENT·U3】审核会话布尔判定
+  const isReview = active.role === "review"; // 【增强·P-INTENT·U3】审核会话布尔判定
   const isSystem = active.role === "system";
   const activeKey = keyForSession(active);
   const activeState = store[activeKey];
@@ -2100,7 +2100,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
               </button>
 
               {(["mainagent", "planner", "review", "system", "worker"] as const).map((role) => {
-                // 【二开·P-INTENT·U3】审核插在规划之后
+                // 【增强·P-INTENT·U3】审核插在规划之后
                 const all = grouped[role];
                 if (!all.length) return null;
                 // 只在工程师分组生效：主 Agent / 规划 / 审核 / 系统都是常驻单条，
@@ -2292,7 +2292,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
             placeholder={isMain ? "询问当前任务上下文…" : "询问当前工程师上下文…"}
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f7fa] dark:bg-background">
-            {/* 【二开·P-INTENT·U3】起 —— 审核会话内容区整体由 ReviewPanel 接管（消息流+确认卡+composer 全在面板内） */}
+            {/* 【增强·P-INTENT·U3】起 —— 审核会话内容区整体由 ReviewPanel 接管（消息流+确认卡+composer 全在面板内） */}
             {isReview ? (
               <ReviewPanel taskId={taskId} />
             ) : (
@@ -2756,7 +2756,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                 )}
               </div>
             )}
-            {/* 【二开·P-INTENT·U3】止 */}
+            {/* 【增强·P-INTENT·U3】止 */}
           </div>
         </SideQuestionWorkspace>
         <AlertDialog

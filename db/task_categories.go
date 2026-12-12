@@ -37,13 +37,13 @@ type TaskCategory struct {
 	Name      string `json:"name"`
 	NKey      string `json:"-"`
 	TaskCount int    `json:"task_count"`
-	// 【二开·P-REVIEW·D12】分类预设包（m04039）：建任务选中本分类时带出三默认（快照进任务，人可再改）
+	// 【增强·P-REVIEW·D12】分类预设包（m04039）：建任务选中本分类时带出三默认（快照进任务，人可再改）
 	DefaultReviewEnabled     bool   `json:"default_review_enabled"`
 	DefaultPlannerTemplateID int64  `json:"default_planner_template_id"`
 	DefaultWorkerTemplateID  int64  `json:"default_worker_template_id"`
 	AssetMode                string `json:"asset_mode"`
 	DefaultDescription       string `json:"default_description"`
-	// 【二开·P-SCENARIO·MERGE】种子意图预设（m03167 场景并入分类）：建任务带出 seed_first_intent/pre_agent 默认
+	// 【增强·P-SCENARIO·MERGE】种子意图预设（m03167 场景并入分类）：建任务带出 seed_first_intent/pre_agent 默认
 	SeedFirstIntent bool      `json:"seed_first_intent"`
 	SeedExecutor    string    `json:"seed_executor"` // ''=默认 worker；否则=自定义 agent 的 executor_key
 	CreatedAt       time.Time `json:"created_at"`
@@ -54,7 +54,7 @@ const taskCategoryCols = `category.id, category.name, category.nkey,
        count(task.id) FILTER (WHERE task.deleted_at IS NULL),
        category.default_review_enabled, category.default_planner_template_id, default_worker_template_id, category.asset_mode,
        category.default_description, category.seed_first_intent, category.seed_executor,
-       category.created_at, category.updated_at` // 【二开·P-REVIEW·D12】加预设三列；【P-SCENARIO·MERGE】加种子两列
+       category.created_at, category.updated_at` // 【增强·P-REVIEW·D12】加预设三列；【P-SCENARIO·MERGE】加种子两列
 
 func scanTaskCategory(row interface{ Scan(...any) error }) (TaskCategory, error) {
 	var category TaskCategory
@@ -123,8 +123,8 @@ ORDER BY category.name, category.id`)
 	return categories, rows.Err()
 }
 
-// UpdateTaskCategoryPresets 部分更新分类预设包（nil=不动）。【二开·P-REVIEW·D12】
-// 【二开·P-SCENARIO·MERGE】加种子意图两参（m03167 场景并入分类）。
+// UpdateTaskCategoryPresets 部分更新分类预设包（nil=不动）。【增强·P-REVIEW·D12】
+// 【增强·P-SCENARIO·MERGE】加种子意图两参（m03167 场景并入分类）。
 func (d *DB) UpdateTaskCategoryPresets(id int64, reviewEnabled *bool, plannerTemplateID *int64, workerTemplateID *int64, assetMode *string, defaultDescription *string, seedFirstIntent *bool, seedExecutor *string) (*TaskCategory, error) {
 	res, err := d.Exec(`UPDATE task_categories SET
 	default_review_enabled = CASE WHEN $2::boolean THEN $3 ELSE default_review_enabled END,
@@ -162,7 +162,7 @@ GROUP BY category.id`, id))
 }
 
 // GetTaskCategoryByNKey 按 nkey（改名稳定的内部键）取分类；无匹配返回 (nil,nil)。
-// 【二开·P-DISPATCH·阶段0①b】spawn_task 审核兜底：按 planner 模板 nkey 反查分类默认值。
+// 【增强·P-DISPATCH·阶段0①b】spawn_task 审核兜底：按 planner 模板 nkey 反查分类默认值。
 func (d *DB) GetTaskCategoryByNKey(nkey string) (*TaskCategory, error) {
 	category, err := scanTaskCategory(d.QueryRow(`
 SELECT `+taskCategoryCols+`

@@ -250,7 +250,7 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := findingTriggerContext(e)
 		for _, tr := range want {
-			// 【二开·P-LOG·O2】INFO 记命中（排障：finding 触发了哪个 agent）。
+			// 【增强·P-LOG·O2】INFO 记命中（排障：finding 触发了哪个 agent）。
 			log.Printf("[scheduler] finding 触发命中：agent %s ← task#%d node#%d [%s/%s]", tr.AgentKey, e.TaskID, e.NodeID, e.VulnClass, e.Severity)
 			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("finding 触发 · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}

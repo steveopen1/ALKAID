@@ -16,7 +16,7 @@ ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"
 #
 # 只允许从**本仓库**（steveopen1/ALKAID）拉取。历史坑：脚本此前用的是裸
 # `git pull`，完全依赖分支的上游跟踪配置——上游仓库一旦被配成 remote/upstream，
-# 一次"更新"就会把上游代码合进来（上游是另一套实现，会覆盖本仓库的二开功能）。
+# 一次"更新"就会把上游代码合进来（上游是另一套实现，会覆盖本仓库的增强功能）。
 # 现在先解析 remote，确认它指向本仓库，否则拒绝拉取。
 sync_repo(){
   local self_repo="steveopen1/ALKAID"

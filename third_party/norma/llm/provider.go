@@ -286,7 +286,7 @@ func NewProvider(cfg Config) (Provider, error) {
 // http.DefaultTransport so it keeps the standard timeouts and connection pool.
 func defaultHTTPClient(proxy string) (*http.Client, error) {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	// 【二开·review chat 卡死排查】禁用自动 gzip：SSE 流被 Content-Encoding: gzip
+	// 【增强·review chat 卡死排查】禁用自动 gzip：SSE 流被 Content-Encoding: gzip
 	// 压缩后，中转代理（Clash 等）对 gzip 块做缓冲不冲刷，SSE 逐条推送语义被破坏，
 	// 客户端永远阻塞在 flate inflate 等下一个压缩块（goroutine dump 实锤）。
 	// 代价仅是响应不走压缩（LLM 流量可忽略），换流式在任何代理下的实时性。

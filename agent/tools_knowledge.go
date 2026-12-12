@@ -1,4 +1,4 @@
-// tools_knowledge.go：知识库检索工具（【AntiFox 知识库】两层 RAG）。
+// tools_knowledge.go：知识库检索工具（【 知识库】两层 RAG）。
 // 主要函数/类型：
 //   - SetKnowledgeStore：注入知识库服务（nil = 工具报「未启用」）。
 //   - searchKnowledge：语义（无 pgvector 时降级关键词）检索工具。

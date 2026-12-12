@@ -29,7 +29,7 @@ fingerprint-finder 判定证据不足时，统一按 **B 类**（双线并行）
 
 ---
 
-> ⚠️ **A类编排前提**：A类=第三方商业产品（用友/致远/泛微/Jenkins/Nacos等），不是"有CVE的自研系统"。**系统建设方自研系统即使有CVE也走B/C类**，严禁把自研系统错误路由到A类POC主路径。
+> ⚠️ **A类编排前提**：A类=第商业产品（用友/致远/泛微/Jenkins/Nacos等），不是"有CVE的自研系统"。**系统建设方自研系统即使有CVE也走B/C类**，严禁把自研系统错误路由到A类POC主路径。
 
 ## A 类（成熟商业产品）编排
 
@@ -40,7 +40,7 @@ fingerprint-finder 判定证据不足时，统一按 **B 类**（双线并行）
    ├─ 本地 POC 库穷尽（rg 检索语料，命中 POC 全部执行）
    ├─ 互联网搜索（WebSearch / query_cve 多源）
    ├─ POC 变种尝试（路径变形 / WAF 适配 / 利用链上下文）
-   └─ 嵌入组件深度探测（Actuator / 子系统完整版本 / 第三方组件 nday）
+   └─ 嵌入组件深度探测（Actuator / 子系统完整版本 / 第组件 nday）
   ↑ memory-search-mcp 在此阶段加载 POC 维度经验
   ↓
 【轻量业务逻辑兜底】（≤30 分钟，避免漏报）
@@ -78,7 +78,7 @@ skill('response-modifier')（响应篡改）+ skill('sensitive-info-leak')（全
 
 ---
 
-## C 类（开源二开）编排
+## C 类（开源增强）编排
 
 ```
 分类判定 C 类
@@ -86,7 +86,7 @@ skill('response-modifier')（响应篡改）+ skill('sensitive-info-leak')（全
 【POC 主路径 - 立即触发】skill('poc-scan') ⭐（原项目 CVE POC）
   ↑ memory-search-mcp 加载 POC 维度经验
   ↓
-skill('api-tester')（二开代码业务逻辑 + 凭据获取）+ skill('sensitive-info-leak')（全程伴随）
+skill('api-tester')（增强代码业务逻辑 + 凭据获取）+ skill('sensitive-info-leak')（全程伴随）
   ↓
 skill('sqli-tester') + skill('response-modifier')（视情况）
   ↓
@@ -187,7 +187,7 @@ pentest-workflow 场景二次确认：
 | **A 类** | product_name 为独立中间件/运维工具（Jenkins/Nacos/1panel） | 场景 1 | 保持场景 1，走 POC 主路径 + 中间件专项子路径 |
 | **A 类** | product_name 未知（通用商业产品，但无法确定具体产品名） | 场景 1 | 保持场景 1，走 POC 主路径 |
 | **B 类** | 自研 + 嵌入组件（Spring Boot/Shiro/Fastjson 等） | 场景 1 | 保持场景 1，双线并行 |
-| **C 类** | 开源二开（JeecgBoot/若依/Metabase 改造） | 场景 1 | 保持场景 1，POC 主路径 + 二开业务逻辑 |
+| **C 类** | 开源增强（JeecgBoot/若依/Metabase 改造） | 场景 1 | 保持场景 1，POC 主路径 + 增强业务逻辑 |
 | **D 类** | 纯自研无组件 | 场景 4（优先）→ 场景 1（回退） | 初始场景若非场景 4 → 检查是否应切换到场景 4 |
 | **E 类** | 混合架构，主导部分为 A 类 | 场景 6 或场景 1 | 按主导部分规则 |
 | **E 类** | 混合架构，主导部分为 B 类 | 场景 1 | 保持场景 1 |

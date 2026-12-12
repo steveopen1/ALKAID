@@ -3,18 +3,18 @@
 //   - CustomExecutorConfig：自定义执行器输入（agent/provider/意图/工具回调/工作目录等）。
 //   - RunCustomExecutor：装配工具与系统提示词执行意图，骨架与 worker.execute 对齐、终态分流零改动。
 
-// ═══ ARTEX 二开 · [P-EXEC·A2 自定义执行器] ═══
+// ═══ ALKAID 增强 · [P-EXEC·A2 自定义执行器] ═══
 // 功能介绍：RunCustomExecutor——意图级自定义执行器执行链（K18/K23）；骨架复刻 worker execute() 装配（agent/worker.go:365-470），
 //
 //	差异只在：①系统提示词=自定义 agent 的模板（renderSystem 按 agent.Key）②工具=WorkerTools 底座+agent augment ③意图块=A1 导出的 RenderIntentTask
 //
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 package agent
 
 import (
 	"context"
 	"fmt"
-	"log" // 【二开·P-LOG·A2】INFO/WARN 级别直接用 log
+	"log" // 【增强·P-LOG·A2】INFO/WARN 级别直接用 log
 	"time"
 
 	"artex/db"
@@ -71,7 +71,7 @@ func RunCustomExecutor(ctx context.Context, cfg CustomExecutorConfig) (harness.T
 	runDir := ensureRunDir(cfg.WorkDir, cfg.TaskID, cfg.Intent.ID)
 	// 动作审核上下文：工作目录即会话归属（与 worker 同机制；不继承父 run 的 background）。
 	ctx = intercept.WithReviewContext(ctx, runDir, intercept.ReviewBackground{})
-	// 【二开·P-LOG·A2】启动日志：INFO 记开始执行（排障：这个意图是谁在跑）。
+	// 【增强·P-LOG·A2】启动日志：INFO 记开始执行（排障：这个意图是谁在跑）。
 	log.Printf("[executor] 自定义执行器启动：task %d 意图 #%d agent=%s（%s）", cfg.TaskID, cfg.Intent.ID, cfg.Agent.Name, cfg.Agent.Key)
 	// 系统提示词：该自定义 agent 的模板（renderSystem 走提示词覆盖链）+ 意图块（A1）+ 启动指令。
 	sysBody := renderSystem(cfg.Agent.Key, "", map[string]any{
@@ -102,21 +102,21 @@ func RunCustomExecutor(ctx context.Context, cfg CustomExecutorConfig) (harness.T
 	input := "执行你领到的意图。"
 	_, reason, err := captureRun(ctx, opts, input, emitWrap)
 	if err != nil {
-		// 【二开·P-LOG·A2】异常 WARN（排障：执行器为什么没跑完）。
+		// 【增强·P-LOG·A2】异常 WARN（排障：执行器为什么没跑完）。
 		log.Printf("[executor] 自定义执行器异常 ⚠ task %d 意图 #%d agent=%s：%v", cfg.TaskID, cfg.Intent.ID, cfg.Agent.Key, err)
 		return reason, tsx.Writes(), err
 	}
 	// 兜底：什么都没写回时落一条事实，保证图上有执行痕迹（与 worker 兜底同语义）。
 	if tsx.Writes().Total() == 0 {
-		// 【二开·P-LOG·A2】零写占位 INFO（排障：这条占位 fact 是怎么来的）。
+		// 【增强·P-LOG·A2】零写占位 INFO（排障：这条占位 fact 是怎么来的）。
 		log.Printf("[executor] 自定义执行器零写入兜底：task %d 意图 #%d agent=%s 补占位 fact", cfg.TaskID, cfg.Intent.ID, cfg.Agent.Key)
 		_, _ = cfg.Store.AddNode("fact", map[string]any{
 			"text": fmt.Sprintf("意图 #%d 已由执行器 %s 执行（无结构化写回）", cfg.Intent.ID, cfg.Agent.Key),
 		}, 0, "confirmed", name, []int64{cfg.Intent.ID})
 	}
-	// 【二开·P-LOG·A2】完成 INFO（排障：跑没跑完、写了多少、怎么收的官）。
+	// 【增强·P-LOG·A2】完成 INFO（排障：跑没跑完、写了多少、怎么收的官）。
 	log.Printf("[executor] 自定义执行器完成：task %d 意图 #%d agent=%s 写入=%d 终止=%s", cfg.TaskID, cfg.Intent.ID, cfg.Agent.Key, tsx.Writes().Total(), reason)
 	return reason, tsx.Writes(), nil
 }
 
-// 【二开·P-EXEC·A2】止
+// 【增强·P-EXEC·A2】止

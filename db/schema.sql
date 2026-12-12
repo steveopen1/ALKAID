@@ -227,7 +227,7 @@ BEGIN
 END $$;
 -- ck_node_state: recreate when it lacks the 'paused' (older), 'superseded' (digest rev),
 -- 'deleted' (intent soft-delete rev), or 'proposed' (P-INTENT 人审闸门 rev).
--- 【二开·P-INTENT·D1】起 —— proposed 状态准入：NOT LIKE '%proposed%' 并入触发条件，重建清单加 'proposed'
+-- 【增强·P-INTENT·D1】起 —— proposed 状态准入：NOT LIKE '%proposed%' 并入触发条件，重建清单加 'proposed'
 DO $$
 BEGIN
     IF EXISTS (
@@ -251,7 +251,7 @@ BEGIN
         );
     END IF;
 END $$;
--- 【二开·P-INTENT·D1】止
+-- 【增强·P-INTENT·D1】止
 CREATE INDEX IF NOT EXISTS idx_expnodes_part     ON exploration_nodes(exploration_id, kind);
 CREATE INDEX IF NOT EXISTS idx_expnodes_frontier ON exploration_nodes(exploration_id, priority DESC)
     WHERE kind='intent' AND state='open';
@@ -564,14 +564,14 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false
 -- 给 agent 开放 add_task_scope/list_untested_assets;false=全部关闭(见 task_scope.go)。
 -- 存量任务默认 true 保持原行为;company 关联(task_scope kind=company)不受此开关影响。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coverage_enabled BOOLEAN NOT NULL DEFAULT true;
--- 【二开·P-TPL·D2】起 —— tasks 两新列：planner 提示词任务级快照 + 任务级 worker 池大小（0=跟随全局，1~16 专属）
+-- 【增强·P-TPL·D2】起 —— tasks 两新列：planner 提示词任务级快照 + 任务级 worker 池大小（0=跟随全局，1~16 专属）
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS planner_prompt_override TEXT NOT NULL DEFAULT '';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS worker_prompt_override TEXT NOT NULL DEFAULT '';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS worker_count INT NOT NULL DEFAULT 0;
--- 【二开·P-TPL·D2】止
--- 【二开·P-REVIEW·D2b】起 —— 任务级自动审核开关：true=ReviewRunner 预审轮自动处置待审意图（明显安全放行/明显越界驳回/拿不准留人），false=人工面板处置（默认，零行为变化）
+-- 【增强·P-TPL·D2】止
+-- 【增强·P-REVIEW·D2b】起 —— 任务级自动审核开关：true=ReviewRunner 预审轮自动处置待审意图（明显安全放行/明显越界驳回/拿不准留人），false=人工面板处置（默认，零行为变化）
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_auto BOOLEAN NOT NULL DEFAULT false;
--- 【二开·P-REVIEW·D2c】任务级意图审核总开关（m03934）：false(默认)=该任务不启用 review——
+-- 【增强·P-REVIEW·D2c】任务级意图审核总开关（m03934）：false(默认)=该任务不启用 review——
 -- ReviewRunner 跳过、审核面板 tab 隐藏、审核五端点 409；true=review agent 用任务 LLM 配置预审/会话。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_enabled BOOLEAN NOT NULL DEFAULT false;
 -- 【ALKAID·模型兜底审批】任务级：开启后，命中拦截规则的动作在人工审批之外，
@@ -644,20 +644,20 @@ UPDATE tasks SET exploration_policy='default'
 UPDATE findings SET vulnclass='privesc' WHERE vulnclass IN ('获取目标权限','获取权限','提权');
 -- 空值会让去重键失效，统一落 other。
 UPDATE findings SET vulnclass='other' WHERE vulnclass IS NULL OR btrim(vulnclass)='';
--- 【二开·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
+-- 【增强·P-REVIEW·D12】分类预设包（m04039）：分类只给建任务默认值（快照语义），改分类不影响在建任务。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_review_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_planner_template_id BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_worker_template_id BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS asset_mode TEXT NOT NULL DEFAULT 'pentest';
--- 【二开】分类预设包·默认描述：建任务且描述为空（占位「未命名任务」）时快照带出
+-- 【增强】分类预设包·默认描述：建任务且描述为空（占位「未命名任务」）时快照带出
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS default_description TEXT NOT NULL DEFAULT '';
--- 【二开·P-SCENARIO·MERGE】场景合并进分类（m03167）：种子意图预设两列——分类即「场景管理」。
+-- 【增强·P-SCENARIO·MERGE】场景合并进分类（m03167）：种子意图预设两列——分类即「场景管理」。
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS seed_first_intent BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS seed_executor TEXT NOT NULL DEFAULT '';
 -- tasks.asset_mode 占位：资产图模式标签（pentest/vuln_research/code_audit；自由文本不卡扩展），
 -- 展示层/提示词层后续按它差异化；建任务从分类带出（空→'pentest'）。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS asset_mode TEXT NOT NULL DEFAULT 'pentest';
--- 【二开·P-REVIEW·D2b】止
+-- 【增强·P-REVIEW·D2b】止
 -- Global asset reuse is opt-in, including for pre-existing tasks.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS share_global_assets BOOLEAN NOT NULL DEFAULT false;
 -- queued_at makes admission FIFO reflect the actual enqueue order rather than the
@@ -754,10 +754,10 @@ DROP TRIGGER IF EXISTS trg_task_templates_upd ON task_templates;
 CREATE TRIGGER trg_task_templates_upd BEFORE UPDATE ON task_templates
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- ═══ ARTEX 二开 · [P-TPL·D11 planner_templates 表] ═══
+-- ═══ ALKAID 增强 · [P-TPL·D11 planner_templates 表] ═══
 -- 功能介绍：planner 提示词模板库——多套预设正文 + 全库唯一默认；建任务选中即把正文快照进 tasks.planner_prompt_override（本表只服务"以后的新任务"）
--- 二开日期：2026-10-21
--- 【二开·P-TPL·D11】起
+-- 日期：2026-10-21
+-- 【增强·P-TPL·D11】起
 -- Reusable planner system-prompt presets (段 [A] 全文替换体)。nkey 是归一化大小写
 -- 不敏感身份，用于拒绝视觉等价重名；builtin 行只读禁删；is_default 全库至多一行
 -- （部分唯一索引保证），新任务未选择模板时由它打底快照。
@@ -777,7 +777,7 @@ CREATE INDEX IF NOT EXISTS idx_planner_templates_updated ON planner_templates(up
 DROP TRIGGER IF EXISTS trg_planner_templates_upd ON planner_templates;
 CREATE TRIGGER trg_planner_templates_upd BEFORE UPDATE ON planner_templates
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
--- 【二开·P-TPL·D11】止
+-- 【增强·P-TPL·D11】止
 
 -- Worker 提示词模板与 Planner 一样在任务创建时渲染并保存快照。
 CREATE TABLE IF NOT EXISTS worker_templates (
@@ -972,9 +972,9 @@ ALTER TABLE agents ADD COLUMN IF NOT EXISTS llm_profile_id BIGINT REFERENCES llm
 -- run_seconds 单次 run 墙钟默认 600→1200:只改列默认(影响将来新插入的行),不动旧库存量行。
 ALTER TABLE agents ALTER COLUMN run_seconds SET DEFAULT 1200;
 CREATE INDEX IF NOT EXISTS idx_agents_llm_profile ON agents(llm_profile_id) WHERE llm_profile_id IS NOT NULL;
--- ═══ ARTEX 二开 · [P-EXEC·D10 执行器标识列] ═══
+-- ═══ ALKAID 增强 · [P-EXEC·D10 执行器标识列] ═══
 -- 功能介绍：agents 表加 executor_key——自定义 agent 声明「我是某种执行器」供意图 payload.executor 引用（K18 独立列，K23 opt-in）
--- 二开日期：2026-10-21
+-- 日期：2026-10-21
 ALTER TABLE agents ADD COLUMN IF NOT EXISTS executor_key TEXT;
 -- 格式约束：与 agents.key 同款小写蛇形（空 = 未声明执行器，K23）
 ALTER TABLE agents DROP CONSTRAINT IF EXISTS agents_executor_key_ck;
@@ -1684,7 +1684,7 @@ CREATE INDEX IF NOT EXISTS idx_notification_deliveries_batch
 CREATE INDEX IF NOT EXISTS idx_notification_deliveries_channel
     ON notification_deliveries(channel_id, id DESC);
 
--- ═══ ARTEX 二开 · [审核流 PR2] 存量审核行迁移（幂等，启动时随 schema 一起执行）═══
+-- ═══ ALKAID 增强 · [审核流 PR2] 存量审核行迁移（幂等，启动时随 schema 一起执行）═══
 -- 老待审行（proposed + executor='review'）补 review_status 子状态：
 -- 已带 review_note 的视为「被驳回待修订」（rejected），其余为「待审」（pending）。
 -- 只触碰缺 review_status 键的行，重复执行无副作用。
@@ -1698,9 +1698,9 @@ SET payload = jsonb_set(payload::jsonb, '{review_status}', '"pending"', true)::j
 WHERE kind='intent' AND state='proposed' AND payload->>'executor'='review'
   AND payload->>'review_status' IS NULL;
 
--- 【二开·P-SCENARIO·MERGE】task_scenarios 平行实体已合并进 task_categories（种子两列），旧表清理：
+-- 【增强·P-SCENARIO·MERGE】task_scenarios 平行实体已合并进 task_categories（种子两列），旧表清理：
 DROP TABLE IF EXISTS task_scenarios;
--- 【二开·P-SCENARIO·D5】止
+-- 【增强·P-SCENARIO·D5】止
 
 -- 内网渗透拓扑：备注表。旧读时投影表 task_topology_overrides 已下线，
 -- 存量数据由 db/migrate_topology.go 一次性搬进编辑器三表后 DROP。
@@ -1935,7 +1935,7 @@ CREATE INDEX IF NOT EXISTS idx_task_intelligence_assets ON task_intelligence USI
 -- Optional derived credential presentation; raw intelligence remains authoritative.
 ALTER TABLE task_intelligence ADD COLUMN IF NOT EXISTS credential_analysis JSONB;
 
--- ═══ AntiFox 证据驱动交付 ═══
+-- ═══  证据驱动交付 ═══
 -- 复现过程就地落库：agent 挖洞时把「入口点/前置条件/逐步请求响应」写进 findings.reproduction，
 -- 不再事后靠报告文字反推，杜绝「复现步骤拼不全、靠编造」。
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS reproduction JSONB;
@@ -1943,7 +1943,7 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS reproduction JSONB;
 -- 漏洞富化：AI 生成 / 人工编辑的结构化漏洞数据（覆盖层，不改写节点 payload）。
 -- JSONB 列以 json.RawMessage 承载，保持 db 包与报告类型解耦。
 --
--- 这三张 AntiFox 表（finding_enrichment / finding_evidence / finding_traffic）都挂在
+-- 这三张  表（finding_enrichment / finding_evidence / finding_traffic）都挂在
 -- **探索节点 id** 上，而不是 findings 表的行 id 上。节点是 explorations 的子行，删任务
 -- 时随 exploration 级联删除；这三张表若不挂外键，删任务后就会留下一批永远读不到的
 -- 孤儿行（node_id 指向已不存在的节点），且不会随 findings 的删除而回收。
@@ -1980,7 +1980,7 @@ CREATE TABLE IF NOT EXISTS finding_evidence (
 );
 CREATE INDEX IF NOT EXISTS idx_finding_evidence_node ON finding_evidence(node_id);
 
--- 漏洞↔原始流量包关联（AntiFox 证据驱动交付）：
+-- 漏洞↔原始流量包关联（ 证据驱动交付）：
 -- 把复现步骤自动关联到真实录制的 MITM 报文（exchange_id），报告/发现页可直接引用原始包。
 CREATE TABLE IF NOT EXISTS finding_traffic (
     node_id     BIGINT NOT NULL REFERENCES exploration_nodes(id) ON DELETE CASCADE,
@@ -2015,7 +2015,7 @@ BEGIN
     END IF;
 END $$;
 
--- ═══ AntiFox 审计日志：登录/平台操作留痕 ═══
+-- ═══  审计日志：登录/平台操作留痕 ═══
 -- 本仓库没有 RBAC 多用户表，actor 统一记 "ARTEX"（唯一管理员账号）。
 CREATE TABLE IF NOT EXISTS audit_logs (
     id         BIGSERIAL PRIMARY KEY,
@@ -2032,7 +2032,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_id ON audit_logs(id DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_category ON audit_logs(category, action);
 
--- ═══ AntiFox 交付级报告：出具方信息 / 报告登记表 / 可复用封面模板 ═══
+-- ═══  交付级报告：出具方信息 / 报告登记表 / 可复用封面模板 ═══
 CREATE TABLE IF NOT EXISTS report_settings (
     id              INT PRIMARY KEY DEFAULT 1,
     company_name    TEXT NOT NULL DEFAULT '',   -- 报告出具方(中文)
@@ -2068,7 +2068,7 @@ CREATE TABLE IF NOT EXISTS report_templates (
 );
 CREATE INDEX IF NOT EXISTS idx_report_templates_created ON report_templates(created_at DESC);
 
--- ═══ AntiFox 知识库（两层 RAG：全局漏洞库 + 任务授权书）═══
+-- ═══  知识库（两层 RAG：全局漏洞库 + 任务授权书）═══
 CREATE TABLE IF NOT EXISTS knowledge_docs (
     id         BIGSERIAL PRIMARY KEY,
     scope      TEXT   NOT NULL DEFAULT 'global',           -- global | task
@@ -2316,7 +2316,7 @@ CREATE TABLE IF NOT EXISTS finding_forensics (
 CREATE INDEX IF NOT EXISTS idx_finding_forensics_finding ON finding_forensics(finding_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_finding_forensics_status ON finding_forensics(status);
 
--- ═══ 二开·意图审批审计：全局留痕（任务页「意图审批记录」+ 安全审计「意图审批」共用）═══
+-- ═══ 增强·意图审批审计：全局留痕（任务页「意图审批记录」+ 安全审计「意图审批」共用）═══
 -- 每次对一条待审意图做出处置都落一行：自动/人工的通过、驳回、未决，以及预审建议。
 -- task_id/intent_id 不加外键约束：任务或意图被删除后，审计痕迹仍须可追溯。
 CREATE TABLE IF NOT EXISTS intent_reviews (

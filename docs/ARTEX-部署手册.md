@@ -12,7 +12,7 @@
 
 - Web `:8787`，MITM 代理只绑回环 `127.0.0.1:8788`
 - 数据在 `./data`、`./skills` 卷里，`down` 不删，`down -v` 删且不可恢复
-- 不要换成上游 `autumn27/artex:latest`
+- 不要换成内置 `autumn27/artex:latest`
 
 ## B. 服务器二进制（Ubuntu/Debian）
 

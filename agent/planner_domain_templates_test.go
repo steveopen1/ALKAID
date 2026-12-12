@@ -1,6 +1,6 @@
 package agent
 
-// ═══ ARTEX 二开 · [P-TPL·DOMAIN 五领域模板单测] ═══
+// ═══ ALKAID 增强 · [P-TPL·DOMAIN 五领域模板单测] ═══
 // 与 server.validatePlannerTemplateBody 同口径：missingkey=error 解析 + 假 PlannerVars 试渲染；
 // 并断言名称 ≤120 字符、正文 ≤32KB、nkey（名称归一化）互不重复、每套恰好只引用 {{.Goal}}。
 

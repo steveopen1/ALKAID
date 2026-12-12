@@ -5,7 +5,7 @@ package server
 // 「跟随全局默认」，实现只查 ActiveProfile()。而库里完全可以没有任何 is_default
 // （实测就是 2 条 profile、0 条 is_default），于是返回 nil → 直接报「未配置可用的
 // 裁判模型」→ 所有工具审批全线失败，可池里明明躺着可用模型。
-// 二开日期：2026-11-21
+// 日期：2026-11-21
 
 import (
 	"testing"

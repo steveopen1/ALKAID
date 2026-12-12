@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { AgentEditor } from "@/components/agent-editor";
 import { ClickableRow } from "@/components/clickable-row";
 import { EngineerAvatar, type EngineerRole } from "@/components/engineer-avatar";
-// 【二开·P-TPL·U8】起
+// 【增强·P-TPL·U8】起
 import { PlannerTemplateManager, WorkerTemplateManager } from "@/components/prompt-template-manager";
 import {
   AlertDialog,
@@ -50,12 +50,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import type { Agent } from "@/lib/types";
 
-// 【二开·P-TPL·U8】止
+// 【增强·P-TPL·U8】止
 
-// ═══ ARTEX 二开 · [P-TPL·U8 AgentGridCard planner 瓦片入口 chip] ═══
+// ═══ ALKAID 增强 · [P-TPL·U8 AgentGridCard planner 瓦片入口 chip] ═══
 // 功能介绍：AgentGridCard 加 onOpenPlannerTemplates 可选属性——仅 planner 瓦片传入，
 //           在统计行渲染「提示词：模板库 →」chip，点击打开 planner模板管理 Sheet（U8-c）
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 // Agent 瓦片头像：四个内建角色沿用会话页的固定面孔（主控/规划/审核/执行），
 // 其余 Agent 按 key 生成不同工程师——否则 14 张卡片全是同一个头像，读者分不清。
 const CORE_AGENT_ROLE: Record<string, EngineerRole> = {
@@ -89,13 +89,13 @@ function AgentGridCard({
   agent,
   onOpen,
   onDeleted,
-  onOpenPlannerTemplates, // 【二开·P-TPL·U8】仅 planner 瓦片传入：打开 planner模板管理面板
+  onOpenPlannerTemplates, // 【增强·P-TPL·U8】仅 planner 瓦片传入：打开 planner模板管理面板
   onOpenWorkerTemplates,
 }: {
   agent: Agent;
   onOpen: () => void;
   onDeleted: () => void;
-  onOpenPlannerTemplates?: () => void; // 【二开·P-TPL·U8】
+  onOpenPlannerTemplates?: () => void; // 【增强·P-TPL·U8】
   onOpenWorkerTemplates?: () => void;
 }) {
   async function del() {
@@ -140,7 +140,7 @@ function AgentGridCard({
           <span className="rounded border px-1.5 py-0.5">MCP {agent.mcp_count ?? 0}</span>
           <span className="rounded border px-1.5 py-0.5">Skill {agent.skill_count ?? 0}</span>
           <span className="rounded border px-1.5 py-0.5">工具 {agent.tool_count ?? 0}</span>
-          {/* 【二开·P-TPL·U8】起 —— 「提示词：模板库 →」chip：打开 planner模板管理 Sheet（span 而非 <a>/<button>：button 内不能嵌交互元素） */}
+          {/* 【增强·P-TPL·U8】起 —— 「提示词：模板库 →」chip：打开 planner模板管理 Sheet（span 而非 <a>/<button>：button 内不能嵌交互元素） */}
           {onOpenPlannerTemplates && (
             <ClickableRow
               as="span"
@@ -171,7 +171,7 @@ function AgentGridCard({
               提示词：模板库 →
             </ClickableRow>
           )}
-          {/* 【二开·P-TPL·U8】止 */}
+          {/* 【增强·P-TPL·U8】止 */}
         </div>
       </button>
       {!agent.builtin && (
@@ -291,10 +291,10 @@ export default function AgentsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [editKey, setEditKey] = React.useState<string | null>(null);
-  // 【二开·P-TPL·U8】起 —— planner模板管理面板开合状态（模板数据由 PlannerTemplateManager 自管，本页不拉列表）
+  // 【增强·P-TPL·U8】起 —— planner模板管理面板开合状态（模板数据由 PlannerTemplateManager 自管，本页不拉列表）
   const [plannerTplMgrOpen, setPlannerTplMgrOpen] = React.useState(false);
   const [workerTplMgrOpen, setWorkerTplMgrOpen] = React.useState(false);
-  // 【二开·P-TPL·U8】止
+  // 【增强·P-TPL·U8】止
 
   const reload = React.useCallback(() => {
     api
@@ -360,10 +360,10 @@ export default function AgentsPage() {
                   agent={a}
                   onOpen={() => setEditKey(a.key)}
                   onDeleted={reload}
-                  // 【二开·P-TPL·U8】起
+                  // 【增强·P-TPL·U8】起
                   onOpenPlannerTemplates={a.key === "planner" ? () => setPlannerTplMgrOpen(true) : undefined}
                   onOpenWorkerTemplates={a.key === "worker" ? () => setWorkerTplMgrOpen(true) : undefined}
-                  // 【二开·P-TPL·U8】止
+                  // 【增强·P-TPL·U8】止
                 />
               ))}
             </div>
@@ -371,10 +371,10 @@ export default function AgentsPage() {
         </CardContent>
       </Card>
 
-      {/* 【二开·P-TPL·U8】起 —— planner模板管理 Sheet：planner 瓦片「提示词：模板库 →」chip 打开 */}
+      {/* 【增强·P-TPL·U8】起 —— planner模板管理 Sheet：planner 瓦片「提示词：模板库 →」chip 打开 */}
       <PlannerTemplateManager open={plannerTplMgrOpen} onOpenChange={setPlannerTplMgrOpen} />
       <WorkerTemplateManager open={workerTplMgrOpen} onOpenChange={setWorkerTplMgrOpen} />
-      {/* 【二开·P-TPL·U8】止 */}
+      {/* 【增强·P-TPL·U8】止 */}
 
       <Sheet open={!!editing} onOpenChange={(o) => !o && setEditKey(null)}>
         <SheetContent

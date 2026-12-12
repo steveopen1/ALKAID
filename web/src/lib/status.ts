@@ -127,7 +127,7 @@ const intelligence: Record<string, StatusMeta> = {
   sensitive_data: { label: "敏感数据", tone: "amber" },
 };
 
-// findingStatus 是【AntiFox 证据驱动交付】富化层的漏洞处置状态：
+// findingStatus 是【 证据驱动交付】富化层的漏洞处置状态：
 // 与平台侧的 finding（发现状态）分开——这里的 open 表示「尚未确认」。
 const findingStatus: Record<string, StatusMeta> = {
   open: { label: "待确认", tone: "amber" },

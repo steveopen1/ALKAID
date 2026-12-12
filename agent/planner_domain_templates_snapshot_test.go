@@ -1,6 +1,6 @@
 package agent
 
-// ═══ ARTEX 二开 · [P-TPL·DOMAIN 五领域模板逐字节快照测试] ═══
+// ═══ ALKAID 增强 · [P-TPL·DOMAIN 五领域模板逐字节快照测试] ═══
 // golden（testdata/planner_domain_templates_golden.txt）捕获于公共段常量化重构【之前】：
 // 任何对五套模板正文的改动（含公共段常量与领域差异段）都会在这里以逐字节 diff 现形。
 // 更新 golden 仅在刻意变更模板文案时进行，并须在评审中明示 diff。

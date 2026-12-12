@@ -73,14 +73,14 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 		if ps := parentsOf[n.ID]; len(ps) > 0 {
 			m["parents"] = ps // 上游：本意图派生自哪些节点（多个事实可共同产生一个意图）
 		}
-		// 【二开·P-EXEC·A7】起 —— compactIntents 透出 payload.executor 执行器标注
+		// 【增强·P-EXEC·A7】起 —— compactIntents 透出 payload.executor 执行器标注
 		// 【审核-2 P2-9】payload.executor='review' 是待审闸门标记、不是执行器（真实执行器在
 		// pending_executor，已由 review_status/revision_count/pending_executor 字段透出）——
 		// 不透出，避免 planner 把 'review' 误认为可用 worker 类型。
 		if ex, ok := p["executor"].(string); ok && ex != "" && ex != "review" {
 			m["executor"] = ex
 		}
-		// 【二开·P-EXEC·A7】止
+		// 【增强·P-EXEC·A7】止
 		if ys := yieldsOf[n.ID]; len(ys) > 0 {
 			m["yields"] = ys // 下游：本意图产生了哪些事实/发现
 		}
@@ -195,7 +195,7 @@ type ToolSet struct {
 	// re-planned promptly (currently: a new hint). nil = no wake (the hint is still
 	// stored and read on the next round triggered by other events). debounced.
 	notify func()
-	// kb is the knowledge-base service (【AntiFox 知识库】两层 RAG). nil = the
+	// kb is the knowledge-base service (【 知识库】两层 RAG). nil = the
 	// search_knowledge / list_knowledge_categories tools report "not enabled".
 	kb *knowledge.Service
 	// guardStats returns the task's platform-governance counters (blocked / ask /
@@ -204,7 +204,7 @@ type ToolSet struct {
 	// re-dispatch the same intent every round. nil = omit the block.
 	guardStats func() any
 	// resolveTraffic, if set, maps a finding's structured reproduction steps to the
-	// real recorded MITM exchange ids (【AntiFox 证据驱动交付】host callback, wired by
+	// real recorded MITM exchange ids (【 证据驱动交付】host callback, wired by
 	// the server). It returns the reproduction with steps[].exchange_id filled where
 	// matched; unchanged on any failure.
 	resolveTraffic func(taskID int64, repro json.RawMessage) json.RawMessage
@@ -231,22 +231,22 @@ type ToolSet struct {
 	// the planner having to spot it folded into the graph overview. Wired for the main
 	// agent + cross-task orchestration; nil elsewhere → falls back to the bare notify.
 	notifyHint func(texts []string)
-	// 【二开·审核流 PR1/§2.6】notifyReview 是 ReviewRunner 的专用唤醒通道：add_review_intent
+	// 【增强·审核流 PR1/§2.6】notifyReview 是 ReviewRunner 的专用唤醒通道：add_review_intent
 	// 送审成功、update_intent 重送成功后调用一次（批量合并为一次），参数为 tasks.id。
 	// 不复用 notify（planner wake）——叫醒 planner 只会被待审抑制门丢弃触发。
 	// nil = 未接线，退化为 ReviewRunner 的 60s ticker 兜底。
 	notifyReview func(taskID int64)
-	// 【二开·审核流 PR5/§4.2.3】notifyRevision 是「驳回退回修订」事件通道：
+	// 【增强·审核流 PR5/§4.2.3】notifyRevision 是「驳回退回修订」事件通道：
 	// set_intent_status(reject) 成功后调用，携带 (intentID, reason)，由 Task
 	// 追加 Kind="revision_requested" 触发并唤醒 planner。三入口统一（§4.2.3），
 	// 不复用 notifyHint（hint 文案会诱导 planner 新建意图而非修订原稿）。
 	// nil = 退化为 notify 裸唤醒。
 	notifyRevision func(intentID int64, reason string)
-	// 【二开·审核流 PR1/§2.4】reviewEnabledFn 是任务级审核总开关（tasks.review_enabled）的
+	// 【增强·审核流 PR1/§2.4】reviewEnabledFn 是任务级审核总开关（tasks.review_enabled）的
 	// 即时解析器：add_review_intent 落库前现读（不是一轮开始时的快照），false → 明确报错，
 	// 绝不静默改投 open。nil = 不校验（测试/无任务上下文场景保持旧行为）。
 	reviewEnabledFn func() bool
-	// 【二开·审核流 PR8/§2.9.3】checkExecutor 校验 target_executor（建议执行器 key）：
+	// 【增强·审核流 PR8/§2.9.3】checkExecutor 校验 target_executor（建议执行器 key）：
 	// 未注册/已禁用/内置 agent 一律拒绝。由 server 注入（内部复用 engine.resolveExecutor）。
 	// nil = 不校验（仅兼容无 server 的单元测试；生产装配必须接线）。
 	checkExecutor func(key string) error
@@ -269,19 +269,19 @@ func (t *ToolSet) SetResumeTask(fn func()) { t.resumeTask = fn }
 // that hold the task handle (main-agent chat, cross-task orchestration).
 func (t *ToolSet) SetNotify(fn func()) { t.notify = fn }
 
-// 【二开·审核流 PR1/§2.6】SetNotifyReview wires the ReviewRunner wake channel (see
+// 【增强·审核流 PR1/§2.6】SetNotifyReview wires the ReviewRunner wake channel (see
 // ToolSet.notifyReview). Wired by the server assembly (planner bundle / review chat).
 func (t *ToolSet) SetNotifyReview(fn func(taskID int64)) { t.notifyReview = fn }
 
-// 【二开·审核流 PR5/§4.2.3】SetNotifyRevision wires the revision_requested trigger
+// 【增强·审核流 PR5/§4.2.3】SetNotifyRevision wires the revision_requested trigger
 // channel (see ToolSet.notifyRevision). Wired wherever a task handle is available.
 func (t *ToolSet) SetNotifyRevision(fn func(intentID int64, reason string)) { t.notifyRevision = fn }
 
-// 【二开·审核流 PR1/§2.4】SetReviewEnabled wires the task review gate resolver (see
+// 【增强·审核流 PR1/§2.4】SetReviewEnabled wires the task review gate resolver (see
 // ToolSet.reviewEnabledFn). Wired per planner round from the live task config.
 func (t *ToolSet) SetReviewEnabled(fn func() bool) { t.reviewEnabledFn = fn }
 
-// 【二开·审核流 PR8/§2.9.3】SetExecutorChecker wires the target_executor validator
+// 【增强·审核流 PR8/§2.9.3】SetExecutorChecker wires the target_executor validator
 // (see ToolSet.checkExecutor).
 func (t *ToolSet) SetExecutorChecker(fn func(key string) error) { t.checkExecutor = fn }
 
@@ -340,7 +340,7 @@ func (t *ToolSet) Writes() WriteCounts { return t.writes }
 
 func NewToolSet(ts *db.ExplorationStore, worker string) *ToolSet {
 	t := &ToolSet{ts: ts, worker: worker}
-	// 【AntiFox 知识库】工具集自带知识库服务（两层 RAG）；无 DB 时为 nil，
+	// 【 知识库】工具集自带知识库服务（两层 RAG）；无 DB 时为 nil，
 	// 工具会报「知识库未启用」而不是报错。
 	if ts != nil && ts.DB() != nil {
 		t.kb = knowledge.NewService(ts.DB())
@@ -413,11 +413,11 @@ func (t *ToolSet) SearchWorkerTracesTool() actool.CoreTool { return t.searchAllW
 func (t *ToolSet) NodeDetailTool() actool.CoreTool         { return t.nodeDetail() }
 func (t *ToolSet) AddHintTool() actool.CoreTool            { return t.addHint() }
 
-// 【二开·P-INTENT·U22】起 —— 约束只读工具（跨任务只读委派：vuln_dispatcher 派发前读父任务约束）
+// 【增强·P-INTENT·U22】起 —— 约束只读工具（跨任务只读委派：vuln_dispatcher 派发前读父任务约束）
 // ListConstraintsTool 只读列出本任务操作约束（allow/deny）。
 func (t *ToolSet) ListConstraintsTool() actool.CoreTool { return t.listTaskConstraints() }
 
-// 【二开·P-INTENT·U22】止
+// 【增强·P-INTENT·U22】止
 
 // SetEnrich wires the async enrichment engine (DNS/HTTP auto-completion).
 func (t *ToolSet) SetEnrich(e EnrichTrigger) { t.enrich = e }
@@ -659,14 +659,14 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		}
 	}
 	out["running_intents"] = compactIntents(running, parentsOf, yieldsOf)
-	// 【二开·P-INTENT·A6】起 —— proposed_intents 块（01 册 A6）
+	// 【增强·P-INTENT·A6】起 —— proposed_intents 块（01 册 A6）
 	// planner 每轮看到待审意图清单：知道"哪些意图在等人审"，去重时不把待审当不存在、
 	// 也不为同方向重复提交审核。双条件过滤（executor='review'）与 db 层一致。
 	if proposed, err := t.ts.ProposedIntents(20); err == nil && len(proposed) > 0 {
 		out["proposed_intents"] = compactIntents(proposed, parentsOf, yieldsOf)
 	}
-	// 【二开·P-INTENT·A6】止
-	// 【二开·审核流 PR5/§3.8】rejected_intents 块：被驳回待修订的意图是 planner 修订 loop
+	// 【增强·P-INTENT·A6】止
+	// 【增强·审核流 PR5/§3.8】rejected_intents 块：被驳回待修订的意图是 planner 修订 loop
 	// 的持久兼底——即使 revision_requested 触发事件丢失（进程重启），planner 仍能在概览
 	// 里发现待改稿，用 update_intent 修订后自动重送审。
 	if rejected, err := t.ts.RejectedIntents(20); err == nil && len(rejected) > 0 {
@@ -1287,19 +1287,19 @@ func compactNode(n *db.Node) map[string]any {
 	return m
 }
 
-// ═══ ARTEX 二开 · [LIST-INTENTS·A2 意图紧凑行] ═══
+// ═══ ALKAID 增强 · [LIST-INTENTS·A2 意图紧凑行] ═══
 // 功能介绍：compactIntent——compactNode 加 intent 特有字段（priority/executor/pending_executor/review_note/
 //
 //	replaces/asset_ids/blocked_reason/delete_reason），summary 160 符文截断（factSummaryMax 同款）。
 //	pending_executor/review_note 使 K4 取代后 review agent 看到的字段与旧 get_proposed_intents 等价。
 //
-// 二开日期：2026-10-22
+// 日期：2026-10-22
 const intentSummaryMax = 160
 
 func compactIntent(n *db.Node) map[string]any {
 	m := compactNode(n)
 	m["priority"] = n.Priority
-	// 【二开·审核流 PR2】乐观锁版本号：update_intent/set_intent_status 的 expected_version 依据。
+	// 【增强·审核流 PR2】乐观锁版本号：update_intent/set_intent_status 的 expected_version 依据。
 	m["content_version"] = n.ContentVersion
 	var p map[string]any
 	_ = json.Unmarshal(n.Payload, &p)
@@ -1309,7 +1309,7 @@ func compactIntent(n *db.Node) map[string]any {
 	if ex, ok := p["pending_executor"].(string); ok && ex != "" {
 		m["pending_executor"] = ex // 建议执行器（approve 转正），审核场景关键
 	}
-	// 【二开·审核流 PR2】审核子状态：pending/rejected（审核域意图才有）。
+	// 【增强·审核流 PR2】审核子状态：pending/rejected（审核域意图才有）。
 	if rs, ok := p["review_status"].(string); ok && rs != "" {
 		m["review_status"] = rs
 	}
@@ -1481,7 +1481,7 @@ type intentItem struct {
 	TargetExecutor string            `json:"target_executor"`
 }
 
-// createIntent 是 add_intent / add_review_intent 的公共创建内核（ARTEX 二开·审核流 PR1，§2.3）：
+// createIntent 是 add_intent / add_review_intent 的公协作建内核（ALKAID 增强·审核流 PR1，§2.3）：
 // 资产与血缘逻辑只有这一份——summary/priority 校验、parent_ids（必须是已存在的 fact/finding，
 // 只建 derived_from 血缘）、asset_ids（exploration_anchors 资产锚 + payload.asset_ids + 范围拦截）、
 // 空 parent 兜底连 origin fact。两条调用路径只在"是否送审"上分叉（§2.4）：
@@ -1666,11 +1666,11 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 		})
 }
 
-// ═══ ARTEX 二开 · [LIST-INTENTS·A1 list_intents 工具] ═══
+// ═══ ALKAID 增强 · [LIST-INTENTS·A1 list_intents 工具] ═══
 // 功能介绍：list_intents——list_facts 同款游标分页范式补到 intent kind（docs/获取intent工具计划书）：
 //           states 白名单过滤/q 关键词/limit 20~100/before 游标；紧凑行 compactIntent，全文 node_detail 兜底。
 //           K4=取代 get_proposed_intents：review agent 用 list_intents(states=["proposed"])。
-// 二开日期：2026-10-22
+// 日期：2026-10-22
 
 // listIntentStates intent 合法 state 全集（K5 白名单校验；与 db/schema.sql ck_node_state 对齐）。
 var listIntentStates = []string{"open", "running", "paused", "done", "blocked", "exhausted", "stopped", "deleted", "proposed"}
@@ -1874,7 +1874,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		if err != nil {
 			return actool.Errorf(err.Error()), nil
 		}
-		// 【AntiFox 证据驱动交付】复现过程就地落库：agent 测完即填（请求逐字真实），
+		// 【 证据驱动交付】复现过程就地落库：agent 测完即填（请求逐字真实），
 		// 存进 findings.reproduction，后续报告/发现页直接引用，不再事后靠文字反推。
 		if len(a.Reproduction) > 2 { // "{}" 是 2 字节；只有真配方才带
 			repro := a.Reproduction
@@ -1938,7 +1938,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 // must NOT be stuffed into the asset graph via upsert_asset.
 // factItem 是 record_fact 批量/单条的一条事实。
 type factItem struct {
-	Intelligence []db.IntelligenceInput `json:"intelligence"` // 【RuoJi6】任务情报：凭据/线索/敏感数据
+	Intelligence []db.IntelligenceInput `json:"intelligence"` // 【】任务情报：凭据/线索/敏感数据
 	Summary      string                 `json:"summary"`
 	Detail       string                 `json:"detail"`
 	Evidence     string                 `json:"evidence"`   // 一行关键证据（命令+关键输出行），支撑结论、便于事后核对
@@ -2733,7 +2733,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
 		t.expandDigest(),
-		t.listIntents(), // 【二开·LIST-INTENTS·A3】planner 默认绑定
+		t.listIntents(), // 【增强·LIST-INTENTS·A3】planner 默认绑定
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.addReviewIntent(), t.updateIntent(), t.cancelIntent(), t.proveGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
 		// report_finding：规划态势研判时若自身已确证漏洞，可直接登记（与 worker 同工具）。

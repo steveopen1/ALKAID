@@ -26,7 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log" // 【二开·P-LOG·D9】ask 来源标注 INFO
+	"log" // 【增强·P-LOG·D9】ask 来源标注 INFO
 	"regexp"
 	"strconv"
 	"strings"
@@ -70,7 +70,7 @@ const reviewGateRulePrefix = "[内置] 审核写动作确认："
 // ReviewWriteTools 是 K15 审核写工具名单：这五件工具的 ask 闸门只对 review 会话生效。
 // server/review.go 种子规则与 guard 来源校验过滤共用此名单（§2.8：planner 送审等
 // 非 review 来源调同名工具不得弹人工确认卡）。
-// 【二开·审核流 PR4】加入 update_intent/cancel_intent：review 对话可修订/取消意图，但需人点确认。
+// 【增强·审核流 PR4】加入 update_intent/cancel_intent：review 对话可修订/取消意图，但需人点确认。
 var ReviewWriteTools = []string{"set_intent_status", "add_review_intent", "send_planner_hint", "update_intent", "cancel_intent"}
 
 // IsReviewWriteTool 报告工具名是否在 K15 审核写名单内。
@@ -636,7 +636,7 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	}
 	for _, r := range rules {
 		if ruleMatches(r, toolName, input) {
-			// 【二开·P-LOG·D9】INFO 记 ask 来源（排障：这条拦截弹窗是谁触发的）。
+			// 【增强·P-LOG·D9】INFO 记 ask 来源（排障：这条拦截弹窗是谁触发的）。
 			// 规则名前缀 [内置] 审核写动作确认：= seedReviewIntercept 种的 K15 闸门（server/review.go）。
 			if r.Action == "ask" {
 				if strings.HasPrefix(r.Name, reviewGateRulePrefix) {

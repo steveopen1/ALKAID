@@ -12,9 +12,9 @@ import (
 	"artex/agent"
 	"artex/db"
 	"artex/intercept"
-	"artex/xlog" // 【二开·P-LOG】S1/S12 等点位 DEBUG/INFO 开关
+	"artex/xlog" // 【增强·P-LOG】S1/S12 等点位 DEBUG/INFO 开关
 	"context"
-	"encoding/json" // 【二开·P-EXEC·S1】pickExecutor payload.executor 解析
+	"encoding/json" // 【增强·P-EXEC·S1】pickExecutor payload.executor 解析
 	"errors"
 	"fmt"
 	"log"
@@ -107,7 +107,7 @@ type Engine struct {
 
 	bc *Broadcaster // live activity pub/sub (SSE)
 
-	// 【二开·P-EXEC·S1】providerFn：执行器 agent 的 LLM 装配回调——server 层 providerForProfile 注入（engine 不反向依赖 Server）
+	// 【增强·P-EXEC·S1】providerFn：执行器 agent 的 LLM 装配回调——server 层 providerForProfile 注入（engine 不反向依赖 Server）
 	providerFn func(profileID int64) (llm.Provider, agent.Config, bool)
 
 	started  sync.Map // taskID -> bool, so Run is idempotent per task
@@ -818,19 +818,19 @@ func (e *Engine) ReadyFor(t *Task) bool {
 // but no-op until an LLM is configured (so a task created while idle picks up
 // automatically once LLM is set from the UI).
 func (e *Engine) Run(ctx context.Context, t *Task) {
-	// 【RuoJi6】worker 池：按任务级 worker_pools 展开槽位；任务级 worker_count>0 时覆盖为等量槽位。
+	// 【】worker 池：按任务级 worker_pools 展开槽位；任务级 worker_count>0 时覆盖为等量槽位。
 	slots, err := workerSlotsForTask(t, e.m.WorkerPools(), e.m.Workers())
 	if err != nil {
 		log.Printf("[engine] task %s worker pool invalid, using legacy workers: %v", t.ID, err)
 		slots, _ = ExpandWorkerSlots(nil, workerCountForTask(t, e.m.Workers()))
 	}
-	// 【二开·P-TPL·S12】起 —— 任务级 worker 数覆盖日志（排障：这个任务起了几个 worker）
+	// 【增强·P-TPL·S12】起 —— 任务级 worker 数覆盖日志（排障：这个任务起了几个 worker）
 	if t.WorkerCount > 0 {
 		xlog.Debugf("[engine] task %s worker 池任务级覆盖生效：worker_count=%d（全局默认 %d，实际槽位 %d）", t.ID, t.WorkerCount, e.m.Workers(), len(slots))
 	} else {
 		xlog.Debugf("[engine] task %s worker 池跟随全局默认：%d（worker_count=0，实际槽位 %d）", t.ID, e.m.Workers(), len(slots))
 	}
-	// 【二开·P-TPL·S12】止
+	// 【增强·P-TPL·S12】止
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
@@ -860,18 +860,18 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	// 首轮 planner,worker 直接领种子意图开跑,跑完由 NotifyDone/心跳唤醒 planner。
 	// ⚠️ 不能用 Frontier(只数 open):worker 领取(open→running)与本检查存在竞态,会误 kick。
 	// 重启自动恢复时也可能只剩 running 意图,同样应跳过。
-	// 【二开·P-REVIEW·S4a】起 —— kick 判定并列 proposed（01 册 S4 操作 a）
+	// 【增强·P-REVIEW·S4a】起 —— kick 判定并列 proposed（01 册 S4 操作 a）
 	// 有待审意图（proposed+executor='review' 双条件，m00973/K24）时首轮不空 kick：
 	// 待审意图等人放行/驳回后自然唤醒 planner，空 kick 只会让 planner 重复派单。
 	if has, _ := t.Store.HasActiveIntent(); !has {
 		if proposed, _ := t.Store.HasProposedIntent(); !proposed {
 			t.Notify() // kick the first planning round (acted on once LLM is ready)
 		} else {
-			// 【二开·P-LOG·S4a】INFO 记 kick 跳过（排障：任务建好为什么不自己跑）
+			// 【增强·P-LOG·S4a】INFO 记 kick 跳过（排障：任务建好为什么不自己跑）
 			log.Printf("[engine] task %s 首轮规划 kick 跳过：有待审意图（等人工放行/驳回后自然唤醒）", t.ID)
 		}
 	}
-	// 【二开·P-REVIEW·S4a】止
+	// 【增强·P-REVIEW·S4a】止
 }
 
 // workerSlotsForTask preserves an explicit task concurrency override. Tasks
@@ -983,34 +983,34 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		if e.isSettling(t.ID) {
 			return
 		}
-		// 【二开·P-INTENT·S3】起 —— planner 心跳抑制守卫（01 册 S3）
+		// 【增强·P-INTENT·S3】起 —— planner 心跳抑制守卫（01 册 S3）
 		// 有待审意图（proposed ∧ executor='review'）时 planner 不再跑常规规划轮：
 		// 决策权已移交人工，planner 续跑只会重复派单/干扰审核。人放行/驳回后经
 		// NotifyDone 边沿唤醒，本守卫自动失效（待审清零）恢复正常规划。
 		if proposed, err := t.Store.HasProposedIntent(); err == nil && proposed {
-			// 【二开·P-LOG·S3】INFO 记抑制（排障：planner 为什么没跑）
+			// 【增强·P-LOG·S3】INFO 记抑制（排障：planner 为什么没跑）
 			log.Printf("[engine] task %s planner 规划轮抑制：有待审意图（决策权在审核面板）", t.ID)
-			// 【二开·审核流 PR5/§4.2.4】不再盲丢：revision_requested/hint 保留在队列，
+			// 【增强·审核流 PR5/§4.2.4】不再盲丢：revision_requested/hint 保留在队列，
 			// 审核解除后随下一轮送达；done/finding 等易再生触发仍丢弃防无界累积。
 			// 注意：NotifyHint 产生的事件 Kind 是 "hint"（manager.go NotifyHint），不是 "planner_hint"。
 			t.drainTriggersRetaining("revision_requested", "hint")
 			return
 		}
-		// 【二开·P-INTENT·S3】止
+		// 【增强·P-INTENT·S3】止
 		// goalless（人工直投）分支：任务已无 open 目标时 planner 不跑——跑了会重判
 		// met→cancelExec 杀掉用户经主 agent 直投的意图。是否结束改由 frontier 决定：
 		// 还有 open/running 意图 → 保持 running、静默等待；意图已全部跑干 → 落 done。
 		// 整段纯 Go、不触发任何 LLM 调用，也不打规划轮 marker。
-		// 【二开·P-INTENT·S4】起 —— goalless 双改（01 册 S4）
+		// 【增强·P-INTENT·S4】起 —— goalless 双改（01 册 S4）
 		// 有待审意图时不进 goalless 收尾：frontier 只认 open，proposed 意图会被
 		// HasActiveIntent 漏算，若不豁免 → 任务被误判"跑干"落 done，待审意图烂在库里。
 		if proposed, err := t.Store.HasProposedIntent(); err == nil && proposed {
-			// 【二开·P-LOG·S4b】INFO 记 goalless 豁免（排障：任务为什么一直 running 不收官）
+			// 【增强·P-LOG·S4b】INFO 记 goalless 豁免（排障：任务为什么一直 running 不收官）
 			log.Printf("[engine] task %s goalless 收尾豁免：有待审意图，保持 running 等待人工审核", t.ID)
 			return // 保持 running，静默等待人工审核（同样不触发 LLM）
 		}
-		// 【二开·P-INTENT·S4】止
-		// 【二开·审核流 PR5/§4.2.4】rejected 例外：无 open 目标但存在被驳回待修订意图时，
+		// 【增强·P-INTENT·S4】止
+		// 【增强·审核流 PR5/§4.2.4】rejected 例外：无 open 目标但存在被驳回待修订意图时，
 		// 放行 planner 轮（revision_requested 事件需要 planner 用 update_intent 修订原稿重送），
 		// 否则 goalless 分支永远提前 return，修订永远无人做。
 		hasRejected, rjErr := t.Store.HasRejectedIntent()
@@ -1078,7 +1078,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		case met:
 			log.Printf("[planner] task %s 判定目标达成: %s", t.ID, reason)
 			if rj, rerr := t.Store.HasRejectedIntent(); rerr == nil && rj {
-				// 【二开·审核流 PR5/§4.2.4】goal_met 守卫：存在被驳回待修订意图时不许落 done——
+				// 【增强·审核流 PR5/§4.2.4】goal_met 守卫：存在被驳回待修订意图时不许落 done——
 				// 修订还没做完，任务保持 running 等 planner 处理 revision_requested。
 				log.Printf("[planner] task %s 目标达成判定被拦截：仍有被驳回待修订意图", t.ID)
 			} else {
@@ -1106,17 +1106,17 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		case <-t.notify:
 			runRound("edge") // worker 结束 / finding / kill / resume / seed 首轮
 		case <-heartbeat.C:
-			// 【二开·P-REVIEW·S3】起 —— 心跳抑制守卫：只有待审意图、没有活跃意图时，planner 心跳空转无意义
+			// 【增强·P-REVIEW·S3】起 —— 心跳抑制守卫：只有待审意图、没有活跃意图时，planner 心跳空转无意义
 			// （产了意图也堆在待审/或目标已被人为接管），跳过本轮心跳。edge 触发的 runRound 不受影响。
 			if active, err := t.Store.HasActiveIntent(); err == nil && !active {
 				if proposed, err := t.Store.HasProposedIntent(); err == nil && proposed {
-					// 【二开·P-LOG·S3】INFO 记心跳抑制（排障：planner 心跳为什么停了）
+					// 【增强·P-LOG·S3】INFO 记心跳抑制（排障：planner 心跳为什么停了）
 					log.Printf("[engine] task %s planner 心跳抑制：仅待审意图无活跃意图", t.ID)
 					resetPlannerTimer(heartbeat, interval)
 					continue
 				}
 			}
-			// 【二开·P-REVIEW·S3】止
+			// 【增强·P-REVIEW·S3】止
 			// 周期兜底:死锁兜底 + 唤醒去监督飞行中的 worker(steer/kill) + 周期复查。
 			runRound("heartbeat")
 		}
@@ -1189,9 +1189,9 @@ func (e *Engine) workerLoop(ctx context.Context, t *Task, slot WorkerSlot) {
 	}
 }
 
-// ═══ ARTEX 二开 · [P-EXEC·S2 executor 三层校验] ═══
+// ═══ ALKAID 增强 · [P-EXEC·S2 executor 三层校验] ═══
 // 功能介绍：按 executor_key 解析自定义执行器 agent——不存在/已禁用/内置 agent 三层校验，失败回退默认 worker（R6）
-// 二开日期：2026-10-21
+// 日期：2026-10-21
 
 // resolveExecutor 按 executor_key 找到唯一启用、非内置的 agent 配置。
 // 返回错误时调用方负责回退默认 worker（pickExecutor 的 R6 分支）。
@@ -1223,7 +1223,7 @@ func llmProfileOrZero(id *int64) int64 {
 	return *id
 }
 
-// 【二开·P-EXEC·S2】止
+// 【增强·P-EXEC·S2】止
 
 // runWorkerStep claims one intent from the frontier and fully settles it via
 // runIntent. Returns false when nothing was claimable. The pool worker loop is its
@@ -1292,7 +1292,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	var reason harness.TerminalReason
 	var wrote agent.WriteCounts
 	var err error
-	// 【二开·P-EXEC·S1】起 —— pickExecutor 分流：payload.executor 指定的自定义执行器取代默认 worker
+	// 【增强·P-EXEC·S1】起 —— pickExecutor 分流：payload.executor 指定的自定义执行器取代默认 worker
 	// 规则：payload.executor 非空 且 本次不是「人发消息续跑」（message 为空）→ 解析并走 RunCustomExecutor；
 	// 人发消息续跑强制默认 worker（对话上下文只存在于 worker 会话，自定义执行器无会话态）。
 	executorKey := ""
@@ -1312,7 +1312,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 				Summary: fmt.Sprintf("意图 #%d 指定执行器 %q 不可用（%v），已回退默认 worker", intent.ID, executorKey, resolveErr)})
 			log.Printf("[P-INTENT·S1] WARN task %s 意图 #%d executor %q 解析失败（%v），回退默认 worker", t.ID, intent.ID, executorKey, resolveErr)
 		} else {
-			// 【二开·P-LOG·S1】命中日志：INFO 记 executor 路由命中。
+			// 【增强·P-LOG·S1】命中日志：INFO 记 executor 路由命中。
 			log.Printf("[engine] executor 路由命中：task %s 意图 #%d executor=%s（pre_agent 编排路由）", t.ID, intent.ID, executorKey)
 			// Provider：按执行器 agent 的 LLM 绑定解析（nil → 全局激活配置）。
 			// engine 不持有 *Server；Engine 加 providerFn 回调（NewEngine 注入点见 server.go NewServer）。
@@ -1330,7 +1330,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 			routed = true
 		}
 	}
-	// 【二开·P-LOG·S1】续跑 DEBUG：executor 非空但本次是人发消息续跑 → 强制默认 worker。
+	// 【增强·P-LOG·S1】续跑 DEBUG：executor 非空但本次是人发消息续跑 → 强制默认 worker。
 	if executorKey != "" && hasChatMessage {
 		xlog.Debugf("[engine] task %s 意图 #%d executor=%s 但属消息续跑，走默认 worker（对话上下文仅在 worker 会话）", t.ID, intent.ID, executorKey)
 	}
@@ -1341,8 +1341,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 			reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
 		}
 	}
-	// 【二开·P-EXEC·S1】止
-	// 【RuoJi6】出口代理故障 → 上报给 manager（任务暂停/自动重连）。
+	// 【增强·P-EXEC·S1】止
+	// 【】出口代理故障 → 上报给 manager（任务暂停/自动重连）。
 	if err != nil && e.proxyFailure != nil && isProxyFailure(err) {
 		e.proxyFailure(t.ID, err)
 	}

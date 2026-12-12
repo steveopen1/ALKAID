@@ -221,10 +221,10 @@ func seedPrompts(pg *db.DB) {
 			log.Printf("[prompts] seed %s 失败: %v", key, err)
 		}
 	}
-	// 【二开·P-TPL·D11】起 —— 内置默认规划模板 seed：首插入 only，与上面 agent_prompts 的
+	// 【增强·P-TPL·D11】起 —— 内置默认规划模板 seed：首插入 only，与上面 agent_prompts 的
 	// SeedPromptIfEmpty 同区同模式；正文单源=agent/planner.go plannerDefaultTmpl
 	// （BuiltinPromptSeeds()["planner"] 透出），db 层不复制、不反向 import agent。
-	// 【二开·P-LOG·S11】INFO 仅首插记一条（排障：模板库里"外网渗透"是哪次启动进来的）。
+	// 【增强·P-LOG·S11】INFO 仅首插记一条（排障：模板库里"外网渗透"是哪次启动进来的）。
 	if inserted, err := pg.SeedPlannerTemplateIfEmpty(db.PlannerTemplateBuiltinName, db.PlannerTemplateBuiltinNKey, agent.BuiltinPromptSeeds()["planner"], true); err != nil {
 		log.Printf("[prompts] seed planner_templates 内置默认模板失败: %v", err)
 	} else if inserted {
@@ -235,8 +235,8 @@ func seedPrompts(pg *db.DB) {
 	} else if inserted {
 		log.Printf("[tpl] worker 模板首插：外网渗透（nkey=%s）", db.WorkerTemplateBuiltinNKey)
 	}
-	// 【二开·P-TPL·D11】止
-	// 【二开·P-TPL·DOMAIN】起 —— 五领域 planner 模板 seed（内网渗透/权限提升/漏洞利用/漏洞挖掘/代码审计）：
+	// 【增强·P-TPL·D11】止
+	// 【增强·P-TPL·DOMAIN】起 —— 五领域 planner 模板 seed（内网渗透/权限提升/漏洞利用/漏洞挖掘/代码审计）：
 	// builtin=true、is_default=false（默认仍是「外网渗透」）；ON CONFLICT (nkey) DO NOTHING 幂等，
 	// 同名自定义模板已存在时静默跳过、不覆盖用户改动。正文单源=agent/planner_domain_templates.go。
 	for name, body := range agent.PlannerDomainSeeds() {
@@ -255,7 +255,7 @@ func seedPrompts(pg *db.DB) {
 			log.Printf("[tpl] worker 场景模板首插：%s", seed.NKey)
 		}
 	}
-	// 【二开·P-TPL·DOMAIN】止
+	// 【增强·P-TPL·DOMAIN】止
 	if err := upgradeScopeAuthorizationPrompts(pg); err != nil {
 		log.Printf("[prompts] 授权范围提示词迁移失败: %v", err)
 	}
@@ -268,7 +268,7 @@ func seedPrompts(pg *db.DB) {
 	if err := upgradeWorkerTopologyFactPrompt(pg); err != nil {
 		log.Printf("[prompts] 内网 Worker 拓扑 fact 提示词迁移失败: %v", err)
 	}
-	// 【二开·P-SCENARIO·MERGE】起 —— 外网渗透 + 内置五领域场景 seed 为「分类预设包」：
+	// 【增强·P-SCENARIO·MERGE】起 —— 外网渗透 + 内置五领域场景 seed 为「分类预设包」：
 	// 模板按 nkey 解析 id（模板 seed 就在上方，天然有序）；内网渗透/权限提升/漏洞利用默认开审核，
 	// 外网渗透/漏洞挖掘/代码审计默认关；种子意图默认关。ON CONFLICT (nkey) DO NOTHING 幂等：
 	// 用户已有同名分类或改过预设时重启不覆盖。
@@ -299,7 +299,7 @@ func seedPrompts(pg *db.DB) {
 		}
 	}
 	upgradeExternalPentestReviewDefault(pg)
-	// 【二开·P-SCENARIO·MERGE】止
+	// 【增强·P-SCENARIO·MERGE】止
 }
 
 // wireTools seeds the built-in tool catalog (idempotent, first-insert only so page
@@ -363,7 +363,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 			byKey[t.Key] = t
 		}
 		runInfo := agent.RunInfoFrom(ctx)
-		// 【二开·P-CLEAN】触发运行携带 taskID（RunInfo）时，懒建一个任务绑定的领域工具
+		// 【增强·P-CLEAN】触发运行携带 taskID（RunInfo）时，懒建一个任务绑定的领域工具
 		// 注册表：注入的 record_fact 等探索图工具落到该任务的图上，而不是撞上 server 级
 		// 注册表的 nil store 被拒。查找失败→taskReg 为 nil→回退 domainReg（旧行为）。
 		var taskReg map[string]actool.CoreTool
