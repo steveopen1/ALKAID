@@ -189,7 +189,11 @@ export function FindingsTable({
 }: FindingsTableProps) {
   const selectableIds = items.map((finding) => finding.finding_id).filter((id): id is string => Boolean(id));
 
-  const rows: FindingCaseListRow[] = caseRows ?? items.map((finding) => ({ finding, matched_ids: [] }));
+  // caseRows 是「合并组」视图的行模型；平铺/资产视图没有组概念，用 items 直接铺行。
+  // 注意：这里必须判空数组——否则调用方传 []（平铺视图就是这么传的）会得到 0 行，
+  // 表现为「分页写着共 409 条，表格却是暂无数据」。
+  const rows: FindingCaseListRow[] =
+    caseRows && caseRows.length > 0 ? caseRows : items.map((finding) => ({ finding, matched_ids: [] }));
 
   const shared: Omit<FindingsTableProps, "items" | "caseRows"> = {
     presentation,
