@@ -186,7 +186,7 @@ func TestMaxPolicyDebtMinutesIsReasonable(t *testing.T) {
 	}
 }
 
-// ── default 档 = ARTEX 原版行为 ──
+// ── default 档 = 既有行为 ──
 
 func TestDefaultPolicyInjectsNothing(t *testing.T) {
 	// default 档必须注入空串：原版行为不做任何量化仲裁。

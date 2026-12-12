@@ -6,7 +6,7 @@
 //   - seedBuiltins：内置 agent 与 prompt 变量目录的 seed。
 //   - seedDefaultInterceptRules(V2/V3) / seedDefaultAssetInterceptRules：默认拦截规则的版本化 seed。
 
-// Package db is the PostgreSQL data source for ARTEX (取代旧 graph 单文件 SQLite)。
+// Package db 是平台的数据源（PostgreSQL）。
 // 它打开连接、应用 schema、并 seed 内置 agent 与变量目录。
 package db
 

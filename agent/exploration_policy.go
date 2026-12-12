@@ -21,7 +21,7 @@ import (
 type ExplorationPolicy string
 
 const (
-	// PolicyDefault 原版行为：不注入任何量化仲裁，完全依赖 ARTEX 原版提示词里
+	// PolicyDefault 默认行为：不注入任何量化仲裁，完全依赖既有提示词里
 	// 的「深度优先于覆盖度」+「保持路线多样 + 服从操作约束」三条软规则。
 	//
 	// 这是**默认值**，理由：不改变老用户既有行为。新用户想要更强的覆盖保障时
@@ -80,7 +80,7 @@ func NormalizePolicy(p string) ExplorationPolicy {
 }
 
 // ArbitrationEnabled 表示该档位是否启用「量化仲裁 + 欠账」机制。
-// default 档不启用 —— 那是 ARTEX 原版行为。
+// default 档不启用 —— 保持既有行为。
 func ArbitrationEnabled(p ExplorationPolicy) bool {
 	return NormalizePolicy(string(p)) != PolicyDefault
 }
@@ -146,7 +146,7 @@ type PolicyDebt struct {
 // 否则模型在档位间切换时要重新理解规则，容易只记住其中一套。
 func PolicyPromptBlock(p ExplorationPolicy, th PolicyThresholds, debt PolicyDebt) string {
 	norm := NormalizePolicy(string(p))
-	// default 档 = ARTEX 原版行为：**不注入任何策略块**。
+	// default 档 = 既有行为：**不注入任何策略块**。
 	// 原版的软规则（深度优先 / 路线多样 / 服从操作约束）已经在 plannerDefaultTmpl
 	// 正文里，这里再加一段量化仲裁反而会改变老用户既有行为。
 	if norm == PolicyDefault {
