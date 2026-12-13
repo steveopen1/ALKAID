@@ -57,7 +57,10 @@ export function FindingRetestDialog({ findingId, findingName, onClose, onStarted
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !submitLock.current && onClose()}>
+    // 提交中也要能关：submitLock 只用于防重复提交，不该变成「关不掉」。
+    // 原来 onOpenChange 还带 !submitLock.current、取消按钮也 disabled，
+    // 接口一慢就 Esc / 点外部 / 取消三个出口一起锁死，只能刷新页面。
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>复测漏洞 #{findingId}</DialogTitle>
@@ -83,7 +86,7 @@ export function FindingRetestDialog({ findingId, findingName, onClose, onStarted
           </Field>
         </FieldGroup>
         <DialogFooter>
-          <Button variant="outline" disabled={submitting} onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             取消
           </Button>
           <Button disabled={submitting} onClick={() => void start()}>

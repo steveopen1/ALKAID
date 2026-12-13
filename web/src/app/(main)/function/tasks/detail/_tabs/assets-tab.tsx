@@ -1,16 +1,23 @@
 /**
- * assets-tab.tsx：任务资产面板。
+ * assets-tab.tsx：任务资产面板（表格单一视图）。
  *
- * 2026-12 重构：从「6 张列不一致的纯表格」改成「类型统计卡 + 卡片/表格双视图」。
- *  - 类型选择做成带图标、计数与占比条的统计卡（仍是 Tabs，保留键盘与无障碍语义）；
- *  - 默认卡片视图：每条资产一张卡，类型色带 + 等宽主标识 + 元信息键值行 + 来源；
- *  - 表格视图保留，用于快速扫读，列做了合并（服务 11 列 → 8 列）并统一了视觉；
- *  - 视图选择记在 localStorage，骨架屏替代表格中央的转圈。
+ * 2026-12 二次改版：
+ *  - 去掉「卡片 / 表格」双视图，只保留表格 —— 任务资产是拿来扫读和核对的，
+ *    卡片把同类信息拆成一格一格的，条目一多就只剩逐张翻看，反而不如表格；
+ *  - 类型筛选加「全部」并支持取消：再点一次选中的类型卡即回到全部。原先只有
+ *    六个互斥类型、没有「全部」，点过任何一个就再也回不到全量列表，某个类型
+ *    恰好是 0 条时只剩下「当前分类暂无资产」，看起来像资产丢了；
+ *  - 切换类型不再静默清空搜索词，而是把「类型 / 关键词」显示成可单独移除的
+ *    筛选条件，任何一条筛选都能一次点掉；
+ *  - 搜索框改成普通关键词输入：不再用等宽字体 + DSL 补全下拉，也不再提示
+ *    DSL 语法。后端仍然接受 DSL，高级写法照旧可用，但界面上就是一个普通的
+ *    搜索框。
  *
  * 主要函数/类型：
- *   - AssetsTab：资产列表主组件（类型统计卡、双视图、分页、轮询）。
+ *   - AssetsTab：资产列表主组件（类型筛选、关键词搜索、分页、轮询）。
  *   - AddTaskAssetsSheet：把选中资产创建/挂接到新任务的弹层。
- *   - AssetTile / AssetTable：卡片视图与表格视图。
+ *   - AssetSearchBox：任务资产搜索框。
+ *   - AssetTableRow / AllAssetRow：按类型与「全部」两种行渲染。
  */
 "use client";
 
@@ -22,21 +29,20 @@ import {
   ChevronRightIcon,
   CopyIcon,
   GlobeIcon,
-  KeyRoundIcon,
-  LayoutGridIcon,
-  type LucideIcon,
+  LayersIcon,
   LinkIcon,
+  type LucideIcon,
   NetworkIcon,
   PlusIcon,
   RefreshCwIcon,
-  Rows3Icon,
+  SearchIcon,
   ServerIcon,
   Trash2Icon,
   WaypointsIcon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AssetDslSearch } from "@/components/asset-dsl-search";
 import { ScopeTextEditor } from "@/components/scope-text-editor";
 import {
   AlertDialog,
@@ -50,12 +56,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { parseCompanyScopeText } from "@/lib/company-scope";
@@ -64,7 +70,6 @@ import type { Asset, NewAssetType } from "@/lib/types";
 import { cn, copyText, fmtBytes, statusTone } from "@/lib/utils";
 
 const PAGE_SIZES = [25, 50, 100, 200];
-const VIEW_KEY = "alkaid_task_assets_view";
 
 const METHOD_COLOR: Record<string, string> = {
   DELETE: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300",
@@ -75,6 +80,10 @@ const METHOD_COLOR: Record<string, string> = {
   POST: "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
   PUT: "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
 };
+
+/** 「全部」不是资产类型，单独用一个哨兵值，避免和后端枚举混在一起。 */
+const ALL = "all" as const;
+type TypeFilter = NewAssetType | typeof ALL;
 
 type TypeMeta = { label: string; short: string; icon: LucideIcon; hex: string };
 
@@ -89,6 +98,14 @@ const TYPE_META: Record<NewAssetType, TypeMeta> = {
 };
 
 const TABS = (Object.keys(TYPE_META) as NewAssetType[]).map((key) => ({ key, ...TYPE_META[key] }));
+
+const ALL_META: TypeMeta = { label: "全部", short: "全部", icon: LayersIcon, hex: "#94a3b8" };
+
+const FILTERS: { key: TypeFilter }[] = [{ key: ALL }, ...TABS.map((item) => ({ key: item.key }))];
+
+function metaOf(key: TypeFilter): TypeMeta {
+  return key === ALL ? ALL_META : TYPE_META[key];
+}
 
 function firstText(values: Array<string | undefined>, fallback: string): string {
   return values.find((value) => value?.trim()) ?? fallback;
@@ -113,28 +130,86 @@ function assetLabel(asset: Asset): string {
   }
 }
 
-/** 卡片主标识（等宽、最显眼的一行）与副标识。 */
-function headline(asset: Asset): { title: string; subtitle: string } {
+function serviceAddress(asset: Asset): string {
+  return [firstText([asset.ip, asset.domain], ""), asset.port]
+    .filter((value) => value !== undefined && value !== "")
+    .join(":");
+}
+
+/** 表格主标识：一行里最该被认出来的那个值。 */
+function primaryValue(asset: Asset): string {
   switch (asset.type) {
     case "root_domain":
-      return { title: firstText([asset.domain], `#${asset.id}`), subtitle: firstText([asset.icp], "无 ICP 备案") };
     case "subdomain":
-      return { title: firstText([asset.domain], `#${asset.id}`), subtitle: firstText([asset.root_domain], "未归属根域名") };
+      return firstText([asset.domain], "—");
     case "ip":
-      return {
-        title: firstText([asset.ip], `#${asset.id}`),
-        subtitle: firstText([asset.c_segment], `已绑定 ${asset.bound_domains?.length ?? 0} 个域名`),
-      };
+      return firstText([asset.ip], "—");
     case "app":
-      return { title: firstText([asset.app_name, asset.url], `#${asset.id}`), subtitle: firstText([asset.page_title], "") };
-    case "service": {
-      const host = firstText([asset.ip, asset.domain], "");
-      const addr = [host, asset.port].filter((v) => v !== undefined && v !== "").join(":");
-      return { title: firstText([asset.url, addr], `#${asset.id}`), subtitle: firstText([asset.service_name], "") };
-    }
+      return firstText([asset.app_name, asset.url], "—");
+    case "service":
+      return firstText([asset.url, serviceAddress(asset)], "—");
     case "endpoint":
-      return { title: firstText([asset.url], `#${asset.id}`), subtitle: firstText([asset.method], "") };
+      return firstText([asset.url], "—");
   }
+}
+
+function recordValueText(asset: Asset): string {
+  const value = asset.record_value;
+  if (Array.isArray(value)) return value.filter(Boolean).join(", ");
+  return value || "";
+}
+
+function paramTexts(asset: Asset): string[] {
+  return (asset.params ?? []).map((param) => {
+    const item = param as Record<string, string>;
+    return item.name ? `${item.name}(${item.location || item.in || "?"})` : "?";
+  });
+}
+
+/** 「全部」视图里每行展示的关键属性：标签 + 值，空的直接省掉。 */
+type Fact = { label: string; value: string };
+
+function assetFacts(asset: Asset): Fact[] {
+  const facts: Fact[] = [];
+  const push = (label: string, value?: string | number | null) => {
+    if (value === undefined || value === null || String(value).trim() === "") return;
+    facts.push({ label, value: String(value) });
+  };
+  switch (asset.type) {
+    case "root_domain":
+      push("ICP", asset.icp);
+      break;
+    case "subdomain":
+      push("根域名", asset.root_domain);
+      push("解析", [asset.record_type, recordValueText(asset)].filter(Boolean).join(" "));
+      break;
+    case "ip":
+      push("C 段", asset.c_segment);
+      push(
+        "端口",
+        (asset.open_ports ?? [])
+          .map((item) => (item.service ? `${item.port}/${item.service}` : String(item.port)))
+          .join(" "),
+      );
+      break;
+    case "app":
+      push("分类", asset.category);
+      push("标题", asset.page_title);
+      push("指纹", (asset.technologies ?? []).join(" "));
+      break;
+    case "service":
+      push("地址", serviceAddress(asset));
+      push("服务", firstText([asset.service_name, asset.service_type], ""));
+      push("状态", asset.status_code);
+      push("标题", asset.page_title);
+      push("指纹", (asset.technologies ?? []).join(" "));
+      push("响应", asset.content_length != null ? fmtBytes(asset.content_length, "") : "");
+      break;
+    case "endpoint":
+      push("参数", paramTexts(asset).join(" "));
+      break;
+  }
+  return facts;
 }
 
 function MethodBadge({ method }: { method: string }) {
@@ -194,7 +269,7 @@ function SourceCell({ asset, compact = false }: { asset: Asset; compact?: boolea
   );
 }
 
-/** 一键复制主标识（资产页最高频动作，原来只能手动选中）。 */
+/** 一键复制主标识（资产页最高频动作）。 */
 function CopyValue({ value, label }: { value: string; label: string }) {
   if (!value || value === "—") return null;
   return (
@@ -213,157 +288,10 @@ function CopyValue({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** 元信息键值：卡片里成对排布，值用等宽字体。 */
-function MetaItem({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) {
+// ── 表格行 ──────────────────────────────────────────────────────────────────
+
+function RemoveButton({ asset, onRemove }: { asset: Asset; onRemove: (asset: Asset) => void }) {
   return (
-    <div className="flex min-w-0 items-baseline gap-1.5">
-      <span className="shrink-0 text-[10px] text-muted-foreground">{label}</span>
-      <span className={cn("min-w-0 truncate text-xs", mono && "font-mono")}>{children}</span>
-    </div>
-  );
-}
-
-// ── 卡片视图 ────────────────────────────────────────────────────────────────
-
-function AssetTile({ asset, onRemove }: { asset: Asset; onRemove: (asset: Asset) => void }) {
-  const meta = TYPE_META[asset.type];
-  const { title, subtitle } = headline(asset);
-  const Icon = meta.icon;
-  const ports = (asset.open_ports ?? []).map((item) => (item.service ? `${item.port}/${item.service}` : String(item.port)));
-  const auths = (asset.auth ?? []).map((item) => {
-    const rec = item as Record<string, string>;
-    return rec.type || rec.username || "认证";
-  });
-  const params = (asset.params ?? []).map((param) => {
-    const rec = param as Record<string, string>;
-    return rec.name ? `${rec.name}(${rec.location || rec.in || "?"})` : "?";
-  });
-  return (
-    <div
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-all hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md"
-      style={{ boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}
-    >
-      {/* 左侧类型色带：一眼分辨这条资产是哪一类 */}
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: meta.hex }} />
-      <div className="flex min-w-0 flex-col gap-2 p-3 pl-4">
-        <div className="flex min-w-0 items-start gap-2">
-          <span
-            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md"
-            style={{ background: `${meta.hex}1f`, color: meta.hex }}
-          >
-            <Icon className="size-3.5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-1">
-              <span className="truncate font-mono text-[13px] font-semibold leading-tight" title={title}>
-                {title}
-              </span>
-              {asset.type === "endpoint" ? <MethodBadge method={asset.method || ""} /> : null}
-              {asset.status_code != null ? (
-                <span className={cn("shrink-0 font-mono text-[11px] font-semibold tabular-nums", statusTone(asset.status_code))}>
-                  {asset.status_code}
-                </span>
-              ) : null}
-            </div>
-            {subtitle ? (
-              <div className="truncate text-[11px] text-muted-foreground" title={subtitle}>
-                {subtitle}
-              </div>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-            <CopyValue value={title} label="资产标识" />
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => onRemove(asset)}
-              aria-label={`将资产 ${assetLabel(asset)} 移出任务`}
-              title="移出任务"
-            >
-              <Trash2Icon />
-            </Button>
-          </div>
-        </div>
-
-        <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
-          {asset.type === "root_domain" ? <MetaItem label="ICP">{asset.icp || "—"}</MetaItem> : null}
-          {asset.type === "subdomain" ? (
-            <>
-              <MetaItem label="根域名" mono>
-                {asset.root_domain || "—"}
-              </MetaItem>
-              <MetaItem label="解析">
-                {asset.record_type || "—"}{" "}
-                <span className="font-mono">
-                  {(Array.isArray(asset.record_value) ? asset.record_value.join(", ") : asset.record_value) || ""}
-                </span>
-              </MetaItem>
-            </>
-          ) : null}
-          {asset.type === "ip" ? (
-            <>
-              <MetaItem label="C 段" mono>
-                {asset.c_segment || "—"}
-              </MetaItem>
-              <MetaItem label="端口">
-                {ports.length ? <Chips items={ports} mono max={4} /> : "—"}
-              </MetaItem>
-            </>
-          ) : null}
-          {asset.type === "app" ? (
-            <>
-              <MetaItem label="分类">{asset.category || "—"}</MetaItem>
-              <MetaItem label="标题">{asset.page_title || "—"}</MetaItem>
-            </>
-          ) : null}
-          {asset.type === "service" ? (
-            <>
-              <MetaItem label="端口" mono>
-                {asset.port ?? "—"}
-              </MetaItem>
-              <MetaItem label="响应">{fmtBytes(asset.content_length, "—")}</MetaItem>
-              {asset.page_title ? <MetaItem label="标题">{asset.page_title}</MetaItem> : null}
-              {auths.length ? (
-                <MetaItem label="认证">
-                  <span className="inline-flex items-center gap-1">
-                    <KeyRoundIcon className="size-3 text-muted-foreground" />
-                    {auths.join(" / ")}
-                  </span>
-                </MetaItem>
-              ) : null}
-            </>
-          ) : null}
-          {asset.type === "endpoint" ? (
-            <div className="sm:col-span-2">
-              <MetaItem label="参数">{params.length ? <Chips items={params} mono max={6} /> : "—"}</MetaItem>
-            </div>
-          ) : null}
-        </div>
-
-        {(asset.technologies ?? []).length ? (
-          <div className="flex min-w-0 flex-wrap gap-1">
-            <Chips items={asset.technologies ?? []} max={5} />
-          </div>
-        ) : null}
-
-        <div className="flex min-w-0 items-center gap-1.5 border-t border-border/50 pt-1.5">
-          <SourceCell asset={asset} compact />
-          <span className="ml-auto shrink-0 text-[10px] text-muted-foreground tabular-nums">
-            #{asset.id}
-            {asset.last_seen ? ` · ${String(asset.last_seen).slice(5, 16)}` : ""}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── 表格视图 ────────────────────────────────────────────────────────────────
-
-function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: Asset) => void }) {
-  const meta = TYPE_META[asset.type];
-  const Icon = meta.icon;
-  const remove = (
     <Button
       variant="ghost"
       size="icon-xs"
@@ -374,32 +302,88 @@ function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: As
       <Trash2Icon />
     </Button>
   );
-  const first = (
-    <span className="flex min-w-0 items-center gap-1.5">
+}
+
+function TypeCell({ type }: { type: NewAssetType }) {
+  const meta = TYPE_META[type];
+  const Icon = meta.icon;
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs">
       <Icon className="size-3.5 shrink-0" style={{ color: meta.hex }} />
-      <span className="truncate font-mono text-xs font-medium">
-        {asset.type === "root_domain" || asset.type === "subdomain" ? asset.domain : null}
-        {asset.type === "ip" ? asset.ip : null}
-        {asset.type === "app" ? firstText([asset.app_name, asset.url], "—") : null}
-        {asset.type === "service" ? firstText([asset.url, [asset.ip || asset.domain, asset.port].filter(Boolean).join(":")], "—") : null}
-        {asset.type === "endpoint" ? firstText([asset.url], "—") : null}
-      </span>
-      <CopyValue
-        value={
-          firstText([asset.domain, asset.ip, asset.url, asset.app_name], "")
-        }
-        label="资产标识"
-      />
+      {meta.short}
     </span>
   );
+}
+
+function AssetIdentity({ asset }: { asset: Asset }) {
+  const value = primaryValue(asset);
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="truncate font-medium font-mono text-xs" title={value}>
+        {value}
+      </span>
+      {asset.type === "endpoint" ? <MethodBadge method={asset.method ?? ""} /> : null}
+      {asset.status_code != null ? (
+        <span
+          className={cn("shrink-0 font-mono font-semibold text-[11px] tabular-nums", statusTone(asset.status_code))}
+        >
+          {asset.status_code}
+        </span>
+      ) : null}
+      <CopyValue value={value} label="资产标识" />
+    </span>
+  );
+}
+
+/** 「全部」视图的一行：类型 + 标识 + 关键属性 + 来源。 */
+function AllAssetRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: Asset) => void }) {
+  const facts = assetFacts(asset);
+  return (
+    <TableRow className="hover:bg-muted/30">
+      <TableCell className="whitespace-nowrap">
+        <TypeCell type={asset.type} />
+      </TableCell>
+      <TableCell className="max-w-[22rem]">
+        <AssetIdentity asset={asset} />
+      </TableCell>
+      <TableCell className="max-w-[26rem] text-xs">
+        {facts.length === 0 ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {facts.map((fact) => (
+              <span key={`${fact.label}-${fact.value}`} className="whitespace-nowrap">
+                <span className="text-muted-foreground">{fact.label} </span>
+                <span className="font-mono">{fact.value}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </TableCell>
+      <TableCell>
+        <SourceCell asset={asset} compact />
+      </TableCell>
+      <TableCell className="w-12 text-right">
+        <RemoveButton asset={asset} onRemove={onRemove} />
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** 单类型视图的行：保留每种资产各自的列，扫读时列就是语义。 */
+function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: Asset) => void }) {
+  const first = <AssetIdentity asset={asset} />;
+  const remove = <RemoveButton asset={asset} onRemove={onRemove} />;
 
   switch (asset.type) {
     case "root_domain":
       return (
         <TableRow className="hover:bg-muted/30">
           <TableCell>{first}</TableCell>
-          <TableCell className="text-xs">{asset.icp || "—"}</TableCell>
-          <TableCell><SourceCell asset={asset} compact /></TableCell>
+          <TableCell className="text-xs">{firstText([asset.icp], "—")}</TableCell>
+          <TableCell>
+            <SourceCell asset={asset} compact />
+          </TableCell>
           <TableCell className="w-12 text-right">{remove}</TableCell>
         </TableRow>
       );
@@ -407,12 +391,14 @@ function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: As
       return (
         <TableRow className="hover:bg-muted/30">
           <TableCell>{first}</TableCell>
-          <TableCell className="font-mono text-xs">{asset.root_domain || "—"}</TableCell>
-          <TableCell className="text-xs">{asset.record_type || "—"}</TableCell>
-          <TableCell className="max-w-xs truncate font-mono text-xs">
-            {(Array.isArray(asset.record_value) ? asset.record_value.join(", ") : asset.record_value) || "—"}
+          <TableCell className="font-mono text-xs">{firstText([asset.root_domain], "—")}</TableCell>
+          <TableCell className="text-xs">{firstText([asset.record_type], "—")}</TableCell>
+          <TableCell className="max-w-xs truncate font-mono text-xs" title={recordValueText(asset)}>
+            {recordValueText(asset) || "—"}
           </TableCell>
-          <TableCell><SourceCell asset={asset} compact /></TableCell>
+          <TableCell>
+            <SourceCell asset={asset} compact />
+          </TableCell>
           <TableCell className="w-12 text-right">{remove}</TableCell>
         </TableRow>
       );
@@ -420,16 +406,22 @@ function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: As
       return (
         <TableRow className="hover:bg-muted/30">
           <TableCell>{first}</TableCell>
-          <TableCell className="font-mono text-xs">{asset.c_segment || "—"}</TableCell>
-          <TableCell><Chips items={asset.bound_domains ?? []} mono max={3} /></TableCell>
+          <TableCell className="font-mono text-xs">{firstText([asset.c_segment], "—")}</TableCell>
+          <TableCell>
+            <Chips items={asset.bound_domains ?? []} mono max={3} />
+          </TableCell>
           <TableCell>
             <Chips
-              items={(asset.open_ports ?? []).map((item) => (item.service ? `${item.port}/${item.service}` : String(item.port)))}
+              items={(asset.open_ports ?? []).map((item) =>
+                item.service ? `${item.port}/${item.service}` : String(item.port),
+              )}
               mono
               max={6}
             />
           </TableCell>
-          <TableCell><SourceCell asset={asset} compact /></TableCell>
+          <TableCell>
+            <SourceCell asset={asset} compact />
+          </TableCell>
           <TableCell className="w-12 text-right">{remove}</TableCell>
         </TableRow>
       );
@@ -437,11 +429,17 @@ function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: As
       return (
         <TableRow className="hover:bg-muted/30">
           <TableCell>{first}</TableCell>
-          <TableCell className="max-w-[16rem] truncate font-mono text-xs" title={asset.url}>{asset.url || "—"}</TableCell>
-          <TableCell className="text-xs">{asset.category || "—"}</TableCell>
-          <TableCell className="max-w-48 truncate text-xs">{asset.page_title || "—"}</TableCell>
-          <TableCell><Chips items={asset.technologies ?? []} max={4} /></TableCell>
-          <TableCell><SourceCell asset={asset} compact /></TableCell>
+          <TableCell className="max-w-[16rem] truncate font-mono text-xs" title={asset.url}>
+            {firstText([asset.url], "—")}
+          </TableCell>
+          <TableCell className="text-xs">{firstText([asset.category], "—")}</TableCell>
+          <TableCell className="max-w-48 truncate text-xs">{firstText([asset.page_title], "—")}</TableCell>
+          <TableCell>
+            <Chips items={asset.technologies ?? []} max={4} />
+          </TableCell>
+          <TableCell>
+            <SourceCell asset={asset} compact />
+          </TableCell>
           <TableCell className="w-12 text-right">{remove}</TableCell>
         </TableRow>
       );
@@ -453,40 +451,46 @@ function AssetTableRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: As
             {firstText([asset.ip], "—")}
             {asset.port != null ? <span className="text-muted-foreground">:{asset.port}</span> : null}
           </TableCell>
-          <TableCell className="whitespace-nowrap text-xs">{asset.service_name || asset.service_type || "—"}</TableCell>
+          <TableCell className="whitespace-nowrap text-xs">
+            {firstText([asset.service_name, asset.service_type], "—")}
+          </TableCell>
           <TableCell>
             {asset.status_code != null ? (
-              <span className={cn("font-mono text-xs font-semibold tabular-nums", statusTone(asset.status_code))}>
+              <span className={cn("font-mono font-semibold text-xs tabular-nums", statusTone(asset.status_code))}>
                 {asset.status_code}
               </span>
             ) : (
               "—"
             )}
           </TableCell>
-          <TableCell className="max-w-40 truncate text-xs" title={[asset.page_title, ...(asset.technologies ?? [])].filter(Boolean).join(" · ")}>
+          <TableCell
+            className="max-w-40 truncate text-xs"
+            title={[asset.page_title, ...(asset.technologies ?? [])].filter(Boolean).join(" · ")}
+          >
             {firstText([asset.page_title, (asset.technologies ?? []).join(", ")], "—")}
           </TableCell>
-          <TableCell className="whitespace-nowrap text-xs tabular-nums">{fmtBytes(asset.content_length, "—")}</TableCell>
-          <TableCell><SourceCell asset={asset} compact /></TableCell>
+          <TableCell className="whitespace-nowrap text-xs tabular-nums">
+            {fmtBytes(asset.content_length, "—")}
+          </TableCell>
+          <TableCell>
+            <SourceCell asset={asset} compact />
+          </TableCell>
           <TableCell className="w-12 text-right">{remove}</TableCell>
         </TableRow>
       );
     case "endpoint":
       return (
         <TableRow className="hover:bg-muted/30">
-          <TableCell className="w-16"><MethodBadge method={asset.method || ""} /></TableCell>
+          <TableCell className="w-16">
+            <MethodBadge method={asset.method ?? ""} />
+          </TableCell>
           <TableCell>{first}</TableCell>
           <TableCell>
-            <Chips
-              items={(asset.params ?? []).map((param) => {
-                const item = param as Record<string, string>;
-                return item.name ? `${item.name}(${item.location || item.in || "?"})` : "?";
-              })}
-              mono
-              max={5}
-            />
+            <Chips items={paramTexts(asset)} mono max={5} />
           </TableCell>
-          <TableCell><SourceCell asset={asset} compact /></TableCell>
+          <TableCell>
+            <SourceCell asset={asset} compact />
+          </TableCell>
           <TableCell className="w-12 text-right">{remove}</TableCell>
         </TableRow>
       );
@@ -502,9 +506,153 @@ const TABLE_COLS: Record<NewAssetType, string[]> = {
   endpoint: ["方法", "完整地址", "参数", "来源", ""],
 };
 
-// ── 内容区（卡片 / 表格双视图 + 分页）──────────────────────────────────────
+const ALL_COLS = ["类型", "资产标识", "关键属性", "来源", ""];
 
-type ViewMode = "grid" | "table";
+// 骨架屏用固定 key，不用数组下标（下标做 key 会在刷新时错位复用节点）。
+const SKELETON_ROWS = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"];
+const SKELETON_CELLS = ["c1", "c2", "c3", "c4", "c5"];
+
+// ── 关键词 → 查询表达式 ─────────────────────────────────────────────────────
+
+/**
+ * 判断输入是不是显式的 DSL 写法（有字段名 + 运算符，或 AND/OR 逻辑）。
+ * 与全局资产页一致的判定，两端对「用户到底想搜什么」的理解才统一。
+ */
+/**
+ * 后端 DSL 支持的字段名（与 db/asset_dsl.go 的白名单对齐）。
+ * 判定「这是不是 DSL」必须靠白名单：只看「有 a=b 形状」会把
+ * `api/v1?a=1` 这类真实 URL 当成表达式，用户搜接口路径就永远搜不到。
+ */
+const DSL_FIELDS = new Set([
+  "id",
+  "domain",
+  "root_domain",
+  "ip",
+  "url",
+  "page_title",
+  "title",
+  "icp",
+  "service_name",
+  "service_type",
+  "app_name",
+  "bundle_id",
+  "category",
+  "app_icp",
+  "method",
+  "record_type",
+  "technology",
+  "technologies",
+  "tech",
+  "port",
+  "status",
+  "status_code",
+  "company_id",
+  "task_id",
+]);
+
+/**
+ * 判断输入是不是显式 DSL 写法。只有「已知字段名 + 比较运算符」或
+ * 明确的两字符运算符（== / != / >= / <=）才算；普通关键词（含 URL、括号、
+ * 等号）一律当关键词处理。
+ *
+ * 注意没有把单独的 AND / OR 当判据：用户可能就想搜含 "and" 的名字，
+ * 而 `domain=a AND port>80` 这种真正的逻辑式已经由字段规则命中。
+ */
+function looksLikeDSL(value: string): boolean {
+  if (/(==|!=|>=|<=)/.test(value)) return true;
+  return [...value.matchAll(/([a-z_][a-z0-9_]*)\s*(=|<|>)/gi)].some((match) => DSL_FIELDS.has(match[1].toLowerCase()));
+}
+
+/**
+ * 把搜索框输入转成后端查询串。
+ *
+ * 后端 /api/assets 的 dsl 参数走 DSL 解析器：`(`、`)`、`!` 等都是语法字符，
+ * 普通关键词里一旦带上它们（比如 `api/v1?a=1`、`foo(bar)`）就会直接报
+ * 「DSL 语法错误」。这个框现在对用户就是一个关键词框，所以：
+ *   - 像 DSL（含字段运算符 / AND / OR）→ 原样传，高级用法不受影响；
+ *   - 其余按空格/逗号切词，每个词加引号后以 AND 连接，等价于「全部包含」，
+ *     且不会让运算符字符进入解析器。
+ */
+function toAssetQuery(value: string): string {
+  const text = value.trim();
+  if (!text) return "";
+  if (looksLikeDSL(text)) return text;
+  const terms = text
+    .split(/[\s,，]+/)
+    .map((term) => term.trim())
+    .filter(Boolean)
+    .map((term) => `"${term.replace(/"/g, "")}"`);
+  return terms.join(" AND ");
+}
+
+// ── 搜索框 ──────────────────────────────────────────────────────────────────
+
+/**
+ * 任务资产搜索框：普通关键词输入。
+ *
+ * 有意不同于全局资产页的 DSL 搜索框 —— 那边是等宽字体 + 字段/运算符补全下拉，
+ * 一眼就是「同一个组件」。这里只做一件事：输入关键词回车或停手就筛。
+ * 后端仍兼容 DSL，所以老写法不会失效，但界面上不再教用户写表达式。
+ */
+function AssetSearchBox({
+  value,
+  onChange,
+  loading,
+  error,
+  resultText,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  loading: boolean;
+  error: string;
+  resultText: string;
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const hasValue = value.trim() !== "";
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <div
+          className={cn(
+            "flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-muted/60 pr-1.5 pl-3",
+            "transition-colors focus-within:border-border focus-within:bg-background",
+          )}
+        >
+          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="搜索域名、IP、URL、标题…"
+            aria-label="搜索测试资产"
+            title="直接输入关键词即可；也支持 domain=example 这类高级语法"
+            className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+          />
+          {loading ? <Spinner className="size-3.5 shrink-0" /> : null}
+          {hasValue ? (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="shrink-0 rounded-full"
+              aria-label="清除搜索"
+              title="清除搜索"
+              onClick={() => {
+                onChange("");
+                inputRef.current?.focus();
+              }}
+            >
+              <XIcon />
+            </Button>
+          ) : null}
+        </div>
+        {hasValue ? <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{resultText}</span> : null}
+      </div>
+      {error ? <p className="pl-3 text-destructive text-xs [overflow-wrap:anywhere]">{error}</p> : null}
+    </div>
+  );
+}
+
+// ── 内容区（表格 + 分页）────────────────────────────────────────────────────
 
 function AssetsPanel({
   assets,
@@ -518,7 +666,9 @@ function AssetsPanel({
   size,
   tab,
   total,
-  view,
+  query,
+  onClearQuery,
+  onShowAll,
 }: {
   assets: Asset[];
   counts: Record<string, number>;
@@ -529,23 +679,45 @@ function AssetsPanel({
   onSize: (size: number) => void;
   page: number;
   size: number;
-  tab: NewAssetType;
+  tab: TypeFilter;
   total: number;
-  view: ViewMode;
+  query: string;
+  onClearQuery: () => void;
+  onShowAll: () => void;
 }) {
   const pageCount = Math.max(1, Math.ceil(total / size));
   const start = total === 0 ? 0 : page * size + 1;
   const end = Math.min(total, page * size + assets.length);
-  const meta = TYPE_META[tab];
+  const meta = metaOf(tab);
   const Icon = meta.icon;
+  const searching = query.trim() !== "";
 
   if (!loaded) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-[8.5rem] w-full rounded-xl" />
-          ))}
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="overflow-hidden rounded-xl border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-24">类型</TableHead>
+                <TableHead>资产标识</TableHead>
+                <TableHead>关键属性</TableHead>
+                <TableHead className="w-24">来源</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {SKELETON_ROWS.map((rowKey) => (
+                <TableRow key={rowKey}>
+                  {SKELETON_CELLS.map((cellKey) => (
+                    <TableCell key={cellKey}>
+                      <Skeleton className="h-4 w-full max-w-40" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       </div>
     );
@@ -560,45 +732,55 @@ function AssetsPanel({
         >
           <Icon className="size-5" />
         </span>
-        <p className="text-sm font-medium">当前分类暂无资产</p>
-        <p className="max-w-sm text-xs text-muted-foreground">
-          Agent 在测试过程中登记的资产会自动出现在这里；也可以手动新增测试范围。
+        <p className="font-medium text-sm">{searching ? "没有匹配的资产" : "当前分类暂无资产"}</p>
+        <p className="max-w-sm text-muted-foreground text-xs">
+          {searching
+            ? `关键词「${query.trim()}」在本任务${tab === ALL ? "" : `的${meta.label}里`}没有命中。`
+            : "Agent 在测试过程中登记的资产会自动出现在这里；也可以手动新增测试范围。"}
         </p>
+        <div className="mt-1 flex items-center gap-2">
+          {searching ? (
+            <Button variant="outline" size="sm" onClick={onClearQuery}>
+              清除关键词
+            </Button>
+          ) : null}
+          {tab !== ALL ? (
+            <Button variant="outline" size="sm" onClick={onShowAll}>
+              查看全部资产
+            </Button>
+          ) : null}
+        </div>
       </div>
     );
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pb-1">
-        {view === "grid" ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {assets.map((asset) => (
-              <AssetTile key={asset.id} asset={asset} onRemove={onRemove} />
-            ))}
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border">
-            <Table className="min-w-[56rem]">
-              <TableHeader className="sticky top-0 z-10 bg-card">
-                <TableRow>
-                  {TABLE_COLS[tab].map((column, index) => (
-                    <TableHead key={`${column}-${index}`}>{column}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {assets.map((asset) => (
-                  <AssetTableRow key={asset.id} asset={asset} onRemove={onRemove} />
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-auto rounded-xl border">
+        {/* 最小宽度按「四列能放下来源」定：1280 宽的窗口里 64rem 会把来源列切掉一半，
+            表格自己横向滚动，反而看不到最右边的来源和移出按钮。 */}
+        <Table className="w-full min-w-[52rem]">
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableRow>
+              {(tab === ALL ? ALL_COLS : TABLE_COLS[tab]).map((column) => (
+                <TableHead key={column}>{column}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {assets.map((asset) =>
+              tab === ALL ? (
+                <AllAssetRow key={asset.id} asset={asset} onRemove={onRemove} />
+              ) : (
+                <AssetTableRow key={asset.id} asset={asset} onRemove={onRemove} />
+              ),
+            )}
+          </TableBody>
+        </Table>
       </div>
 
       {/* 分页：页大小 + 区间 + 上一页/下一页 */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
         <Select
           value={String(size)}
           onValueChange={(value) => {
@@ -736,7 +918,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   const [total, setTotal] = React.useState(0);
   const [counts, setCounts] = React.useState<Record<string, number>>({});
   const [loaded, setLoaded] = React.useState(false);
-  const [tab, setTab] = React.useState<NewAssetType>("service");
+  const [tab, setTab] = React.useState<TypeFilter>(ALL);
   const [page, setPage] = React.useState(0);
   const [size, setSize] = React.useState(50);
   const [query, setQuery] = React.useState("");
@@ -746,42 +928,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   const [addOpen, setAddOpen] = React.useState(false);
   const [removeTarget, setRemoveTarget] = React.useState<Asset | null>(null);
   const [removing, setRemoving] = React.useState(false);
-  const [view, setView] = React.useState<ViewMode>("grid");
   const assetsRequestRef = React.useRef(0);
   // 上一次后台轮询的数据签名：与上次一致就跳过 setState。
   const lastSigRef = React.useRef("");
-  const dslMode = query.trim() !== "";
-
-  // 视图偏好持久化（老用户默认网格，也可切回表格扫读）。
-  React.useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(VIEW_KEY);
-      if (saved === "grid" || saved === "table") setView(saved);
-    } catch {
-      // localStorage 不可用（隐私模式）时保持默认视图。
-    }
-  }, []);
-  const switchView = (next: ViewMode) => {
-    setView(next);
-    try {
-      window.localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      // 忽略写入失败。
-    }
-  };
-
-  React.useEffect(() => {
-    setPage(0);
-    setRows([]);
-    setLoaded(false);
-  }, []);
-
-  // 切换类型会重置搜索（DSL 字段随类型变化，沿用全局资产视图的行为）。
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tab changes intentionally reset tab-local controls.
-  React.useEffect(() => {
-    setQuery("");
-    setDslError("");
-  }, [tab]);
+  const searching = query.trim() !== "";
 
   // 查询 / 类型 / 页大小变化时回到第一页。
   // biome-ignore lint/correctness/useExhaustiveDependencies: these controls intentionally reset server pagination.
@@ -790,16 +940,19 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is an explicit manual-reload trigger.
   React.useEffect(() => {
     let active = true;
-    const dsl = query.trim();
+    const keyword = query.trim();
+    // API 侧用的是表达式（关键词会被转成 AND 连接的全文词），界面展示保留原始输入。
+    const searchExpr = toAssetQuery(keyword);
+    const typeParam = tab === ALL ? "" : tab;
     const request = ++assetsRequestRef.current;
-    // silent：后台轮询用。不点亮「搜索中…」、结果没变不 setState。
+    // silent：后台轮询用。不点亮加载态、结果没变不 setState。
     const load = async (silent = false) => {
       if (!silent) setLoading(true);
       try {
         const [current, nextCounts] = await Promise.all([
-          dsl
-            ? api.searchTaskAssets(taskId, dsl, tab, size, page * size)
-            : api.taskAssets(taskId, tab, size, page * size),
+          searchExpr
+            ? api.searchTaskAssets(taskId, searchExpr, typeParam, size, page * size)
+            : api.taskAssets(taskId, typeParam, size, page * size),
           api.assetCounts(taskId),
         ]);
         if (!active || assetsRequestRef.current !== request) return;
@@ -813,7 +966,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
       } catch (reason) {
         if (!active || assetsRequestRef.current !== request) return;
         const message = String((reason as Error)?.message ?? reason);
-        if (dsl) {
+        if (keyword) {
           setDslError(message);
           setRows([]);
           setTotal(0);
@@ -827,7 +980,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         }
       }
     };
-    const debounce = setTimeout(() => void load(false), dsl ? 400 : 0);
+    const debounce = setTimeout(() => void load(false), keyword ? 400 : 0);
     const timer = setInterval(() => {
       if (!document.hidden) void load(true);
     }, 10_000);
@@ -864,18 +1017,31 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   };
 
   const totalAll = TABS.reduce((sum, item) => sum + (counts[item.key] ?? 0), 0);
-  const tabListRef = React.useRef<HTMLDivElement>(null);
+  const filterListRef = React.useRef<HTMLDivElement>(null);
 
-  // 键盘左右切换类型（原生 tablist 语义）。
+  // 选中同一类型再点一次 = 取消筛选，回到「全部」。没有这一步，用户点错一次
+  // 就只能被困在某个分类里（该分类为空时尤其像「资产全没了」）。
+  const selectType = (next: TypeFilter) => {
+    setTab((current) => (current === next && next !== ALL ? ALL : next));
+  };
+
+  // 键盘左右切换（原生 tablist 语义）。
   const onTabKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const index = TABS.findIndex((item) => item.key === tab);
-    const next = event.key === "ArrowRight" ? (index + 1) % TABS.length : (index - 1 + TABS.length) % TABS.length;
-    setTab(TABS[next].key);
-    const buttons = tabListRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]");
-    buttons?.[next]?.focus();
+    const index = FILTERS.findIndex((item) => item.key === tab);
+    const step = event.key === "ArrowRight" ? 1 : -1;
+    const next = FILTERS[(index + step + FILTERS.length) % FILTERS.length].key;
+    setTab(next);
+    const buttons = filterListRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]");
+    buttons?.[(index + step + FILTERS.length) % FILTERS.length]?.focus();
   };
+
+  // 副标题只在「真的没有资产」时才说没有资产，否则这里永远在说一句话：
+  // 有资产的任务被写成「还没有关联任何资产」是最容易被当成故障的错文案。
+  let hint = "当前任务关联的域名、IP、应用、服务与接口；Agent 新登记的资产会自动出现在这里。";
+  if (totalAll === 0 && loaded) hint = "当前任务还没有关联任何资产；Agent 新登记的资产会自动出现在这里。";
+  else if (searching) hint = `正在按关键词「${query.trim()}」筛选；清除关键词可查看全部资产。`;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -887,9 +1053,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
             <span className="font-semibold text-lg tabular-nums">{totalAll}</span>
             <span className="text-muted-foreground text-xs">项</span>
           </h2>
-          <p className="truncate text-muted-foreground text-xs">
-            当前任务关联的域名、IP、应用、服务与接口；Agent 新登记的资产会自动出现在这里。
-          </p>
+          <p className="truncate text-muted-foreground text-xs">{hint}</p>
         </div>
         {totalAll > 0 ? (
           <div className="flex min-w-[10rem] max-w-xs flex-1 items-center gap-2">
@@ -920,119 +1084,150 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as NewAssetType)} className="flex min-h-0 flex-1 flex-col gap-3">
-        {/* 类型统计卡：图标 + 名称 + 数量 + 占比条，替代原来的扁平分页签 */}
-        <div
-          ref={tabListRef}
-          role="tablist"
-          aria-label="资产类型"
-          onKeyDown={onTabKeyDown}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6"
-        >
-          {TABS.map((item) => {
-            const value = counts[item.key] ?? 0;
-            const selected = tab === item.key;
-            const share = totalAll ? (value / totalAll) * 100 : 0;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={`assets-panel-${item.key}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setTab(item.key)}
-                className={cn(
-                  "group flex min-w-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left transition-all",
-                  selected
-                    ? "border-transparent bg-card shadow-sm ring-2"
-                    : "border-border/70 bg-card/40 hover:border-foreground/20 hover:bg-card",
-                )}
-                style={
-                  selected
-                    ? ({ "--tw-ring-color": item.hex, boxShadow: `0 4px 14px -6px ${item.hex}80` } as React.CSSProperties)
-                    : undefined
-                }
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    className="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
-                    style={{
-                      background: selected ? item.hex : `${item.hex}1f`,
-                      color: selected ? "#0b1220" : item.hex,
-                    }}
-                  >
-                    <Icon className="size-3.5" />
-                  </span>
-                  <span className={cn("min-w-0 flex-1 truncate text-xs", selected ? "font-semibold" : "text-muted-foreground")}>
-                    {item.label}
-                  </span>
-                  <span className="shrink-0 font-semibold text-sm tabular-nums">{value}</span>
-                </span>
-                <span className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                  <span
-                    className="block h-full rounded-full transition-[width] duration-300"
-                    style={{ width: `${Math.max(value ? 4 : 0, share)}%`, background: item.hex }}
-                  />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 工具行：DSL 搜索 + 视图切换 */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-56 flex-1">
-            <AssetDslSearch query={query} onChange={setQuery} loading={loading} error={dslError} count={dslMode ? total : undefined} />
-          </div>
-          <div className="flex items-center rounded-lg border p-0.5" role="group" aria-label="视图切换">
-            <Button
-              variant={view === "grid" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 gap-1 px-2 text-xs"
-              aria-pressed={view === "grid"}
-              onClick={() => switchView("grid")}
-              title="卡片视图"
+      {/* 类型筛选：全部 + 六类；再点一次选中的类型即取消 */}
+      <div
+        ref={filterListRef}
+        role="tablist"
+        aria-label="资产类型"
+        onKeyDown={onTabKeyDown}
+        className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7"
+      >
+        {FILTERS.map((filter) => {
+          const meta = metaOf(filter.key);
+          const value = filter.key === ALL ? totalAll : (counts[filter.key] ?? 0);
+          const selected = tab === filter.key;
+          const share = totalAll ? (value / totalAll) * 100 : 0;
+          const Icon = meta.icon;
+          let hint = `只看${meta.label}`;
+          if (filter.key === ALL) hint = "查看全部类型的资产";
+          else if (selected) hint = `取消「${meta.label}」筛选，查看全部`;
+          return (
+            <button
+              key={filter.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectType(filter.key)}
+              title={hint}
+              className={cn(
+                "group flex min-w-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left transition-all",
+                selected
+                  ? "border-transparent bg-card shadow-sm ring-2"
+                  : "border-border/70 bg-card/40 hover:border-foreground/20 hover:bg-card",
+              )}
+              style={
+                selected
+                  ? ({ "--tw-ring-color": meta.hex, boxShadow: `0 4px 14px -6px ${meta.hex}80` } as React.CSSProperties)
+                  : undefined
+              }
             >
-              <LayoutGridIcon className="size-3.5" />
-              卡片
-            </Button>
-            <Button
-              variant={view === "table" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 gap-1 px-2 text-xs"
-              aria-pressed={view === "table"}
-              onClick={() => switchView("table")}
-              title="表格视图"
-            >
-              <Rows3Icon className="size-3.5" />
-              表格
-            </Button>
-          </div>
-        </div>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
+                  style={{
+                    background: selected ? meta.hex : `${meta.hex}1f`,
+                    color: selected ? "#0b1220" : meta.hex,
+                  }}
+                >
+                  <Icon className="size-3.5" />
+                </span>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-xs",
+                    selected ? "font-semibold" : "text-muted-foreground",
+                  )}
+                >
+                  {meta.label}
+                </span>
+                <span className="shrink-0 font-semibold text-sm tabular-nums">{value}</span>
+              </span>
+              <span className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full rounded-full transition-[width] duration-300"
+                  style={{ width: `${Math.max(value ? 4 : 0, share)}%`, background: meta.hex }}
+                />
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-        <TabsContent value={tab} className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetsPanel
-            assets={rows}
-            counts={counts}
-            loaded={loaded}
+      {/* 工具行：搜索 + 生效中的筛选（每条都可单独移除） */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-56 flex-1">
+          <AssetSearchBox
+            value={query}
+            onChange={setQuery}
             loading={loading}
-            onPage={setPage}
-            onRemove={setRemoveTarget}
-            onSize={setSize}
-            page={page}
-            size={size}
-            tab={tab}
-            total={total}
-            view={view}
+            error={dslError}
+            resultText={searching ? `${total} 条` : ""}
           />
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
+
+      {searching || tab !== ALL ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-muted-foreground text-xs">筛选</span>
+          {tab !== ALL ? (
+            <Badge variant="secondary" className="gap-1 font-normal">
+              {metaOf(tab).label}
+              <button type="button" aria-label="取消类型筛选" title="取消类型筛选" onClick={() => setTab(ALL)}>
+                <XIcon className="size-3" />
+              </button>
+            </Badge>
+          ) : null}
+          {searching ? (
+            <Badge variant="secondary" className="max-w-64 gap-1 font-normal">
+              <span className="truncate" title={query.trim()}>
+                关键词：{query.trim()}
+              </span>
+              <button type="button" aria-label="清除关键词" title="清除关键词" onClick={() => setQuery("")}>
+                <XIcon className="size-3" />
+              </button>
+            </Badge>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            onClick={() => {
+              setQuery("");
+              setTab(ALL);
+            }}
+          >
+            清除全部筛选
+          </Button>
+        </div>
+      ) : null}
+
+      <AssetsPanel
+        assets={rows}
+        counts={counts}
+        loaded={loaded}
+        loading={loading}
+        onPage={setPage}
+        onRemove={setRemoveTarget}
+        onSize={setSize}
+        page={page}
+        size={size}
+        tab={tab}
+        total={total}
+        query={query}
+        onClearQuery={() => setQuery("")}
+        onShowAll={() => setTab(ALL)}
+      />
 
       <AddTaskAssetsSheet onAttached={refresh} onOpenChange={setAddOpen} open={addOpen} taskId={taskId} />
 
-      <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && !removing && setRemoveTarget(null)}>
+      {/*
+        关闭一直允许：请求进行中也允许取消/点外关闭。
+        之前 onOpenChange 里有 `!removing`、取消按钮也 disabled，等于把三个出口
+        （Esc / 点外部 / 取消按钮）一起锁死；接口慢或挂住时弹窗变成关不掉的浮层，
+        而且 disabled 的按钮没有任何说明。现在关掉只是收起弹窗，请求照常完成，
+        完成后再刷新列表 —— 结果用 toast 告知，不需要用户盯着转圈。
+      */}
+      <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && setRemoveTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>移出当前任务？</AlertDialogTitle>
@@ -1042,7 +1237,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={removing}>取消</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={removing}
