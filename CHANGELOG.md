@@ -4,6 +4,33 @@
 
 版本命名：**ALKAID <主版本>.<次版本>.<修订号>**，Git Tag 为 **v<同版本号>**。
 
+## [0.3.8] - 2026-12-14
+
+本版把「测试」真正接进工程流程：空库可初始化、全量测试转绿、发版由测试门禁把关。
+
+### Added
+
+- **日常 CI（`.github/workflows/ci.yml`）**：push 到 master、PR、手动触发时跑 `go vet ./...` 与 `go test ./... -count=1`，自带 `postgres:16-alpine` service（库名 `artex_test`，满足测试库护栏）。失败时把 `FAIL / --- FAIL / panic / xxx.go:NN` 写成 annotation——只读 token 也能取到失败原因，不必依赖需要 `actions:read` 的运行日志。
+- **发版门禁**：`release.yml` 新增 `test` job（同样的空库全量跑法），`binaries` 改为 `needs: [prepare, frontend, test]`，测试不过就不出包、不发 Release。
+
+### Fixed
+
+- **4 条测试用例与实际语义长期脱节**（此前 CI 从不跑测试，无人发现）：
+  - `TestApplyingSchema…`：schema 改为逐语句执行后调用次数不再是 3，改为断言「死锁确实被重试」；
+  - `TestFinishFindingRetestEmitsStatusChange`：复测已改为「只追加记录、不改漏洞」，改为断言状态不变且不产生状态变更事件；
+  - `TestTaskExplorationPolicyRoundTrip`：新任务默认策略已是 `default`（`balanced` 是早期默认），用例同步；
+  - `TestFindingTrafficUTF8…`：报告 JSON 里混入了真实换行导致 JSON 非法、工具当空参处理；改为 `\n` 转义，并把报告正文补足 200 字符与 5 个章节。
+- **报告写入工具静默吞掉参数解析错误**：`update_finding_report` 里 `json.Unmarshal` 的错误被丢弃，参数非法时只会报「finding_id 无效」。本次先修用例；工具侧改为显式报错留作后续。
+
+### Changed
+
+- **任务资产 tab**：只保留表格视图，类型筛选支持取消，搜索改为普通输入框。
+
+### 验证
+
+- 干净库（`postgres:16-alpine`，与 CI 同款）`go test ./...`：22 包通过、0 失败、4 包无测试文件；`./server` 406s、`./db` 196s。
+- CI run（`9a3fd860`）：`test` job success。
+
 ## [0.3.7] - 2026-12-13
 
 本版修掉「全新数据库起不来」这一硬缺陷，并整体移除知识库模块。
