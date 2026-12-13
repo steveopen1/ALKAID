@@ -83,7 +83,16 @@ jobs:
       - name: go vet
         run: go vet ./...
       - name: go test
-        run: go test ./... -count=1 -timeout 30m
+        run: go test ./... -count=1 -timeout 30m 2>&1 | tee /tmp/go-test.log
+      # 失败行写成 annotation：运行日志需要 actions:read，annotation 只读 token 就能取。
+      - name: report failures
+        if: failure()
+        run: |
+          set +e
+          grep -aE '^(FAIL|--- FAIL|panic:|.*\.go:[0-9]+:)' /tmp/go-test.log | head -25 | while IFS= read -r line; do
+            echo "::error title=go test::$line"
+          done
+          tail -30 /tmp/go-test.log
 
   # ① 前端静态导出（一次），产物给交叉编译各平台复用
   frontend:
