@@ -15,6 +15,7 @@
 package agent
 
 import (
+	"artex/prompts"
 	"strings"
 
 	"artex/db"
@@ -89,20 +90,4 @@ func VulnClassPromptBlock() string {
 //	"私有制品库 Nexus Repository Manager 3.35.0-02 免鉴权暴露，供应链级源码与
 //	 硬编码生产凭据泄露（来源链完整版，取代 finding #224）"
 //	→ 100+ 字、塞内部编号、没有统一结构
-const FindingTitlePromptBlock = `
-
-**漏洞标题（report_finding 的 name 字段）写法**：
-固定三段式，用「-」连接：
-
-    {哪个系统/资产}-存在{什么漏洞}-可导致{什么后果}
-
-- 第一段：**可识别的目标**。用域名/系统名/主机（如 "招采平台 pms.wxajtz.com"）。
-  多资产同源漏洞可归纳为 "招采平台（3 个子域）"。
-- 第二段：**具体漏洞**。写清触发点与实际利用方式（如 "JWT 签名密钥硬编码"、
-  "Nexus 3.35.0 免鉴权访问"）。
-- 第三段：**可验证的后果**。拿不到实证后果时**整段省略**，不要写
-  "可导致未知影响""可能导致风险"这类空话。
-- 全文控制在 **60 字以内**，不堆栈、不重复。
-- **绝对不要**在标题里写内部编号（finding #xxx / 取代 #xxx / 来源链完整版）——
-  那是溯源信息，系统另有字段记录。
-`
+var FindingTitlePromptBlock = prompts.Text("finding_title_block")

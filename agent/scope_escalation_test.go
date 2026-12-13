@@ -31,13 +31,13 @@ func TestAgentScopeWithinCurrent(t *testing.T) {
 	}
 
 	deny := []struct{ kind, value string }{
-		{"root_domain", "evil.com"},      // 全新根域 = 扩大
-		{"subdomain", "api.evil.com"},    // 不属于已授权根域
-		{"ip", "8.8.8.8"},                // 不在已授权网段
-		{"cidr", "0.0.0.0/0"},            // 试图覆盖全网
-		{"company", "某公司"},              // 按公司整体扩大
-		{"icp", "京ICP备12345"},           // 按备案号扩大
-		{"keyword", "某集团"},              // 按关键词扩大
+		{"root_domain", "evil.com"},   // 全新根域 = 扩大
+		{"subdomain", "api.evil.com"}, // 不属于已授权根域
+		{"ip", "8.8.8.8"},             // 不在已授权网段
+		{"cidr", "0.0.0.0/0"},         // 试图覆盖全网
+		{"company", "某公司"},            // 按公司整体扩大
+		{"icp", "京ICP备12345"},         // 按备案号扩大
+		{"keyword", "某集团"},            // 按关键词扩大
 	}
 	for _, c := range deny {
 		if agentScopeWithinCurrent(cur, c.kind, c.value) {
