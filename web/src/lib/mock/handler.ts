@@ -1084,60 +1084,6 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
 
   // ── 知识库（ 证据驱动交付）──
   // 演示模式不落库，但端点形状必须与后端一致，否则页面会因 .map/.find 抛错白屏。
-  if (seg[0] === "knowledge") {
-    if (m === "GET" && seg.length === 1) {
-      return {
-        items: [
-          {
-            id: 1,
-            scope: "global",
-            category: "内网渗透",
-            title: "凭据复用横向移动",
-            content: "拿到通用账号后优先尝试同网段复用，弱口令与默认口令优先。",
-            source: "manual",
-            bytes: 42,
-            indexed: true,
-            chunks: 1,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-        ],
-      };
-    }
-    if (m === "GET" && seg[1] === "categories") return ["内网渗透", "SQL注入", "免杀绕过"];
-    if (m === "GET" && seg[1] === "config") {
-      return {
-        enabled: false,
-        base_url: "https://open.bigmodel.cn/api/paas/v4",
-        model: "embedding-3",
-        api_key: "",
-        has_key: false,
-        dim: 1024,
-        semantic_ready: false,
-        vector_available: false,
-        docs_global: 1,
-        docs_task: 0,
-      };
-    }
-    if (m === "GET" && seg[1] === "logs") return { items: [] };
-    if (m === "GET" && seg[1] === "search") return { mode: "keyword", hits: [] };
-    if (m === "GET" && seg.length === 2) {
-      return {
-        id: Number(seg[1]),
-        scope: "global",
-        category: "内网渗透",
-        title: "凭据复用横向移动",
-        content: "拿到通用账号后优先尝试同网段复用，弱口令与默认口令优先。",
-        source: "manual",
-        bytes: 42,
-        indexed: true,
-        chunks: 1,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-    }
-    if (m === "POST" && seg[1] === "search") return { mode: "keyword", hits: [] };
-  }
 
   // ── 计划任务（）──
   if (m === "GET" && path === "/schedules") return { schedules: [] };

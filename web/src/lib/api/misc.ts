@@ -141,29 +141,6 @@ export const miscApi = {
   gc: (ttl = 86400) => post<{ removed: number }>(`/gc?ttl=${ttl}`, {}),
   version: () => http<{ version: string }>("/version", { cache: "no-store" }),
 
-  knowledgeDocs: (scope = "", task = 0) =>
-    get<KnowledgeDoc[]>(`/knowledge?scope=${encodeURIComponent(scope)}&task=${task}`).then(arr),
-  knowledgeDoc: (id: number) => get<KnowledgeDoc>(`/knowledge/${id}`),
-  createKnowledgeDoc: (body: Partial<KnowledgeDoc>) => post<KnowledgeDoc>(`/knowledge`, body),
-  updateKnowledgeDoc: (id: number, body: Partial<KnowledgeDoc>) => put<KnowledgeDoc>(`/knowledge/${id}`, body),
-  deleteKnowledgeDoc: (id: number) => del<{ ok: boolean }>(`/knowledge/${id}`),
-  knowledgeCategories: (task = 0) => get<string[]>(`/knowledge/categories?task=${task}`).then(arr),
-  knowledgeSearch: (query: string, taskId = 0, topK = 5) =>
-    post<{ mode: string; hits: KnowledgeHit[] }>(`/knowledge/search`, { query, task_id: taskId, top_k: topK }),
-  knowledgeLogs: () => get<KnowledgeLog[]>(`/knowledge/logs`).then(arr),
-  knowledgeConfig: () => get<KnowledgeConfig>(`/knowledge/config`),
-  saveKnowledgeConfig: (body: Partial<KnowledgeConfig>) => put<{ ok: boolean }>(`/knowledge/config`, body),
-  testKnowledgeEmbedder: () => post<{ ok: boolean; dim: number }>(`/knowledge/config/test`, {}),
-  reindexKnowledge: () => post<{ ok: boolean; indexed: number }>(`/knowledge/reindex`, {}),
-  // 知识文档上传走 multipart（文件 + 归属范围），不能走通用 JSON 封装。
-  uploadKnowledgeDoc: async (file: File, scope: string, taskId: number, category: string) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("scope", scope);
-    fd.append("task_id", String(taskId));
-    fd.append("category", category);
-    return uploadForm<KnowledgeDoc>("/api/knowledge/upload", fd);
-  },
 };
 
 export type MiscApi = typeof miscApi;

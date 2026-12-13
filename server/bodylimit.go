@@ -11,7 +11,7 @@
 // 所有非上传类请求统一限到 maxJSONBody，上传类路由显式放宽。
 //
 // 为什么不覆盖上传类：multipart 上传有自己的上限（workspace/tool-assets 512MiB、
-// chat 128MiB、skills zip 20MiB、knowledge 32MiB），且必须走流式解析，不能被
+// chat 128MiB、skills zip 20MiB），且必须走流式解析，不能被
 // 这里先掐断。按路径给出宽松上限，只防"完全没有上限"导致的无限读盘。
 //
 // 状态码约定：MaxBytesReader 只把超限暴露成读错误，状态码由各 handler 决定。
@@ -47,7 +47,6 @@ var uploadPathPrefixes = []string{
 	"/api/tool-assets/upload",
 	"/api/chat/upload",
 	"/api/skills/upload",
-	"/api/knowledge/upload",
 	"/api/report-assets/logo",
 	"/api/update/apply", // 上传升级包
 }

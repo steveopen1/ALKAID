@@ -183,7 +183,7 @@ type ExplorationStore struct {
 }
 
 // DB returns the underlying database handle (read-only accessor).
-// Used by subsystems that need the DB from a store handle, e.g. the knowledge
+// Used by subsystems that need the DB from a store handle.
 // base service (【 知识库】).
 func (s *ExplorationStore) DB() *DB { return s.db }
 

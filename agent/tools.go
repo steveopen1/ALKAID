@@ -11,7 +11,6 @@ package agent
 
 import (
 	"artex/db"
-	"artex/knowledge"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -195,9 +194,6 @@ type ToolSet struct {
 	// re-planned promptly (currently: a new hint). nil = no wake (the hint is still
 	// stored and read on the next round triggered by other events). debounced.
 	notify func()
-	// kb is the knowledge-base service (【 知识库】两层 RAG). nil = the
-	// search_knowledge / list_knowledge_categories tools report "not enabled".
-	kb *knowledge.Service
 	// guardStats returns the task's platform-governance counters (blocked / ask /
 	// denied). Wired per round from the task's Guard so graph_overview can tell
 	// the planner "this direction keeps getting blocked" instead of letting it
@@ -343,7 +339,6 @@ func NewToolSet(ts *db.ExplorationStore, worker string) *ToolSet {
 	// 【 知识库】工具集自带知识库服务（两层 RAG）；无 DB 时为 nil，
 	// 工具会报「知识库未启用」而不是报错。
 	if ts != nil && ts.DB() != nil {
-		t.kb = knowledge.NewService(ts.DB())
 	}
 	return t
 }

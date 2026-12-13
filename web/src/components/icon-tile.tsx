@@ -65,7 +65,6 @@ export function toneForPath(pathname: string): IconTone {
   if (p.startsWith("/system/audit") || p.startsWith("/system/logs")) return "emerald";
   if (p.startsWith("/system/intercept")) return "amber";
   if (p.startsWith("/system/agents") || p.startsWith("/system/llm") || p.startsWith("/system/skills")) return "indigo";
-  if (p.startsWith("/system/mcp") || p.startsWith("/system/knowledge") || p.startsWith("/system/tools"))
     return "violet";
   if (p.startsWith("/system")) return "slate";
   if (p.startsWith("/chat")) return "sky";
@@ -100,7 +99,6 @@ export const TONE_BY_NAV_ID: Record<string, IconTone> = {
   llm: "violet",
   skills: "violet",
   mcp: "teal",
-  knowledge: "emerald",
   tools: "amber",
   workspace: "slate",
   "audit-group": "emerald",

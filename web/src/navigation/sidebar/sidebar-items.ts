@@ -176,7 +176,6 @@ export const sidebarItems: NavGroup[] = [
           { id: "llm", title: "模型服务", url: "/system/llm", icon: Brain },
           { id: "skills", title: "技能", url: "/system/skills", icon: Sparkles },
           { id: "mcp", title: "MCP 服务", url: "/system/mcp", icon: Plug },
-          { id: "knowledge", title: "知识库", url: "/system/knowledge", icon: LibraryBig },
           { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
           { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
         ],

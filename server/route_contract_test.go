@@ -1,8 +1,6 @@
 // route_contract_test.go：路由契约回归 —— 防止「handler 存在但路由没注册」再次发生。
 //
-// 背景：合并  时只移植了它的 handler 文件（server/knowledge.go 等），
 // 却漏掉了注册这些 handler 的路由行（原本在  的 server.go 里）。结果
-// 知识库的「编辑/删除单条文档」「从转录补录漏洞」「漏洞↔原始流量包关联」
 // 在运行时全部 404 —— 而 go build 与 go vet 都发现不了，单元测试也没覆盖到。
 //
 // 这里用「拿一个真实 Server，把请求打进去，看响应是不是 Go 默认的
@@ -30,9 +28,6 @@ var muxRouteContract = []struct {
 	{"GET", "/api/assets/{id}/neighbors", "资产图谱上下级查询"},
 
 	// ──  知识库：单条文档的读/改/删（前端「编辑」「删除」按钮）──
-	{"GET", "/api/knowledge/{id}", "知识库单条读取"},
-	{"PUT", "/api/knowledge/{id}", "知识库单条更新"},
-	{"DELETE", "/api/knowledge/{id}", "知识库单条删除"},
 
 	// ──  漏洞补录：从任务会话转录回填已确认漏洞 ──
 	{"POST", "/api/tasks/{id}/extract-findings", "从转录补录漏洞"},
@@ -71,16 +66,6 @@ var muxRouteContract = []struct {
 	{"GET", "/api/report-templates", "报告模版清单"},
 
 	// ──  知识库其余端点 ──
-	{"GET", "/api/knowledge", "知识文档清单"},
-	{"POST", "/api/knowledge", "新建知识文档"},
-	{"POST", "/api/knowledge/upload", "上传知识文档"},
-	{"GET", "/api/knowledge/categories", "知识分类枚举"},
-	{"POST", "/api/knowledge/search", "知识检索"},
-	{"GET", "/api/knowledge/logs", "检索日志"},
-	{"GET", "/api/knowledge/config", "Embedder 配置"},
-	{"PUT", "/api/knowledge/config", "保存 Embedder 配置"},
-	{"POST", "/api/knowledge/config/test", "测试 Embedder 连通"},
-	{"POST", "/api/knowledge/reindex", "重建索引"},
 
 	// ── 自有的快照式流量证据绑定（与上面的 exchange 级并存）──
 	{"GET", "/api/exploration/findings/{id}/traffic", "列出快照式流量证据"},
