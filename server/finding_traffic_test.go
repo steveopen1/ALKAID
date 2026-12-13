@@ -453,7 +453,25 @@ func TestFindingTrafficUTF8SegmentsAndInheritedWrites(t *testing.T) {
 	if _, err = s.m.traffic.DeleteHost("evidence.local"); err != nil {
 		t.Fatal(err)
 	}
-	result, err := s.toolUpdateFindingReport().Call(ctx, json.RawMessage(fmt.Sprintf(`{"finding_id":%d,"evidence_version":1,"report":"## 证据报告\n\n证据 #%d：已验证完整请求响应"}`, f.NodeID, list.Bindings[0].ID)), nil)
+	result, err := s.toolUpdateFindingReport().Call(ctx, json.RawMessage(fmt.Sprintf(`{"finding_id":%d,"evidence_version":1,"report":"## 证据报告\n\n证据 #%d：已验证完整请求响应
+
+## 漏洞概述
+未授权问题。
+
+## 影响与危害
+可读取业务数据。
+
+## 复现步骤
+### 步骤 1
+构造并发送请求，预期返回业务数据。
+### 步骤 2
+核对响应，确认未鉴权可读。
+
+## 证据
+见上方报文。
+
+## 修复建议
+补充鉴权并轮换凭据。"}`, f.NodeID, list.Bindings[0].ID)), nil)
 	if err != nil || result.IsError {
 		t.Fatal(result, err)
 	}
