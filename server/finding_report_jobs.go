@@ -97,9 +97,20 @@ func splitReportSteps(sec string) []string {
 		}
 		cur = nil
 	}
+	hasHeadings := false
+	for _, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "###") {
+			hasHeadings = true
+			break
+		}
+	}
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "###") || isOrderedStepLine(t) {
+		stepStart := strings.HasPrefix(t, "###")
+		if !stepStart && !hasHeadings {
+			stepStart = isOrderedStepLine(t)
+		}
+		if stepStart {
 			flush()
 			continue
 		}
