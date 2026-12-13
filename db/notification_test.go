@@ -595,15 +595,285 @@ func TestSetFindingStatusWithNotifyOnlyEmitsOnRealChange(t *testing.T) {
 	if err := d.QueryRow(`SELECT status FROM findings WHERE id=$1`, f.FindingID).Scan(&status); err != nil {
 		t.Fatal(err)
 	}
-	if status != FindingPending {
-		t.Fatalf("复测只追加记录、不改漏洞状态，期望 %s，得到 %s", FindingPending, status)
+	if status != "fixed" {
+		t.Fatalf("状态应已更新为 fixed，得到 %s", status)
 	}
-	var events int
-	if err := d.QueryRow(`SELECT count(*) FROM notification_events WHERE finding_id=$1 AND kind=$2`,
-		f.FindingID, notify.EventFindingStatusChanged).Scan(&events); err != nil {
+
+	// 不存在的漏洞：found=false，不报错。
+	if _, found, _, err := d.SetFindingStatusWithNotify(ctx, 999999999, "fixed"); err != nil || found {
+		t.Fatalf("不存在的漏洞应返回 found=false 且无错，得到 found=%v err=%v", found, err)
+	}
+}
+
+func TestNotificationStatsSnapshot(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+	ch := newTestChannel(t, d, notify.KindDingTalk, NotifyModeRealtime, `{}`)
+	addTestEvent(t, d, notify.EventFindingCreated, 9001, notify.Snapshot{Severity: "high"})
+	if _, _, err := d.FanOutPendingEvents(ctx, 100); err != nil {
 		t.Fatal(err)
 	}
-	if events != 0 {
-		t.Fatalf("复测不改状态，不应产生状态变更事件，实际 %d 条", events)
+	stats, err := d.NotificationStatsSnapshot(ctx)
+	if err != nil {
+		t.Fatalf("统计失败: %v", err)
+	}
+	if stats.Channels < 1 || stats.ChannelsOn < 1 {
+		t.Fatalf("渠道计数不对: %+v", stats)
+	}
+	if stats.Pending < 1 {
+		t.Fatalf("应统计到待发投递: %+v", stats)
+	}
+	// 刚建的投递积压年龄应接近 0，而不是负数或巨大值。
+	if stats.BacklogAgeMS < 0 || stats.BacklogAgeMS > int64(time.Hour/time.Millisecond) {
+		t.Fatalf("积压年龄不合法: %d ms", stats.BacklogAgeMS)
+	}
+	_ = ch
+}
+
+func TestNotificationChannelCRUDRoundTrip(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+
+	ch := &NotificationChannel{
+		Name:       "CRUD 往返",
+		Kind:       notify.KindEmail,
+		Mode:       NotifyModeDigest,
+		Config:     json.RawMessage(`{"host":"smtp.example.com","port":587,"from":"a@b.c","to":["x@y.z"]}`),
+		Filter:     json.RawMessage(`{"min_severity":"medium","on_status_change":true}`),
+		RatePerMin: 42,
+	}
+	id, err := d.SaveNotificationChannel(ctx, ch)
+	if err != nil {
+		t.Fatalf("新建失败: %v", err)
+	}
+	t.Cleanup(func() { d.Exec(`DELETE FROM notification_channels WHERE id=$1`, id) })
+
+	got, err := d.NotificationChannelByID(ctx, id)
+	if err != nil {
+		t.Fatalf("读取失败: %v", err)
+	}
+	if got.Mode != NotifyModeDigest || got.RatePerMin != 42 || got.Name != "CRUD 往返" {
+		t.Fatalf("往返字段不一致: %+v", got)
+	}
+	if !got.IsEnabled() {
+		t.Fatal("默认应为启用")
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(got.Config, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg["host"] != "smtp.example.com" {
+		t.Fatalf("配置未正确落库: %v", cfg)
+	}
+	var filter notify.Filter
+	if err := json.Unmarshal(got.Filter, &filter); err != nil {
+		t.Fatal(err)
+	}
+	if filter.MinSeverity != "medium" || !filter.OnStatusChange {
+		t.Fatalf("过滤条件未正确落库: %+v", filter)
+	}
+
+	// 更新后再读。
+	got.Name = "改名了"
+	off := false
+	got.Enabled = &off
+	if _, err := d.SaveNotificationChannel(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	after, err := d.NotificationChannelByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Name != "改名了" || after.IsEnabled() {
+		t.Fatalf("更新未生效: %+v", after)
+	}
+
+	// 删除后应报「不存在」而不是静默成功。
+	if err := d.DeleteNotificationChannel(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.NotificationChannelByID(ctx, id); err != ErrNotificationChannelNotFound {
+		t.Fatalf("期望 ErrNotificationChannelNotFound，得到 %v", err)
+	}
+	if err := d.DeleteNotificationChannel(ctx, id); err != ErrNotificationChannelNotFound {
+		t.Fatalf("重复删除应报不存在，得到 %v", err)
+	}
+}
+
+// TestSaveNotificationChannelKeepsExplicitZeroRate 锁住一个曾经写错的地方：
+// **0 是合法配置，含义是「不限流」，不能被 db 层当成「未指定」覆盖成默认值**。
+//
+// 历史 bug：SaveNotificationChannel 里写了 `if RatePerMin <= 0 { 取默认值 }`，
+// 于是文档、UI 提示、takeTokens 都按「0=不限流」解释，唯独写库这一层悄悄改成
+// 20（钉钉/企微/Telegram）或 100（飞书）——操作者以为放开了限流、实际被卡着，
+// 而且没有任何提示。「未指定」与「显式 0」的区别只有请求体能表达，
+// 所以默认值在 server 层填（见 notifyCreateChannel），db 层只管存。
+func TestSaveNotificationChannelKeepsExplicitZeroRate(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+
+	// 显式 0（不限流）：必须原样存下来。
+	unlimited := &NotificationChannel{
+		Name: "不限流", Kind: notify.KindDingTalk, RatePerMin: 0,
+		Config: json.RawMessage(`{"webhook":"https://example.com/h"}`),
+	}
+	id, err := d.SaveNotificationChannel(ctx, unlimited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Exec(`DELETE FROM notification_channels WHERE id=$1`, id) })
+	got, err := d.NotificationChannelByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RatePerMin != 0 {
+		t.Fatalf("显式 0 表示不限流，必须原样保存，得到 %d", got.RatePerMin)
+	}
+	if got.Mode != NotifyModeRealtime {
+		t.Fatalf("默认模式应为 realtime，得到 %s", got.Mode)
+	}
+
+	// 负值是非法输入，应被拒绝而不是悄悄改成别的值。
+	bad := &NotificationChannel{
+		Name: "负限流", Kind: notify.KindDingTalk, RatePerMin: -1,
+		Config: json.RawMessage(`{"webhook":"https://example.com/h"}`),
+	}
+	if _, err := d.SaveNotificationChannel(ctx, bad); err == nil {
+		t.Fatal("负限流应被拒绝")
+	}
+}
+
+// TestDeleteChannelCascadesDeliveries 锁住外键行为：渠道删除后其投递历史一并消失
+// （配置都没了，历史无从解读），但事件本身要留下——它可能还被别的渠道引用。
+func TestDeleteChannelCascadesDeliveries(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+	ch := newTestChannel(t, d, notify.KindDingTalk, NotifyModeRealtime, `{}`)
+	ev := addTestEvent(t, d, notify.EventFindingCreated, 9101, notify.Snapshot{Severity: "high"})
+	if _, _, err := d.FanOutPendingEvents(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	var before int
+	if err := d.QueryRow(`SELECT count(*) FROM notification_deliveries WHERE channel_id=$1`, ch.ID).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if before == 0 {
+		t.Fatal("前置条件不成立：未产生投递")
+	}
+	if err := d.DeleteNotificationChannel(ctx, ch.ID); err != nil {
+		t.Fatal(err)
+	}
+	var after int
+	if err := d.QueryRow(`SELECT count(*) FROM notification_deliveries WHERE channel_id=$1`, ch.ID).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if after != 0 {
+		t.Fatalf("渠道删除后其投递应级联删除，仍有 %d 条", after)
+	}
+	var evExists bool
+	if err := d.QueryRow(`SELECT EXISTS(SELECT 1 FROM notification_events WHERE id=$1)`, ev).Scan(&evExists); err != nil {
+		t.Fatal(err)
+	}
+	if !evExists {
+		t.Fatal("删渠道不应连带删除事件本身")
+	}
+}
+
+// TestClaimDigestBatchHonorsCallerLimit 覆盖审计指出的一处口子：
+// 汇总渠道此前完全绕过令牌桶——allow 被 takeTokens 扣掉却没人用，
+// rate_per_min 对 digest 模式毫无作用。现在 limit 也参与约束。
+func TestClaimDigestBatchHonorsCallerLimit(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+	ch := newTestChannel(t, d, notify.KindDingTalk, NotifyModeDigest, `{}`)
+	for i := 0; i < 10; i++ {
+		addTestEvent(t, d, notify.EventFindingCreated, int64(7000+i), notify.Snapshot{Severity: "high"})
+	}
+	if _, _, err := d.FanOutPendingEvents(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	// 取 limit=3：只能领到 3 条，其余留在库里。
+	got, err := d.ClaimDigestBatch(ctx, ch.ID, 3, time.Minute)
+	if err != nil {
+		t.Fatalf("领取失败: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("应按调用方限流额度只领 3 条，得到 %d", len(got))
+	}
+	// limit=0 表示本轮额度用尽：一条都不该领，也不该报错。
+	if got, err := d.ClaimDigestBatch(ctx, ch.ID, 0, time.Minute); err != nil || len(got) != 0 {
+		t.Fatalf("额度为 0 时应领 0 条且不报错，得到 %d 条 err=%v", len(got), err)
+	}
+}
+
+// TestFinishFindingRetestEmitsStatusChange 覆盖审计指出的一处完整性缺口：
+// 复测结论为「已修复」时，状态确实变了，但那条 UPDATE 是直接写库的、
+// 绕过了带通知的版本——于是配了 on_status_change 的渠道对这种状态流转
+// 完全收不到推送，界面上状态悄悄变了，运维要打开平台才知道。
+//
+// 这条用例锁住「所有改状态的路径都要登记状态变更事件」。
+func TestFinishFindingRetestEmitsStatusChange(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+
+	tk, err := d.CreateTask("复测推送测试", "目标", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteTask(tk.ID)
+	es := d.Exploration(tk.ExplorationID)
+	f, err := es.RecordFinding(ctx, RecordFindingInput{
+		TaskID: tk.ID, Worker: "test", VulnClass: "SQL注入", Name: "复测目标",
+		Severity: "high", Summary: "摘要",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Exec(`DELETE FROM notification_events WHERE finding_id=$1`, f.FindingID) })
+
+	// 建一条复测记录并直接推到完成态。
+	rt, _, _, err := d.CreateFindingRetest(ctx, f.FindingID, "复核")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rt.ConversationID == nil {
+		t.Fatal("复测应关联一个会话")
+	}
+	// 复测必须先进入 running 才能落结论（与真实流程一致）。
+	if ok, err := d.StartFindingRetest(ctx, rt.ID); err != nil || !ok {
+		t.Fatalf("启动复测失败: ok=%v err=%v", ok, err)
+	}
+	if err := d.RecordFindingRetestResult(ctx, *rt.ConversationID, "fixed", "已修复", "证据"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.FinishFindingRetest(rt.ID, "completed", ""); err != nil {
+		t.Fatalf("结束复测失败: %v", err)
+	}
+
+	var status string
+	if err := d.QueryRow(`SELECT status FROM findings WHERE id=$1`, f.FindingID).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != FindingFixed {
+		t.Fatalf("复测判已修复后状态应为 fixed，得到 %s", status)
+	}
+
+	// 关键断言：必须有一条状态变更事件，且 from/to 正确。
+	var snapshot []byte
+	err = d.QueryRow(`SELECT snapshot FROM notification_events WHERE finding_id=$1 AND kind=$2 ORDER BY id DESC LIMIT 1`,
+		f.FindingID, notify.EventFindingStatusChanged).Scan(&snapshot)
+	if err != nil {
+		t.Fatalf("复测判已修复应登记状态变更推送事件（否则配了 on_status_change 的渠道收不到）: %v", err)
+	}
+	var snap notify.Snapshot
+	if err := json.Unmarshal(snapshot, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if snap.FromStatus != "pending" || snap.ToStatus != FindingFixed {
+		t.Fatalf("快照的状态流转不对: %s → %s", snap.FromStatus, snap.ToStatus)
+	}
+	// 快照要带渲染所需字段，否则推送出来是空壳。
+	if snap.Name != "复测目标" || snap.Severity != "high" {
+		t.Fatalf("快照缺少渲染字段: %+v", snap)
 	}
 }
