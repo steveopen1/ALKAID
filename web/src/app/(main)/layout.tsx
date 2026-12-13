@@ -10,6 +10,9 @@ import * as React from "react";
 
 import { AppShell } from "@/app/(main)/_components/shell/app-shell";
 import { auth } from "@/lib/auth";
+import { installIntervalGuard } from "@/lib/poll";
+
+installIntervalGuard();
 
 export default function Layout({ children }: Readonly<{ children: ReactNode }>) {
   // Client-side auth gate — replaces the Next proxy/middleware that static export
