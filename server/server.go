@@ -4367,74 +4367,76 @@ func (s *Server) pgDetectPython(w http.ResponseWriter, r *http.Request) {
 // putSettings applies a settings change. Toggling traffic_capture rebuilds the
 // agents (applyLLM) so the new proxy/traffic-tools/prompt state takes hold — when
 // off, agents get no proxy config, no traffic tools, and no proxy prompt content.
+type settingsPatch struct {
+	TrafficCapture      *bool `json:"traffic_capture"`
+	BrowserScreenshot   *bool `json:"browser_screenshot_enabled"`
+	ScreenshotTimestamp *bool `json:"browser_screenshot_timestamp_enabled"`
+	OpsecEnabled        *bool `json:"opsec_enabled"`
+	AgentTrafficBinding *bool `json:"agent_traffic_binding"`
+	TaskIntelligence    *bool `json:"task_intelligence_enabled"`
+	TaskAutoTitle       *bool `json:"task_auto_title_enabled"`
+	ChatAutoTitle       *bool `json:"chat_auto_title_enabled"`
+	CredentialAgent     *bool `json:"credential_agent_enabled"`
+	CredentialTraffic   *bool `json:"credential_traffic_binding"`
+	LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
+	// LLM 录制保留天数。0 = 永久保留（不自动清理）；>0 = 定期清理超期记录。
+	LLMRecordRetentionDays *int `json:"llm_record_retention_days"`
+	// 审批记录保留天数。0 = 永久保留；>0 = 定期清理超期的「已决策」记录（pending 永不删）。
+	InterceptRetentionDays *int `json:"intercept_retention_days"`
+	// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
+	// are optional — omit (null) to leave a stored key untouched, send "" to clear.
+	WebSearchEnabled       *bool         `json:"web_search_enabled"`
+	WebSearchBackend       *string       `json:"web_search_backend"`
+	BraveKey               *string       `json:"brave_search_api_key"`
+	TavilyKey              *string       `json:"tavily_search_api_key"`
+	DeepSeekSearchKey      *string       `json:"deepseek_search_api_key"`
+	WebSearchProxy         *string       `json:"web_search_proxy"` // 独立出口代理(http/https/socks5)；null=不改，""=清空
+	GlobalProxy            *string       `json:"global_proxy"`     // 全局出口代理(http/https/socks5)；null=不改，""=清空(直连)
+	ProxyRotateTimed       *bool         `json:"proxy_rotate_timed_enabled"`
+	ProxyRotateInterval    *int          `json:"proxy_rotate_interval_seconds"`
+	ProxyRotateFailure     *bool         `json:"proxy_rotate_on_failure"`
+	ProxyRotateStrategy    *string       `json:"proxy_rotate_strategy"`
+	ProxyHealthThreshold   *int          `json:"proxy_health_fail_threshold"`
+	ProxyHealthCooldown    *int          `json:"proxy_health_cooldown_seconds"`
+	ProxyHealthInterval    *int          `json:"proxy_health_check_interval_seconds"`
+	ProxyReconnectMax      *int          `json:"proxy_reconnect_max_attempts"`
+	ProxyReconnectInterval *int          `json:"proxy_reconnect_interval_seconds"`
+	ShowEgressIP           *bool         `json:"show_egress_ip"`     // 在顶栏显示直连/全局代理出口 IP；默认关
+	EgressProbeURL         *string       `json:"egress_probe_url"`   // null=不改；空串=默认公共探测服务
+	PythonInterp           *string       `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
+	Workers                *int          `json:"workers"`            // 并发工作 agent 数(>0)；对之后启动的任务生效
+	WorkerPools            *[]WorkerPool `json:"worker_pools"`
+	// 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
+	ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
+	ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
+	// LLM 轮询(故障转移)开关 + 「绑定配置失败也兜底回轮询链」开关。两者都需要
+	// 重建 provider 链才生效，走下面的 changed → applyLLM 路径。
+	LLMPoolEnabled      *bool `json:"llm_pool_enabled"`
+	LLMPoolBindFallback *bool `json:"llm_pool_bind_fallback"`
+	// 操作约束注入范围开关(默认都开);即时生效(planner/worker 每轮读),无需重建 agent。
+	ConstraintsInjectPlanner *bool `json:"constraints_inject_planner"`
+	ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
+	// 实验功能:noa 上下文压缩开关(默认关);每 run 读,对之后启动的 run 生效,无需重建 agent。
+	NoaCompaction *bool `json:"noa_compaction"`
+	// 漏洞 IM 推送的全局项。三者都由投递引擎每轮读一次，改完即时生效，
+	// 不需要重建 agent 或重启。
+	NotifyEnabled    *bool   `json:"notify_enabled"`
+	NotifyBaseURL    *string `json:"notify_public_base_url"`
+	NotifyDigestMins *int    `json:"notify_digest_interval_min"`
+	// 【P-LOG·M0】日志级别热切换：debug/info/warn/error；立即生效，无需重启。
+	LogLevel *string `json:"log_level"`
+	// 可信代理网段（CIDR 列表，逗号分隔）。只有请求来自这些网段时才采信
+	// X-Forwarded-For / X-Real-IP；否则用连接的真实来源地址。
+	// 不配就一律不采信转发头 —— 直连客户端能伪造 XFF 绕过「按 IP 限流」。
+	// null = 不改，"" = 清空（回到「不采信转发头」）。
+	TrustedProxies *string `json:"auth_trusted_proxies"`
+	// 平台拦截提醒模板（null=不改，""=回到内置默认）与流量证据开关。
+	InterceptBlockMessage    *string `json:"intercept_block_message"`
+	InterceptTrafficEvidence *bool   `json:"intercept_traffic_evidence"`
+}
+
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		TrafficCapture      *bool `json:"traffic_capture"`
-		BrowserScreenshot   *bool `json:"browser_screenshot_enabled"`
-		ScreenshotTimestamp *bool `json:"browser_screenshot_timestamp_enabled"`
-		OpsecEnabled        *bool `json:"opsec_enabled"`
-		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
-		TaskIntelligence    *bool `json:"task_intelligence_enabled"`
-		TaskAutoTitle       *bool `json:"task_auto_title_enabled"`
-		ChatAutoTitle       *bool `json:"chat_auto_title_enabled"`
-		CredentialAgent     *bool `json:"credential_agent_enabled"`
-		CredentialTraffic   *bool `json:"credential_traffic_binding"`
-		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
-		// LLM 录制保留天数。0 = 永久保留（不自动清理）；>0 = 定期清理超期记录。
-		LLMRecordRetentionDays *int `json:"llm_record_retention_days"`
-		// 审批记录保留天数。0 = 永久保留；>0 = 定期清理超期的「已决策」记录（pending 永不删）。
-		InterceptRetentionDays *int `json:"intercept_retention_days"`
-		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
-		// are optional — omit (null) to leave a stored key untouched, send "" to clear.
-		WebSearchEnabled       *bool         `json:"web_search_enabled"`
-		WebSearchBackend       *string       `json:"web_search_backend"`
-		BraveKey               *string       `json:"brave_search_api_key"`
-		TavilyKey              *string       `json:"tavily_search_api_key"`
-		DeepSeekSearchKey      *string       `json:"deepseek_search_api_key"`
-		WebSearchProxy         *string       `json:"web_search_proxy"` // 独立出口代理(http/https/socks5)；null=不改，""=清空
-		GlobalProxy            *string       `json:"global_proxy"`     // 全局出口代理(http/https/socks5)；null=不改，""=清空(直连)
-		ProxyRotateTimed       *bool         `json:"proxy_rotate_timed_enabled"`
-		ProxyRotateInterval    *int          `json:"proxy_rotate_interval_seconds"`
-		ProxyRotateFailure     *bool         `json:"proxy_rotate_on_failure"`
-		ProxyRotateStrategy    *string       `json:"proxy_rotate_strategy"`
-		ProxyHealthThreshold   *int          `json:"proxy_health_fail_threshold"`
-		ProxyHealthCooldown    *int          `json:"proxy_health_cooldown_seconds"`
-		ProxyHealthInterval    *int          `json:"proxy_health_check_interval_seconds"`
-		ProxyReconnectMax      *int          `json:"proxy_reconnect_max_attempts"`
-		ProxyReconnectInterval *int          `json:"proxy_reconnect_interval_seconds"`
-		ShowEgressIP           *bool         `json:"show_egress_ip"`     // 在顶栏显示直连/全局代理出口 IP；默认关
-		EgressProbeURL         *string       `json:"egress_probe_url"`   // null=不改；空串=默认公共探测服务
-		PythonInterp           *string       `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
-		Workers                *int          `json:"workers"`            // 并发工作 agent 数(>0)；对之后启动的任务生效
-		WorkerPools            *[]WorkerPool `json:"worker_pools"`
-		// 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
-		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
-		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
-		// LLM 轮询(故障转移)开关 + 「绑定配置失败也兜底回轮询链」开关。两者都需要
-		// 重建 provider 链才生效，走下面的 changed → applyLLM 路径。
-		LLMPoolEnabled      *bool `json:"llm_pool_enabled"`
-		LLMPoolBindFallback *bool `json:"llm_pool_bind_fallback"`
-		// 操作约束注入范围开关(默认都开);即时生效(planner/worker 每轮读),无需重建 agent。
-		ConstraintsInjectPlanner *bool `json:"constraints_inject_planner"`
-		ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
-		// 实验功能:noa 上下文压缩开关(默认关);每 run 读,对之后启动的 run 生效,无需重建 agent。
-		NoaCompaction *bool `json:"noa_compaction"`
-		// 漏洞 IM 推送的全局项。三者都由投递引擎每轮读一次，改完即时生效，
-		// 不需要重建 agent 或重启。
-		NotifyEnabled    *bool   `json:"notify_enabled"`
-		NotifyBaseURL    *string `json:"notify_public_base_url"`
-		NotifyDigestMins *int    `json:"notify_digest_interval_min"`
-		// 【P-LOG·M0】日志级别热切换：debug/info/warn/error；立即生效，无需重启。
-		LogLevel *string `json:"log_level"`
-		// 可信代理网段（CIDR 列表，逗号分隔）。只有请求来自这些网段时才采信
-		// X-Forwarded-For / X-Real-IP；否则用连接的真实来源地址。
-		// 不配就一律不采信转发头 —— 直连客户端能伪造 XFF 绕过「按 IP 限流」。
-		// null = 不改，"" = 清空（回到「不采信转发头」）。
-		TrustedProxies *string `json:"auth_trusted_proxies"`
-		// 平台拦截提醒模板（null=不改，""=回到内置默认）与流量证据开关。
-		InterceptBlockMessage    *string `json:"intercept_block_message"`
-		InterceptTrafficEvidence *bool   `json:"intercept_traffic_evidence"`
-	}
+	var req settingsPatch
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		if maxBytesExceeded(err) {
 			writeErr(w, 413, "请求正文过大")
