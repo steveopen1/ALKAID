@@ -45,12 +45,12 @@ func (s *Server) httpReplayTool() actool.CoreTool {
 			"若配 use_recording_proxy=true（默认），这次重放本身也会被录成新的流量，" +
 			"可用 traffic_search 找到并作为漏洞证据引用。",
 		Schema: objSchema(map[string]any{
-			"id": strParam("必填。已录制流量的 exchange id（先用 traffic_search 找到，形如 128）"),
+			"id":     strParam("必填。已录制流量的 exchange id（先用 traffic_search 找到，形如 128）"),
 			"method": strParam("可选。覆盖 HTTP 方法，如 GET/POST/PUT/DELETE/PATCH/HEAD/OPTIONS"),
 			"url":    strParam("可选。覆盖完整 URL（含 scheme）。必须在本任务授权范围内"),
 			"headers": map[string]any{
-				"type":        "object",
-				"description": "可选。覆盖/新增的请求头。键为头名。覆盖 Cookie/Authorization 即可换身份",
+				"type":                 "object",
+				"description":          "可选。覆盖/新增的请求头。键为头名。覆盖 Cookie/Authorization 即可换身份",
 				"additionalProperties": map[string]any{"type": "string"},
 			},
 			"remove_headers": map[string]any{
@@ -58,7 +58,7 @@ func (s *Server) httpReplayTool() actool.CoreTool {
 				"description": "可选。要删除的请求头名（例如删掉原请求里的 Authorization 看是否仍被放行）",
 				"items":       map[string]any{"type": "string"},
 			},
-			"body": strParam("可选。覆盖请求体"),
+			"body":         strParam("可选。覆盖请求体"),
 			"http_version": strParam("可选。HTTP/1.1 或 HTTP/2.0；省略=沿用原始请求的协议"),
 			"timeout_ms": map[string]any{
 				"type":        "integer",

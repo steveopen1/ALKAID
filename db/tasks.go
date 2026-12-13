@@ -1048,17 +1048,17 @@ UPDATE tasks
 // silently shrink the task's "已跑" by the whole segment (实测一次重启能把 22 分钟
 // 抹成 0). Crash-path segments are still cleared by ClearOpenTaskRunSegments.
 func (d *DB) FinalizeAllOpenTaskRunSegments() (int64, error) {
-res, err := d.Exec(`UPDATE tasks
+	res, err := d.Exec(`UPDATE tasks
 SET active_run_seconds = active_run_seconds
     + CASE WHEN run_segment_started_at IS NOT NULL
            THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - run_segment_started_at)))::bigint)
            ELSE 0 END,
     run_segment_started_at = NULL
 WHERE run_segment_started_at IS NOT NULL`)
-if err != nil {
-return 0, err
-}
-return res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // ClearOpenTaskRunSegments drops execution segments that were live when the

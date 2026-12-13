@@ -167,7 +167,7 @@ func ValidateContractAgainstLimits(contract, limits *ToolContract) error {
 		}
 	}
 
-		// 范围要求只能加严不能取消。
+	// 范围要求只能加严不能取消。
 	//
 	// 注意：平台强制的项**不要求 agent 重复声明**——agent 的契约里没有写
 	// require_scope，不等于它想取消这个约束，而是它压根没提这件事。

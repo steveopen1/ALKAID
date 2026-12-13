@@ -185,9 +185,10 @@ func (s *Server) setStallPolicy(w http.ResponseWriter, r *http.Request) {
 // 手动触发一次价值分重算。
 //
 // 为什么需要这个入口：
-//   评分平时挂在「领单」热路径上（engine.claimNext），任务暂停/结束后就不再有
-//   领单动作，界面上看到的分值会停在最后一次领单时的状态。用户改了阈值、
-//   或想立刻看到最新评估时需要能主动刷一次。
+//
+//	评分平时挂在「领单」热路径上（engine.claimNext），任务暂停/结束后就不再有
+//	领单动作，界面上看到的分值会停在最后一次领单时的状态。用户改了阈值、
+//	或想立刻看到最新评估时需要能主动刷一次。
 func (s *Server) refreshScores(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {

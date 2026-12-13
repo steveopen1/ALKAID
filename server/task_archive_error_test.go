@@ -2,7 +2,9 @@
 //
 // 背景（真实体验缺陷）：writeArchiveError 与批量归档都直接把 err.Error() 透传，
 // 前端 toast 拼成 "归档失败：" + 原文，于是中文界面上出现
-//   "归档失败：queued task must be paused before archiving"
+//
+//	"归档失败：queued task must be paused before archiving"
+//
 // 用户看不懂，也不知道下一步该点哪里。这些错误都是可预期的前置条件，
 // 必须翻成"为什么不行 + 怎么做"。
 package server

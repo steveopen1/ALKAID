@@ -20,7 +20,6 @@ import (
 	actool "norma/tool"
 )
 
-
 // newTestServer builds a Server backed by the test database, with the managed
 // tool directory pointed at a per-test temp dir so the test never touches the
 // real tool library.
@@ -127,8 +126,8 @@ func TestRunToolComposesArgvAndAudits(t *testing.T) {
 			{Flag: "p", Allowed: []string{"1-1024", "80"}},
 			{Flag: "c", Allowed: []string{"-c"}},
 		},
-		DenyArgs:      []string{"--script"},
-		MaxTargets:    10,
+		DenyArgs:       []string{"--script"},
+		MaxTargets:     10,
 		TimeoutSeconds: 30,
 	}
 	contract := &db.ToolContract{
@@ -136,8 +135,8 @@ func TestRunToolComposesArgvAndAudits(t *testing.T) {
 			{Flag: "p", Allowed: []string{"1-1024"}},
 			{Flag: "c", Allowed: []string{"-c"}},
 		},
-		DenyArgs:      []string{"--script"},
-		MaxTargets:    10,
+		DenyArgs:       []string{"--script"},
+		MaxTargets:     10,
 		TimeoutSeconds: 30,
 	}
 	asset := newTestToolAsset(t, s, "testtool1", echoShim, limits, contract)
@@ -215,20 +214,20 @@ func TestRunToolRejectsOutOfScopeTarget(t *testing.T) {
 	s, pg := newTestServer(t)
 
 	limits := &db.ToolContract{
-		Params:                []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
+		Params:                  []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
 		AllowTargetsInScopeOnly: true,
-		Target:                &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
-		DenyArgs:              []string{"--script"},
-		MaxTargets:            10,
-		TimeoutSeconds:        30,
+		Target:                  &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
+		DenyArgs:                []string{"--script"},
+		MaxTargets:              10,
+		TimeoutSeconds:          30,
 	}
 	contract := &db.ToolContract{
-		Params:                []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
+		Params:                  []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
 		AllowTargetsInScopeOnly: true,
-		Target:                &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
-		DenyArgs:              []string{"--script"},
-		MaxTargets:            10,
-		TimeoutSeconds:        30,
+		Target:                  &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
+		DenyArgs:                []string{"--script"},
+		MaxTargets:              10,
+		TimeoutSeconds:          30,
 	}
 	asset := newTestToolAsset(t, s, "testtool4", echoShim, limits, contract)
 
@@ -315,20 +314,20 @@ func TestRunToolAdvisoryModeAllowsButAuditsOutOfScope(t *testing.T) {
 	s, pg := newTestServer(t)
 
 	limits := &db.ToolContract{
-		Params:                []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
+		Params:                  []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
 		AllowTargetsInScopeOnly: true,
-		Target:                &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
-		ScopeEnforcement:      db.ScopeAdvisory,
-		MaxTargets:            10,
-		TimeoutSeconds:        30,
+		Target:                  &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
+		ScopeEnforcement:        db.ScopeAdvisory,
+		MaxTargets:              10,
+		TimeoutSeconds:          30,
 	}
 	contract := &db.ToolContract{
-		Params:                []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
+		Params:                  []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
 		AllowTargetsInScopeOnly: true,
-		Target:                &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
-		ScopeEnforcement:      db.ScopeAdvisory,
-		MaxTargets:            10,
-		TimeoutSeconds:        30,
+		Target:                  &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
+		ScopeEnforcement:        db.ScopeAdvisory,
+		MaxTargets:              10,
+		TimeoutSeconds:          30,
 	}
 	asset := newTestToolAsset(t, s, "testtoolAdv", echoShim, limits, contract)
 
@@ -365,18 +364,18 @@ func TestRunToolEnforcedStillRefusesWhenScopeIsEmpty(t *testing.T) {
 	s, _ := newTestServer(t)
 
 	limits := &db.ToolContract{
-		Params:                []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
+		Params:                  []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
 		AllowTargetsInScopeOnly: true,
-		Target:                &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
-		MaxTargets:            10,
-		TimeoutSeconds:        30,
+		Target:                  &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
+		MaxTargets:              10,
+		TimeoutSeconds:          30,
 	}
 	asset := newTestToolAsset(t, s, "testtoolEnf", echoShim, limits, &db.ToolContract{
-		Params:                []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
+		Params:                  []db.ParamLimit{{Flag: "p", Allowed: []string{"80"}}},
 		AllowTargetsInScopeOnly: true,
-		Target:                &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
-		MaxTargets:            10,
-		TimeoutSeconds:        30,
+		Target:                  &db.TargetSpec{Kind: "host", RequireScope: true, MaxTargets: 10},
+		MaxTargets:              10,
+		TimeoutSeconds:          30,
 	})
 
 	out, err := callRunTool(t, s, map[string]any{

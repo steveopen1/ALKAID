@@ -14,6 +14,7 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 
 	// no env DSN → built from config file fields
 	t.Setenv("ARTEX_PG_DSN", "")
+	t.Setenv("SVC_PG_DSN", "")
 	got, _, err := PostgresDSN()
 	want := "postgres://u:p@10.1.2.3:6000/d?sslmode=require"
 	if err != nil || got != want {

@@ -1,9 +1,10 @@
 // toolassets.go：外部工具资产的上传、管理与受管认领。
 //
 // 分工（这是本设计的核心）：
-//   平台做确定性的事：算哈希、判平台、落盘、定义权限上限、强制执行契约。
-//   agent 做语义性的事：跑 --help 解析参数、判断工具类型、写调用示例、
-//                        标注风险点、产出契约。
+//
+//	平台做确定性的事：算哈希、判平台、落盘、定义权限上限、强制执行契约。
+//	agent 做语义性的事：跑 --help 解析参数、判断工具类型、写调用示例、
+//	                     标注风险点、产出契约。
 //
 // agent 的产出永远只能是"更紧"的契约（见 db.ValidateContractAgainstLimits），
 // 放宽权限的权利留在平台代码里。这样即便 agent 被提示注入或模型幻觉，
@@ -199,7 +200,6 @@ func (s *Server) toolAssetUpload(w http.ResponseWriter, r *http.Request) {
 	s.toolassets_triggerClaim(created)
 	writeJSON(w, 200, map[string]any{"created": created, "rejected": rejected})
 }
-
 
 // toolAssetPath resolves an asset's on-disk path, refusing anything that
 // escapes the managed directory.
@@ -532,13 +532,13 @@ func (s *Server) toolassets_triggerClaim(created []map[string]any) {
 // toolAssetClaim is the request the keeper agent posts when it has finished
 // inspecting a tool.
 type toolAssetClaim struct {
-	AssetID      int64              `json:"asset_id"`
-	Category     string             `json:"category"`
-	RiskLevel    string             `json:"risk_level"`
-	Summary      string             `json:"summary"`
-	UsageExample string             `json:"usage_example"`
-	Contract     *db.ToolContract   `json:"contract"`
-	ProbeOutput  string             `json:"probe_output"`
+	AssetID      int64            `json:"asset_id"`
+	Category     string           `json:"category"`
+	RiskLevel    string           `json:"risk_level"`
+	Summary      string           `json:"summary"`
+	UsageExample string           `json:"usage_example"`
+	Contract     *db.ToolContract `json:"contract"`
+	ProbeOutput  string           `json:"probe_output"`
 }
 
 // POST /api/tool-assets/{id}/claim — the keeper agent records its conclusion.
@@ -660,8 +660,8 @@ func (s *Server) toolAssetSetLimits(w http.ResponseWriter, r *http.Request) {
 			if verr := db.ValidateContractAgainstLimits(contract, req.Limits); verr != nil {
 				_ = pg.SetToolAssetContract(id, json.RawMessage(`{}`))
 				writeJSON(w, 200, map[string]any{
-					"ok": false,
-					"note": "已保存新上限；原契约不再合规，已清空，需要重新认领",
+					"ok":     false,
+					"note":   "已保存新上限；原契约不再合规，已清空，需要重新认领",
 					"reason": verr.Error(),
 				})
 				return

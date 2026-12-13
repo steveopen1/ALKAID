@@ -117,11 +117,11 @@ func TestRepeaterCheckURLScoped(t *testing.T) {
 		allow bool
 		ok    bool
 	}{
-		{"http://127.0.0.1:8811/login", true, true},   // 授权范围内 + 非平台端口 → 放行
-		{"http://127.0.0.1:8811/login", false, false}, // 未授权 → 仍按 SSRF 规则拒绝
-		{"http://127.0.0.1:8787/api/tasks", true, false}, // 平台 API 端口 → 拒绝
-		{"http://127.0.0.1:8788/", true, false},          // 录制代理端口 → 拒绝
-		{"http://127.0.0.1:5432/", true, false},          // 数据库端口 → 拒绝
+		{"http://127.0.0.1:8811/login", true, true},             // 授权范围内 + 非平台端口 → 放行
+		{"http://127.0.0.1:8811/login", false, false},           // 未授权 → 仍按 SSRF 规则拒绝
+		{"http://127.0.0.1:8787/api/tasks", true, false},        // 平台 API 端口 → 拒绝
+		{"http://127.0.0.1:8788/", true, false},                 // 录制代理端口 → 拒绝
+		{"http://127.0.0.1:5432/", true, false},                 // 数据库端口 → 拒绝
 		{"http://169.254.169.254/latest/meta-data", true, true}, // 链路本地：授权后放行（由 scope 决定）
 		// 十六进制形式等价于 127.0.0.1：与点分形式同样放行（端口不在平台自身集合），
 		// 但换成平台端口就必须被拦 —— 端口判据不能因编码形式而失效。

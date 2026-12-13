@@ -64,7 +64,6 @@ func (s *Server) registerRepeater(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/repeater/send", s.sendRepeater)
 }
 
-
 func (s *Server) sendRepeater(w http.ResponseWriter, r *http.Request) {
 	var in repeaterSendRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, repeaterMaxBody))

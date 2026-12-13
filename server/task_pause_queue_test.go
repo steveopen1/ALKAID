@@ -5,6 +5,7 @@
 // 就会留下 paused+queued 的组合。下游两处都拒绝这个状态：
 //   - QueueTaskArchive 见 queued 直接回 ErrTaskArchiveQueued，任务永远无法归档；
 //   - StartTaskRunSegment 的 WHERE 带 NOT queued，恢复运行也起不来。
+//
 // 再叠加 reconcileConcurrency 会跳过 paused 任务，它既不会被自动推进，也不会
 // 被自动出队 —— 用户只能靠"配好 LLM 让它先跑起来"才能脱身。
 //

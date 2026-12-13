@@ -22,8 +22,8 @@ func TestUpsertHTTPServiceComputesHoneypotScore(t *testing.T) {
 	as := d.Assets()
 	url := "http://cowrie-honeypot-check.test/hfish"
 	if _, err := as.UpsertHTTPService(UpsertHTTPServiceReq{
-		URL:         url,
-		PageTitle:   "HFish 蜜罐管理",
+		URL:          url,
+		PageTitle:    "HFish 蜜罐管理",
 		Technologies: []string{"glastopf"},
 	}); err != nil {
 		t.Fatalf("upsert: %v", err)

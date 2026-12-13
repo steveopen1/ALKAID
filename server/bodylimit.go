@@ -6,6 +6,7 @@
 //   - POST /api/tasks 传 20MB description → 201 落库，DB 立涨 1.5MB，响应还回吐 20MB；
 //   - PUT /api/settings 传 10MB → 200 接受；
 //   - POST /api/llm 传 10MB → 200 接受。
+//
 // 这些接口的上限只能靠"逐处补"，而入口会越加越多、必然漏。所以这里做一层兜底：
 // 所有非上传类请求统一限到 maxJSONBody，上传类路由显式放宽。
 //

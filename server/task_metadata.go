@@ -26,13 +26,13 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxTaskMetadataRequestSize)
 	var request struct {
-		Name              *string `json:"name"`
-		Remark            *string `json:"remark"`
-		Pinned            *bool   `json:"pinned"`
-		ShareGlobalAssets *bool   `json:"share_global_assets"`
-		ReviewAuto        *bool   `json:"review_auto"`    // 【增强·P-REVIEW·D2b】自动审核开关
-		ReviewEnabled     *bool   `json:"review_enabled"` // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
-		ModelFallbackApproval *bool `json:"model_fallback_approval"` // 任务级模型兜底审批开关
+		Name                  *string `json:"name"`
+		Remark                *string `json:"remark"`
+		Pinned                *bool   `json:"pinned"`
+		ShareGlobalAssets     *bool   `json:"share_global_assets"`
+		ReviewAuto            *bool   `json:"review_auto"`             // 【增强·P-REVIEW·D2b】自动审核开关
+		ReviewEnabled         *bool   `json:"review_enabled"`          // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
+		ModelFallbackApproval *bool   `json:"model_fallback_approval"` // 任务级模型兜底审批开关
 	}
 	if err := decode(r, &request); err != nil {
 		var tooLarge *http.MaxBytesError

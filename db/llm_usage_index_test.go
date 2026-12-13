@@ -8,7 +8,7 @@ import (
 // TestLLMUsageTaskExprIndexExists 钉住 llm_usage 的表达式索引。
 //
 // 背景：llm_usage 的归档/统计查询（taskArchiveAggregates）写的是
-// COALESCE(task_id,'')=? OR exploration_id=?。裸的 task_id B-tree 索引用不上
+// COALESCE(task_id,”)=? OR exploration_id=?。裸的 task_id B-tree 索引用不上
 // —— 表达式包住列会让索引失效，Postgres 只能全表扫。
 //
 // 实测（生产库）：pg_stat_user_tables 里 llm_usage 的 seq_scan=4499、

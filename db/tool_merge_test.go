@@ -52,9 +52,9 @@ func TestMergeDoesNotWidenAllowedList(t *testing.T) {
 
 func TestMergeKeepsScopeRequirement(t *testing.T) {
 	limits := &ToolContract{
-		Target:                &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 50},
+		Target:                  &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 50},
 		AllowTargetsInScopeOnly: true,
-		MaxTargets:             50,
+		MaxTargets:              50,
 	}
 	// agent tries to opt out
 	contract := &ToolContract{

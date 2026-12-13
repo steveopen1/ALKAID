@@ -16,10 +16,10 @@ func TestFindingDedupKeySame(t *testing.T) {
 func TestFindingDedupKeyDifferent(t *testing.T) {
 	base := findingDedupKey("sqli", []int64{1}, "http://a.com/api/orders")
 	cases := map[string]string{
-		"不同漏洞类别":  findingDedupKey("xss", []int64{1}, "http://a.com/api/orders"),
-		"不同资产":    findingDedupKey("sqli", []int64{2}, "http://a.com/api/orders"),
-		"不同端点":    findingDedupKey("sqli", []int64{1}, "http://a.com/api/users"),
-		"不同主机":    findingDedupKey("sqli", []int64{1}, "http://b.com/api/orders"),
+		"不同漏洞类别": findingDedupKey("xss", []int64{1}, "http://a.com/api/orders"),
+		"不同资产":   findingDedupKey("sqli", []int64{2}, "http://a.com/api/orders"),
+		"不同端点":   findingDedupKey("sqli", []int64{1}, "http://a.com/api/users"),
+		"不同主机":   findingDedupKey("sqli", []int64{1}, "http://b.com/api/orders"),
 	}
 	for name, v := range cases {
 		if v == base {
@@ -34,8 +34,8 @@ func TestFindingDedupKeyDifferent(t *testing.T) {
 // TestFindingDedupKeySkips 无法判定时返回空串 —— 调用方据此跳过去重（宁可漏判）。
 func TestFindingDedupKeySkips(t *testing.T) {
 	cases := map[string]string{
-		"无类别":   findingDedupKey("", []int64{1}, "http://a.com/x"),
-		"无目标":   findingDedupKey("sqli", []int64{1}, "没有任何 URL 的纯文字描述"),
+		"无类别":     findingDedupKey("", []int64{1}, "http://a.com/x"),
+		"无目标":     findingDedupKey("sqli", []int64{1}, "没有任何 URL 的纯文字描述"),
 		"类别和目标都空": findingDedupKey("  ", nil, ""),
 	}
 	for name, v := range cases {
@@ -49,7 +49,7 @@ func TestFindingDedupKeySkips(t *testing.T) {
 func TestNormalizeDedupTarget(t *testing.T) {
 	cases := map[string]string{
 		"访问 http://A.com:8080/api/orders/?a=1 返回": "a.com/api/orders",
-		"curl https://a.com/":                    "a.com",
+		"curl https://a.com/":                     "a.com",
 	}
 	for in, want := range cases {
 		if got := normalizeDedupTarget(in); got != want {

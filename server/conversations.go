@@ -1042,7 +1042,6 @@ func firstLine(s string, max int) string {
 	return s
 }
 
-
 // appendConvReasoning 累积尚未落库的推理增量，供对话轮询实时展示。
 func (s *Server) appendConvReasoning(key, delta string) {
 	if delta == "" {

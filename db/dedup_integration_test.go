@@ -10,6 +10,7 @@ import (
 // TestRecordFindingTxMarksDuplicate 走真实 RecordFindingTx，确认：
 //   - 第一次上报正常落库（status=pending，DuplicateOf=0）；
 //   - 第二次同类别+同资产+同端点（仅 query 不同）被标记 duplicate 并指向第一条。
+//
 // 这是"写入层去重"这一层唯一的验证点 —— 逻辑写错的话，重复条目会静默流进报告。
 func TestRecordFindingTxMarksDuplicate(t *testing.T) {
 	dsn := os.Getenv("ARTEX_PG_DSN")

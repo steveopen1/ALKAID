@@ -34,9 +34,9 @@ func (s *Server) executorCatalog() string {
 		return ""
 	}
 	type entry struct {
-		key   string
-		name  string
-		desc  string
+		key    string
+		name   string
+		desc   string
 		skills []string
 	}
 	var entries []entry

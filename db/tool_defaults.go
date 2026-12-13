@@ -40,9 +40,9 @@ func DefaultContractForCategory(category string) *ToolContract {
 				Kind: "any", RequireScope: true, MaxTargets: 50,
 			},
 			AllowTargetsInScopeOnly: true,
-			DenyArgs:                 []string{"--script", "-exec", "--exec", "--upload", "--shell"},
-			MaxTargets:               50,
-			TimeoutSeconds:           900,
+			DenyArgs:                []string{"--script", "-exec", "--exec", "--upload", "--shell"},
+			MaxTargets:              50,
+			TimeoutSeconds:          900,
 		}
 	case "brute":
 		return &ToolContract{
@@ -59,11 +59,11 @@ func DefaultContractForCategory(category string) *ToolContract {
 				{Flag: "t", Note: "并发数", Risk: "caution"},
 				{Flag: "l", Note: "输出文件", Risk: "benign"},
 			},
-			Target: &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 20},
+			Target:                  &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 20},
 			AllowTargetsInScopeOnly: true,
-			DenyArgs:                 []string{"--script", "-exec", "--exec", "--shell", "--upload"},
-			MaxTargets:               20,
-			TimeoutSeconds:           1800,
+			DenyArgs:                []string{"--script", "-exec", "--exec", "--shell", "--upload"},
+			MaxTargets:              20,
+			TimeoutSeconds:          1800,
 		}
 	case "poc":
 		return &ToolContract{
@@ -81,11 +81,11 @@ func DefaultContractForCategory(category string) *ToolContract {
 				{Flag: "rl", Note: "速率限制", Risk: "caution"},
 				{Flag: "c", Note: "并发数", Risk: "caution"},
 			},
-			Target: &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 100},
+			Target:                  &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 100},
 			AllowTargetsInScopeOnly: true,
-			DenyArgs:                 []string{"--script", "-exec", "--exec", "--shell", "--code", "-code", "--interactsh-server"},
-			MaxTargets:               100,
-			TimeoutSeconds:           1200,
+			DenyArgs:                []string{"--script", "-exec", "--exec", "--shell", "--code", "-code", "--interactsh-server"},
+			MaxTargets:              100,
+			TimeoutSeconds:          1200,
 		}
 	case "proxy":
 		return &ToolContract{
@@ -98,11 +98,11 @@ func DefaultContractForCategory(category string) *ToolContract {
 				{Flag: "l", Note: "上层代理地址", Risk: "caution"},
 				{Flag: "i", Note: "透传规则", Risk: "caution"},
 			},
-			Target: &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 10},
+			Target:                  &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 10},
 			AllowTargetsInScopeOnly: true,
-			DenyArgs:                 []string{"--script", "-exec", "--exec"},
-			MaxTargets:               10,
-			TimeoutSeconds:           600,
+			DenyArgs:                []string{"--script", "-exec", "--exec"},
+			MaxTargets:              10,
+			TimeoutSeconds:          600,
 		}
 	case "recon", "crawler":
 		return &ToolContract{
@@ -113,12 +113,12 @@ func DefaultContractForCategory(category string) *ToolContract {
 				{Flag: "s", Note: "并发", Risk: "caution"},
 				{Flag: "deep", Note: "深度", Risk: "benign"},
 			},
-			Passthrough: []string{"u", "l", "target", "host", "ip", "cidr", "url", "domain", "list"},
-			Target: &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 50},
+			Passthrough:             []string{"u", "l", "target", "host", "ip", "cidr", "url", "domain", "list"},
+			Target:                  &TargetSpec{Kind: "any", RequireScope: true, MaxTargets: 50},
 			AllowTargetsInScopeOnly: true,
-			DenyArgs:                 []string{"--script", "-exec", "--exec", "--shell", "--upload"},
-			MaxTargets:               50,
-			TimeoutSeconds:           900,
+			DenyArgs:                []string{"--script", "-exec", "--exec", "--shell", "--upload"},
+			MaxTargets:              50,
+			TimeoutSeconds:          900,
 		}
 	default: // utility
 		return &ToolContract{
@@ -132,12 +132,12 @@ func DefaultContractForCategory(category string) *ToolContract {
 				{Flag: "o", Note: "输出文件", Risk: "benign"},
 				{Flag: "c", Note: "颜色", Risk: "benign"},
 			},
-			Passthrough: []string{"a", "b", "e", "i", "n", "s", "v", "y", "z", "h", "V", "h"},
-			Target: &TargetSpec{Kind: "any", RequireScope: false, MaxTargets: 0},
+			Passthrough:             []string{"a", "b", "e", "i", "n", "s", "v", "y", "z", "h", "V", "h"},
+			Target:                  &TargetSpec{Kind: "any", RequireScope: false, MaxTargets: 0},
 			AllowTargetsInScopeOnly: false,
-			DenyArgs:                 []string{"--script", "-exec", "--exec", "--shell", "--eval", "-e"},
-			MaxTargets:               0,
-			TimeoutSeconds:           300,
+			DenyArgs:                []string{"--script", "-exec", "--exec", "--shell", "--eval", "-e"},
+			MaxTargets:              0,
+			TimeoutSeconds:          300,
 		}
 	}
 }

@@ -149,7 +149,7 @@ func (s *Server) toolClaimTool() actool.CoreTool {
 			}
 			var req toolAssetClaim
 			if err := json.Unmarshal(in, &req); err != nil {
-				return actool.Errorf("参数格式错误: "+err.Error()), nil
+				return actool.Errorf("参数格式错误: " + err.Error()), nil
 			}
 			asset, err := pg.ToolAssetByID(req.AssetID)
 			if err != nil {
@@ -168,12 +168,12 @@ func (s *Server) toolClaimTool() actool.CoreTool {
 			if req.Contract != nil {
 				parsed, lerr := db.ParseContract(limits)
 				if lerr != nil {
-					return actool.Errorf("平台权限上限解析失败: "+lerr.Error()), nil
+					return actool.Errorf("平台权限上限解析失败: " + lerr.Error()), nil
 				}
 				if verr := db.ValidateContractAgainstLimits(req.Contract, parsed); verr != nil {
-					return actool.Errorf("契约未通过平台校验: "+verr.Error()+
-						"（平台上限：params="+fmt.Sprint(parsed.SortedFlags())+
-						", deny_args="+strings.Join(parsed.DenyArgs, ",")+"）"), nil
+					return actool.Errorf("契约未通过平台校验: " + verr.Error() +
+						"（平台上限：params=" + fmt.Sprint(parsed.SortedFlags()) +
+						", deny_args=" + strings.Join(parsed.DenyArgs, ",") + "）"), nil
 				}
 			}
 			if req.Contract != nil {
@@ -202,7 +202,6 @@ func (s *Server) toolClaimTool() actool.CoreTool {
 			return actool.Result{Content: []llm.ContentBlock{llm.TextBlock(msg)}}, nil
 		})
 }
-
 
 // toolPrepareEnv prepares a tool's runtime environment by downloading a
 // release archive and extracting it into the managed directory.

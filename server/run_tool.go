@@ -84,8 +84,8 @@ func (s *Server) toolRunTool() actool.CoreTool {
 		objSchema(map[string]any{
 			"tool": map[string]any{"type": "string", "description": "外部工具名。"},
 			"args": map[string]any{
-				"type":        "object",
-				"description": "参数字典，键为参数名（不带前导横线）。",
+				"type":                 "object",
+				"description":          "参数字典，键为参数名（不带前导横线）。",
 				"additionalProperties": map[string]any{"type": "string"},
 			},
 			"targets": map[string]any{
@@ -108,7 +108,7 @@ func (s *Server) runToolExec(ctx context.Context, in json.RawMessage, tc *actool
 	}
 	var req runToolArgv
 	if err := json.Unmarshal(in, &req); err != nil {
-		return actool.Errorf("参数格式错误: "+err.Error()), nil
+		return actool.Errorf("参数格式错误: " + err.Error()), nil
 	}
 	toolName := strings.TrimSpace(req.Tool)
 	if toolName == "" {
@@ -132,11 +132,11 @@ func (s *Server) runToolExec(ctx context.Context, in json.RawMessage, tc *actool
 	// ① 合并契约：平台上限 ∩ agent 契约（取更严的一方）
 	limits, err := db.ParseContract(asset.Limits)
 	if err != nil {
-		return actool.Errorf("平台权限上限解析失败: "+err.Error()), nil
+		return actool.Errorf("平台权限上限解析失败: " + err.Error()), nil
 	}
 	contract, err := db.ParseContract(asset.Contract)
 	if err != nil {
-		return actool.Errorf("工具契约解析失败: "+err.Error()), nil
+		return actool.Errorf("工具契约解析失败: " + err.Error()), nil
 	}
 	eff := db.MergeContracts(contract, limits)
 
@@ -180,7 +180,7 @@ func (s *Server) runToolExec(ctx context.Context, in json.RawMessage, tc *actool
 		if merr != nil {
 			s.auditToolRejection(pg, asset, req, argv, taskID, agentKey,
 				"范围校验失败: "+merr.Error())
-			return actool.Errorf("范围校验失败: "+merr.Error()), nil
+			return actool.Errorf("范围校验失败: " + merr.Error()), nil
 		}
 		for _, t := range targets {
 			if !matcher.InScope(t) {

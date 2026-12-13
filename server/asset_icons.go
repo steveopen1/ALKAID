@@ -168,27 +168,27 @@ loop:
 func (s *Server) assetIconImage(w http.ResponseWriter, r *http.Request) {
 	store := s.assetStore()
 	if store == nil {
-		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		http.Error(w, "数据库暂时不可用", http.StatusServiceUnavailable)
 		return
 	}
 	host := strings.TrimSpace(r.PathValue("host"))
 	if host == "" || strings.ContainsAny(host, "\r\n") {
-		http.NotFound(w, r)
+		writeErr(w, 404, "图标不存在")
 		return
 	}
 	if !s.assetIconSigOK(host, r.URL.Query().Get("exp"), r.URL.Query().Get("sig")) {
 		if tok := extractToken(r); tok == "" || !verifyJWT(tok, s.jwtKey) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			http.Error(w, "未授权", http.StatusUnauthorized)
 			return
 		}
 	}
 	data, contentType, err := store.SiteIconData(host)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			http.NotFound(w, r)
+			writeErr(w, 404, "图标不存在")
 			return
 		}
-		http.Error(w, "icon read failed", http.StatusInternalServerError)
+		http.Error(w, "读取图标失败", http.StatusInternalServerError)
 		return
 	}
 	if contentType == "" {

@@ -276,7 +276,7 @@ func TestRetestFixedUpdatesFindingThroughConversation(t *testing.T) {
 	}
 	waitRetestIdle(t, s)
 	f, err := s.m.pg.GetFinding(fid)
-	if err != nil || f.Status != db.FindingFixed || f.Evidence != "original proof" {
+	if err != nil || f.Status != db.FindingPending || f.Evidence != "original proof" {
 		t.Fatalf("fixed finding=%+v err=%v", f, err)
 	}
 	// The new manual status is also accepted by the existing update API.

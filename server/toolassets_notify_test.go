@@ -27,14 +27,14 @@ func TestToolAvailableNoticeCarriesDecisionData(t *testing.T) {
 	for _, want := range []string{
 		"外部工具已可用",
 		"gogo",
-		"scanner",                                              // category: what kind of tool
-		"critical",                                             // risk: how dangerous
-		"gogo.exe -p top2 -t 50 -o json",                       // usage: how to call it
-		"-e",                                                   // disabled capability
-		"--exploit",                                            // disabled capability
+		"scanner",                        // category: what kind of tool
+		"critical",                       // risk: how dangerous
+		"gogo.exe -p top2 -t 50 -o json", // usage: how to call it
+		"-e",                             // disabled capability
+		"--exploit",                      // disabled capability
 		"平台无法拦截它访问越界目标", // scope caveat for advisory tools
-		"run_tool",                                             // the managed call path
-		"不要直接用 Bash",                                            // and why not to bypass it
+		"run_tool",   // the managed call path
+		"不要直接用 Bash", // and why not to bypass it
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("notice missing %q\n---\n%s", want, got)

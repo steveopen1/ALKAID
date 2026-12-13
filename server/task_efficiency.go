@@ -32,7 +32,7 @@ func (s *Server) taskEfficiency(w http.ResponseWriter, r *http.Request) {
 	// 与 SSE 走同一套快照组装：HTTP 首帧 = SSE 第一帧，口径不会分叉。
 	snap, err := s.TaskEfficiencySnapshot(t.ID, t, hours)
 	if err != nil {
-		writeErr(w, 500, "计算执行效率失败: "+err.Error())
+		writeErrRedacted(w, 500, "计算执行效率失败")
 		return
 	}
 	writeJSON(w, 200, snap)

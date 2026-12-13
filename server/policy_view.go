@@ -13,6 +13,7 @@
 //   - 意图 → 产出（yields 边）
 //   - 某意图是否「空转」（没有任何 yields）
 //   - 当前策略阈值是否越界、欠账几轮
+//
 // 前端用这些真实数据 + 状态高亮来表达「谁在推进、谁在空转、谁被约束挡住」。
 package server
 
@@ -47,11 +48,11 @@ type policyViewIntent struct {
 	// ── 探索价值分（可解释调度依据）──
 	// Score 0..100；Factors 逐项说明这些分怎么来的（含负分项）。
 	// 前端用它展示「为什么这条意图排第一」，不用再猜。
-	Score         *int                `json:"score,omitempty"`
-	ScoreDelta    int                 `json:"score_delta,omitempty"`
-	ScorePolicy   string              `json:"score_policy,omitempty"`
-	ScoreFactors  []db.ScoreFactor    `json:"score_factors,omitempty"`
-	ScoreRevision string              `json:"score_revision,omitempty"`
+	Score         *int             `json:"score,omitempty"`
+	ScoreDelta    int              `json:"score_delta,omitempty"`
+	ScorePolicy   string           `json:"score_policy,omitempty"`
+	ScoreFactors  []db.ScoreFactor `json:"score_factors,omitempty"`
+	ScoreRevision string           `json:"score_revision,omitempty"`
 }
 
 type policyViewGoal struct {
@@ -67,11 +68,11 @@ type policyViewConstraint struct {
 }
 
 type policyViewPolicy struct {
-	Policy    string                  `json:"policy"`
-	Label     string                  `json:"label"`
-	Effective agent.PolicyThresholds  `json:"effective"`
-	Override  agent.PolicyThresholds  `json:"override"`
-	Debt      db.PolicyDebtState      `json:"debt"`
+	Policy    string                 `json:"policy"`
+	Label     string                 `json:"label"`
+	Effective agent.PolicyThresholds `json:"effective"`
+	Override  agent.PolicyThresholds `json:"override"`
+	Debt      db.PolicyDebtState     `json:"debt"`
 }
 
 // policyViewStatus 是能算出来的「当前是否处于压力下」。

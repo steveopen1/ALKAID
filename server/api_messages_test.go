@@ -6,9 +6,9 @@
 // 这一轮把这些字面量统一换成中文；这条测试负责防止以后再写回去。
 //
 // 三类出口分开守：
-//   1. writeErr 家族的字面量参数 —— 必须带汉字
-//   2. http.Error / http.NotFound —— 绕过了 writeErr，各自也会吐英文
-//   3. 5xx 里的 err.Error() —— writeErr 不脱敏，拼进去就等于把驱动原文发出去
+//  1. writeErr 家族的字面量参数 —— 必须带汉字
+//  2. http.Error / http.NotFound —— 绕过了 writeErr，各自也会吐英文
+//  3. 5xx 里的 err.Error() —— writeErr 不脱敏，拼进去就等于把驱动原文发出去
 package server
 
 import (

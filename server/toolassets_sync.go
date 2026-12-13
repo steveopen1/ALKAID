@@ -6,7 +6,7 @@
 // 这里把「已认领的工具资产」同步成 tools 表里的 shell 类工具：
 //   - key  = ext_<工具名>
 //   - exec = {dir: <受管目录>}，复用现成的目录扫描注入机制，把该目录下的
-//            可执行文件清单注入 Bash 描述
+//     可执行文件清单注入 Bash 描述
 //   - agents = 默认绑定到 worker / pentest（与现有 arsenal 工具一致）
 //
 // 同时注册 run_tool（受管执行入口）并绑定同样的 agent：外部工具应当走

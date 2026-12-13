@@ -1,8 +1,9 @@
 // tool_assets.go：外部工具资产（上传的攻防二进制）与其执行审计的存取层。
 //
 // 与 tools 表的分工：
-//   tools       —— 平台"能调用什么"的抽象（kind=shell/mcp/http…）
-//   tool_assets —— 磁盘上真实存在的外部二进制及其受管契约
+//
+//	tools       —— 平台"能调用什么"的抽象（kind=shell/mcp/http…）
+//	tool_assets —— 磁盘上真实存在的外部二进制及其受管契约
 //
 // 权限模型：contract_limits 是平台/管理员定义的"最大权限"，contract 是
 // agent 认领后给出的"实际契约"，二者都要校验 contract ⊆ limits。
@@ -91,7 +92,7 @@ func (d *DB) ListToolAssets() ([]*ToolAsset, error) {
 
 // ToolAssetByID loads one asset by id.
 func (d *DB) ToolAssetByID(id int64) (*ToolAsset, error) {
-	a, err := scanToolAsset(d.QueryRow(`SELECT ` + toolAssetCols + ` FROM tool_assets WHERE id=$1`, id))
+	a, err := scanToolAsset(d.QueryRow(`SELECT `+toolAssetCols+` FROM tool_assets WHERE id=$1`, id))
 	if err != nil {
 		return nil, err
 	}
