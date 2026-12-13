@@ -82,7 +82,7 @@ func execRetryDeadlock(exec func() error) error {
 
 func applySchemaWithRetry(ctx context.Context, execer schemaExecer, sleep func(time.Duration)) error {
 	for attempt := 0; ; attempt++ {
-		if _, err := execer.ExecContext(ctx, schemaSQL); err != nil {
+		if err := applySchemaStatements(ctx, execer); err != nil {
 			if !isPostgresDeadlock(err) || attempt >= len(schemaDeadlockRetryDelays) {
 				return err
 			}
@@ -846,4 +846,23 @@ CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_model ON knowledge_chunks(embed_
 		return
 	}
 	_ = d.SetBool("knowledge.vector_available", true)
+}
+
+func applySchemaStatements(ctx context.Context, execer schemaExecer) error {
+	stmts := splitSQLStatements(schemaSQL)
+	for pass := 0; pass < 2; pass++ {
+		for _, stmt := range stmts {
+			if (pass == 0) == isDataStatement(stmt) {
+				continue
+			}
+			if _, err := execer.ExecContext(ctx, stmt); err != nil {
+				head := strings.SplitN(strings.TrimSpace(stmt), "\n", 2)[0]
+				if len(head) > 90 {
+					head = head[:90]
+				}
+				return fmt.Errorf("%w | 语句: %s", err, head)
+			}
+		}
+	}
+	return nil
 }
