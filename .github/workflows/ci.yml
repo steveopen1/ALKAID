@@ -40,4 +40,13 @@ jobs:
       - name: go vet
         run: go vet ./...
       - name: go test
-        run: go test ./... -count=1 -timeout 30m
+        run: go test ./... -count=1 -timeout 30m 2>&1 | tee /tmp/go-test.log
+      # 把失败行写成 annotation：运行日志需要 actions:read 权限，annotation 用只读 token 就能取到。
+      - name: report failures
+        if: failure()
+        run: |
+          set +e
+          grep -aE '^(FAIL|--- FAIL|panic:|.*\.go:[0-9]+:)' /tmp/go-test.log | head -25 | while IFS= read -r line; do
+            echo "::error title=go test::$line"
+          done
+          tail -30 /tmp/go-test.log
