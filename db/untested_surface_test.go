@@ -193,13 +193,13 @@ func TestTaskExplorationPolicyRoundTrip(t *testing.T) {
 	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
 	id := fmt.Sprint(task.ID)
 
-	// 新建任务默认应是 balanced 且四个阈值为 0（= 用档位默认）。
+	// 新建任务默认策略是 default（schema 注释：balanced 曾被当作默认，现已改回原版行为），四个阈值为 0（= 用档位默认）。
 	policy, th, err := d.TaskExplorationPolicy(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if policy != "balanced" {
-		t.Fatalf("新任务默认策略应为 balanced，实际 %q", policy)
+	if policy != "default" {
+		t.Fatalf("新任务默认策略应为 default，实际 %q", policy)
 	}
 	if th.UntestedMinCount != 0 || th.UntestedPct != 0 || th.StaleMinutes != 0 || th.DryRunStreak != 0 {
 		t.Fatalf("新任务阈值应全为 0，实际 %+v", th)

@@ -453,25 +453,7 @@ func TestFindingTrafficUTF8SegmentsAndInheritedWrites(t *testing.T) {
 	if _, err = s.m.traffic.DeleteHost("evidence.local"); err != nil {
 		t.Fatal(err)
 	}
-	result, err := s.toolUpdateFindingReport().Call(ctx, json.RawMessage(fmt.Sprintf(`{"finding_id":%d,"evidence_version":1,"report":"## 证据报告\n\n证据 #%d：已验证完整请求响应
-
-## 漏洞概述
-未授权问题。
-
-## 影响与危害
-可读取业务数据。
-
-## 复现步骤
-### 步骤 1
-构造真实的 GET 请求并发送到目标接口，预期返回 200 状态码与业务数据。
-### 步骤 2
-核对响应体内容，确认未鉴权即可读取敏感字段，实际观察到完整数据回显。
-
-## 证据
-见上方报文。
-
-## 修复建议
-补充鉴权并轮换凭据。"}`, f.NodeID, list.Bindings[0].ID)), nil)
+	result, err := s.toolUpdateFindingReport().Call(ctx, json.RawMessage(fmt.Sprintf(`{"finding_id":%d,"evidence_version":1,"report":"## 证据报告\n\n证据 #%d：已验证完整请求响应\n\n## 漏洞概述\n未授权问题。\n\n## 影响与危害\n可读取业务数据。\n\n## 复现步骤\n### 步骤 1\n构造真实的 GET 请求并发送到目标接口，预期返回 200 状态码与业务数据。\n### 步骤 2\n核对响应体内容，确认未鉴权即可读取敏感字段，实际观察到完整数据回显。\n\n## 证据\n见上方报文：请求与响应均为录制回放中的原始报文，时间戳与主机名一致，可作为该问题确实存在的直接证据。\n\n## 修复建议\n1. 为该接口补充登录态校验与最小权限控制；2. 对返回字段做敏感信息过滤；3. 轮换已泄露的凭据并对历史访问日志做回溯排查。"}`, f.NodeID, list.Bindings[0].ID)), nil)
 	if err != nil || result.IsError {
 		t.Fatal(result, err)
 	}
@@ -480,7 +462,7 @@ func TestFindingTrafficUTF8SegmentsAndInheritedWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	if updated.ReportEvidenceVersion != 1 || updated.EvidenceVersion != 1 {
-		t.Fatal("report did not record the read evidence version")
+		t.Fatalf("report did not record the read evidence version: ev=%d rev=%d result=%v", updated.EvidenceVersion, updated.ReportEvidenceVersion, result)
 	}
 	for _, format := range []string{"md-single", "json", "csv"} {
 		w := req("GET", fmt.Sprintf("/api/exploration/findings/export?scope=selected&ids=%d&format=%s", f.FindingID, format), "")

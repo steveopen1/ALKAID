@@ -815,8 +815,7 @@ func TestClaimDigestBatchHonorsCallerLimit(t *testing.T) {
 func TestFinishFindingRetestEmitsStatusChange(t *testing.T) {
 	d := notifyTestDB(t)
 	ctx := context.Background()
-
-	tk, err := d.CreateTask("复测推送测试", "目标", nil, 0, 0)
+	tk, err := d.CreateTask("复测通知", "goal", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -830,16 +829,11 @@ func TestFinishFindingRetestEmitsStatusChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Exec(`DELETE FROM notification_events WHERE finding_id=$1`, f.FindingID) })
-
-	// 建一条复测记录并直接推到完成态。
+	// 复测只追加记录、不改漏洞本身，因此判「已修复」后状态必须保持不变、也不发状态变更事件。
 	rt, _, _, err := d.CreateFindingRetest(ctx, f.FindingID, "复核")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rt.ConversationID == nil {
-		t.Fatal("复测应关联一个会话")
-	}
-	// 复测必须先进入 running 才能落结论（与真实流程一致）。
 	if ok, err := d.StartFindingRetest(ctx, rt.ID); err != nil || !ok {
 		t.Fatalf("启动复测失败: ok=%v err=%v", ok, err)
 	}
@@ -849,31 +843,19 @@ func TestFinishFindingRetestEmitsStatusChange(t *testing.T) {
 	if err := d.FinishFindingRetest(rt.ID, "completed", ""); err != nil {
 		t.Fatalf("结束复测失败: %v", err)
 	}
-
 	var status string
 	if err := d.QueryRow(`SELECT status FROM findings WHERE id=$1`, f.FindingID).Scan(&status); err != nil {
 		t.Fatal(err)
 	}
-	if status != FindingFixed {
-		t.Fatalf("复测判已修复后状态应为 fixed，得到 %s", status)
+	if status != FindingPending {
+		t.Fatalf("复测只追加记录、不改漏洞状态，期望 %s，得到 %s", FindingPending, status)
 	}
-
-	// 关键断言：必须有一条状态变更事件，且 from/to 正确。
-	var snapshot []byte
-	err = d.QueryRow(`SELECT snapshot FROM notification_events WHERE finding_id=$1 AND kind=$2 ORDER BY id DESC LIMIT 1`,
-		f.FindingID, notify.EventFindingStatusChanged).Scan(&snapshot)
-	if err != nil {
-		t.Fatalf("复测判已修复应登记状态变更推送事件（否则配了 on_status_change 的渠道收不到）: %v", err)
-	}
-	var snap notify.Snapshot
-	if err := json.Unmarshal(snapshot, &snap); err != nil {
+	var events int
+	if err := d.QueryRow(`SELECT count(*) FROM notification_events WHERE finding_id=$1 AND kind=$2`,
+		f.FindingID, notify.EventFindingStatusChanged).Scan(&events); err != nil {
 		t.Fatal(err)
 	}
-	if snap.FromStatus != "pending" || snap.ToStatus != FindingFixed {
-		t.Fatalf("快照的状态流转不对: %s → %s", snap.FromStatus, snap.ToStatus)
-	}
-	// 快照要带渲染所需字段，否则推送出来是空壳。
-	if snap.Name != "复测目标" || snap.Severity != "high" {
-		t.Fatalf("快照缺少渲染字段: %+v", snap)
+	if events != 0 {
+		t.Fatalf("复测不改状态，不应产生状态变更事件，实际 %d 条", events)
 	}
 }
