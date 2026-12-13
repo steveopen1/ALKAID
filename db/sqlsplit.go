@@ -5,17 +5,19 @@ import "strings"
 func splitSQLStatements(src string) []string {
 	var out []string
 	var cur strings.Builder
-	dollar := ""
+	inDollar := false
+	dollarTag := ""
 	runes := []rune(src)
 	for i := 0; i < len(runes); i++ {
 		c := runes[i]
-		if dollar != "" {
+		if inDollar {
 			cur.WriteRune(c)
 			if c == '$' {
-				tag := "$" + dollar + "$"
-				tail := string(runes[i-len([]rune(tag))+1 : i+1])
-				if tail == tag {
-					dollar = ""
+				tail := "$" + dollarTag + "$"
+				r := []rune(tail)
+				if i-len(r)+1 >= 0 && string(runes[i-len(r)+1:i+1]) == tail {
+					inDollar = false
+					dollarTag = ""
 				}
 			}
 			continue
@@ -77,7 +79,8 @@ func splitSQLStatements(src string) []string {
 				j++
 			}
 			if j < len(runes) && runes[j] == '$' {
-				dollar = string(runes[i+1 : j])
+				inDollar = true
+				dollarTag = string(runes[i+1 : j])
 				cur.WriteString(string(runes[i : j+1]))
 				i = j
 				continue
