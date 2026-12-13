@@ -304,7 +304,7 @@ func TestFindingWorkflowReporterBindsBeforeWritingReport(t *testing.T) {
 	if err := json.Unmarshal([]byte(list), &summary); err != nil || summary.Version != 1 {
 		t.Fatal(list, err)
 	}
-	workflowCall(t, ctx, workflowTool(t, tools, "update_finding_report"), map[string]any{"finding_id": f.NodeID, "evidence_version": summary.Version, "report": "## Local report\n\nVerified baseline and proof using saved evidence.\n\n## 漏洞概述\n未授权问题。\n\n## 影响与危害\n可读取业务数据。\n\n## 复现步骤\n### 步骤 1\n构造并发送请求，预期返回业务数据。\n### 步骤 2\n核对响应，确认未鉴权可读。\n\n## 证据\n见上方报文。\n\n## 修复建议\n补充鉴权并轮换凭据。"}, false)
+	workflowCall(t, ctx, workflowTool(t, tools, "update_finding_report"), map[string]any{"finding_id": f.NodeID, "evidence_version": summary.Version, "report": "## Local report\n\nVerified baseline and proof using saved evidence.\n\n## 漏洞概述\n未授权问题。\n\n## 影响与危害\n可读取业务数据。\n\n## 复现步骤\n### 步骤 1\n构造真实的 GET 请求并发送到目标接口，预期返回 200 状态码与业务数据。\n### 步骤 2\n核对响应体内容，确认未鉴权即可读取敏感字段，实际观察到完整数据回显。\n\n## 证据\n见上方报文。\n\n## 修复建议\n补充鉴权并轮换凭据。"}, false)
 	updated, err := pg.GetFinding(f.FindingID)
 	if err != nil || updated.ReportEvidenceVersion != summary.Version || updated.EvidenceVersion != summary.Version {
 		t.Fatal("report did not cover post-binding version", updated, err)
