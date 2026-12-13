@@ -4,6 +4,30 @@
 
 版本命名：**ALKAID <主版本>.<次版本>.<修订号>**，Git Tag 为 **v<同版本号>**。
 
+## [0.3.7] - 2026-12-13
+
+本版修掉「全新数据库起不来」这一硬缺陷，并整体移除知识库模块。
+
+### Fixed
+
+- **全新数据库无法初始化**：`schema.sql` 里的数据修正语句（如 `UPDATE findings SET vulnclass=…`）按文件顺序排在建表语句之前，整段一次 `Exec` 时新库执行到第一句就报 `relation "findings" does not exist`，后续建表全部被跳过——换机器、新部署、CI 用干净库都起不来，此前从未被验证过。改为把 schema 按语句切分后**分两遍执行**（先 DDL，再数据修正），逐句执行还会把出错语句带进错误信息。
+- **schema 切分器不支持 `$$` 函数体**：首版用空字符串表示「不在 dollar 引用内」，于是 `$$…$$` 形式的触发器函数被切成普通语句，函数体内的分号成了语句边界，新库报 `unterminated dollar-quoted string`。改用独立布尔标记 + 标签串。
+- **6 个测试用例与实际语义脱节**（CI 从不跑测试，长期无人发现）：
+  - 复测 4 个用例仍断言「判已修复 → status=fixed」，而 12-10 起复测已改为**只追加记录、不改漏洞**：改为断言状态不变，并新增「不得产生状态变更通知」断言；
+  - 流量绑定开关默认改开后，用例仍断言「默认关」；
+  - `config` 的 DSN 优先级用例未清 `SVC_PG_DSN`，外部环境变量会让它必然失败。
+- **两处错误信息不合规**：站点图标的 `http.Error/http.NotFound` 固定吐英文（改为中文 `writeErr`）；任务执行效率接口把 `err.Error()` 原样回给前端（改为脱敏文案）。
+
+### Removed
+
+- **知识库模块整体移除**：删 `knowledge/` 包（分块/嵌入/抽取/服务）、`server/knowledge.go`、`db/knowledge.go`、`agent/tools_knowledge.go`；删 13 条 `/api/knowledge*` 路由与上传的 32MiB 请求体例外；删 `search_knowledge` / `list_knowledge_categories` 两个 agent 工具与 `ToolSet.kb` 注入；删 `db.Open` 里的 pgvector 探测与 `knowledge_chunks` 建表（不再有「语义检索不可用则降级关键词」分支）；`schema.sql` 删三张 knowledge 表及其索引与触发器；前端删 `/system/knowledge` 页面、侧边栏入口、图标配色、i18n 词表、mock 分支与 8 个 api 方法。线上库同步 `DROP TABLE` 并清理 `settings` 里的 `knowledge.*`。
+- 请求体白名单、路由契约测试、`route_contract_test.go` 中相关知识库条目一并清除。
+
+### 升级说明
+
+- 本版**无需手工迁移**：启动时自动按两遍方式应用 schema；知识库表会在升级后由部署方按需 `DROP`（若沿用旧库且希望立即释放空间）。
+- 升级后 `settings` 里不再有 `knowledge.*` 键；前端侧边栏不再有「知识库」入口。
+
 ## [0.3.6] - 2026-12-13
 
 本版收敛「报告作业」与「流量证据」两条链路的结构性缺陷，并把提示词、设置读写、前端轮询从"散落各处"改成单一入口。
