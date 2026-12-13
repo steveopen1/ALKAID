@@ -7,7 +7,7 @@
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
-当前版本 **0.3.5** · Git Tag **v0.3.5**
+当前版本 **0.3.6** · Git Tag **v0.3.6**
 
 > **设计重点**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关、
@@ -29,22 +29,20 @@
 
 ---
 
-## 最近更新（v0.3.5）
+## 最近更新（v0.3.6）
 
 > 为保护测试数据，公开仓库**不包含任何界面截图**；本地运行时界面会展示你自己任务的数据。
 
 | 变更 | 说明 |
 | --- | --- |
-| **报告作业化** | 每个漏洞一份持久化报告作业（`finding_report_jobs`）：发现入库同事务建作业、租约领取、失败 30/60/90s 退避重试、证据版本变化自动淘汰重写；报告不达标进「待补证」且不覆盖正式正文 |
-| **报告作业可见** | 任务「总览」显示 `完成 / 待完善 / 待补证 / 生成中 / 失败` 与「批量补齐报告」；漏洞详情页头显示作业状态、可重试/取消 |
-| **复测闭环** | 复测只追加记录、不改原始概览/复现/证据；新增「复测过程」同级 tab；批量复测按 worker 数队列调度 |
-| **拦截与审批合并** | 「拦截规则 / 资产拦截」并入「审批记录」侧边栏，统一为「拦截与审批」；待审批意图支持跨任务汇总 |
-| **交付报告下线** | 移除任务级 docx/Markdown 交付报告链路（生成、模板、报告设置、交付中心报告页），交付收敛到单漏洞报告 + 复测闭环 |
-| **仓库清理** | 清理源码与文档中的历史状态注释和外部产品引用，删除失效文档与无引用组件 |
-| **发现模块修复** | 「原始上报」改为真正查 `findings` 表：409 条上报全量可见（此前合并组折叠只剩 331 条，任务 17 的 186 条只显示 131 条） |
-| **AI 分析下线** | 移除详情页「AI 分析」入口（与 Auto Agent / 调整报告 语义重叠，且依赖的独立 LLM 链路不可用）；「风险分析 / 修复建议」改为回退解析报告正文 |
-
-
+| **报告闸门改结构校验** | 占位判定不再全文匹配「省略」，改为章节齐全 + 步骤 ≥2 + 单步信息量 + 必须有预期/实际；「省略 Token 头」这类正当手法不再被误拦 |
+| **HTTP 漏洞必须带流量** | `report_finding` 按复现步骤判定 HTTP 类，缺 `traffic_refs` 直接拒绝并给出下一步指引；`no_traffic_reason` 可声明豁免（原因写入 evidence 供审计） |
+| **历史流量回填** | 新增回填工具，254 条评估 → 152 条写入成功（0 失败）；有流量证据的漏洞从 148 提升到 303（74%） |
+| **报告作业并发修复** | 并发上限从"每轮领取条数"改为全局约束：此前回填时 running 一度堆到 62 个，现在稳定在 2 |
+| **发现列表两处显示 bug** | 「共 409 条却暂无数据」与「底部多挂一个空态」——取行与判空收敛到 `pickRows`/`rowsEmpty`，组件层再兜一层 |
+| **提示词外置** | 21 段提示词（约 3.6 万字符）迁到 `prompts/*.md`，编译期内嵌 + `ARTEX_PROMPT_DIR` 运行时覆盖 |
+| **前端轮询统一** | 统一轮询入口 + 标签页隐藏时暂停：隐藏 20 秒的 `/api` 请求从 44 降到 **0**，恢复可见自动继续 |
+| **设置读写守卫 / 一键测试库** | 新增键漏读或漏写会被测试拦住；`scripts/test-with-db.sh` 让 350 个测试在没有现成库时也能跑 |
 
 ## 目录
 
@@ -75,7 +73,7 @@
 调用工具执行、记录事实、确认漏洞、沉淀证据，最后产出可交付的报告。它不是"一个聊天框套几个扫描器"，
 而是一台带**全局资产图 + 任务探索图**双图状态机、可中断可审批可复盘的自主执行引擎。
 
-`ALKAID` 从 0.1.x 迭代到 0.3.5，围绕「可自托管、可审批、可编排、可交付」持续演进：
+`ALKAID` 从 0.1.x 迭代到 0.3.6，围绕「可自托管、可审批、可编排、可交付」持续演进：
 以双图引擎为底座，补齐场景编排、意图审核、自定义执行者、证据驱动交付、报告作业化与复测闭环，
 形成一条从目标输入到交付物产出的完整链路。
 
@@ -117,9 +115,9 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.5/artex-0.3.5-linux-amd64.deploy.tar.gz
-tar xzf artex-0.3.5-linux-amd64.deploy.tar.gz
-sudo bash install.sh --server artex-0.3.5-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.6/artex-0.3.6-linux-amd64.deploy.tar.gz
+tar xzf artex-0.3.6-linux-amd64.deploy.tar.gz
+sudo bash install.sh --server artex-0.3.6-linux-amd64.deploy.tar.gz
 ```
 
 `install.sh --server` 会：安装 PostgreSQL 与运行依赖 → 幂等创建 `artex` 库/账号（密码随机生成，
@@ -163,12 +161,12 @@ Releases 提供 5 个平台的 zip，以及 linux-amd64 一键部署包：
 
 | 产物 | 平台 | 说明 |
 | --- | --- | --- |
-| `artex-0.3.5-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
-| `artex-0.3.5-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
-| `artex-0.3.5-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
-| `artex-0.3.5-darwin-amd64.zip` | macOS Intel | 免安装 |
-| `artex-0.3.5-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
-| `artex-0.3.5-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
+| `artex-0.3.6-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
+| `artex-0.3.6-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
+| `artex-0.3.6-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
+| `artex-0.3.6-darwin-amd64.zip` | macOS Intel | 免安装 |
+| `artex-0.3.6-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
+| `artex-0.3.6-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
 | `SHA256SUMS` | — | 覆盖全部 zip 与 linux-amd64 部署包 |
 
 Linux / macOS 解压后：
@@ -400,7 +398,7 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 与 `播报流`（逐条原文）。时间轴用轻量投影端点 `GET /api/exploration/timeline`，
 不含 payload 正文（819 节点的任务正文均值 1.2KB，带正文每轮轮询即 1MB）。
 
-### 4.3 证据驱动交付（内置 合并能力）
+### 4.3 证据驱动交付
 
 传统扫描器报告的通病是"复现步骤靠模型补写"。本版本把证据链做成**强制可追溯**：
 
@@ -420,6 +418,9 @@ ReviewRunner 轮询（15s tick + 唤醒）做 LLM 预审，只写 `pass` / `revi
 - **幂等种子**：内置 agent、提示词、工具绑定、触发器、Skill 可见性在启动时幂等播种；UI 修改不会被重启覆盖。
 - **崩溃恢复**：任务归档/恢复有阶段日志；自更新有暂存件、冒烟测试与三次启动回滚。
 - **数据边界**：文件工具限制在任务目录；`.dockerignore` 排除密钥与导出包；导出配置默认不含 LLM Key。
+- **提示词可外置**：内置 agent 的系统提示词正文在 `prompts/*.md`，`//go:embed` 编译进单二进制；把 `ARTEX_PROMPT_DIR` 指向目录即可用同名 md 覆盖（无需重新编译，重启生效）。
+- **测试库一键起**：`scripts/test-with-db.sh` 在无库时自动拉起 `docker-compose.test.yml` 的 PostgreSQL 并跑 `go test ./...`，有库时用 `SVC_TEST_PG_DSN` 复用，避免"没库就整片 skip"。
+- **设置读写守卫**：`settingsPayload()` 与 `settingsPatch` 的键做双向一致性测试，新增开关漏了读或写会直接测试失败。
 
 ---
 
