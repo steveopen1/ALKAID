@@ -285,3 +285,46 @@ transcript 分轮统计（同一意图 #3372）：
 | 3 | 3 | 82,094 | 52,992 | 2,170 |
 
 第 2 轮 input 里有 130K 命中缓存，证实确实在续用上一轮上下文而不是从零开始。
+
+### 7.5 心跳静置守卫（2026-12-14 深夜）
+
+**问题**：planner 心跳是无条件按 `plan_heartbeat_seconds`（默认 60s）触发的。worker 正在长跑
+（一次 nmap/大批量请求要几分钟）、没有任何边沿事件时，planner 仍每 60s 空转一轮——这一轮既派不出
+意图（槽位没空或方向已覆盖），又平白烧掉一次模型调用。
+
+**改法**：心跳加「静置守卫」，判据用 `lastAct`（任何 activity 都会 `e.touch` 刷新它）：
+
+```go
+func shouldSkipHeartbeat(lastActivity, lastRound int64, interval time.Duration, now time.Time) bool {
+	if lastRound == 0 || now.Sub(time.Unix(lastRound, 0)) >= heartbeatReviewEvery*interval {
+		return false // 兜底周期复查
+	}
+	if lastActivity == 0 {
+		return false
+	}
+	return now.Sub(time.Unix(lastActivity, 0)) < interval
+}
+```
+
+**为什么要 `lastRound` 兜底**：只看 `lastAct` 有个反向漏洞——worker 陷入「持续有活动但毫无进展」
+的空转（反复重试同一个失败请求、循环打转）时，`lastAct` 永远新鲜，心跳因此永不触发，planner
+再没机会去 `kill_work` 掉它。所以加一条硬兜底：距上次**真正跑过**的规划 ≥ `heartbeatReviewEvery`
+（=10）个间隔时，无视活动新鲜度强制放行一轮。
+
+`lastRound` 只在 `runRound` 真正跑完一轮后更新；提前 return 的守卫（暂停/终态/待审/槽位满/goalless）
+都是纯 Go、不调模型，不算「跑过」，不更新是对的。
+
+**实测（task48，`plan_heartbeat_seconds=15`，worker_count=2）**：
+
+```
+23:36:16 worker 领取意图 #3378        ← 开始干活
+23:36:32 规划中…(heartbeat 触发)      ← 任务起 16s 的首次心跳，正常
+23:37:26 规划完成
+23:39:57 规划中…(heartbeat 触发)      ← 间隔 151s ≈ 10×15s 的周期复查兜底
+23:40:23 规划完成
+```
+
+23:37:26 → 23:39:57 之间 **151 秒零规划轮**。改动前这里应该出现约 10 次心跳规划。
+跳过本身是 Debug 级日志（`xlog.Debugf`），INFO 里看不到，所以日志里「跳过」计数为 0 属预期。
+
+单测：`server/heartbeat_skip_test.go` 七条边界（含「恰好等于间隔」的 `<` vs `>=` 分界）+ 倍数合理性检查。

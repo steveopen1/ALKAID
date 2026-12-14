@@ -942,6 +942,33 @@ func plannerHeartbeatInterval(t *Task) time.Duration {
 	return time.Duration(db.NormalizeHeartbeat(t.PlanHeartbeatSeconds)) * time.Second
 }
 
+// heartbeatReviewEvery 是心跳周期复查的兜底倍数：无论有多少活动，至少每隔
+// heartbeatReviewEvery × interval 放行一轮真规划。
+//
+// 为什么需要：静置守卫只看 lastAct，而 worker 的每次工具调用都会刷新它。
+// 一个陷入「持续有活动但毫无进展」的 worker（反复重试同一个失败请求、循环打转）
+// 会让 lastAct 永远新鲜，心跳因此永不触发，planner 再没机会去 kill 它。
+// 取 10（默认 interval=60s → 10 分钟）比任何合理的单条意图都长，又远短于任务超时。
+const heartbeatReviewEvery = 10
+
+// shouldSkipHeartbeat 判定本轮心跳是否该跳过（纯函数，便于测试）。
+//
+// 规则：心跳是兜底通道，只在「确实没有进展」时才有意义。
+//   - 距上次真实规划 ≥ heartbeatReviewEvery×interval → 不跳过（强制周期复查）
+//   - 距上次 activity < interval → 跳过（有进展，本轮无意义）
+//   - 否则 → 不跳过（真的静置了，兜底）
+//
+// lastActivity/lastRound 为 unix 秒，0 表示从未发生（按「需要跑」处理）。
+func shouldSkipHeartbeat(lastActivity, lastRound int64, interval time.Duration, now time.Time) bool {
+	if lastRound == 0 || now.Sub(time.Unix(lastRound, 0)) >= heartbeatReviewEvery*interval {
+		return false // 太久没真正规划过：兜底放行
+	}
+	if lastActivity == 0 {
+		return false // 从未有过活动：让它跑
+	}
+	return now.Sub(time.Unix(lastActivity, 0)) < interval
+}
+
 // resetPlannerTimer 安全重臂一个可能已触发的 Timer(标准 Stop→drain→Reset 模式)。
 func resetPlannerTimer(timer *time.Timer, d time.Duration) {
 	if !timer.Stop() {
@@ -980,6 +1007,9 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 	// 触发第一轮规划。之后每次唤醒(边沿/心跳)都重臂 = 距上次任意规划触发的时长。
 	heartbeat := time.NewTimer(interval)
 	defer heartbeat.Stop()
+	// lastRound 记最近一轮**真正跑了**的规划时刻（unix 秒）。心跳的静置守卫靠它
+	// 兜住「worker 一直有活动但毫无进展」的空转，见 shouldSkipHeartbeat。
+	var lastRound int64
 
 	// 连续 planner 失败计数。planner 一直出错(LLM 配置坏了 / 网络不通 / 上层持续
 	// 5xx)时,任务会永远停在 running —— 而 running 的任务占着并发槽,开启并发上限后
@@ -1146,6 +1176,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		}
 		// 本轮规划成功（met 或正常完成）→ 失败计数清零。
 		plannerFail.reset()
+		lastRound = time.Now().Unix()
 		e.touch(t.ID)
 	}
 
@@ -1167,6 +1198,20 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 				}
 			}
 			// 【增强·P-REVIEW·S3】止
+			// 静置守卫：心跳是**兜底**通道，只在「确实没有进展」时才有意义。
+			//
+			// 之前它是无条件按 interval 触发：worker 正在长跑（一次 nmap/大批量请求要几分钟）、
+			// 没有任何边沿事件时，planner 仍每 interval 空转一轮 —— 而这一轮既派不出意图
+			// （槽位没空/方向已覆盖），又平白烧掉一次模型调用。
+			//
+			// 判据用 lastAct（任何 activity 都会 e.touch 刷新它），而不是「心跳 timer 被重臂过」：
+			// timer 只在**唤醒**时重臂，不代表有进展。距离上次 activity 不足一个 interval 说明
+			// 有活干，本轮跳过；超过则说明真的静置了，照常兜底。
+			if shouldSkipHeartbeat(e.LastActivity(t.ID), lastRound, interval, time.Now()) {
+				xlog.Debugf("[engine] task %s planner 心跳跳过：距上次活动 < %s，说明有进展", t.ID, interval)
+				resetPlannerTimer(heartbeat, interval)
+				continue
+			}
 			// 周期兜底:死锁兜底 + 唤醒去监督飞行中的 worker(steer/kill) + 周期复查。
 			runRound("heartbeat")
 		}
