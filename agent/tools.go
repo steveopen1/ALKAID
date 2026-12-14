@@ -1468,12 +1468,35 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 
 // intentItem 是 add_intent / add_review_intent 批量/单条的一条探索方向（公共字段，§2.3）。
 // TargetExecutor 只在送审路径（proposed=true）生效：建议执行器 key → payload.pending_executor。
+// complexityDesc 是 add_intent 里 complexity 字段的说明。写成「怎么判断」而不是
+// 「枚举值」，因为模型只有明确判据才会稳定填写；留空也合法（沿用按角色默认）。
+const complexityDesc = "可选：这条意图需要多深的推理。simple=机械执行（枚举路径/批量采集/按已知 payload 打点，不需要临场推演）；deep=需要推理（绕过对抗、WAF 假响应判别、多步利用链、协议/编码变形）。留空=按角色默认。朴素枚举一律标 simple——标错成 deep 只是慢，标错成 simple 会降低质量。"
+
+// normalizeComplexity 白名单化 complexity：只认 simple/deep，其它（含空）当未声明。
+// 不做"猜测式纠错"（比如把 medium 映射成 deep）：意图级调参错了会直接影响执行质量，
+// 宁可当成未声明，让按角色的默认兜住。
+func normalizeComplexity(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "simple":
+		return "simple"
+	case "deep":
+		return "deep"
+	default:
+		return ""
+	}
+}
+
 type intentItem struct {
 	Summary        string            `json:"summary"`
 	AssetIDs       []json.RawMessage `json:"asset_ids"`
 	ParentIDs      []json.RawMessage `json:"parent_ids"`
 	Priority       int               `json:"priority"`
 	TargetExecutor string            `json:"target_executor"`
+	// Complexity 让 planner 声明这条意图需要多深的推理程度：simple | deep（空=未声明，
+	// 沿用按角色的默认）。执行侧据此选 LLM profile / 思考开关，见 engine.pickComplexityProfile。
+	// 存在理由：worker 一半的活是机械枚举（不需要推理）、一半是需要对抗推演（需要），
+	// 按角色一刀切必然一半浪费一半不足。
+	Complexity string `json:"complexity"`
 }
 
 // createIntent 是 add_intent / add_review_intent 的公协作建内核（ALKAID 增强·审核流 PR1，§2.3）：
@@ -1546,6 +1569,9 @@ func (t *ToolSet) createIntent(it intentItem, proposed bool, origin string, extr
 		}
 	}
 	payload := map[string]any{"summary": it.Summary}
+	if cx := normalizeComplexity(it.Complexity); cx != "" {
+		payload["complexity"] = cx
+	}
 	for k, v := range extraPayload {
 		payload[k] = v // 调用方白名单字段（pending_executor/replaces/review_reason）
 	}
@@ -1607,11 +1633,13 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 					"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "本方向要测试/攻击的目标资产 id（list_assets 返回的资产 id）。"},
 					"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "父级锚点 id（已存在的 fact/finding 节点 id）。"},
 					"priority":   intp("优先级 0-10，默认5"),
+					"complexity": str(complexityDesc),
 				}, "summary")},
 			"summary":    str("[单条] 一句话描述这个探索方向：做什么+为什么。已写清方向即可，不依赖资产 id。"),
 			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "本方向要测试/攻击的【目标资产 id】（**尽量传**，0/1/多个；是 list_assets 返回的资产 id，不是探索节点 id）：这条探索方向针对哪些资产（站点/接口/参数/主机等）。只要方向围绕某些具体资产就务必传上——它是「这条探索打哪些目标」的结构化标记，用于覆盖去重、把意图连入资产链路。仅当纯全局侦察、确实没有具体目标资产时才留空。"},
 			"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "父级锚点 id（可选，0/1/多个）：本方向由哪些【已确认的事实(fact)/发现(finding)】综合得出。**只能填已存在的 fact/finding 节点 id,不能填意图/目标/提示**——意图必须锚在已确认知识上,发现驱动而非凭空规划。多个事实共同产生一个新意图就传多个;顶层全新侦察方向请留空（会自动挂到任务起点 origin fact）。"},
 			"priority":   intp("优先级 0-10，默认5"),
+			"complexity": str(complexityDesc),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {

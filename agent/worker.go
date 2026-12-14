@@ -515,6 +515,29 @@ func (w *Worker) ExecuteWithMessage(ctx context.Context, name string, taskID int
 	return w.execute(ctx, name, taskID, as, ts, intent, hooks, emit, enr, notifyFinding, strings.TrimSpace(requestID), strings.TrimSpace(message))
 }
 
+// intentComplexity 读意图 payload 的 complexity（simple|deep）。只认这两个值：
+// planner 写错/不写时返回空，让按角色的默认兜住——意图级调参错了直接影响质量，
+// 宁可不覆盖。与 tools.go 的 normalizeComplexity 保持同一白名单。
+func intentComplexity(intent *db.Node) string {
+	if intent == nil || len(intent.Payload) == 0 {
+		return ""
+	}
+	var p struct {
+		Complexity string `json:"complexity"`
+	}
+	if json.Unmarshal(intent.Payload, &p) != nil {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(p.Complexity)) {
+	case "simple":
+		return "simple"
+	case "deep":
+		return "deep"
+	default:
+		return ""
+	}
+}
+
 func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.AssetStore, ts *db.ExplorationStore, intent *db.Node, hooks harness.HookRunner, emit func(db.Activity), enr EnrichTrigger, notifyFinding func(int64, string), requestID, message string) (harness.TerminalReason, WriteCounts, error) {
 	tsx := NewToolSet(ts, name)
 	tsx.SetFindingRecorder(w.findingRecorder)
@@ -625,7 +648,17 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	opts.NonStreaming = w.nonStreaming()                     // 该 profile 选非流式时走 Provider.Complete
 	opts.MaxTokens = w.maxTokens()                           // 0 = 不发上限,由服务端默认值决定
 	opts.Thinking, opts.ReasoningEffort = w.thinking()       // 按角色覆盖思考开关(""=跟随 profile)
-	if hooks != nil {                                        // typed-nil guard: only set when concrete (avoids harness panic)
+	// 意图级复杂度覆盖角色默认：planner 在 add_intent 里标了 simple/deep 时以它为准。
+	// 理由是角色粒度太粗——worker 一半的活是机械枚举（不需要推理），一半需要对抗推演。
+	// simple → 显式关（实测单轮快约 40%）；deep → 显式开（保留推理能力）。
+	if cx := intentComplexity(intent); cx != "" {
+		if cx == "simple" {
+			opts.Thinking, opts.ReasoningEffort = "disabled", ""
+		} else {
+			opts.Thinking, opts.ReasoningEffort = "enabled", ""
+		}
+	}
+	if hooks != nil { // typed-nil guard: only set when concrete (avoids harness panic)
 		opts.Hooks = hooks
 	}
 	if w.tx != nil { // persist raw LLM conversation; one file per worked intent
