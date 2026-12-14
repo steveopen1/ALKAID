@@ -97,6 +97,12 @@ type QueryInput struct {
 	// with no tool calls, the agent is nudged to keep working until ~90% of the
 	// budget (output tokens), stopping early on diminishing returns.
 	TokenBudget int
+	// Thinking / ReasoningEffort are per-run overrides forwarded to every model
+	// call's CompletionRequest. "" inherits the provider config; Thinking
+	// "disabled" (with ReasoningEffort "off") turns reasoning off for this run.
+	// The host uses this to let each agent role override the profile-wide setting.
+	Thinking        string
+	ReasoningEffort string
 	// EscalateMaxTokens, when true, first retries a max_tokens truncation with a
 	// raised output cap (64k) before falling back to resume-recovery.
 	EscalateMaxTokens bool
@@ -794,6 +800,9 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 		Tools:           schemas,
 		MaxTokens:       l.maxTokens(),
 		Temperature:     l.in.Temperature,
+		// Per-role thinking override (see QueryInput): "" inherits the provider.
+		Thinking:        l.in.Thinking,
+		ReasoningEffort: l.in.ReasoningEffort,
 	}
 	if l.in.NonStreaming {
 		return l.completeAndExecute(req)

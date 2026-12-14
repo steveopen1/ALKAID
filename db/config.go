@@ -495,6 +495,9 @@ type Agent struct {
 	RunSecs          int    `json:"run_seconds"`       // worker 单次运行墙钟上限(秒);0=不限制
 	WebSearch        bool   `json:"web_search"`        // 是否启用网络搜索(受系统全局开关门控)
 	InteractiveShell bool   `json:"interactive_shell"` // 是否启用交互式 shell(持久 PTY 会话工具族)
+	// ThinkingMode 该角色的思考开关覆盖：''=跟随 LLM 配置(默认)；'enabled'=强制开启；
+	// 'disabled'=强制关闭。见 db/schema.sql 的同名列注释。
+	ThinkingMode string `json:"thinking_mode"`
 	WrapupPrompt     string `json:"wrapup_prompt"`     // 收尾提示词(超时/步数耗尽时的 settlement 提示);空=用代码内置默认
 	WrapupMaxTurns   int    `json:"wrapup_max_turns"`  // 收尾阶段自身的轮数预算;0=用代码内置默认(按 agent)
 	// 任务级超时收尾词(与 per-run 两套;仅 worker/planner 用);空/0=用代码内置默认。
@@ -512,13 +515,13 @@ type Agent struct {
 	// 【增强·P-EXEC·D10】止
 }
 
-const agentCols = `id,key,name,COALESCE(description,''),role,builtin,enabled,COALESCE(max_turns,0),COALESCE(run_seconds,600),COALESCE(web_search,false),COALESCE(interactive_shell,false),COALESCE(wrapup_prompt,''),COALESCE(wrapup_max_turns,0),COALESCE(task_timeout_wrapup_prompt,''),COALESCE(task_timeout_wrapup_max_turns,0),COALESCE(trigger_run_mode,'serial'),COALESCE(trigger_merge_mode,'all'),COALESCE(trigger_max_parallel,5),llm_profile_id,COALESCE(executor_key,'')` // 【增强·P-EXEC·D10】尾部加 executor_key
+const agentCols = `id,key,name,COALESCE(description,''),role,builtin,enabled,COALESCE(max_turns,0),COALESCE(run_seconds,600),COALESCE(web_search,false),COALESCE(interactive_shell,false),COALESCE(wrapup_prompt,''),COALESCE(wrapup_max_turns,0),COALESCE(task_timeout_wrapup_prompt,''),COALESCE(task_timeout_wrapup_max_turns,0),COALESCE(trigger_run_mode,'serial'),COALESCE(trigger_merge_mode,'all'),COALESCE(trigger_max_parallel,5),llm_profile_id,COALESCE(executor_key,''),COALESCE(thinking_mode,'')` // 尾部：executor_key(P-EXEC·D10) + thinking_mode(按角色思考开关)
 
 func scanAgent(sc interface{ Scan(...any) error }) (*Agent, error) {
 	var a Agent
 	var prof sql.NullInt64 // llm_profile_id 可空:未绑定时为 NULL
 	// 【增强·P-EXEC·D10】Scan 尾部加 executor_key（agentCols 已 COALESCE('') 兜底空串）
-	err := sc.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.Role, &a.Builtin, &a.Enabled, &a.MaxTurns, &a.RunSecs, &a.WebSearch, &a.InteractiveShell, &a.WrapupPrompt, &a.WrapupMaxTurns, &a.TaskTimeoutWrapupPrompt, &a.TaskTimeoutWrapupMaxTurns, &a.TriggerRunMode, &a.TriggerMergeMode, &a.TriggerMaxParallel, &prof, &a.ExecutorKey)
+	err := sc.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.Role, &a.Builtin, &a.Enabled, &a.MaxTurns, &a.RunSecs, &a.WebSearch, &a.InteractiveShell, &a.WrapupPrompt, &a.WrapupMaxTurns, &a.TaskTimeoutWrapupPrompt, &a.TaskTimeoutWrapupMaxTurns, &a.TriggerRunMode, &a.TriggerMergeMode, &a.TriggerMaxParallel, &prof, &a.ExecutorKey, &a.ThinkingMode)
 	if err == nil && prof.Valid {
 		v := prof.Int64
 		a.LLMProfileID = &v
@@ -744,6 +747,26 @@ func (d *DB) SetAgentWebSearch(key string, on bool) error {
 // (持久 PTY 会话) tool family + Bash 提示词联动(见 docs/交互式shell设计.md §14.2).
 func (d *DB) SetAgentInteractiveShell(key string, on bool) error {
 	_, err := d.Exec(`UPDATE agents SET interactive_shell=$1 WHERE key=$2`, on, key)
+	return err
+}
+
+// NormalizeThinkingMode clamps a thinking-mode override to the whitelist the DB
+// CHECK constraint allows, so an unexpected value can never fail the UPDATE.
+// Unknown values fall back to "" (follow the LLM profile) — the safe default.
+func NormalizeThinkingMode(mode string) string {
+	switch mode {
+	case "enabled", "disabled":
+		return mode
+	default:
+		return ""
+	}
+}
+
+// SetAgentThinkingMode stores a per-role thinking override: ''=follow the LLM
+// profile (default), 'enabled'/'disabled'=force it. See db/schema.sql's column
+// comment for why this is per-role rather than profile-wide.
+func (d *DB) SetAgentThinkingMode(key, mode string) error {
+	_, err := d.Exec(`UPDATE agents SET thinking_mode=$1 WHERE key=$2`, NormalizeThinkingMode(mode), key)
 	return err
 }
 

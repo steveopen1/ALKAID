@@ -55,10 +55,11 @@ type Planner struct {
 	// 建任务时原子写入，运行中无修改入口；每轮现读保持与其它 resolver 同风格）
 	taskPromptFn func() string
 	// 【增强·P-TPL·A4】止
-	nonStreamingFn func() bool // resolver: use non-streaming (Complete) path? (nil = streaming)
-	noaEnabledFn   func() bool // resolver: use experimental noa compaction? (nil = off)
-	maxTokensFn    func() int  // resolver: per-reply output cap (nil/0 = send no cap)
-	compactor      *Compactor  // cold-node compaction (§7); nil = disabled
+	nonStreamingFn func() bool                      // resolver: use non-streaming (Complete) path? (nil = streaming)
+	noaEnabledFn   func() bool                      // resolver: use experimental noa compaction? (nil = off)
+	maxTokensFn    func() int                       // resolver: per-reply output cap (nil/0 = send no cap)
+	thinkingFn     func() (thinking, effort string) // resolver: per-role thinking override (nil = follow profile)
+	compactor      *Compactor                       // cold-node compaction (§7); nil = disabled
 	// 【增强·审核流 PR1】planner 侧审核流回调：每轮 Plan 注入 ToolSet。
 	notifyReview    func(taskID int64)      // §2.6：送审成功唤醒 ReviewRunner（nil = 只靠 60s ticker 兜底）
 	reviewEnabledFn func(taskID int64) bool // §2.4：任务级审核总开关即时解析（nil = 不校验）
@@ -125,6 +126,18 @@ func (p *Planner) SetNoaEnabled(fn func() bool) { p.noaEnabledFn = fn }
 // SetMaxTokens wires a resolver for the per-reply output cap. nil/unset or 0 =
 // send no cap and let the endpoint decide. Read per run, like nonStreaming.
 func (p *Planner) SetMaxTokens(fn func() int) { p.maxTokensFn = fn }
+
+// SetThinking wires a per-run resolver for this role's thinking override
+// ("" = follow profile, "enabled"/"disabled"; effort "off" suppresses the effort
+// field). nil/unset keeps the profile-wide setting.
+func (p *Planner) SetThinking(fn func() (thinking, effort string)) { p.thinkingFn = fn }
+
+func (p *Planner) thinking() (thinking, effort string) {
+	if p.thinkingFn == nil {
+		return "", ""
+	}
+	return p.thinkingFn()
+}
 
 func (p *Planner) maxTokens() int {
 	if p.maxTokensFn == nil {
@@ -664,6 +677,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if p.proxyAddrFn != nil {
 		proxyAddr = p.proxyAddrFn()
 	}
+	// 按角色的思考开关覆盖（agents.thinking_mode）："" 跟随 profile。
+	thinkingType, thinkingEffort := p.thinking()
 	opts := agentcore.Options{
 		Provider:        p.prov,
 		SystemPrompt:    system,
@@ -697,9 +712,11 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		// 命中【本轮】步数预算→ SDK 跑收尾:把本轮已想清楚的结论落地(该派的 add_intent、
 		// 能证的 prove_goal、串行链记 TodoWrite),而非停止规划——planner 之后仍会被反复唤醒。
 		// clamped(被任务 deadline 夹逼)时改用 PromptByReason(见 wrapupSettlementForTask)。
-		Settlement:   settle,
-		NonStreaming: p.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
-		MaxTokens:    p.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		Settlement:      settle,
+		NonStreaming:    p.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
+		MaxTokens:       p.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		Thinking:        thinkingType,     // 按角色覆盖思考开关(""=跟随 profile)
+		ReasoningEffort: thinkingEffort,
 	}
 	if p.hooksFn != nil {
 		opts.Hooks = p.hooksFn()

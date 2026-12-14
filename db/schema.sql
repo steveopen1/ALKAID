@@ -983,6 +983,19 @@ ALTER TABLE agents ADD CONSTRAINT agents_executor_key_ck
 -- 部分唯一索引：同一 executor_key 只能被一个 agent 声明（内置 agent 禁止声明，S2 三层校验兜底）
 CREATE UNIQUE INDEX IF NOT EXISTS idx_agents_executor_key ON agents(executor_key)
     WHERE executor_key IS NOT NULL;
+-- ═══ 思考开关按角色覆盖（agents.thinking_mode）═══
+-- 背景：llm_profiles 的 thinking_type/reasoning_effort 是整条链路的默认值，
+-- 但实测 worker 的 output 99% 是思考正文，且延迟主要由 output 决定（output 每
+-- 100 token ≈ +0.94s，input 每 1K 仅 +47ms）。不同角色的推理需求差别很大：
+-- planner 要多步决策，worker 只是执行一条已拆解好的意图。一刀切要么浪费要么伤效果。
+-- 语义（三态）：
+--   ''         = 跟随 LLM 配置（默认，存量行为完全不变）
+--   'enabled'  = 强制开启（强度仍由 LLM 配置决定）
+--   'disabled' = 强制关闭（连同 reasoning_effort 一起不发送，见 llm 包实现）
+ALTER TABLE agents ADD COLUMN IF NOT EXISTS thinking_mode TEXT NOT NULL DEFAULT '';
+ALTER TABLE agents DROP CONSTRAINT IF EXISTS agents_thinking_mode_ck;
+ALTER TABLE agents ADD CONSTRAINT agents_thinking_mode_ck
+    CHECK (thinking_mode IN ('', 'enabled', 'disabled'));
 DROP TRIGGER IF EXISTS trg_agents_upd ON agents;
 CREATE TRIGGER trg_agents_upd BEFORE UPDATE ON agents
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

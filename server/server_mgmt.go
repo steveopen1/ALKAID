@@ -390,6 +390,8 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		TriggerMaxParallel *int    `json:"trigger_max_parallel"`
 		// 【增强·P-EXEC·U7】执行器标识：缺省=不动；""=清除；非空=声明（K18 仅自定义 agent）
 		ExecutorKey *string `json:"executor_key"`
+		// 思考开关按角色覆盖：缺省=不动；""=跟随 LLM 配置；"enabled"/"disabled"=强制。
+		ThinkingMode *string `json:"thinking_mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -469,6 +471,20 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := pg.SetAgentExecutorKey(a.Key, ek); err != nil { // 既有 setter（config.go:543）：格式/内置校验+NULLIF 清除
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+	}
+	// 思考开关按角色覆盖：缺省=不动；""/"enabled"/"disabled"=写入。
+	// 非法值直接 400，而不是静默回落成 ""——静默会把用户「想关」变成「跟随」，
+	// 表面保存成功但行为没变，最难排查。
+	if req.ThinkingMode != nil {
+		mode := strings.TrimSpace(*req.ThinkingMode)
+		if mode != "" && mode != "enabled" && mode != "disabled" {
+			writeErr(w, 400, `thinking_mode 只能是 ""(跟随配置)、"enabled" 或 "disabled"`)
+			return
+		}
+		if err := pg.SetAgentThinkingMode(a.Key, mode); err != nil {
 			writeErrRedacted(w, 500, err.Error())
 			return
 		}

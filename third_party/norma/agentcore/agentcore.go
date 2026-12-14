@@ -204,6 +204,15 @@ type Options struct {
 	// full response arrives rather than incrementally. Zero value = streaming.
 	NonStreaming bool
 
+	// Thinking / ReasoningEffort override the provider's thinking settings for
+	// every model call in this agent run. "" inherits the provider config.
+	// Thinking "disabled" (paired with ReasoningEffort "off") disables reasoning
+	// for this agent — used to give a role (e.g. worker) a cheaper, faster profile
+	// than the task-wide LLM setting. Note: only model calls made by this agent are
+	// affected; compaction/summarization calls use their own switch.
+	Thinking        string
+	ReasoningEffort string
+
 	// Deps optionally overrides side-effect boundaries (testing/advanced use).
 	Deps harness.QueryDeps
 }
@@ -517,6 +526,8 @@ func (s *Session) Prompt(ctx context.Context, input string) iter.Seq2[harness.Ev
 		TokenBudget:        s.opts.TokenBudget,
 		EscalateMaxTokens:  s.opts.EscalateMaxTokens,
 		NonStreaming:       s.opts.NonStreaming,
+		Thinking:           s.opts.Thinking,
+		ReasoningEffort:    s.opts.ReasoningEffort,
 	}
 	if s.writer != nil {
 		in.Recorder = s.writer

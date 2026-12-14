@@ -71,11 +71,11 @@ func (p *openaiResponsesProvider) buildBody(req CompletionRequest, stream bool) 
 		Stream:          stream,
 		Store:           false, // stateless: full history sent each call
 	}
-	// reasoning.effort is the Responses equivalent of reasoning_effort. A
-	// per-request "disabled" (compaction's summary call) suppresses it; otherwise
-	// send it only when configured.
-	if req.Thinking != "disabled" && p.cfg.ReasoningEffort != "" {
-		body.Reasoning = &orReasoning{Effort: p.cfg.ReasoningEffort}
+	// reasoning.effort is the Responses equivalent of reasoning_effort. Shares the
+	// same per-request override semantics as the chat-completions provider
+	// (see effectiveThinking): a role-level "disabled" sends no effort at all.
+	if _, effort := effectiveThinking(p.cfg, req); effort != "" {
+		body.Reasoning = &orReasoning{Effort: effort}
 	}
 	for _, t := range req.Tools {
 		body.Tools = append(body.Tools, orTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: t.InputSchema})

@@ -225,15 +225,14 @@ func (p *openaiProvider) ConfiguredThinkingType() string {
 }
 
 func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, error) {
-	// A non-empty per-request override (req.Thinking) wins over Config.ThinkingType.
-	thinkingType := p.cfg.ThinkingType
-	if req.Thinking != "" {
-		thinkingType = req.Thinking
-	}
-	// The request is in thinking mode when either a thinking type is set (a
-	// `thinking` body field goes out) or a reasoning effort is configured — the
-	// same providers that then demand reasoning_content be echoed back.
-	thinking := thinkingType != "" || p.cfg.ReasoningEffort != ""
+	thinkingType, effort := effectiveThinking(p.cfg, req)
+	// Echo reasoning_content back only while reasoning is actually ON. An explicit
+	// "disabled" is reasoning-off too, so it must not be treated as thinking mode.
+	thinking := thinkingType == "enabled" || effort != ""
+	// NOTE on the two "off" modes (see effectiveThinking): "disabled" still emits an
+	// explicit thinking.type="disabled" (compaction's contract), while the per-role
+	// "off" emits neither field — that is the portable way to disable reasoning for
+	// models that reject an explicit "disabled" with HTTP 400.
 
 	msgs := toOpenAIMessages(joinSystem(req.System), req.Messages)
 	msgs = sanitizeOpenAIMessages(msgs, thinking)
@@ -261,7 +260,7 @@ func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, 
 	if thinkingType != "" {
 		body.Thinking = &oaThinking{Type: thinkingType}
 	}
-	body.ReasoningEffort = p.cfg.ReasoningEffort // omitempty drops it when unset
+	body.ReasoningEffort = effort // omitempty drops it when unset
 	for _, t := range req.Tools {
 		var ot oaTool
 		ot.Type = "function"

@@ -215,6 +215,43 @@ func (r *taskLLMRuntime) maxTokens() int {
 	return cfg.MaxTokens
 }
 
+// thinking resolves this role's thinking override (agents.thinking_mode).
+// Read per run so an Agent-level change applies without rebuilding the agent.
+func (r *taskLLMRuntime) thinking() (string, string) {
+	return r.s.agentThinkingMode(r.agentKey)
+}
+
+// agentThinkingMode is the single place that maps an agent's stored
+// thinking_mode to the (thinking, effort) pair handed to the LLM request.
+// A lookup failure degrades to "follow the profile" — never to a forced state.
+func (s *Server) agentThinkingMode(key string) (string, string) {
+	if s.m.pg == nil {
+		return "", ""
+	}
+	a, err := s.m.pg.GetAgentByKey(key)
+	if err != nil || a == nil {
+		return "", ""
+	}
+	return thinkingModePair(a.ThinkingMode)
+}
+
+// thinkingModePair converts a stored thinking_mode into the request override pair.
+// Unknown values degrade to "follow the profile" so a stale row can never force
+// an unintended mode.
+func thinkingModePair(mode string) (string, string) {
+	switch db.NormalizeThinkingMode(mode) {
+	case "disabled":
+		// 按角色「关闭思考」用裸关（两个字段都不发），而不是显式 disabled：
+		// MiniMax 等模型会对显式 thinking.type="disabled" 直接回 400。
+		// effort 一并置空，否则残留的强度会让多数网关重新打开思考。
+		return "off", "off"
+	case "enabled":
+		return "enabled", ""
+	default:
+		return "", ""
+	}
+}
+
 func parseTaskID(id string) (int64, error) {
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || n <= 0 {
@@ -606,6 +643,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	wk.SetCompactionWindowResolver(workerRuntime.CompactionWindow)
 	wk.SetNonStreaming(workerRuntime.nonStreaming) // 按任务当前激活 profile 的流式开关(每轮读)
 	wk.SetMaxTokens(workerRuntime.maxTokens)       // 同上,输出上限也跟随当前激活 profile
+	wk.SetThinking(workerRuntime.thinking)         // 思考开关按 Agent 清单覆盖(""=跟随 profile)
 	wk.SetNoaEnabled(s.m.NoaCompactionEnabled)     // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
 	wk.SetRunTimeout(time.Duration(s.agentRunSeconds("worker")) * time.Second)
 	wk.SetProxy(proxy, s.m.ProxyCACert())
@@ -619,6 +657,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	pl.SetCompactionWindowResolver(plannerRuntime.CompactionWindow)
 	pl.SetNonStreaming(plannerRuntime.nonStreaming)
 	pl.SetMaxTokens(plannerRuntime.maxTokens)
+	pl.SetThinking(plannerRuntime.thinking)
 	pl.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
 	pl.SetKillWork(s.engine.KillWork)
 	pl.SetSteerWork(s.engine.SteerWork)
@@ -714,6 +753,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	main.SetCompactionWindowResolver(mainRuntime.CompactionWindow)
 	main.SetNonStreaming(mainRuntime.nonStreaming)
 	main.SetMaxTokens(mainRuntime.maxTokens)
+	main.SetThinking(mainRuntime.thinking)
 	main.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
 	main.SetProxy(proxy, s.m.ProxyCACert())
 	main.SetProxyProvider(s.m.ProxyAddr)
@@ -769,6 +809,7 @@ func (s *Server) workerForTaskSlot(t *Task, slot WorkerSlot) (*agent.Worker, err
 	worker.SetCompactionWindowResolver(runtime.CompactionWindow)
 	worker.SetNonStreaming(runtime.nonStreaming)
 	worker.SetMaxTokens(runtime.maxTokens)
+	worker.SetThinking(runtime.thinking)
 	worker.SetNoaEnabled(s.m.NoaCompactionEnabled)
 	worker.SetRunTimeout(time.Duration(s.agentRunSeconds("worker")) * time.Second)
 	worker.SetProxy(proxy, s.m.ProxyCACert())

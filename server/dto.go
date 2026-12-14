@@ -671,7 +671,9 @@ type AgentDTO struct {
 	RunSecs          int    `json:"run_seconds"`
 	WebSearch        bool   `json:"web_search"`
 	InteractiveShell bool   `json:"interactive_shell"`
-	LLMProfileID     *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
+	// 思考开关按角色覆盖：""=跟随 LLM 配置；"enabled"/"disabled"=强制。
+	ThinkingMode string `json:"thinking_mode"`
+	LLMProfileID *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
 	// 【增强·P-EXEC·U5】执行器标识（K18：仅自定义 agent；空=行为不变 K23）——列表/详情 DTO 都要带，
 	// 否则建任务抽屉的种子执行器下拉（filter a.executor_key）永远为空（m05023 bug）
 	ExecutorKey string `json:"executor_key,omitempty"`
@@ -698,6 +700,7 @@ func agentDTO(a *db.Agent) AgentDTO {
 		RunSecs:            a.RunSecs,
 		WebSearch:          a.WebSearch,
 		InteractiveShell:   a.InteractiveShell,
+		ThinkingMode:       a.ThinkingMode,
 		LLMProfileID:       a.LLMProfileID,
 		ExecutorKey:        a.ExecutorKey,
 		TriggerRunMode:     a.TriggerRunMode,

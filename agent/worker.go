@@ -98,6 +98,10 @@ type Worker struct {
 	// maxTokensFn resolves the per-reply output cap in tokens, on the same
 	// per-run basis. nil or 0 = send no cap and let the endpoint decide.
 	maxTokensFn func() int
+	// thinkingFn resolves this role's thinking override for the run: ""
+	// follows the LLM profile, "disabled"/"enabled" force it. Read per run like
+	// nonStreaming so an Agent-level change applies without a restart.
+	thinkingFn func() (thinking, effort string)
 }
 
 // WorkerSessionID returns the stable transcript key used by a worker intent.
@@ -165,6 +169,19 @@ func (w *Worker) maxTokens() int {
 		return 0
 	}
 	return w.maxTokensFn()
+}
+
+// SetThinking wires a per-run resolver for this role's thinking override. The
+// first return is the thinking switch ("" = follow profile, "enabled", or
+// "disabled"), the second the effort override ("off" suppresses it). nil/unset
+// keeps the profile-wide setting, i.e. today's behaviour.
+func (w *Worker) SetThinking(fn func() (thinking, effort string)) { w.thinkingFn = fn }
+
+func (w *Worker) thinking() (thinking, effort string) {
+	if w.thinkingFn == nil {
+		return "", ""
+	}
+	return w.thinkingFn()
 }
 
 // SetConstraintInject wires a resolver deciding whether this task's operation
@@ -607,6 +624,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	opts.Compaction = compactionConfig(w.compactionWindow()) // long tool-heavy runs stay within the window
 	opts.NonStreaming = w.nonStreaming()                     // 该 profile 选非流式时走 Provider.Complete
 	opts.MaxTokens = w.maxTokens()                           // 0 = 不发上限,由服务端默认值决定
+	opts.Thinking, opts.ReasoningEffort = w.thinking()       // 按角色覆盖思考开关(""=跟随 profile)
 	if hooks != nil {                                        // typed-nil guard: only set when concrete (avoids harness panic)
 		opts.Hooks = hooks
 	}

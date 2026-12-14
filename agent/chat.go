@@ -40,6 +40,10 @@ type ChatAgent struct {
 	nonStreamingFn func() bool  // resolver: use non-streaming (Complete) path? (nil = streaming)
 	noaEnabledFn   func() bool  // resolver: use experimental noa compaction? (nil = off)
 	maxTokensFn    func() int   // resolver: per-reply output cap (nil/0 = send no cap)
+	// thinkingFn resolves a per-agent thinking override by agent key: "" follows
+	// the profile, "enabled"/"disabled" force it. ChatAgent serves many agent keys
+	// from one instance, so the key is passed in rather than baked into the agent.
+	thinkingFn func(agentKey string) (thinking, effort string)
 }
 
 func NewChatAgent(prov llm.Provider, model, workDir string, tx *transcript.Store, window int) *ChatAgent {
@@ -66,6 +70,20 @@ func (c *ChatAgent) maxTokens() int {
 		return 0
 	}
 	return c.maxTokensFn()
+}
+
+// SetThinking wires a per-agent thinking override resolver. The resolver is
+// called with the conversation's agent key because this instance serves many
+// agents. nil/unset keeps the profile-wide setting.
+func (c *ChatAgent) SetThinking(fn func(agentKey string) (thinking, effort string)) {
+	c.thinkingFn = fn
+}
+
+func (c *ChatAgent) thinking(agentKey string) (thinking, effort string) {
+	if c.thinkingFn == nil {
+		return "", ""
+	}
+	return c.thinkingFn(agentKey)
 }
 
 // SetProxy points the chat agent's WebFetch/Bash at the recording proxy plus the
@@ -152,6 +170,8 @@ func (c *ChatAgent) chat(ctx context.Context, agentKey, sessionID, message strin
 	if c.proxyAddrFn != nil {
 		proxyAddr = c.proxyAddrFn()
 	}
+	// 按 agent 的思考开关覆盖（agents.thinking_mode）："" 跟随 profile。
+	thinkingType, thinkingEffort := c.thinking(agentKey)
 	opts := agentcore.Options{
 		Provider:        c.prov,
 		SystemPrompt:    system,
@@ -185,9 +205,11 @@ func (c *ChatAgent) chat(ctx context.Context, agentKey, sessionID, message strin
 		ToolOutputDir: filepath.Join(sessionWorkDir, "cmd-output"),
 		// 命中预算(步数)→ SDK 跑收尾:输出一句总结。Prompt 与收尾轮数按本 agent key 后台可编辑
 		// (自定义 agent 各自一份;留空/0 用通用默认:10 轮)。
-		Settlement:   wrapupSettlement(agentKey, nil),
-		NonStreaming: c.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
-		MaxTokens:    c.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		Settlement:      wrapupSettlement(agentKey, nil),
+		NonStreaming:    c.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
+		MaxTokens:       c.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		Thinking:        thinkingType,     // 按 agent 覆盖思考开关(""=跟随 profile)
+		ReasoningEffort: thinkingEffort,
 	}
 	if c.guard != nil {
 		opts.Hooks = c.guard.Hooks()

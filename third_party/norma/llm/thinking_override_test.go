@@ -112,3 +112,49 @@ func TestOpenAIPerRequestThinkingOverride(t *testing.T) {
 		t.Fatalf("empty override should inherit config, got %q", thinkingType(m2))
 	}
 }
+
+// TestOpenAIPerRoleThinkingOffOmitsBothFields pins the "off" contract used by the
+// per-role Agent override: neither thinking.type NOR reasoning_effort may be sent.
+// An explicit "disabled" is NOT portable — MiniMax-M3.1-Flash and friends reject it
+// with HTTP 400 — so a role-level "turn reasoning off" must emit neither field.
+func TestOpenAIPerRoleThinkingOffOmitsBothFields(t *testing.T) {
+	stub := sse(`data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}`, ``, `data: [DONE]`, ``)
+	req := CompletionRequest{Thinking: "off", ReasoningEffort: "off", Messages: []Message{UserText("hi")}}
+	raw, m := captureReq(t, Config{Format: FormatOpenAI, ThinkingType: "enabled", ReasoningEffort: "high"}, req, stub)
+	if got := thinkingType(m); got != "" {
+		t.Fatalf("off must omit thinking.type, got %q", got)
+	}
+	if _, ok := m["reasoning_effort"]; ok {
+		t.Fatalf("off must omit reasoning_effort, body=%s", raw)
+	}
+}
+
+// TestOpenAIDisabledDropsEffort proves "disabled" still sends the explicit switch
+// (compaction's contract) but no longer leaks a configured reasoning_effort — the
+// old code emitted thinking.type=disabled + reasoning_effort=high, which re-enables
+// reasoning on most gateways.
+func TestOpenAIDisabledDropsEffort(t *testing.T) {
+	stub := sse(`data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}`, ``, `data: [DONE]`, ``)
+	req := CompletionRequest{Thinking: "disabled", Messages: []Message{UserText("hi")}}
+	raw, m := captureReq(t, Config{Format: FormatOpenAI, ThinkingType: "enabled", ReasoningEffort: "high"}, req, stub)
+	if got := thinkingType(m); got != "disabled" {
+		t.Fatalf("thinking.type should be disabled, got %q", got)
+	}
+	if _, ok := m["reasoning_effort"]; ok {
+		t.Fatalf("disabled must not carry reasoning_effort, body=%s", raw)
+	}
+}
+
+// TestOpenAIEnabledKeepsProfileEffort: forcing thinking on leaves the profile's
+// effort alone (the role only controls the switch, not the strength).
+func TestOpenAIEnabledKeepsProfileEffort(t *testing.T) {
+	stub := sse(`data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}`, ``, `data: [DONE]`, ``)
+	req := CompletionRequest{Thinking: "enabled", Messages: []Message{UserText("hi")}}
+	_, m := captureReq(t, Config{Format: FormatOpenAI, ThinkingType: "disabled", ReasoningEffort: "medium"}, req, stub)
+	if got := thinkingType(m); got != "enabled" {
+		t.Fatalf("thinking.type should be enabled, got %q", got)
+	}
+	if got := m["reasoning_effort"]; got != "medium" {
+		t.Fatalf("enabled should keep the profile effort, got %v", got)
+	}
+}

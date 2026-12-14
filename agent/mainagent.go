@@ -48,6 +48,7 @@ type MainAgent struct {
 	nonStreamingFn func() bool                            // resolver: use non-streaming (Complete) path? (nil = streaming)
 	noaEnabledFn   func() bool                            // resolver: use experimental noa compaction? (nil = off)
 	maxTokensFn    func() int                             // resolver: per-reply output cap (nil/0 = send no cap)
+	thinkingFn     func() (thinking, effort string)       // resolver: per-role thinking override (nil = follow profile)
 }
 
 // SetNoaEnabled wires a resolver deciding whether runs use the experimental noa
@@ -64,6 +65,18 @@ func (m *MainAgent) nonStreaming() bool { return m.nonStreamingFn != nil && m.no
 // SetMaxTokens wires a resolver for the per-reply output cap. nil/unset or 0 =
 // send no cap and let the endpoint decide. Read per run, like nonStreaming.
 func (m *MainAgent) SetMaxTokens(fn func() int) { m.maxTokensFn = fn }
+
+// SetThinking wires a per-run resolver for this role's thinking override
+// ("" = follow profile, "enabled"/"disabled"; effort "off" suppresses effort).
+// nil/unset keeps the profile-wide setting.
+func (m *MainAgent) SetThinking(fn func() (thinking, effort string)) { m.thinkingFn = fn }
+
+func (m *MainAgent) thinking() (thinking, effort string) {
+	if m.thinkingFn == nil {
+		return "", ""
+	}
+	return m.thinkingFn()
+}
 
 func (m *MainAgent) maxTokens() int {
 	if m.maxTokensFn == nil {
@@ -142,6 +155,8 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	if m.proxyAddrFn != nil {
 		proxyAddr = m.proxyAddrFn()
 	}
+	// 按角色的思考开关覆盖（agents.thinking_mode）："" 跟随 profile。
+	thinkingType, thinkingEffort := m.thinking()
 	opts := agentcore.Options{
 		Provider:        m.prov,
 		SystemPrompt:    system,
@@ -171,9 +186,11 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		Compaction:            compactionConfig(m.compactionWindow()), // long chats stay within the window
 		Todos:                 actool.NewTodoStore(),                  // 会话级临时待办（TodoWrite），纯规划用，退出即丢
 		// 命中预算(步数)→ SDK 跑收尾:向用户输出一句进展总结。Prompt 与收尾轮数可后台编辑(默认 10 轮)。
-		Settlement:   wrapupSettlement("mainagent", nil),
-		NonStreaming: m.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
-		MaxTokens:    m.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		Settlement:      wrapupSettlement("mainagent", nil),
+		NonStreaming:    m.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
+		MaxTokens:       m.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		Thinking:        thinkingType,     // 按角色覆盖思考开关(""=跟随 profile)
+		ReasoningEffort: thinkingEffort,
 	}
 	if m.hooksFn != nil {
 		opts.Hooks = m.hooksFn()

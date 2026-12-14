@@ -76,6 +76,8 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [llmProfiles, setLlmProfiles] = React.useState<NonNullable<AgentDetail["llm_profiles"]>>([]);
   const [webSearch, setWebSearch] = React.useState(false);
   const [interactiveShell, setInteractiveShell] = React.useState(false);
+  // "" = 跟随 LLM 配置；"enabled"/"disabled" = 本角色强制覆盖。
+  const [thinkingMode, setThinkingMode] = React.useState<"" | "enabled" | "disabled">("");
   const [wrapup, setWrapup] = React.useState("");
   const [wrapupDefault, setWrapupDefault] = React.useState("");
   const [wrapupTurns, setWrapupTurns] = React.useState("0");
@@ -128,6 +130,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         setLlmProfiles(d.llm_profiles ?? []);
         setWebSearch(!!d.agent?.web_search);
         setInteractiveShell(!!d.agent?.interactive_shell);
+        setThinkingMode((d.agent?.thinking_mode as "" | "enabled" | "disabled") ?? "");
         setWrapup(d.wrapup_prompt ?? "");
         setWrapupDefault(d.wrapup_default ?? "");
         setWrapupTurns(String(d.wrapup_max_turns ?? 0));
@@ -222,9 +225,12 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       }
       if (showWebSearch) patch.web_search = webSearch;
       if (showInteractiveShell) patch.interactive_shell = interactiveShell;
-      // 【增强·P-EXEC·U7】起 —— executor_key 透传（空串=清除，K23 不设置则行为不变；仅自定义 agent 生效）
-      patch.executor_key = executorKey.trim();
-      // 【增强·P-EXEC·U7】止
+      if (showThinking) patch.thinking_mode = thinkingMode;
+      // executor_key 只对自定义 agent 下发：内置 agent 的 setter 会以
+      // 「内置 agent 不可设置 executor_key」拒绝整条更新，把同一次保存里的
+      // web_search / thinking_mode 等一起带崩成 500（该字段本来也只在自定义
+      // agent 的表单里展示，无条件发送纯属声明与实际不符）。
+      if (!detail?.agent?.builtin) patch.executor_key = executorKey.trim();
       await api.saveAgentConfig(agentKey, patch);
       toast.success("已保存运行配置（立即生效）");
       reload();
@@ -303,6 +309,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const showInteractiveShell = agentKey !== "goals";
   // 每个 agent(含 goals/mainagent)都跑在某个 LLM 上,故「默认模型」绑定对所有 agent 开放。
   const showLLM = true;
+  // 思考开关只对真正做推理的角色开放：goals 是一次性的目标拆解，mainagent 是对话助手，
+  // 两者都不该被这里的「执行效率」调优影响。worker/planner/自定义执行器开放。
+  const showThinking = agentKey !== "goals" && agentKey !== "mainagent";
   // triggers (P3) only attach to custom agents.
   const isCustom = !!detail && !detail.agent?.builtin;
 
@@ -320,7 +329,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       {/* 配置 + 提示词 */}
       <TabsContent value="prompt" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <div className="grid gap-4">
-          {(showLLM || showConfig || showWebSearch || showInteractiveShell) && (
+          {(showLLM || showConfig || showWebSearch || showInteractiveShell || showThinking) && (
             <div className="grid gap-3 rounded-md border p-3">
               {showLLM && (
                 <div className="grid gap-1.5">
@@ -347,6 +356,33 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     <span className="text-muted-foreground max-w-md text-xs">
                       为该 Agent 绑定固定 LLM 配置（点「保存配置」生效）。优先级：Agent 绑定 &gt; 任务/会话指定 &gt;
                       全局激活。
+                    </span>
+                  </div>
+                </div>
+              )}
+              {showThinking && (
+                <div className="grid gap-1.5 border-t pt-3">
+                  <Label htmlFor="thinking-mode" className="text-xs">
+                    思考（Thinking）
+                  </Label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Select
+                      value={thinkingMode || "__follow__"}
+                      onValueChange={(v) => setThinkingMode(v === "__follow__" ? "" : (v as "enabled" | "disabled"))}
+                    >
+                      <SelectTrigger id="thinking-mode" className="h-8 w-72">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__follow__">跟随 LLM 配置</SelectItem>
+                        <SelectItem value="enabled">强制开启</SelectItem>
+                        <SelectItem value="disabled">强制关闭</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <span className="text-muted-foreground max-w-md text-xs">
+                      按角色覆盖 LLM 配置里的思考开关。关闭后不再发送 thinking
+                      与推理强度字段（对不支持显式关闭的模型也安全），
+                      单轮延迟明显下降，代价是复杂判断可能变差；不确定就保持「跟随」。点「保存配置」生效。
                     </span>
                   </div>
                 </div>

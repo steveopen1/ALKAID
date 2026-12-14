@@ -59,19 +59,16 @@ func (p *anthropicProvider) buildBody(req CompletionRequest, stream bool) ([]byt
 	if maxTok == 0 {
 		maxTok = 8192
 	}
-	// Effective thinking mode: a non-empty per-request override (req.Thinking)
-	// wins over Config.ThinkingType. Thinking-type content blocks may be replayed
-	// only when thinking is actively "enabled"; any other mode (incl. "disabled")
-	// strips them so Anthropic does not reject the request.
-	thinkingType := p.cfg.ThinkingType
-	thinkingEnabled := thinkingType != ""
-	if req.Thinking != "" {
-		thinkingType = req.Thinking
-		thinkingEnabled = req.Thinking == "enabled"
-	}
+	// Effective thinking mode: per-request overrides win over the profile config
+	// (see effectiveThinking for the "disabled" semantics). Thinking-type content
+	// blocks may be replayed only when thinking is actively enabled; any other mode
+	// (incl. disabled) strips them so Anthropic does not reject the request.
+	thinkingType, effort := effectiveThinking(p.cfg, req)
+	// Replayed thinking blocks are only valid while thinking is actively enabled.
+	inThinkingMode := thinkingType == "enabled"
 	body := anthropicReq{
 		Model:         p.cfg.Model,
-		Messages:      mergeAdjacentSameRole(filterThinkingBlocks(req.Messages, thinkingEnabled)),
+		Messages:      mergeAdjacentSameRole(filterThinkingBlocks(req.Messages, inThinkingMode)),
 		MaxTokens:     maxTok,
 		Temperature:   req.Temperature,
 		StopSequences: req.Stop,
@@ -84,8 +81,8 @@ func (p *anthropicProvider) buildBody(req CompletionRequest, stream bool) ([]byt
 	if thinkingType != "" {
 		body.Thinking = &anthropicThinking{Type: thinkingType}
 	}
-	if p.cfg.ReasoningEffort != "" {
-		body.OutputConfig = &anthropicOutputConfig{Effort: p.cfg.ReasoningEffort}
+	if effort != "" {
+		body.OutputConfig = &anthropicOutputConfig{Effort: effort}
 	}
 	return json.Marshal(body)
 }

@@ -198,6 +198,42 @@ func ThinkingTypeOf(p Provider) string {
 	return ""
 }
 
+// effectiveThinking resolves the final (thinking.type, reasoning_effort) pair for one
+// request, applying the per-request overrides over the provider config.
+//
+// Two distinct "off" semantics — they are NOT interchangeable:
+//   - Thinking "disabled": send an EXPLICIT thinking.type="disabled" (and drop the
+//     effort). This is the existing contract compaction relies on, and the right
+//     choice for providers known to accept the field.
+//   - Thinking "off": send NEITHER thinking.type NOR reasoning_effort. Some models
+//     (MiniMax-M3.1-Flash and friends) reject an explicit "disabled" with HTTP 400,
+//     so omitting both fields is the only portable way to turn reasoning off. The
+//     per-role Agent override resolves to this.
+func effectiveThinking(cfg Config, req CompletionRequest) (thinkingType, effort string) {
+	thinkingType = cfg.ThinkingType
+	effort = cfg.ReasoningEffort
+
+	switch req.Thinking {
+	case "off":
+		// Portable "no reasoning": send neither field.
+		return "", ""
+	case "disabled":
+		thinkingType = "disabled"
+		effort = "" // an effort alongside thinking-off would re-enable it
+	case "enabled":
+		thinkingType = "enabled"
+	}
+
+	// Per-request effort override: "off" suppresses the field entirely.
+	if req.ReasoningEffort == "off" {
+		effort = ""
+	} else if req.ReasoningEffort != "" {
+		effort = req.ReasoningEffort
+	}
+
+	return thinkingType, effort
+}
+
 // SummarizeThinking returns the thinking switch a pure-summarization call
 // should use with provider p.
 //

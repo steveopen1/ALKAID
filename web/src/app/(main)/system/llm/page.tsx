@@ -752,10 +752,14 @@ function ProfileSheet({
           <div className="grid gap-3 rounded-lg border p-3">
             <div className="flex items-center justify-between gap-4">
               <div className="grid gap-0.5">
-                <Label className="text-sm">思考开关 · thinking.type</Label>
+                <Label className="text-sm">默认思考开关 · thinking.type</Label>
                 <p className="text-muted-foreground text-xs">
-                  控制是否发送 thinking 字段。不发送=不带该字段（兼容 MiniMax 等不支持 的模型）；关闭=发
+                  这里是整条链路的默认值。不发送=不带该字段（兼容 MiniMax 等不支持的模型）；关闭=发
                   disabled；开启=发 enabled。与下面的强度互相独立。
+                  <span className="block pt-1">
+                    单个角色可在「Agent 清单」里单独覆盖（跟随/强制开启/强制关闭）——例如让 worker 关闭思考以便更快执行，
+                    planner 保持开启以保留多步决策能力。
+                  </span>
                 </p>
               </div>
               <Select value={thinkingType} onValueChange={setThinkingType}>
@@ -773,7 +777,7 @@ function ProfileSheet({
             </div>
             <div className="flex items-center justify-between gap-4 border-t pt-3">
               <div className="grid gap-0.5">
-                <Label className="text-sm">思考强度 · reasoning_effort</Label>
+                <Label className="text-sm">默认思考强度 · reasoning_effort</Label>
                 <p className="text-muted-foreground text-xs">
                   独立的强度档位（OpenAI reasoning_effort / Anthropic output_config.effort）。 有些接口没有 thinking
                   字段、只靠强度即可激活思考，故可单独设置、不发送思考开关。

@@ -136,9 +136,18 @@ type CompletionRequest struct {
 	Temperature     *float64
 	Stop            []string
 	// Thinking overrides the provider's thinking mode for THIS request only:
-	// "" inherits Config.ThinkingType; "enabled"/"disabled" force that mode.
-	// Compaction's summary call sets "disabled" so the summarizer never spends
-	// tokens on reasoning and never replays thinking blocks (which Anthropic
-	// rejects when thinking is off).
+	//   ""         inherits Config.ThinkingType
+	//   "enabled"  force thinking on
+	//   "disabled" send an explicit thinking.type="disabled" (compaction's summary
+	//              call uses this; it also suppresses reasoning_effort so the
+	//              request is not self-contradictory)
+	//   "off"      send NEITHER thinking.type nor reasoning_effort — the portable
+	//              "no reasoning" used by a per-role Agent override, because some
+	//              models reject an explicit "disabled" with HTTP 400
 	Thinking string
+	// ReasoningEffort overrides Config.ReasoningEffort for THIS request only:
+	// "" inherits; "off" suppresses the effort field entirely. "off" is what a
+	// per-role "thinking disabled" override sends — emitting an effort with
+	// thinking off would re-enable reasoning on most gateways.
+	ReasoningEffort string
 }
