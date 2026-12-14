@@ -3959,350 +3959,209 @@ function CreateTaskSheet({
       >
         <SheetHeader className="border-b p-6">
           <SheetTitle>新建任务</SheetTitle>
-          <SheetDescription>填写测试对象与目标，高级参数可按需展开。</SheetDescription>
+          <SheetDescription>
+            填「描述」和「目标」两格即可创建；名称、并发、审核、计划等其余项都在下方折叠区，按需展开。
+          </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-6">
-          <div className="grid gap-5">
-            <TaskTemplateControls
-              description={description}
-              goal={goal}
-              remark={remark}
-              categoryID={categoryID}
-              interceptRules={interceptRules}
-              workerCount={workerCount}
-              selectedTemplateID={selectedTemplateID}
-              onSelectedTemplateIDChange={setSelectedTemplateID}
-              onApply={(template) => {
-                setDescription(template.description);
-                setGoal(template.goal);
-                setRemark(template.remark ?? "");
-                setCategoryID(template.category_id ?? undefined);
-                setInterceptRules(template.intercept_rules ?? []);
-                setWorkerCount(template.worker_count ? String(template.worker_count) : "");
-                setUploadCount(0);
-              }}
-              portalContainer={sheetContentRef}
-            />
-            <div className="grid gap-2">
-              <Label htmlFor="name">名称（可选）</Label>
-              <Input
-                id="name"
-                placeholder="给任务起个便于识别的名字，例如：Acme 官网渗透"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="remark">备注（可选）</Label>
-              <Textarea
-                id="remark"
-                className="min-h-20"
-                maxLength={MAX_TASK_REMARK_RUNES}
-                placeholder="补充说明、环境信息等，便于在任务列表识别"
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-              />
-            </div>
-            <Field>
-              <FieldLabel htmlFor="task-category">场景</FieldLabel>
-              <CategoryPicker
-                categories={categories}
-                value={categoryID}
-                onValueChange={(v) => {
-                  setCategoryID(v);
-                  // 【增强·P-REVIEW·D12】分类预设快照（m04039）：带出三默认，人仍可改
-                  const cat = categories.find((c) => c.id === v);
-                  if (cat) {
-                    setReviewEnabled(cat.default_review_enabled ?? false);
-                    setAssetMode(cat.asset_mode || "pentest");
-                    if (!description.trim() && (cat.default_description ?? "").trim()) {
-                      setDescription(cat.default_description ?? "");
-                    }
-                    if (!plannerPrompt.trim() && (cat.default_planner_template_id ?? 0) > 0) {
-                      setPlannerTemplateID(cat.default_planner_template_id ?? null);
-                    }
-                    if (!workerPrompt.trim() && (cat.default_worker_template_id ?? 0) > 0) {
-                      setWorkerTemplateID(cat.default_worker_template_id ?? null);
-                    }
-                    // 【增强·P-SCENARIO·MERGE】种子意图预设带出（m03167 场景并入分类）
-                    // 只做「强制开启」：分类的 seed_first_intent 是 NOT NULL DEFAULT false，
-                    // 老分类全是 false，无法与「显式关闭」区分——若照搬会把用户刚勾上的
-                    // 默认开启又悄悄关掉。分类勾了 true 才覆盖，否则保留人当前的选择。
-                    if (cat.seed_first_intent) setSeedFirstIntent(true);
-                    if (cat.seed_executor ?? "") {
-                      setExecMode("custom");
-                      setPreAgent(cat.seed_executor ?? "");
-                    } else {
-                      setExecMode("worker");
-                      setPreAgent("");
-                    }
-                  }
-                }}
-                onCategoryCreated={onCategoriesChanged}
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>
-                可选，单个场景；用于任务列表筛选和归档，并带出场景预设（模板/审核/种子意图等建任务默认值，带出后仍可逐项调整）。
-              </FieldDescription>
-            </Field>
-            {/* 【增强·P-REVIEW·D12】起 —— 资产模式选择（m04039 占位） */}
-            <Field>
-              <FieldLabel htmlFor="asset-mode">资产模式</FieldLabel>
-              <Select value={assetMode} onValueChange={setAssetMode}>
-                <SelectTrigger id="asset-mode" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pentest">渗透测试（IP/端口/服务/漏洞）</SelectItem>
-                  <SelectItem value="vuln_research">漏洞挖掘</SelectItem>
-                  <SelectItem value="code_audit">代码审计（仓库/文件/函数/污点）</SelectItem>
-                </SelectContent>
-              </Select>
-              <FieldDescription>
-                资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。
-              </FieldDescription>
-            </Field>
-            {/* 【增强·P-REVIEW·D12】止 */}
-            <FieldSet>
-              <FieldLegend>计划启动（可选）</FieldLegend>
-              <label htmlFor="task-schedule-enabled" className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  id="task-schedule-enabled"
-                  checked={scheduleEnabled}
-                  onCheckedChange={(v) => setScheduleEnabled(!!v)}
-                />
-                创建时附加计划，按时间窗口启动和暂停
-              </label>
-              {scheduleEnabled && (
-                <FieldGroup className="rounded-lg border p-3">
-                  <Field>
-                    <FieldLabel>计划名称</FieldLabel>
-                    <Input value={schedule.name} onChange={(e) => setSchedule({ ...schedule, name: e.target.value })} />
-                  </Field>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field>
-                      <FieldLabel>规则</FieldLabel>
-                      <Select
-                        value={schedule.schedule_type}
-                        onValueChange={(value) =>
-                          setSchedule({
-                            ...schedule,
-                            schedule_type: value as ScheduleInput["schedule_type"],
-                          })
-                        }
-                      >
-                        <SelectTrigger className="h-10 w-full bg-background">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="weekly">按周</SelectItem>
-                          <SelectItem value="once">指定日期</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                    <Field>
-                      <FieldLabel>时区</FieldLabel>
-                      <Select
-                        value={schedule.timezone_mode}
-                        onValueChange={(value) =>
-                          setSchedule({
-                            ...schedule,
-                            timezone_mode: value as ScheduleInput["timezone_mode"],
-                          })
-                        }
-                      >
-                        <SelectTrigger className="h-10 w-full bg-background">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="beijing">北京时间</SelectItem>
-                          <SelectItem value="system">系统时区</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  </div>
-                  {schedule.schedule_type === "once" ? (
-                    <div className="grid grid-cols-2 gap-3">
-                      <Field>
-                        <FieldLabel>开始日期</FieldLabel>
-                        <DateSelect
-                          value={schedule.run_date ?? ""}
-                          onValueChange={(value) => setSchedule({ ...schedule, run_date: value })}
-                          aria-label="开始日期"
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel>截止日期（可选）</FieldLabel>
-                        <DateSelect
-                          value={schedule.end_date ?? ""}
-                          onValueChange={(value) => setSchedule({ ...schedule, end_date: value })}
-                          optional
-                          placeholder="不设置截止日期"
-                          aria-label="截止日期，可选"
-                        />
-                      </Field>
-                    </div>
-                  ) : (
-                    <Field>
-                      <FieldLabel>星期（1=周一，7=周日）</FieldLabel>
-                      <Input
-                        value={(schedule.weekdays ?? []).join(",")}
-                        onChange={(e) =>
-                          setSchedule({
-                            ...schedule,
-                            weekdays: e.target.value
-                              .split(",")
-                              .map(Number)
-                              .filter((n) => n >= 1 && n <= 7),
-                          })
-                        }
-                        placeholder="例如 6,7"
-                      />
-                    </Field>
-                  )}
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field>
-                      <FieldLabel>开始时间</FieldLabel>
-                      <TimeSelect
-                        value={schedule.start_time}
-                        onValueChange={(value) => setSchedule({ ...schedule, start_time: value })}
-                        aria-label="开始时间"
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel>结束时间（可选）</FieldLabel>
-                      <TimeSelect
-                        value={schedule.end_time ?? ""}
-                        onValueChange={(value) => setSchedule({ ...schedule, end_time: value })}
-                        optional
-                        aria-label="结束时间，可选"
-                      />
-                    </Field>
-                  </div>
-                  <label htmlFor="task-schedule-start-immediately" className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      id="task-schedule-start-immediately"
-                      checked={schedule.start_immediately}
-                      onCheckedChange={(v) => setSchedule({ ...schedule, start_immediately: !!v })}
-                    />
-                    创建后立即启动，否则等待第一个计划窗口
-                  </label>
-                </FieldGroup>
-              )}
-            </FieldSet>
-            <div className="grid gap-2">
-              <Label htmlFor="description">描述</Label>
-              <Textarea
-                id="description"
-                className="min-h-32"
-                placeholder="测试对象与背景，例如：测试 example.com 这个站点"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-              {/* 上传文件(可多选):暂存到 drafts/,把绝对路径追加进上方描述,worker 据此 Read/Bash 打开。 */}
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => void pickFiles(e.target.files)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                >
-                  {uploading ? <Loader2Icon className="animate-spin" /> : <PaperclipIcon />}
-                  上传文件
-                </Button>
-                <span className="text-muted-foreground text-xs">
-                  {uploadCount > 0
-                    ? `已上传 ${uploadCount} 个文件，绝对路径已追加到描述末尾（可编辑）`
-                    : "可多选；上传后把文件的绝对路径追加到描述，供 worker 用 Read/Bash 打开"}
-                </span>
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="goal">目标</Label>
-              <Textarea
-                id="goal"
-                className="min-h-32"
-                placeholder="要达成什么，例如：拿下后台管理权限、获取服务器权限"
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-              />
-            </div>
-            <Field>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="share-global-assets"
-                  checked={shareGlobalAssets}
-                  onCheckedChange={(checked) => setShareGlobalAssets(checked === true)}
-                />
-                <Label htmlFor="share-global-assets">共享全局资产</Label>
-              </div>
-              <FieldDescription>
-                默认关闭，仅使用本任务及明确关联任务的资产。开启后可查询全局资产库，测试仍须遵守授权范围。
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="source-tasks">关联任务</FieldLabel>
-              <SourceTaskPicker
-                tasks={tasks}
-                value={sourceTaskIDs}
-                onValueChange={setSourceTaskIDs}
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>
-                最多关联 {MAX_SOURCE_TASKS}{" "}
-                个任务。实时只读继承所选任务的持久化黑板、资产范围及相关流量；新任务写入独立黑板。
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="task-companies">关联企业资产范围</FieldLabel>
-              <CompanyPicker
-                companies={companies}
-                value={companyIDs}
-                onValueChange={setCompanyIDs}
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>
-                创建任务时会将所选企业当前已有资产加入“测试资产”，并将域名、IP、CIDR、ICP 和企业关键词提供给 Agent
-                作为范围上下文；不会自动生成意图或强制改变执行目标。
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="task-intercept-rules">任务级资产拦截 / 允许规则（可选）</FieldLabel>
-              <AssetInterceptRulesEditor value={interceptRules} onChange={setInterceptRules} />
-              <FieldDescription>
-                仅对本任务生效，不写入全局规则。判定顺序：先按「拦截」规则（含全局）匹配，命中即禁止测试；未命中且本任务配置了「允许」规则时，须命中某条允许规则才放行，否则同样不允许测试；未配置任何允许规则则不启用白名单。
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="llm-profiles">LLM 配置链</FieldLabel>
-              <TaskLLMProfileChain
-                profiles={profiles}
-                value={llmProfileIDs}
-                onValueChange={setLLMProfileIDs}
-                inputId="llm-profiles"
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>按列表顺序故障转移；第一项为当前配置，仅在明确额度不足时切换下一项。</FieldDescription>
-            </Field>
+          <div className="grid gap-6">
 
-            {/* 高级参数默认折叠:超时/心跳/首个意图,展开才占空间,常用路径保持清爽。 */}
+            {/* ① 必填两项：描述 / 目标。其余字段全部可选，所以先让人把这两格填了。 */}
+            <div className="grid gap-4 rounded-lg border bg-muted/30 p-4">
+              <div className="grid gap-2">
+                <Label htmlFor="description" className="flex items-center gap-1.5">
+                  描述
+                  <span className="text-muted-foreground bg-background rounded border px-1 py-0.5 text-[10px] font-normal">
+                    必填
+                  </span>
+                </Label>
+                <Textarea
+                  id="description"
+                  className="min-h-32"
+                  placeholder="测试对象与背景，例如：测试 example.com 这个站点"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                {/* 上传文件(可多选):暂存到 drafts/,把绝对路径追加进上方描述,worker 据此 Read/Bash 打开。 */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => void pickFiles(e.target.files)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                  >
+                    {uploading ? <Loader2Icon className="animate-spin" /> : <PaperclipIcon />}
+                    上传文件
+                  </Button>
+                  <span className="text-muted-foreground text-xs">
+                    {uploadCount > 0
+                      ? `已上传 ${uploadCount} 个文件，绝对路径已追加到描述末尾（可编辑）`
+                      : "可多选；上传后把文件的绝对路径追加到描述，供 worker 用 Read/Bash 打开"}
+                  </span>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="goal" className="flex items-center gap-1.5">
+                  目标
+                  <span className="text-muted-foreground bg-background rounded border px-1 py-0.5 text-[10px] font-normal">
+                    必填
+                  </span>
+                </Label>
+                <Textarea
+                  id="goal"
+                  className="min-h-32"
+                  placeholder="要达成什么，例如：拿下后台管理权限、获取服务器权限"
+                  value={goal}
+                  onChange={(e) => setGoal(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* ② 命名与分类（可选）：默认收起，避免在视觉上盖过必填区。 */}
             <Collapsible>
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
-                高级设置
-                {/* 【增强·P-TPL·U2】尾注加「规划」 */}
-                <span className="text-muted-foreground ml-auto text-xs font-normal">超时 · 心跳 · 规划 · 首个意图</span>
+                命名与分类
+                <span className="text-muted-foreground ml-auto text-xs font-normal">名称 · 备注 · 模板 · 场景</span>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-5 pt-5">
+                <div className="grid gap-2">
+                  <Label htmlFor="name">名称（可选）</Label>
+                  <Input
+                    id="name"
+                    placeholder="给任务起个便于识别的名字，例如：Acme 官网渗透"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="remark">备注（可选）</Label>
+                  <Textarea
+                    id="remark"
+                    className="min-h-20"
+                    maxLength={MAX_TASK_REMARK_RUNES}
+                    placeholder="补充说明、环境信息等，便于在任务列表识别"
+                    value={remark}
+                    onChange={(e) => setRemark(e.target.value)}
+                  />
+                </div>
+                <TaskTemplateControls
+                  description={description}
+                  goal={goal}
+                  remark={remark}
+                  categoryID={categoryID}
+                  interceptRules={interceptRules}
+                  workerCount={workerCount}
+                  selectedTemplateID={selectedTemplateID}
+                  onSelectedTemplateIDChange={setSelectedTemplateID}
+                  onApply={(template) => {
+                    setDescription(template.description);
+                    setGoal(template.goal);
+                    setRemark(template.remark ?? "");
+                    setCategoryID(template.category_id ?? undefined);
+                    setInterceptRules(template.intercept_rules ?? []);
+                    setWorkerCount(template.worker_count ? String(template.worker_count) : "");
+                    setUploadCount(0);
+                  }}
+                  portalContainer={sheetContentRef}
+                />
+                <Field>
+                  <FieldLabel htmlFor="task-category">场景</FieldLabel>
+                  <CategoryPicker
+                    categories={categories}
+                    value={categoryID}
+                    onValueChange={(v) => {
+                      setCategoryID(v);
+                      // 【增强·P-REVIEW·D12】分类预设快照（m04039）：带出三默认，人仍可改
+                      const cat = categories.find((c) => c.id === v);
+                      if (cat) {
+                        setReviewEnabled(cat.default_review_enabled ?? false);
+                        setAssetMode(cat.asset_mode || "pentest");
+                        if (!description.trim() && (cat.default_description ?? "").trim()) {
+                          setDescription(cat.default_description ?? "");
+                        }
+                        if (!plannerPrompt.trim() && (cat.default_planner_template_id ?? 0) > 0) {
+                          setPlannerTemplateID(cat.default_planner_template_id ?? null);
+                        }
+                        if (!workerPrompt.trim() && (cat.default_worker_template_id ?? 0) > 0) {
+                          setWorkerTemplateID(cat.default_worker_template_id ?? null);
+                        }
+                        // 【增强·P-SCENARIO·MERGE】种子意图预设带出（m03167 场景并入分类）
+                        // 只做「强制开启」：分类的 seed_first_intent 是 NOT NULL DEFAULT false，
+                        // 老分类全是 false，无法与「显式关闭」区分——若照搬会把用户刚勾上的
+                        // 默认开启又悄悄关掉。分类勾了 true 才覆盖，否则保留人当前的选择。
+                        if (cat.seed_first_intent) setSeedFirstIntent(true);
+                        if (cat.seed_executor ?? "") {
+                          setExecMode("custom");
+                          setPreAgent(cat.seed_executor ?? "");
+                        } else {
+                          setExecMode("worker");
+                          setPreAgent("");
+                        }
+                      }
+                    }}
+                    onCategoryCreated={onCategoriesChanged}
+                    portalContainer={sheetContentRef}
+                  />
+                  <FieldDescription>
+                    可选，单个场景；用于任务列表筛选和归档，并带出场景预设（模板/审核/种子意图等建任务默认值，带出后仍可逐项调整）。
+                  </FieldDescription>
+                </Field>
+                {/* 【增强·P-REVIEW·D12】起 —— 资产模式选择（m04039 占位） */}
+                <Field>
+                  <FieldLabel htmlFor="asset-mode">资产模式</FieldLabel>
+                  <Select value={assetMode} onValueChange={setAssetMode}>
+                    <SelectTrigger id="asset-mode" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pentest">渗透测试（IP/端口/服务/漏洞）</SelectItem>
+                      <SelectItem value="vuln_research">漏洞挖掘</SelectItem>
+                      <SelectItem value="code_audit">代码审计（仓库/文件/函数/污点）</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>
+                    资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。
+                  </FieldDescription>
+                </Field>
+                {/* 【增强·P-REVIEW·D12】止 */}
+              </CollapsibleContent>
+            </Collapsible>
+
+            {/* ③ 运行参数：并发 / 超时 / 心跳 / 提示词模板 / 首个意图 / 常驻。多数人用默认值即可。 */}
+            <Collapsible>
+              <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
+                <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
+                运行参数
+                <span className="text-muted-foreground ml-auto text-xs font-normal">并发 · 超时 · 心跳 · 首个意图 · 常驻</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="grid gap-5 pt-5">
+                <div className="grid gap-2">
+                  <Label htmlFor="worker-count">Worker 运行数量（可选）</Label>
+                  <Input
+                    id="worker-count"
+                    type="number"
+                    min={0}
+                    max={MAX_TASK_WORKER_COUNT}
+                    className="w-40"
+                    placeholder="留空 = 全局默认"
+                    value={workerCount}
+                    onChange={(e) => setWorkerCount(e.target.value)}
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    单独设置本任务并发运行的工作 Agent 数量；留空或 0 = 用全局默认（系统设置里的工作并发，默认 4）。上限
+                    50。
+                  </p>
+                </div>
                 <div className="grid gap-2">
                   <Label htmlFor="timeout-min">任务超时（分钟，可选）</Label>
                   <Input
@@ -4354,24 +4213,6 @@ function CreateTaskSheet({
                   onWorkerPromptChange={setWorkerPrompt}
                   portalContainer={sheetContentRef}
                 />
-                {/* 【增强·P-TPL·U2】止 */}
-                <div className="grid gap-2">
-                  <Label htmlFor="worker-count">Worker 运行数量（可选）</Label>
-                  <Input
-                    id="worker-count"
-                    type="number"
-                    min={0}
-                    max={MAX_TASK_WORKER_COUNT}
-                    className="w-40"
-                    placeholder="留空 = 全局默认"
-                    value={workerCount}
-                    onChange={(e) => setWorkerCount(e.target.value)}
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    单独设置本任务并发运行的工作 Agent 数量；留空或 0 = 用全局默认（系统设置里的工作并发，默认 4）。上限
-                    50。
-                  </p>
-                </div>
                 <div className="grid gap-2">
                   <label htmlFor="seed-first-intent" className="flex items-center gap-2 text-sm">
                     <Checkbox
@@ -4385,55 +4226,6 @@ function CreateTaskSheet({
                     默认开启：创建即把「描述+目标」作为一条意图下发，worker 免等首轮规划（约 20 秒）直接开跑，
                     并与其它意图一起受 worker 槽位统筹。关闭则走标准的先规划再执行。
                   </p>
-                </div>
-                <div className="grid gap-2">
-                  <label htmlFor="standing-intel" className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      id="standing-intel"
-                      checked={standingIntel}
-                      onCheckedChange={(v) => setStandingIntel(!!v)}
-                    />
-                    信息收集常驻（占 1 个 worker 槽位）
-                  </label>
-                  <p className="text-muted-foreground text-xs">
-                    开启后额外下发 1 条常驻意图（登录入口／路径清单／公开情报合并成一条），跑完自动重排，
-                    最多重排 6 次（共 7 轮）。它与 planner 派发的意图同池竞争，不会突破 worker 数上限；worker 少于 2 个时不生效
-                    （否则整个任务只剩信息收集在跑）。
-                  </p>
-                  {standingIntel && (
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="standing-agent" className="text-sm">
-                        执行器
-                      </Label>
-                      <select
-                        id="standing-agent"
-                        className="h-8 w-full rounded-md border bg-card px-2 text-sm"
-                        value={standingAgent}
-                        onChange={(e) => setStandingAgent(e.target.value)}
-                        onFocus={() => {
-                          if (executorAgents.length === 0) {
-                            api
-                              .agents()
-                              .then((l) => setExecutorAgents(l.filter((a) => a.executor_key)))
-                              .catch(() => {});
-                          }
-                        }}
-                      >
-                        <option value="">内置 recon（默认侦察 agent）</option>
-                        {executorAgents
-                          .filter((a) => a.executor_key !== "recon")
-                          .map((a) => (
-                            <option key={a.key} value={a.executor_key}>
-                              {a.executor_key}（{a.name}）
-                            </option>
-                          ))}
-                      </select>
-                      <p className="text-muted-foreground text-xs">
-                        常驻意图交给谁执行。默认用内置 recon；选其它执行器时按该 agent 的提示词与工具跑，
-                        适合「信息收集要结合特定场景」（如带客户端包、内网域）的任务。
-                      </p>
-                    </div>
-                  )}
                 </div>
                 {/* ═══ ALKAID 增强 · [P-INTENT·U2 种子意图执行方式子区] ═══
                     功能介绍：种子意图勾选后展开——执行方式 RadioGroup（默认 worker / 自定义执行器）+ executor Select；选中即种子带 payload.executor 直发 open，池领取后 pickExecutor 路由，全程无审核停留（m00973）
@@ -4494,6 +4286,123 @@ function CreateTaskSheet({
                     )}
                   </div>
                 )}
+                <div className="grid gap-2">
+                  <label htmlFor="standing-intel" className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      id="standing-intel"
+                      checked={standingIntel}
+                      onCheckedChange={(v) => setStandingIntel(!!v)}
+                    />
+                    信息收集常驻（占 1 个 worker 槽位）
+                  </label>
+                  <p className="text-muted-foreground text-xs">
+                    开启后额外下发 1 条常驻意图（登录入口／路径清单／公开情报合并成一条），跑完自动重排，
+                    最多重排 6 次（共 7 轮）。它与 planner 派发的意图同池竞争，不会突破 worker 数上限；worker 少于 2 个时不生效
+                    （否则整个任务只剩信息收集在跑）。
+                  </p>
+                  {standingIntel && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="standing-agent" className="text-sm">
+                        执行器
+                      </Label>
+                      <select
+                        id="standing-agent"
+                        className="h-8 w-full rounded-md border bg-card px-2 text-sm"
+                        value={standingAgent}
+                        onChange={(e) => setStandingAgent(e.target.value)}
+                        onFocus={() => {
+                          if (executorAgents.length === 0) {
+                            api
+                              .agents()
+                              .then((l) => setExecutorAgents(l.filter((a) => a.executor_key)))
+                              .catch(() => {});
+                          }
+                        }}
+                      >
+                        <option value="">内置 recon（默认侦察 agent）</option>
+                        {executorAgents
+                          .filter((a) => a.executor_key !== "recon")
+                          .map((a) => (
+                            <option key={a.key} value={a.executor_key}>
+                              {a.executor_key}（{a.name}）
+                            </option>
+                          ))}
+                      </select>
+                      <p className="text-muted-foreground text-xs">
+                        常驻意图交给谁执行。默认用内置 recon；选其它执行器时按该 agent 的提示词与工具跑，
+                        适合「信息收集要结合特定场景」（如带客户端包、内网域）的任务。
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+
+            {/* ④ 范围与策略：资产可见性 / 关联 / 拦截 / LLM 链 / 审核 / 覆盖度 / 计划启动。 */}
+            <Collapsible>
+              <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
+                <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
+                范围与策略
+                <span className="text-muted-foreground ml-auto text-xs font-normal">资产 · 拦截 · LLM · 审核 · 计划</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="grid gap-5 pt-5">
+                <Field>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="share-global-assets"
+                      checked={shareGlobalAssets}
+                      onCheckedChange={(checked) => setShareGlobalAssets(checked === true)}
+                    />
+                    <Label htmlFor="share-global-assets">共享全局资产</Label>
+                  </div>
+                  <FieldDescription>
+                    默认关闭，仅使用本任务及明确关联任务的资产。开启后可查询全局资产库，测试仍须遵守授权范围。
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="source-tasks">关联任务</FieldLabel>
+                  <SourceTaskPicker
+                    tasks={tasks}
+                    value={sourceTaskIDs}
+                    onValueChange={setSourceTaskIDs}
+                    portalContainer={sheetContentRef}
+                  />
+                  <FieldDescription>
+                    最多关联 {MAX_SOURCE_TASKS}{" "}
+                    个任务。实时只读继承所选任务的持久化黑板、资产范围及相关流量；新任务写入独立黑板。
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="task-companies">关联企业资产范围</FieldLabel>
+                  <CompanyPicker
+                    companies={companies}
+                    value={companyIDs}
+                    onValueChange={setCompanyIDs}
+                    portalContainer={sheetContentRef}
+                  />
+                  <FieldDescription>
+                    创建任务时会将所选企业当前已有资产加入“测试资产”，并将域名、IP、CIDR、ICP 和企业关键词提供给 Agent
+                    作为范围上下文；不会自动生成意图或强制改变执行目标。
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="task-intercept-rules">任务级资产拦截 / 允许规则（可选）</FieldLabel>
+                  <AssetInterceptRulesEditor value={interceptRules} onChange={setInterceptRules} />
+                  <FieldDescription>
+                    仅对本任务生效，不写入全局规则。判定顺序：先按「拦截」规则（含全局）匹配，命中即禁止测试；未命中且本任务配置了「允许」规则时，须命中某条允许规则才放行，否则同样不允许测试；未配置任何允许规则则不启用白名单。
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="llm-profiles">LLM 配置链</FieldLabel>
+                  <TaskLLMProfileChain
+                    profiles={profiles}
+                    value={llmProfileIDs}
+                    onValueChange={setLLMProfileIDs}
+                    inputId="llm-profiles"
+                    portalContainer={sheetContentRef}
+                  />
+                  <FieldDescription>按列表顺序故障转移；第一项为当前配置，仅在明确额度不足时切换下一项。</FieldDescription>
+                </Field>
                 {/* 【增强·P-REVIEW·D2c】起 —— 意图审核总开关（m03934：默认关；开=该任务挂审核 tab，review agent 用任务 LLM 预审/会话/自动处置） */}
                 <div className="grid gap-2">
                   <label htmlFor="review-enabled" className="flex items-center gap-2 text-sm">
@@ -4525,6 +4434,133 @@ function CreateTaskSheet({
                     态势图仅展示资产不显示进度，agent 也不再获得范围类工具。关闭不影响「关联企业资产范围」。
                   </p>
                 </div>
+                <FieldSet>
+                  <FieldLegend>计划启动（可选）</FieldLegend>
+                  <label htmlFor="task-schedule-enabled" className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      id="task-schedule-enabled"
+                      checked={scheduleEnabled}
+                      onCheckedChange={(v) => setScheduleEnabled(!!v)}
+                    />
+                    创建时附加计划，按时间窗口启动和暂停
+                  </label>
+                  {scheduleEnabled && (
+                    <FieldGroup className="rounded-lg border p-3">
+                      <Field>
+                        <FieldLabel>计划名称</FieldLabel>
+                        <Input value={schedule.name} onChange={(e) => setSchedule({ ...schedule, name: e.target.value })} />
+                      </Field>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field>
+                          <FieldLabel>规则</FieldLabel>
+                          <Select
+                            value={schedule.schedule_type}
+                            onValueChange={(value) =>
+                              setSchedule({
+                                ...schedule,
+                                schedule_type: value as ScheduleInput["schedule_type"],
+                              })
+                            }
+                          >
+                            <SelectTrigger className="h-10 w-full bg-background">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="weekly">按周</SelectItem>
+                              <SelectItem value="once">指定日期</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                        <Field>
+                          <FieldLabel>时区</FieldLabel>
+                          <Select
+                            value={schedule.timezone_mode}
+                            onValueChange={(value) =>
+                              setSchedule({
+                                ...schedule,
+                                timezone_mode: value as ScheduleInput["timezone_mode"],
+                              })
+                            }
+                          >
+                            <SelectTrigger className="h-10 w-full bg-background">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="beijing">北京时间</SelectItem>
+                              <SelectItem value="system">系统时区</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                      </div>
+                      {schedule.schedule_type === "once" ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          <Field>
+                            <FieldLabel>开始日期</FieldLabel>
+                            <DateSelect
+                              value={schedule.run_date ?? ""}
+                              onValueChange={(value) => setSchedule({ ...schedule, run_date: value })}
+                              aria-label="开始日期"
+                            />
+                          </Field>
+                          <Field>
+                            <FieldLabel>截止日期（可选）</FieldLabel>
+                            <DateSelect
+                              value={schedule.end_date ?? ""}
+                              onValueChange={(value) => setSchedule({ ...schedule, end_date: value })}
+                              optional
+                              placeholder="不设置截止日期"
+                              aria-label="截止日期，可选"
+                            />
+                          </Field>
+                        </div>
+                      ) : (
+                        <Field>
+                          <FieldLabel>星期（1=周一，7=周日）</FieldLabel>
+                          <Input
+                            value={(schedule.weekdays ?? []).join(",")}
+                            onChange={(e) =>
+                              setSchedule({
+                                ...schedule,
+                                weekdays: e.target.value
+                                  .split(",")
+                                  .map(Number)
+                                  .filter((n) => n >= 1 && n <= 7),
+                              })
+                            }
+                            placeholder="例如 6,7"
+                          />
+                        </Field>
+                      )}
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field>
+                          <FieldLabel>开始时间</FieldLabel>
+                          <TimeSelect
+                            value={schedule.start_time}
+                            onValueChange={(value) => setSchedule({ ...schedule, start_time: value })}
+                            aria-label="开始时间"
+                          />
+                        </Field>
+                        <Field>
+                          <FieldLabel>结束时间（可选）</FieldLabel>
+                          <TimeSelect
+                            value={schedule.end_time ?? ""}
+                            onValueChange={(value) => setSchedule({ ...schedule, end_time: value })}
+                            optional
+                            aria-label="结束时间，可选"
+                          />
+                        </Field>
+                      </div>
+                      <label htmlFor="task-schedule-start-immediately" className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          id="task-schedule-start-immediately"
+                          checked={schedule.start_immediately}
+                          onCheckedChange={(v) => setSchedule({ ...schedule, start_immediately: !!v })}
+                        />
+                        创建后立即启动，否则等待第一个计划窗口
+                      </label>
+                    </FieldGroup>
+                  )}
+                </FieldSet>
               </CollapsibleContent>
             </Collapsible>
           </div>
