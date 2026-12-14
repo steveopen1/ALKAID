@@ -742,6 +742,10 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	// 平台的拦截/审批计数回流 planner：guard 里早就按工具累计 deny/ask/WAF 命中，
 	// 但从来没人读，planner 因此看不到"这条方向一直被打回"，每轮重复派同样的意图。
 	pl.SetGuardStats(guardStatsResolver(t))
+	// 本任务的 worker 槽位数：add_intent 据此按空槽封顶本轮派发量（对齐喀秋莎
+	// plan() 的 limit=min(cap, MAX_WORKERS-active)）。与 engine.Run 展开槽位的
+	// 口径保持一致：任务级 worker_count 优先，否则全局 workers。
+	pl.SetWorkerCountResolver(func() int { return workerCountForTask(t, s.m.Workers()) })
 	// planner / mainagent 也会跑 Bash。之前两者完全没挂 hooks —— 拦截规则与
 	// 任务范围校验都绕过，等于比 worker 更宽的旁路。这里接同一份 Guard 注册表。
 	// 用闭包包一层是因为 t.Guard 可能在任务重建后替换，每次 run 现取。

@@ -905,6 +905,17 @@ WHERE exploration_id=$1 AND kind='intent' AND state='open'`, s.expID).Scan(&n)
 	return n, err
 }
 
+// CountActiveIntents 返回 open + running 的意图数——即「正在排队或正在执行」的量，
+// 也就是已占用的 worker 槽位。planner 用它算空槽（workerCount - active）来封顶
+// 本轮可派意图数，避免一次性派超过消费能力、把队列越堆越深（对齐喀秋莎
+// plan() 的 limit = min(cap, MAX_WORKERS - active)）。
+func (s *ExplorationStore) CountActiveIntents() (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='intent' AND state IN ('open','running')`, s.expID).Scan(&n)
+	return n, err
+}
+
 // GetNode returns one node of this exploration by id (nil, nil if not found).
 func (s *ExplorationStore) GetNode(id int64) (*Node, error) {
 	n, err := scanNode(s.db.QueryRow(`SELECT `+nodeCols+` FROM exploration_nodes WHERE id=$1 AND exploration_id=$2`, id, s.expID))

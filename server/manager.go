@@ -408,7 +408,13 @@ const (
 	// deepSeekWebSearchBackend calls DeepSeek's independent web-search API.
 	deepSeekWebSearchBackend = "deepseek"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
-	defaultWorkers = 3
+	//
+	// 3 → 4（2026-12）：实测 worker 几乎从不空闲（活跃段内并行 2.46–2.88 / 3，
+	// 全空闲仅 0–5%），而队列里稳定积压 15–20 条意图、供给 12–25 条/小时远超
+	// 3 路约 5.3 条/小时的消费能力。瓶颈是 worker 数，不是意图供给。
+	// 与喀秋莎 MAX_WORKERS=8 相比 4 仍保守（那边还要 4 路常驻层）；
+	// 用户可用 settings.workers 覆盖，任务级 tasks.worker_count 优先。
+	defaultWorkers = 4
 	// defaultConcurrencyLimit is the simultaneous-running-task cap when the feature
 	// is enabled but no explicit limit was saved.
 	defaultConcurrencyLimit = 5

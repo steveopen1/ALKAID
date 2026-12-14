@@ -825,10 +825,11 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		slots, _ = ExpandWorkerSlots(nil, workerCountForTask(t, e.m.Workers()))
 	}
 	// 【增强·P-TPL·S12】起 —— 任务级 worker 数覆盖日志（排障：这个任务起了几个 worker）
+	// 升到 Info：worker 槽位数是「吞吐/积压」判断的第一现场，排障时不希望还要先开 debug。
 	if t.WorkerCount > 0 {
-		xlog.Debugf("[engine] task %s worker 池任务级覆盖生效：worker_count=%d（全局默认 %d，实际槽位 %d）", t.ID, t.WorkerCount, e.m.Workers(), len(slots))
+		log.Printf("[engine] task %s worker 槽位：任务级覆盖 worker_count=%d（全局 %d，实际 %d）", t.ID, t.WorkerCount, e.m.Workers(), len(slots))
 	} else {
-		xlog.Debugf("[engine] task %s worker 池跟随全局默认：%d（worker_count=0，实际槽位 %d）", t.ID, e.m.Workers(), len(slots))
+		log.Printf("[engine] task %s worker 槽位：跟随全局 %d（实际 %d）", t.ID, e.m.Workers(), len(slots))
 	}
 	// 【增强·P-TPL·S12】止
 	e.deleteMu.RLock()

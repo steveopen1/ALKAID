@@ -32,21 +32,23 @@ import (
 // assets, judges whether the task goal is met, and emits 0..N exploration intents
 // into the frontier. It is the sole intent generator.
 type Planner struct {
-	findingRecorder   FindingRecorder
-	prov              llm.Provider
-	model             string
-	tx                *transcript.Store                      // raw LLM conversation persistence (nil = off)
-	window            int                                    // context window in tokens (for compaction)
-	windowFn          func() int                             // optional dynamic task-chain minimum
-	maxTurns          int                                    // max agent turns per run (0 = unlimited)
-	killWork          func(intentID int64) error             // engine callback to terminate a running work (nil = off)
-	steerWork         func(intentID int64, msg string) error // engine callback to steer a running work mid-run (nil = off)
-	proxyAddr         string                                 // recording proxy for WebFetch (empty = direct)
-	proxyAddrFn       func() string
-	proxyCACert       string        // recording proxy's CA cert path (HTTPS verify)
-	webSearch         WebSearchOpts // web_search tool backend selection (off by default)
-	workDir           string        // shared work dir (surfaced in prompt as artifact-output target)
-	injectConstraints func() bool   // resolver: inject task operation constraints into system prompt? (nil = yes)
+	findingRecorder FindingRecorder
+	prov            llm.Provider
+	model           string
+	tx              *transcript.Store // raw LLM conversation persistence (nil = off)
+	window          int               // context window in tokens (for compaction)
+	windowFn        func() int        // optional dynamic task-chain minimum
+	maxTurns        int               // max agent turns per run (0 = unlimited)
+	// workerCountResolver 解析本任务的 worker 槽位数，供 add_intent 按空槽封顶（nil = 不封顶）。
+	workerCountResolver func() int
+	killWork            func(intentID int64) error             // engine callback to terminate a running work (nil = off)
+	steerWork           func(intentID int64, msg string) error // engine callback to steer a running work mid-run (nil = off)
+	proxyAddr           string                                 // recording proxy for WebFetch (empty = direct)
+	proxyAddrFn         func() string
+	proxyCACert         string        // recording proxy's CA cert path (HTTPS verify)
+	webSearch           WebSearchOpts // web_search tool backend selection (off by default)
+	workDir             string        // shared work dir (surfaced in prompt as artifact-output target)
+	injectConstraints   func() bool   // resolver: inject task operation constraints into system prompt? (nil = yes)
 	// stallPolicyFn / stallStatsFn 是停滞反思的注入点：
 	// 策略配置与运行时统计都从 server 侧读（planner 不该直接依赖 db/tasks）。
 	stallPolicyFn func(taskID int64) StallPolicy
@@ -111,6 +113,18 @@ func (p *Planner) SetHooks(fn func() *hook.Registry) { p.hooksFn = fn }
 // SetGuardStats wires a resolver returning this task's guard/intercept counters.
 // Read each round so a rebuilt Guard is picked up without rebuilding the Planner.
 func (p *Planner) SetGuardStats(fn func() any) { p.guardStatsFn = fn }
+
+// SetWorkerCountResolver 注入「本任务 worker 槽位数」的解析器，供 add_intent 按空槽
+// 封顶本轮派发量（对齐喀秋莎 plan() 的 limit=min(cap, MAX_WORKERS-active)）。
+// nil/unset 或返回 0 = 不封顶，保持旧行为。
+func (p *Planner) SetWorkerCountResolver(fn func() int) { p.workerCountResolver = fn }
+
+func (p *Planner) resolvedWorkerCount() int {
+	if p.workerCountResolver == nil {
+		return 0
+	}
+	return p.workerCountResolver()
+}
 
 // SetNonStreaming wires a resolver deciding whether runs use the non-streaming
 // model path (true = non-streaming). nil/unset = streaming (default).
@@ -572,6 +586,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	tsx.SetTaskID(taskID)
 	tsx.SetGuardStats(p.guardStatsFn)
+	tsx.SetWorkerCount(p.resolvedWorkerCount()) // 空槽封顶用；0=不封顶
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))
 	// default 档不启用仲裁：stale 阈值用中性默认，且不推进欠账。
 	// untested_surface.stale 的判定阈值跟随任务级策略：深度优先的任务里
