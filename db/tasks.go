@@ -547,7 +547,7 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 const taskCols = `id, COALESCE(name,''), remark, category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0), COALESCE(standing_intel,false)` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
+description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,60), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0), COALESCE(standing_intel,false)` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
@@ -555,6 +555,10 @@ func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
+	// 心跳归一只做在读出口：列上 DEFAULT 60 只约束新行，历史行可能是旧默认 300/600
+	// 或直接改库写进来的异常值。engine 侧还会兜一次底，但 DTO/前端展示的也必须是
+	// 实际生效值——两处口径不一致就会出现「界面显示 10 分钟、实际 60 秒在跑」。
+	t.PlanHeartbeatSeconds = NormalizeHeartbeat(t.PlanHeartbeatSeconds)
 	return &t, nil
 }
 

@@ -30,6 +30,7 @@ export interface Task {
   id: string;
   remark?: string;
   worker_count?: number; // 本任务 Worker 数;0/缺省=用全局默认;1~16=任务级专属池
+  plan_heartbeat_seconds?: number; // 实际生效的 planner 心跳间隔(秒)；后端已归一，恒 >=15
   name?: string; // 可选任务名称;空/缺省=未命名,展示时回退到描述
   category_id?: number;
   category_name?: string;

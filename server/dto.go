@@ -90,6 +90,9 @@ type TaskDTO struct {
 	StandingIntel      bool               `json:"standing_intel"`   // 信息收集常驻开关（占 worker 槽位）
 	ShareGlobalAssets  bool               `json:"share_global_assets"`
 	WorkerCount        int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
+	// PlanHeartbeatSeconds 是**实际生效**的 planner 心跳间隔（秒）：DB 层读出口已归一，
+	// 所以这里不会是 0/300 这类历史值，前端可直接展示，不必再猜默认。
+	PlanHeartbeatSeconds int `json:"plan_heartbeat_seconds"`
 }
 
 // ProxyReconnectDTO 描述出口代理重连进度。
@@ -176,21 +179,22 @@ func taskDTO(t *Task, status string) TaskDTO {
 			}
 			return &ProxyReconnectDTO{Attempt: lifecycle.ReconnectAttempt, Max: lifecycle.ReconnectMax, NextAt: lifecycle.ReconnectNextAt, Exhausted: lifecycle.ReconnectExhausted, LastError: lifecycle.ReconnectLastError}
 		}(),
-		Queued:             lifecycle.Queued,
-		LLMProfileID:       llmState.ProfileID,
-		LLMProfileIDs:      profileIDs,
-		ActiveLLMProfileID: llmState.ActiveID,
-		LLMFailoverState:   llmState.FailoverState,
-		LLMFailoverReason:  llmState.FailoverReason,
-		SourceTaskIDs:      sourceIDs,
-		CompanyIDs:         lifecycle.CompanyIDs,
-		CoverageEnabled:    t.CoverageEnabled,
-		ShareGlobalAssets:  lifecycle.ShareGlobalAssets,
-		WorkerCount:        t.WorkerCount,
-		ReviewAuto:         t.ReviewAuto,    // 【增强·P-REVIEW·D2b】
-		ReviewEnabled:      t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
-		AssetMode:          t.AssetMode,     // 【增强·P-REVIEW·D12】
-		StandingIntel:      t.StandingIntel, // 信息收集常驻
+		Queued:               lifecycle.Queued,
+		LLMProfileID:         llmState.ProfileID,
+		LLMProfileIDs:        profileIDs,
+		ActiveLLMProfileID:   llmState.ActiveID,
+		LLMFailoverState:     llmState.FailoverState,
+		LLMFailoverReason:    llmState.FailoverReason,
+		SourceTaskIDs:        sourceIDs,
+		CompanyIDs:           lifecycle.CompanyIDs,
+		CoverageEnabled:      t.CoverageEnabled,
+		ShareGlobalAssets:    lifecycle.ShareGlobalAssets,
+		WorkerCount:          t.WorkerCount,
+		ReviewAuto:           t.ReviewAuto,    // 【增强·P-REVIEW·D2b】
+		ReviewEnabled:        t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
+		AssetMode:            t.AssetMode,     // 【增强·P-REVIEW·D12】
+		StandingIntel:        t.StandingIntel, // 信息收集常驻
+		PlanHeartbeatSeconds: t.PlanHeartbeatSeconds,
 	}
 }
 

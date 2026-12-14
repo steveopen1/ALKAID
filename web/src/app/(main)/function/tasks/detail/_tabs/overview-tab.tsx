@@ -472,6 +472,14 @@ export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?:
             </div>
           </div>
           <div>
+            <div className="text-xs text-muted-foreground">心跳间隔</div>
+            {/* 实际生效值：后端已在读出口归一（默认 60s、下限 15s），前端直接展示秒数，
+                写成分钟会把 15s 显示成 0.25 这类不好读的数。 */}
+            <div className="mt-1 text-lg font-semibold tabular-nums">
+              {task?.plan_heartbeat_seconds ? `${task.plan_heartbeat_seconds}s` : "—"}
+            </div>
+          </div>
+          <div>
             <div className="text-xs text-muted-foreground">
               目标 {task?.goals_met ?? 0}/{task?.goals_total ?? 0}
             </div>
