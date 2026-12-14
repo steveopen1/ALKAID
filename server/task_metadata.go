@@ -1,12 +1,14 @@
 // task_metadata.go：更新任务列表级元数据（名称/置顶/审核开关）的 HTTP 端点。
 // 主要函数/类型：
-//   - updateTaskMetadata：PATCH 任务 name/pinned/review_auto/review_enabled，关审核前须清空待审队列。
+//   - updateTaskMetadata：PATCH 任务 name/pinned/review_auto/review_enabled/standing_intel，
+//     关审核前须清空待审队列；翻转 standing_intel 时补下发/撤销常驻意图。
 package server
 
 import (
 	"artex/db"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -33,6 +35,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		ReviewAuto            *bool   `json:"review_auto"`             // 【增强·P-REVIEW·D2b】自动审核开关
 		ReviewEnabled         *bool   `json:"review_enabled"`          // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
 		ModelFallbackApproval *bool   `json:"model_fallback_approval"` // 任务级模型兜底审批开关
+		StandingIntel         *bool   `json:"standing_intel"`          // 信息收集常驻开关（占 worker 槽位）
 	}
 	if err := decode(r, &request); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -43,8 +46,8 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil {
-		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto 或 review_enabled")
+	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil {
+		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval 或 standing_intel")
 		return
 	}
 	if request.Name != nil {
@@ -110,7 +113,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		// 查询失败不阻断：交给下面的 UpdateTaskMetadata 报出真实错误，
 		// 而不是在这里假装「未开启审核」掩盖数据源故障。
 	}
-	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval})
+	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel})
 	if err != nil {
 		writeErrRedacted(w, http.StatusInternalServerError, err.Error())
 		return
@@ -118,6 +121,25 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 	if task == nil {
 		writeErr(w, http.StatusNotFound, "任务不存在")
 		return
+	}
+	// 「信息收集常驻」开关的运行中副作用：开 → 补下发一条（若还没有在队的）；
+	// 关 → 撤掉还没被领取的那条（在跑的让它跑完，结算时开关已是 false 不会重排）。
+	// 放在落库之后：DB 是唯一真源，即便这里失败也只是「本轮不生效」，下次心跳/重开仍按
+	// 库里状态走，不会出现内存开关与库不一致。
+	if request.StandingIntel != nil && task.Store != nil {
+		if *request.StandingIntel {
+			if active, err := task.Store.HasActiveStandingIntent(); err == nil && !active {
+				s.seedStandingIntent(task)
+				task.Notify()
+			}
+		} else {
+			if n, err := task.Store.StopOpenStandingIntents(); err != nil {
+				log.Printf("[standing] task %s: 撤销排队中的常驻意图失败: %v", taskID, err)
+			} else if n > 0 {
+				log.Printf("[standing] task %s: 已撤销 %d 条排队中的常驻意图", taskID, n)
+			}
+			task.Notify()
+		}
 	}
 	writeJSON(w, http.StatusOK, taskDTO(task, s.resolvedTaskStatus(task)))
 }

@@ -87,6 +87,7 @@ type TaskDTO struct {
 	ReviewAuto         bool               `json:"review_auto"`      // 【增强·P-REVIEW·D2b】自动审核开关（审核面板 Switch 读写）
 	ReviewEnabled      bool               `json:"review_enabled"`   // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
 	AssetMode          string             `json:"asset_mode"`       // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
+	StandingIntel      bool               `json:"standing_intel"`   // 信息收集常驻开关（占 worker 槽位）
 	ShareGlobalAssets  bool               `json:"share_global_assets"`
 	WorkerCount        int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
 }
@@ -189,6 +190,7 @@ func taskDTO(t *Task, status string) TaskDTO {
 		ReviewAuto:         t.ReviewAuto,    // 【增强·P-REVIEW·D2b】
 		ReviewEnabled:      t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
 		AssetMode:          t.AssetMode,     // 【增强·P-REVIEW·D12】
+		StandingIntel:      t.StandingIntel, // 信息收集常驻
 	}
 }
 

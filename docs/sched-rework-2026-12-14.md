@@ -172,12 +172,11 @@ if active >= workerCount { drainTriggers(); return }   // 不调模型
 |---|---|---|---|---|
 | 1 | 意图级看门狗 | STALL 10min / MAX 30min | 只有任务级 deadline | 单意图可能长时间占槽 |
 | 2 | 结算即唤醒 | 零 debounce，直接 resolve | debounce 800ms | 轻微，可接受 |
-| 3 | 常驻层 | 3 需求层 + 1 深测，不占 planner | 无 | 信息搜集散落在 worker |
+| 3 | 常驻层 | 3 需求层 + 1 深测，不占 planner | 任务级开关（1 条，占 worker 槽位）| 见 §七 |
 | 4 | claim 退避 | 250ms→2s 指数 | 固定 800ms | 影响小 |
 | 5 | worker 弹性 | min(8, max(base, active)) | 固定 4（用户可调） | 单任务场景够用 |
 
-**当前单任务场景下，1 和 5 的收益有限；2/4 影响很小。3（常驻层）是剩余最大的结构性差异，
-但会带来「低价值重复劳动」，需先评估。**
+**当前单任务场景下，1 和 5 的收益有限；2/4 影响很小。3（常驻层）已改为任务级开关，见 §七。**
 
 ---
 
@@ -195,3 +194,49 @@ PY
 ```
 
 二进制：`cp /tmp/rt-engine.bak-* /tmp/rt-engine && systemctl restart artex.service`
+
+---
+
+## 七、信息收集常驻（2026-12-14 追加）
+
+### 7.1 与喀秋莎的差异取舍
+
+喀秋莎的常驻层是 3 条需求 + 1 条深测、**不占 planner 的 worker**，代价是反复扫同样的面。
+ARTEX 不做常驻常开，改成一个**任务级开关**：
+
+| 项 | 实现 |
+|---|---|
+| 条数 | 1 条（登录入口 / 路径清单 / OSINT 三向合并，避免拆 3 条各扫一遍） |
+| 槽位 | **占普通 worker 槽位**，与 planner 派发的意图同池竞争，不额外开通道 |
+| 重排 | 意图结算为 `done` 时重排回 `open`；`blocked`/`exhausted` 不重排（重排只会重复失败） |
+| 上限 | `standingMaxRuns = 6`（单条意图约 30min → 约 3 小时常驻） |
+| 下限 | worker < 2 不生效（否则整个任务只剩信息收集在跑） |
+| 开关 | 建任务勾选 + 任务配置页（探索策略分组下）运行中随时开关 |
+
+### 7.2 关键代码
+
+- `db/exploration.go`：`RequeueStandingIntent` / `HasActiveStandingIntent` / `StopOpenStandingIntents`
+- `server/engine.go`：`settleStandingIntent(t, intentID, state)`，在 `NotifyDone` **之前**调用
+  ——重排后它是 `open`，planner 的槽位守卫会把它算作已占槽，正好保持「常驻只吃自己那一格」
+- `server/server.go`：`seedStandingIntent`（含 worker≥2 守卫）
+- `server/task_metadata.go`：PATCH `standing_intel` 的运行中副作用（开→补发、关→撤排队项）
+
+### 7.3 实测（task41，worker_count=2）
+
+```
+21:26:39 [engine] task 41 planner 跳过：2 个意图已占满 2 个 worker 槽位，等结算唤醒
+21:27:17 [worker work#2] task 41 意图 #3345 结束: done
+21:27:17 [standing] task 41 常驻意图 #3345 已重排回 open（占 worker 槽位，跑完继续）
+21:27:17 [worker work#2] task 41 领取意图 #3345
+```
+
+| 场景 | 结果 |
+|---|---|
+| 默认建任务（不传 seed_first_intent） | 种子意图直接落库（`origin=seed`），无需等首轮 planner |
+| 显式 `seed_first_intent=false` | 无种子意图，走先规划再执行（21:30:28 首轮 planner → 21:30:40 领到意图）|
+| `standing_intel=true`, worker=2 | 常驻意图落库、跑完重排、占满 2 槽时 planner 被跳过 |
+| `standing_intel=true`, worker=1 | `worker 槽位仅 1 个，跳过信息收集常驻（至少需要 2 个）` |
+| 重复 PATCH true | 幂等，不重复下发 |
+| PATCH false | 排队中的常驻意图 → `stopped`，在跑的那条跑完即止 |
+
+单测：`db/standing_intent_test.go`（非常驻不重排 / 仅终态可重排 / 次数上限 / 活跃判定 / 撤销 / 列往返），全部通过。

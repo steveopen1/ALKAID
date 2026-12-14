@@ -38,6 +38,7 @@ import { vulnClassLabel } from "@/lib/vulnclass";
 
 import { ExplorationPolicySection } from "./task-exploration-policy-panel";
 import { StallReviewSection } from "./task-stall-review-panel";
+import { StandingIntelSection } from "./task-standing-intel-panel";
 import { TaskTimerSection } from "./task-timer-panel";
 
 // 测试范围一条的显示值：域名 / 网段 / 公司。
@@ -631,6 +632,7 @@ export function TaskConfigTab({
         {section === "policy" && (
           <div className="space-y-3">
             <ExplorationPolicySection taskId={taskId} />
+            <StandingIntelSection taskId={taskId} />
             <StallReviewSection taskId={taskId} />
           </div>
         )}

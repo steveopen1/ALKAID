@@ -283,6 +283,80 @@ ON CONFLICT (exploration_id, src_id, rel, dst_id) DO NOTHING`, s.expID, from, re
 	return err
 }
 
+// HasActiveStandingIntent 报告本任务当前是否已有一条在队列里（open/running）的
+// 常驻意图。用于运行中打开 standing_intel 时避免重复下发。
+func (s *ExplorationStore) HasActiveStandingIntent() (bool, error) {
+	var exists bool
+	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='intent' AND state IN ('open','running')
+  AND COALESCE((payload->>'standing')::boolean,false))`, s.expID).Scan(&exists)
+	return exists, err
+}
+
+// StopOpenStandingIntents 把本任务里还在排队（open）的常驻意图收掉（→stopped）。
+// 用户关掉 standing_intel 时调用：正在跑的让它跑完（结算时开关已是 false 不会重排），
+// 但排队中的必须撤，否则下一个空闲 worker 还会领一条已经没人要的常驻意图。
+func (s *ExplorationStore) StopOpenStandingIntents() (int64, error) {
+	res, err := s.db.Exec(`UPDATE exploration_nodes
+SET state='stopped', blocked_reason=NULL, completed_at=now(), content_version=content_version+1
+WHERE exploration_id=$1 AND kind='intent' AND state='open'
+  AND COALESCE((payload->>'standing')::boolean,false)`, s.expID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// RequeueStandingIntent 把一条「常驻意图」从终态重置回 open，并给 payload.standing_runs +1。
+// 返回 false 表示不必重排（不是常驻意图 / 已达 maxRuns 上限 / 当前不是终态）。
+//
+// 为什么需要：常驻层（信息收集）跑完要回队列继续，否则只做一次。上限是必需的——
+// 常驻意图天然倾向重复扫同样的面，没有上限就会无界空转、烧 token 而不产新东西
+// （喀秋莎的常驻层也有这个问题）。maxRuns<=0 视为不限。
+func (s *ExplorationStore) RequeueStandingIntent(id int64, maxRuns int) (bool, error) {
+	var payloadText string
+	var state string
+	err := s.db.QueryRow(`SELECT COALESCE(payload::text,'{}'), state FROM exploration_nodes
+WHERE id=$1 AND exploration_id=$2 AND kind='intent'`, id, s.expID).Scan(&payloadText, &state)
+	if err != nil {
+		return false, err
+	}
+	// 只有终态才重排：running/open 不动（避免把正在跑的重置、双跑同一意图）。
+	switch state {
+	case "done", "exhausted", "blocked", "stopped":
+	default:
+		return false, nil
+	}
+	var p map[string]any
+	if json.Unmarshal([]byte(payloadText), &p) != nil || p == nil {
+		return false, nil
+	}
+	if standing, _ := p["standing"].(bool); !standing {
+		return false, nil
+	}
+	runs := 0
+	switch v := p["standing_runs"].(type) {
+	case float64:
+		runs = int(v)
+	case int:
+		runs = v
+	}
+	if maxRuns > 0 && runs >= maxRuns {
+		return false, nil
+	}
+	p["standing_runs"] = runs + 1
+	updated, _ := json.Marshal(p)
+	res, err := s.db.Exec(`UPDATE exploration_nodes
+SET state='open', owner=NULL, blocked_reason=NULL, completed_at=NULL,
+    payload=$3::jsonb, content_version=content_version+1
+WHERE id=$1 AND exploration_id=$2 AND kind='intent' AND state=$4`, id, s.expID, string(updated), state)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
 // SetNodeState updates any node's state (never deletes). content_version bumps
 // so a folded member's state flip invalidates its digest's cached body (§5.3).
 func (s *ExplorationStore) SetNodeState(id int64, state string) error {

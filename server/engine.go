@@ -896,6 +896,39 @@ func workerCountForTask(t *Task, global int) int {
 	return global
 }
 
+// standingMaxRuns 限制「信息收集常驻意图」的重排次数。
+// 常驻层的价值是持续补齐攻击面基础信息，但它天然倾向重复扫同样的面——没有上限
+// 就会无界空转、烧 token 却不产新东西。按单次意图约 30min 的量级，6 次约等于
+// 3 小时的常驻工作；planner 正常规划出的意图不受此限。
+const standingMaxRuns = 6
+
+// settleStandingIntent 在一条意图进入终态后，判断是否需要把「信息收集常驻意图」
+// 重排回 open（见 ExplorationStore.RequeueStandingIntent）。
+//
+// 只在状态是 done、任务仍在跑、且任务开着 standing_intel 时重排：
+//   - blocked（含 LLM 配额耗尽）重排只会立刻再失败一遍，白烧失败计数；
+//   - exhausted 说明这条常驻意图本身吃不下，重排等于让同一个方向反复撞墙；
+//   - 任务暂停/终态时重排会留下一条永远领不到的 open 意图，干扰收尾判定。
+func (e *Engine) settleStandingIntent(t *Task, intentID int64, state string) {
+	if t == nil || intentID <= 0 || state != "done" {
+		return
+	}
+	if !t.StandingIntel {
+		return
+	}
+	if isTerminalStatus(e.m.TaskStatus(t.ID)) || e.isSettling(t.ID) {
+		return
+	}
+	ok, err := t.Store.RequeueStandingIntent(intentID, standingMaxRuns)
+	if err != nil {
+		log.Printf("[standing] task %s 常驻意图 #%d 重排失败: %v", t.ID, intentID, err)
+		return
+	}
+	if ok {
+		log.Printf("[standing] task %s 常驻意图 #%d 已重排回 open（占 worker 槽位，跑完继续）", t.ID, intentID)
+	}
+}
+
 // plannerHeartbeatInterval 解析任务的 planner 心跳间隔。db.CreateTask 已归一
 // (0/负值 → 默认 60s；低于 15s 抬到 15s；高于 1h 钳到 1h)。这里再兜一次底，
 // 防内存态异常值（例如从 DB 直接读出的历史行仍存着旧默认 300/600）。
@@ -1486,6 +1519,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	}
 	log.Printf("[worker %s] task %s 意图 #%d 结束: %s (写回 %s)", name, t.ID, intent.ID, state, wrote)
 	e.touch(t.ID)
+	// 信息收集常驻：终态意图若带 payload.standing，重排回 open（有次数上限）。
+	// 必须在 NotifyDone 之前——重排后它是 open，planner 的槽位守卫会把它算作
+	// 已占槽从而不再派新意图，正好保持「常驻只吃自己那一格」。
+	e.settleStandingIntent(t, intent.ID, state)
 	t.NotifyDone(intent.ID) // results changed the graph -> wake the planner (with the just-finished intent id)
 	return true
 }

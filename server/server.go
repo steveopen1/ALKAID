@@ -1983,11 +1983,14 @@ type createTaskReq struct {
 	CompanyIDs           []int64          `json:"company_ids,omitempty"`       // 关联企业范围并快照关联当前企业资产;不复制资产或强制生成意图
 	TimeoutSeconds       int              `json:"timeout_seconds"`             // 任务级超时(秒);0/省略=不限时
 	PlanHeartbeatSeconds int              `json:"plan_heartbeat_seconds"`      // planner 心跳触发间隔(秒);0/省略=默认60;可设范围 15–3600
-	SeedFirstIntent      *bool            `json:"seed_first_intent,omitempty"` // 创建时直接下发一条种子意图(内容=描述+目标),让 worker 免等首轮 planner 直接开跑;省略/null=默认关闭,走标准先规划再执行。显式传 true 才开(CTF 常一 work 解决时可省掉开跑前的 planner 轮)。
-	ShareGlobalAssets    bool             `json:"share_global_assets"`
-	CoverageEnabled      *bool            `json:"coverage_enabled,omitempty"` // 资产覆盖度功能;省略/null=默认开(true)。false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets。company 关联不受影响。
-	Remark               string           `json:"remark,omitempty"`           // 任务备注(最多2000字);空=无
-	WorkerCount          int              `json:"worker_count,omitempty"`     // 本任务 Worker 数;0/省略=用全局默认;上限50
+	SeedFirstIntent      *bool            `json:"seed_first_intent,omitempty"` // 创建时直接下发一条种子意图(内容=描述+目标),让 worker 免等首轮 planner 直接开跑。省略/null=默认开启；显式传 false 可关闭（走"先规划再执行"）。
+	// StandingIntel 开启「信息收集常驻」：额外下发 1 条常驻意图（登录入口/路径清单/OSINT
+	// 合并），跑完自动重排、受次数上限约束，**占普通 worker 槽位**。省略/null=默认关闭。
+	StandingIntel     *bool  `json:"standing_intel,omitempty"`
+	ShareGlobalAssets bool   `json:"share_global_assets"`
+	CoverageEnabled   *bool  `json:"coverage_enabled,omitempty"` // 资产覆盖度功能;省略/null=默认开(true)。false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets。company 关联不受影响。
+	Remark            string `json:"remark,omitempty"`           // 任务备注(最多2000字);空=无
+	WorkerCount       int    `json:"worker_count,omitempty"`     // 本任务 Worker 数;0/省略=用全局默认;上限50
 	// InterceptRules 任务级资产拦截/允许规则(创建时录入,存 task_intercept_rules,不进全局表)。
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 	// 【增强·P-INTENT·S7】起 —— 建任务四新字段（00 册 S7）
@@ -2227,12 +2230,27 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErrRedacted(w, 500, err.Error())
 		return
 	}
+	if req.StandingIntel != nil && *req.StandingIntel {
+		// 必须同时更新内存态：引擎的 settleStandingIntent 读的是 t.StandingIntel，
+		// 只写库会让「建任务时勾了常驻」的任务在重启前一次都不重排（实测漏过）。
+		if id, err := strconv.ParseInt(t.ID, 10, 64); err == nil {
+			if err := s.m.pg.SetTaskStandingIntel(id, true); err != nil {
+				log.Printf("[standing] task %s: 写 standing_intel 失败: %v", t.ID, err)
+			} else {
+				t.StandingIntel = true
+			}
+		}
+	}
 	// 【增强·P-LOG·S13】INFO 记建任务全貌（在既有 [task] 行上补增强字段）。
 	log.Printf("[task] 新建任务 #%s «%s» 目标: %s（pre_agent=%q 	worker_count=%d planner_template_id=%d review_enabled=%v asset_mode=%s）", t.ID, req.Description, req.Goal, req.PreAgent, req.WorkerCount, req.PlannerTemplateID, reviewEnabled, assetMode)
 	// 共享的建后流程(seed + 种子意图 + 后台目标分解 + engine.Run),与 spawn_task 复用同一段。
 	// launchTask 内部异步,不阻塞 UI —— 目标分解在后台可见地进行。
 	if schedule == nil || schedule.StartImmediately {
-		s.launchTask(t, req.Description+" "+req.Goal, req.SeedFirstIntent != nil && *req.SeedFirstIntent)
+		// 默认下发种子意图：省略 seed_first_intent 即开启（worker 免等首轮 planner 直接开跑，
+		// 省掉一次 20s+ 的规划往返）；显式传 false 才走"先规划再执行"。
+		s.launchTask(t, req.Description+" "+req.Goal,
+			req.SeedFirstIntent == nil || *req.SeedFirstIntent,
+			req.StandingIntel != nil && *req.StandingIntel)
 	} else {
 		s.engine.Pause(t.ID, agent.AbortPausedBySchedule)
 	}
@@ -2442,6 +2460,40 @@ func (s *Server) seedFirstIntent(t *Task) {
 	} else {
 		log.Printf("[seed] task %s: 已下发种子意图 #%d", t.ID, id)
 	}
+}
+
+// seedStandingIntent 下发一条「信息收集常驻意图」（任务开关 standing_intel=true 时）。
+//
+// 与喀秋莎的 4 路常驻层不同，这里只做 1 条、且**占普通 worker 槽位**、与 planner
+// 派发的意图同池竞争——不额外开通道、不绕过 worker 数统筹。内容是三条需求方向的
+// 合并（登录入口 / 路径清单 / OSINT），避免拆成 3 条各扫一遍同样的事。
+// 跑完后由 engine.settleStandingIntent 重排，带次数上限防无界空转。
+func (s *Server) seedStandingIntent(t *Task) {
+	// 常驻意图与 planner 派发的意图同池竞争，所以必须给本任务留出至少一格真正的
+	// 进攻面：worker=1 时下发常驻意图会让整个任务只剩信息收集在跑（常驻意图重排
+	// 最多 6 次，每次约半小时）。worker>=2 才允许开启。
+	if n := workerCountForTask(t, s.m.Workers()); n < 2 {
+		log.Printf("[standing] task %s: worker 槽位仅 %d 个，跳过信息收集常驻（至少需要 2 个）", t.ID, n)
+		return
+	}
+	summary := "【信息收集常驻】持续梳理本任务目标的攻击面基础信息：登录入口与会话机制、" +
+		"可用接口/路径清单、公开情报与客户端线索。每轮挑当前最缺的一类补齐，产出事实后即停，" +
+		"不要重复已确认的内容。"
+	payload := map[string]any{
+		"summary":  summary,
+		"standing": true,
+		// standing_runs 由 RequeueStandingIntent 累加；这里是初始值 0。
+		"standing_runs": 0,
+	}
+	id, err := t.Store.AddIntent(payload, 6, nil, "standing") // 优先级低于种子意图(8)，低于常规规划(通常 5-7 之间浮动)
+	if err != nil {
+		log.Printf("[standing] task %s: 下发常驻意图失败: %v", t.ID, err)
+		return
+	}
+	if origin, _ := t.Store.OriginFactID(); origin > 0 {
+		_ = t.Store.Link(origin, db.RelDerivedFrom, id)
+	}
+	log.Printf("[standing] task %s: 已下发信息收集常驻意图 #%d（占 worker 槽位，跑完自动重排）", t.ID, id)
 }
 
 func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {

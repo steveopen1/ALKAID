@@ -96,6 +96,9 @@ type Task struct {
 	DryRunStreak     int `json:"dry_run_streak"`
 	// AssetMode 资产图模式标签（m04039/D12 占位）：pentest/vuln_research/code_audit；建任务从分类快照，展示层后做。
 	AssetMode string `json:"asset_mode"`
+	// StandingIntel 信息收集常驻开关：true=任务运行期间始终保持 1 条常驻意图在队列，
+	// 跑完由引擎重排（有次数上限）。它占普通 worker 槽位、受 worker 数统筹，不额外开通道。
+	StandingIntel bool `json:"standing_intel"`
 	// 【增强·P-TPL·D2】止
 	// 【增强·P-INTENT·D7】PreAgent 不列表（不落 tasks 表）：仅经 TaskCreateOptions 建任务时透传给 seedFirstIntent（S10）写意图 payload。
 	PreAgent string `json:"pre_agent,omitempty"`
@@ -144,6 +147,24 @@ const (
 	// （任务大概率早就靠边沿触发推进了），钳制一下避免误配成几天。
 	MaxPlanHeartbeatSeconds = 3600
 )
+
+// SetTaskStandingIntel 设置任务的信息收集常驻开关（幂等）。引擎据此在意图结算后
+// 决定是否重排常驻意图（见 engine.settleStandingIntent）。持久化是为了重启后
+// 仍能恢复，而不是只活在本轮内存状态里。
+func (d *DB) SetTaskStandingIntel(taskID int64, on bool) error {
+	_, err := d.Exec(`UPDATE tasks SET standing_intel=$1 WHERE id=$2`, on, taskID)
+	return err
+}
+
+// TaskStandingIntel 读取任务是否开启了信息收集常驻。读不到（任务不存在/库错）
+// 一律按关闭处理：常驻层是可选增强，不能因一次读库失败而偷偷占槽。
+func (d *DB) TaskStandingIntel(taskID int64) bool {
+	var on bool
+	if err := d.QueryRow(`SELECT COALESCE(standing_intel,false) FROM tasks WHERE id=$1`, taskID).Scan(&on); err != nil {
+		return false
+	}
+	return on
+}
 
 // MaxTaskSourceCount bounds the amount of live inherited context one task can
 // pull into every planner/main-agent prompt. Inheritance is intentionally direct
@@ -526,11 +547,11 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 const taskCols = `id, COALESCE(name,''), remark, category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0)` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
+description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0), COALESCE(standing_intel,false)` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak); err != nil { // 【增强·P-TPL·D2】尾部追加两个 Scan 目标【增强·P-REVIEW·D2b】再追加 ReviewAuto【增强·P-REVIEW·D2c】再追加 ReviewEnabled【增强·P-REVIEW·D12】再追加 AssetMode
+	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak, &t.StandingIntel); err != nil { // 【增强·P-TPL·D2】尾部追加两个 Scan 目标【增强·P-REVIEW·D2b】再追加 ReviewAuto【增强·P-REVIEW·D2c】再追加 ReviewEnabled【增强·P-REVIEW·D12】再追加 AssetMode
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -610,6 +631,9 @@ type TaskPatch struct {
 	ReviewEnabled *bool
 	// ModelFallbackApproval 模型兜底审批开关（PATCH /api/tasks/{id} 翻它）。
 	ModelFallbackApproval *bool
+	// StandingIntel 信息收集常驻开关（PATCH /api/tasks/{id} 翻它）。运行中打开时
+	// 由 handler 负责补下发一条常驻意图，DB 层只管落库。
+	StandingIntel *bool
 }
 
 // UpdateTask applies a partial metadata/visibility mutation and returns the updated row.
@@ -626,9 +650,10 @@ func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	review_auto = CASE WHEN $8::boolean THEN $9 ELSE review_auto END,
 	review_enabled = CASE WHEN $10::boolean THEN $11 ELSE review_enabled END,
 	model_fallback_approval = CASE WHEN $12::boolean THEN $13 ELSE model_fallback_approval END,
+	standing_intel = CASE WHEN $14::boolean THEN $15 ELSE standing_intel END,
 	share_global_assets = COALESCE($7::boolean, share_global_assets)
 WHERE id=$1 AND deleted_at IS NULL
-RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval))
+RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval, patch.StandingIntel != nil, patch.StandingIntel))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

@@ -3761,7 +3761,8 @@ function CreateTaskSheet({
   const [creating, setCreating] = React.useState(false);
   const [timeoutMin, setTimeoutMin] = React.useState(""); // 任务级超时(分钟);空/0 = 不限时
   const [heartbeatMin, setHeartbeatMin] = React.useState("1"); // planner 心跳(分钟);默认1(=60s),可设 0.25–60
-  const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认关闭,走标准先规划再执行
+  const [seedFirstIntent, setSeedFirstIntent] = React.useState(true); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认开启（省掉一次规划往返），可取消勾选走标准先规划再执行
+  const [standingIntel, setStandingIntel] = React.useState(false); // 信息收集常驻：额外下发 1 条常驻意图（占 worker 槽位、跑完自动重排、有次数上限）
   const [reviewEnabled, setReviewEnabled] = React.useState(false); // 【增强·P-REVIEW·D2c】任务级意图审核总开关（m03934；默认关）
   const [assetMode, setAssetMode] = React.useState("pentest"); // 【增强·P-REVIEW·D12】资产模式（m04039：选分类带出，可改）
   // 【增强·P-TPL·U2】起 —— planner 模板/提示词覆盖/worker 数三控件状态
@@ -3866,6 +3867,7 @@ function CreateTaskSheet({
         companyIds: companyIDs,
         timeoutSeconds: timeoutSec,
         seedFirstIntent,
+        standingIntel,
         // 【增强·P-INTENT·U2】起 —— 种子意图预选执行器透传（选中即种子带 payload.executor 直发 open，不经审核，m00973）
         preAgent: seedFirstIntent && execMode === "custom" ? preAgent : "",
         // 【增强·P-INTENT·U2】止
@@ -3896,8 +3898,9 @@ function CreateTaskSheet({
       setCompanyIDs([]);
       setLLMProfileIDs([]);
       setTimeoutMin("");
-      setHeartbeatMin("10");
-      setSeedFirstIntent(false);
+      setHeartbeatMin("1");
+      setSeedFirstIntent(true); // 默认值：下次新建仍是「直接下发首个意图」
+      setStandingIntel(false);
       // 【增强·P-TPL·U2】起
       setPlannerTemplateID(null);
       setPlannerPrompt("");
@@ -4020,8 +4023,11 @@ function CreateTaskSheet({
                       setWorkerTemplateID(cat.default_worker_template_id ?? null);
                     }
                     // 【增强·P-SCENARIO·MERGE】种子意图预设带出（m03167 场景并入分类）
-                    setSeedFirstIntent(cat.seed_first_intent ?? false);
-                    if (cat.seed_first_intent && (cat.seed_executor ?? "")) {
+                    // 只做「强制开启」：分类的 seed_first_intent 是 NOT NULL DEFAULT false，
+                    // 老分类全是 false，无法与「显式关闭」区分——若照搬会把用户刚勾上的
+                    // 默认开启又悄悄关掉。分类勾了 true 才覆盖，否则保留人当前的选择。
+                    if (cat.seed_first_intent) setSeedFirstIntent(true);
+                    if (cat.seed_executor ?? "") {
                       setExecMode("custom");
                       setPreAgent(cat.seed_executor ?? "");
                     } else {
@@ -4359,7 +4365,7 @@ function CreateTaskSheet({
                     onChange={(e) => setWorkerCount(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
-                    单独设置本任务并发运行的工作 Agent 数量；留空或 0 = 用全局默认（系统设置里的工作并发，默认 3）。上限
+                    单独设置本任务并发运行的工作 Agent 数量；留空或 0 = 用全局默认（系统设置里的工作并发，默认 4）。上限
                     50。
                   </p>
                 </div>
@@ -4373,8 +4379,23 @@ function CreateTaskSheet({
                     直接下发首个意图（描述+目标）
                   </label>
                   <p className="text-muted-foreground text-xs">
-                    开启后创建即把「描述+目标」作为一条意图下发，worker 免等首轮规划直接开跑，跑完再由 planner
-                    接手判定/补充。CTF 等常一个 work 直接解决的场景推荐开启；关闭则走标准的先规划再执行。
+                    默认开启：创建即把「描述+目标」作为一条意图下发，worker 免等首轮规划（约 20 秒）直接开跑，
+                    并与其它意图一起受 worker 槽位统筹。关闭则走标准的先规划再执行。
+                  </p>
+                </div>
+                <div className="grid gap-2">
+                  <label htmlFor="standing-intel" className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      id="standing-intel"
+                      checked={standingIntel}
+                      onCheckedChange={(v) => setStandingIntel(!!v)}
+                    />
+                    信息收集常驻（占 1 个 worker 槽位）
+                  </label>
+                  <p className="text-muted-foreground text-xs">
+                    开启后额外下发 1 条常驻意图（登录入口／路径清单／公开情报合并成一条），跑完自动重排，
+                    最多 6 次。它与 planner 派发的意图同池竞争，不会突破 worker 数上限；worker 少于 2 个时不生效
+                    （否则整个任务只剩信息收集在跑）。
                   </p>
                 </div>
                 {/* ═══ ALKAID 增强 · [P-INTENT·U2 种子意图执行方式子区] ═══

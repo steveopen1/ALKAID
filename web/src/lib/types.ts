@@ -77,6 +77,7 @@ export interface Task {
   review_enabled?: boolean; // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934：默认关；开=审核 tab+runner+端点启用，LLM 随任务）
   model_fallback_approval?: boolean; // 任务级模型兜底审批：命中拦截后由任务 LLM 再做一次放行判断
   asset_mode?: string; // 【增强·P-REVIEW·D12】资产图模式标签（m04039：pentest/vuln_research/code_audit）
+  standing_intel?: boolean; // 信息收集常驻：始终保持 1 条常驻意图在队列，占 1 个 worker 槽位
   // 【增强·P-INTENT·U5】止
 }
 

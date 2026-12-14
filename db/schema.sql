@@ -563,6 +563,17 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_heartbeat_seconds INTEGER NOT NU
 -- 把历史默认值(300/600)迁移到新默认 60：只改「仍等于旧默认」的行，用户显式设过的
 -- 其它值不动。两个老默认值都覆盖（300 来自列定义，600 来自旧的归一逻辑）。
 ALTER TABLE tasks ALTER COLUMN plan_heartbeat_seconds SET DEFAULT 60;
+-- ═══ 信息收集常驻开关（tasks.standing_intel）═══
+-- 背景：喀秋莎有 4 路常驻层（3 需求 + 1 深测）保证信息搜集永不缺位，但代价是
+-- 反复扫同样的面、产生低价值事实。ARTEX 不加常驻层默认，改为**任务级开关**：
+-- 开启时下发 1 条常驻意图（登录入口/路径清单/OSINT 合并成一条综合侦察），跑完
+-- 自动重排。它**占一个 worker 槽位**、受 worker 数统筹（与普通意图同池竞争），
+-- 不额外开辟通道。首次消耗到上限（默认 6 次）后停止重排，避免无界空转。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS standing_intel BOOLEAN NOT NULL DEFAULT false;
+-- 反向查询「哪些任务开了常驻」用的部分索引（值域只有 true/false，全表索引没意义）。
+-- 同一探索内最多一条常驻意图由代码保证（seedStandingIntent 前查 HasActiveStandingIntent）；
+-- 不开唯一索引是因为 payload->>'standing' 在 jsonb 上不是 immutable 表达式，建不了索引。
+CREATE INDEX IF NOT EXISTS idx_tasks_standing_intel ON tasks(standing_intel) WHERE standing_intel;
 UPDATE tasks SET plan_heartbeat_seconds = 60
  WHERE plan_heartbeat_seconds IN (300, 600) AND deleted_at IS NULL;
 -- 并发上限挂起态;补旧库。true=因并发上限排队、等待空位自动启动。
