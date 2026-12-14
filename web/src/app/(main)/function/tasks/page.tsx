@@ -980,11 +980,7 @@ export default function TasksPage() {
   );
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-4">
-      <TabsList>
-        <TabsTrigger value="current">当前任务</TabsTrigger>
-        <TabsTrigger value="archived">已归档</TabsTrigger>
-      </TabsList>
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-2">
       <TabsContent value="current">
         <Card className="relative">
           {/* 用户操作后的后台刷新指示：表格保持可见（不闪成空表），
@@ -992,6 +988,9 @@ export default function TasksPage() {
           <RefreshingBar active={listLoading && listLoaded} />
           <CardContent className="flex flex-col gap-4 px-0 pt-6">
             <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
+              {/* 「当前任务 / 已归档」统一放在工具条最左：与搜索、筛选同一条视觉带，
+                  不再单独占一行悬在卡片之上。两个面板的位置保持一致。 */}
+              <TaskScopeTabs />
               <div className="relative w-full sm:max-w-xs">
                 <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                 <Input
@@ -1280,9 +1279,23 @@ export default function TasksPage() {
         </Card>
       </TabsContent>
       <TabsContent value="archived">
-        <TaskArchivesPanel onChanged={load} />
+        <TaskArchivesPanel onChanged={load} scopeTabs={<TaskScopeTabs />} />
       </TabsContent>
     </Tabs>
+  );
+}
+
+// TaskScopeTabs 是「当前任务 / 已归档」切换控件。
+//
+// 它被放进两个面板各自工具条的最左格（而不是单独占一行悬在卡片上方）：
+// 切换与搜索/筛选本来就属于同一类"看哪一批、看哪些"的操作，放在同一条视觉带里
+// 更易扫读，也不必为它多占一行高度。两个面板的位置完全一致，切过去不会跳位。
+function TaskScopeTabs() {
+  return (
+    <TabsList className="mr-1 shrink-0">
+      <TabsTrigger value="current">当前任务</TabsTrigger>
+      <TabsTrigger value="archived">已归档</TabsTrigger>
+    </TabsList>
   );
 }
 
@@ -2096,7 +2109,7 @@ function ArchiveDeleteDialog({
   );
 }
 
-function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
+function TaskArchivesPanel({ onChanged, scopeTabs }: { onChanged: () => void; scopeTabs?: React.ReactNode }) {
   const [archives, setArchives] = React.useState<TaskArchive[]>([]);
   const [query, setQuery] = React.useState("");
   const [stateFilter, setStateFilter] = React.useState("all");
@@ -2254,6 +2267,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
       <RefreshingBar active={loading && loaded} />
       <CardContent className="flex flex-col gap-4 px-0 pt-6">
         <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
+          {scopeTabs}
           <div className="relative w-full sm:max-w-xs">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
