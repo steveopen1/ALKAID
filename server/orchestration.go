@@ -938,6 +938,26 @@ func (s *Server) refreshBuiltinToolSchemas() {
 	// 这次必须升版本：v14 已置 true，不升的话下面 refreshBuiltin 那段根本不会跑，
 	// 已 seed 的旧 schema（vulnclass 是自由文本）会一直留在库里 —— 实测踩到过：
 	// 代码里加了 enum，DB 里查出来仍是 string 无 enum。
+	// 意图级复杂度（complexity）：add_intent / add_review_intent 新增可选字段，但
+	// SeedTool 是「首插入 only」，已 seed 的行永远收不到——实测 planner 因此一直不标
+	// complexity（代码改了、DB schema 里没这个参数，模型看不到）。必须放在下面 v15 的
+	// early-return 之前，否则每次都被那个已置 true 的 flag 直接挡掉。
+	const flagComplexity = "tool_schema_refresh_complexity_v1"
+	if v, _, _ := s.m.pg.GetSetting(flagComplexity); v != "true" {
+		want := map[string]bool{"add_intent": true, "add_review_intent": true}
+		for _, sd := range agent.BuiltinToolSeeds() {
+			if !want[sd.Key] {
+				continue
+			}
+			schema, _ := json.Marshal(sd.Schema)
+			if err := s.m.pg.RefreshToolDefaults(sd.Key, sd.Desc, schema); err != nil {
+				log.Printf("[tools] refresh %s schema failed: %v", sd.Key, err)
+				continue
+			}
+			log.Printf("[tools] 已刷新 %s schema（补 complexity 参数）", sd.Key)
+		}
+		_ = s.m.pg.SetSetting(flagComplexity, "true")
+	}
 	const flag = "tool_schema_refresh_v15_vulnclass_enum"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
@@ -968,6 +988,7 @@ func (s *Server) refreshBuiltinToolSchemas() {
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 	log.Printf("[tools] 已刷新 orchestration/platform 工具 schema 到代码默认(一次性)")
+
 }
 
 // unbindGoalMetDefault removes goal_met's default "planner" binding ONCE (guarded by

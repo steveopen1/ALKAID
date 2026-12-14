@@ -222,6 +222,7 @@ func (t *ToolSet) addReviewIntent() actool.CoreTool {
 			"replaces":        idp("可选：本条意图替代的旧意图 id（必须已存在）"),
 			"target_executor": str("可选：建议执行器标识（executor_key，必须是已注册且启用的自定义 agent）→ payload.pending_executor，审核通过时自动转正为正式 executor"),
 			"reason":          str("可选：送审理由/给审核人的说明（写入 payload.review_reason 供审核参考）"),
+			"complexity":      str(complexityDesc),
 			"intents": map[string]any{"type": "array", "description": "批量模式：每条 {summary,priority?,asset_ids?,parent_ids?,replaces?,target_executor?,reason?}。返回 ids 与本数组等长同序（失败项 id=0，详情见 errors）",
 				"items": batchItemsObj(map[string]any{
 					"summary":         str("一句话描述这个探索方向：做什么+为什么"),
@@ -231,6 +232,7 @@ func (t *ToolSet) addReviewIntent() actool.CoreTool {
 					"replaces":        idp("可选：本条意图替代的旧意图 id"),
 					"target_executor": str("可选：建议执行器标识"),
 					"reason":          str("可选：送审理由/给审核人的说明"),
+					"complexity":      str(complexityDesc),
 				}, "summary")},
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
