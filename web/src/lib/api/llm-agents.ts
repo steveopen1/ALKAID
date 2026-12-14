@@ -287,6 +287,19 @@ export const llmAgentsApi = {
       executor_key?: string; // 【增强·P-EXEC·U1】执行器标识透传（空串=清除；仅自定义 agent，K18）
     },
   ) => put<{ ok: boolean }>(`/agents/${key}/config`, patch),
+  // 按该 Agent 当前（或即将保存的）思考配置真实打一次模型，验证「强制关闭」是否生效。
+  // thinking_mode 缺省 = 用已存配置；传入 = 测编辑器里尚未保存的选择。
+  probeAgentThinking: (key: string, thinkingMode?: "" | "enabled" | "disabled") =>
+    post<{
+      ok: boolean;
+      error?: string;
+      latency_ms?: number;
+      reply_chars?: number;
+      reasoning_chars?: number;
+      reasoning_off?: boolean;
+      thinking_mode?: string;
+      model?: string;
+    }>(`/agents/${key}/thinking-probe`, { thinking_mode: thinkingMode }),
   previewAgentPrompt: (key: string, template: string, sample?: Record<string, string>) =>
     post<{ rendered: string; error?: string }>(`/agents/${key}/prompt/preview`, { template, sample }),
   setAgentVisibility: (key: string, mcp: number[], skill: string[]) =>

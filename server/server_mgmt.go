@@ -2360,3 +2360,68 @@ func templateFields(t *template.Template) []string {
 	}
 	return out
 }
+
+// pgThinkingProbe 按某个 Agent 的思考配置真实发一次最小请求，返回「是否真的关掉了
+// 推理」。存在的理由：同一句 thinking.type="disabled"，有的模型接受、有的回 400；
+// 而**不发送字段**在部分网关（deepseek via opencode.ai）等于默认开推理、更慢。
+// 用户在 Agent 清单里点「测试」就是想知道「我这套配置在这个模型上到底行不行」，
+// 所以这里发的必须是线上会发的那份（thinkingModePair），而不是另写一套。
+func (s *Server) pgThinkingProbe(w http.ResponseWriter, r *http.Request) {
+	_, a, ok := s.agentByKey(w, r)
+	if !ok {
+		return
+	}
+	// 允许带一个临时的 thinking_mode 覆盖（编辑器里"还没保存先测一下"）。
+	var req struct {
+		ThinkingMode *string `json:"thinking_mode"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req) // 空 body 也合法：按已存配置测
+
+	mode := a.ThinkingMode
+	if req.ThinkingMode != nil {
+		mode = db.NormalizeThinkingMode(*req.ThinkingMode)
+	}
+	thinking, effort := thinkingModePair(mode)
+
+	// 解析该 Agent 实际会用的 profile（与运行时同一套优先级）。
+	cfg, ok := s.agentProbeConfig(a.Key)
+	if !ok {
+		writeJSON(w, 200, map[string]any{"ok": false, "error": "无法解析该 Agent 的 LLM 配置（未绑定且无全局激活配置）"})
+		return
+	}
+	// profile 自身的 thinking 是默认值；这里叠加本 Agent 的覆盖，与真实请求一致。
+	if thinking != "" {
+		cfg.ThinkingType = thinking
+	}
+	if effort == "off" {
+		cfg.ReasoningEffort = ""
+	} else if effort != "" {
+		cfg.ReasoningEffort = effort
+	}
+	probe := agent.RunOneShotWithThinking(r.Context(), cfg, thinking, effort)
+	writeJSON(w, 200, map[string]any{
+		"ok":              probe.OK,
+		"error":           probe.Error,
+		"latency_ms":      probe.LatencyMS,
+		"reply_chars":     probe.ReplyChars,
+		"reasoning_chars": probe.ReasoningChars,
+		"reasoning_off":   probe.ReasoningOff,
+		"thinking_mode":   mode,
+		"model":           cfg.Model,
+	})
+}
+
+// agentProbeConfig resolves the LLM config an agent would run with: its own
+// binding first, then the global active profile. Kept separate from the runtime
+// resolvers so the probe reflects saved state, not a task's pinned chain.
+func (s *Server) agentProbeConfig(agentKey string) (agent.Config, bool) {
+	if id := s.effectiveProfileForAgent(agentKey, nil); id != nil {
+		if _, cfg, ok := s.providerForProfile(*id); ok {
+			return cfg, true
+		}
+	}
+	if _, cfg, ok := s.globalProvider(); ok {
+		return cfg, true
+	}
+	return agent.Config{}, false
+}

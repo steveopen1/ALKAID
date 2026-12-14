@@ -201,21 +201,25 @@ func ThinkingTypeOf(p Provider) string {
 // effectiveThinking resolves the final (thinking.type, reasoning_effort) pair for one
 // request, applying the per-request overrides over the provider config.
 //
-// Two distinct "off" semantics — they are NOT interchangeable:
+// Two distinct "off" semantics — and picking the wrong one is expensive:
 //   - Thinking "disabled": send an EXPLICIT thinking.type="disabled" (and drop the
-//     effort). This is the existing contract compaction relies on, and the right
-//     choice for providers known to accept the field.
-//   - Thinking "off": send NEITHER thinking.type NOR reasoning_effort. Some models
-//     (MiniMax-M3.1-Flash and friends) reject an explicit "disabled" with HTTP 400,
-//     so omitting both fields is the only portable way to turn reasoning off. The
-//     per-role Agent override resolves to this.
+//     effort). This is the only form that actually turns reasoning off on
+//     OpenAI-compatible gateways. Measured on deepseek-v4.1-flash through
+//     opencode.ai: explicit "disabled" → 7.0s, reasoning chars 0. Omitting the
+//     field instead → 11.8s, output hit the 800-token cap, 1,994 reasoning chars
+//     (the gateway's DEFAULT is reasoning ON).
+//   - Thinking "off": send NEITHER field. Some models (MiniMax-M3.1-Flash and
+//     friends) reject an explicit "disabled" with HTTP 400 ("requires adaptive
+//     thinking"), so for those omitting is the only option — but it does NOT
+//     disable reasoning, it just leaves the gateway default. Callers that need
+//     truly-off must use "disabled" and know their model accepts it.
 func effectiveThinking(cfg Config, req CompletionRequest) (thinkingType, effort string) {
 	thinkingType = cfg.ThinkingType
 	effort = cfg.ReasoningEffort
 
 	switch req.Thinking {
 	case "off":
-		// Portable "no reasoning": send neither field.
+		// Portable "send nothing": only for models that reject explicit "disabled".
 		return "", ""
 	case "disabled":
 		thinkingType = "disabled"

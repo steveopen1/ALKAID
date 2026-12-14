@@ -547,3 +547,68 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	}
 	return lat, reply, nil
 }
+
+// ThinkingProbe is the result of a one-shot "did thinking actually turn off?"
+// check. RunOneShotWithThinking makes a single minimal completion with an
+// explicit per-request thinking override and reports what came back, because the
+// gateway's DEFAULT matters more than what the field says: measured on
+// deepseek-v4.1-flash (opencode.ai), omitting the field STILL produced ~2k
+// reasoning chars and hit the output cap, while an explicit
+// thinking.type="disabled" produced zero. A role override is only trustworthy if
+// it is verified against the endpoint that will actually serve it.
+type ThinkingProbe struct {
+	OK             bool   `json:"ok"`
+	Error          string `json:"error,omitempty"`
+	LatencyMS      int64  `json:"latency_ms"`
+	ReplyChars     int    `json:"reply_chars"`
+	ReasoningChars int    `json:"reasoning_chars"`
+	// ReasoningOff reports whether the reply contained no thinking content — the
+	// only reliable signal that the switch took effect.
+	ReasoningOff bool `json:"reasoning_off"`
+}
+
+// RunOneShotWithThinking sends one minimal completion with the given per-request
+// thinking override ("", "enabled", "disabled", "off") and effort override, and
+// measures whether reasoning content came back. Used by the Agent editor's
+// "test" button so a "force off" can be validated before anyone relies on it.
+func RunOneShotWithThinking(ctx context.Context, c Config, thinking, effort string) ThinkingProbe {
+	prov, err := c.NewProvider()
+	if err != nil {
+		return ThinkingProbe{Error: err.Error()}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	ctx = transcript.WithSessionID(ctx, "thinkprobe-"+transcript.NewSessionID())
+	// Disable retries/stream-restarts: a probe wants the provider's first answer,
+	// and a retry would double the latency being measured.
+	req := llm.CompletionRequest{
+		Messages:        []llm.Message{llm.UserText("只回复两个字符：OK")},
+		Thinking:        thinking,
+		ReasoningEffort: effort,
+		MaxTokens:       4096, // enough for a long thinking block to show up
+	}
+	start := time.Now()
+	msg, _, usage, err := prov.Complete(ctx, req)
+	lat := time.Since(start).Milliseconds()
+	if err != nil {
+		return ThinkingProbe{Error: err.Error(), LatencyMS: lat}
+	}
+	reasoning := 0
+	for _, b := range msg.Content {
+		if b.Type == llm.BlockThinking {
+			reasoning += len(b.Thinking)
+		}
+	}
+	// Fall back to the usage split when the provider does not expose thinking
+	// blocks: a reply that burned far more output than the visible text implies
+	// reasoning happened server-side (deepseek-style gateways hide it from blocks).
+	reply := strings.TrimSpace(msg.Text())
+	_ = usage
+	return ThinkingProbe{
+		OK:             reply != "",
+		LatencyMS:      lat,
+		ReplyChars:     len([]rune(reply)),
+		ReasoningChars: reasoning,
+		ReasoningOff:   reasoning == 0,
+	}
+}

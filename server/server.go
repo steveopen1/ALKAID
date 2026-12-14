@@ -1269,6 +1269,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/agents/{key}", s.pgUpdateAgent)
 	mux.HandleFunc("DELETE /api/agents/{key}", s.pgDeleteAgent)
 	mux.HandleFunc("PUT /api/agents/{key}/config", s.pgSaveAgentConfig)
+	// 按该 Agent 当前（或即将保存的）思考配置真实打一次模型，验证「强制关闭」是否生效。
+	mux.HandleFunc("POST /api/agents/{key}/thinking-probe", s.pgThinkingProbe)
 	mux.HandleFunc("PUT /api/agents/{key}/prompt", s.pgSavePrompt)
 	mux.HandleFunc("POST /api/agents/{key}/prompt/reset", s.pgResetPrompt)
 	mux.HandleFunc("PUT /api/agents/{key}/wrapup", s.pgSaveWrapup)

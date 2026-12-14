@@ -238,13 +238,17 @@ func (s *Server) agentThinkingMode(key string) (string, string) {
 // thinkingModePair converts a stored thinking_mode into the request override pair.
 // Unknown values degrade to "follow the profile" so a stale row can never force
 // an unintended mode.
+//
+// "disabled" 用显式 thinking.type="disabled"，不是「两个字段都不发」。实测
+// （deepseek-v4.1-flash via opencode.ai）：显式 disabled → 7.0s / reasoning 0 字符；
+// 不发字段反而 → 11.8s / output 撞 800 上限 / 1,994 字符推理，因为网关默认开推理。
+// effort 同时置空，避免残留强度让某些网关重新打开思考。
+// 例外：MiniMax 这类要求自适应思考的模型会拒绝显式 disabled（400），此时应把该
+// profile 的 thinking_type 留空并在 Agent 侧选「跟随」—— 由用户在配置层决定。
 func thinkingModePair(mode string) (string, string) {
 	switch db.NormalizeThinkingMode(mode) {
 	case "disabled":
-		// 按角色「关闭思考」用裸关（两个字段都不发），而不是显式 disabled：
-		// MiniMax 等模型会对显式 thinking.type="disabled" 直接回 400。
-		// effort 一并置空，否则残留的强度会让多数网关重新打开思考。
-		return "off", "off"
+		return "disabled", "off"
 	case "enabled":
 		return "enabled", ""
 	default:

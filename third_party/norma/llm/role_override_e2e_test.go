@@ -24,10 +24,18 @@ func TestRoleOverrideEndToEnd(t *testing.T) {
 			wantThink: "enabled", wantEffort: "high",
 		},
 		{
-			name:      "worker强制关闭：两个字段都不发（MiniMax 兼容）",
+			name:      "兼容模式off：两个字段都不发（仅用于拒绝disabled的模型）",
 			cfg:       Config{Format: FormatOpenAI, ThinkingType: "enabled", ReasoningEffort: "high"},
 			req:       CompletionRequest{Thinking: "off", ReasoningEffort: "off", Messages: []Message{UserText("hi")}},
 			wantThink: "", wantEffort: "",
+		},
+		{
+			// 实测：deepseek 走 opencode.ai 时，不发字段 = 网关默认开推理（更慢）；
+			// 只有显式 disabled 才能真正关掉（reasoning 0 字符，快 41%）。
+			name:      "真关闭：显式 disabled 且不发 effort",
+			cfg:       Config{Format: FormatOpenAI, ThinkingType: "enabled", ReasoningEffort: "high"},
+			req:       CompletionRequest{Thinking: "disabled", ReasoningEffort: "off", Messages: []Message{UserText("hi")}},
+			wantThink: "disabled", wantEffort: "",
 		},
 		{
 			name:      "planner强制开启：保留profile强度",

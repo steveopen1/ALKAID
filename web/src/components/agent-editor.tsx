@@ -9,7 +9,16 @@
 
 import * as React from "react";
 
-import { EyeIcon, GitCompareIcon, PencilIcon, RotateCcwIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  EyeIcon,
+  FlaskConicalIcon,
+  GitCompareIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  SaveIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Markdown } from "@/components/markdown";
@@ -28,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,6 +88,16 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [interactiveShell, setInteractiveShell] = React.useState(false);
   // "" = 跟随 LLM 配置；"enabled"/"disabled" = 本角色强制覆盖。
   const [thinkingMode, setThinkingMode] = React.useState<"" | "enabled" | "disabled">("");
+  // 「测试」按钮的结果：真实请求一次，看推理是否真的关掉。
+  const [probing, setProbing] = React.useState(false);
+  const [probeResult, setProbeResult] = React.useState<{
+    ok: boolean;
+    error?: string;
+    latency_ms?: number;
+    reply_chars?: number;
+    reasoning_chars?: number;
+    reasoning_off?: boolean;
+  } | null>(null);
   const [wrapup, setWrapup] = React.useState("");
   const [wrapupDefault, setWrapupDefault] = React.useState("");
   const [wrapupTurns, setWrapupTurns] = React.useState("0");
@@ -213,6 +233,27 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       toast.error("恢复失败：" + (e as Error).message);
     }
   }
+  // probeThinking 用「当前下拉选择」（可能是尚未保存的）真实请求一次，验证这套配置
+  // 在这个模型上能不能真的关掉推理。之所以要真测：同一句 thinking.type=disabled，
+  // 有的模型接受、有的回 400；而「不发送字段」在部分网关等于默认开推理（更慢）。
+  async function probeThinking() {
+    setProbing(true);
+    setProbeResult(null);
+    try {
+      const r = await api.probeAgentThinking(agentKey, thinkingMode);
+      setProbeResult(r);
+      if (r.ok && r.reasoning_off) toast.success("已确认：推理关闭生效");
+      else if (r.ok) toast.warning("请求成功，但模型仍在推理");
+      else toast.error(`测试失败：${r.error || "未知错误"}`);
+    } catch (e) {
+      const msg = (e as Error).message;
+      setProbeResult({ ok: false, error: msg });
+      toast.error(`测试失败：${msg}`);
+    } finally {
+      setProbing(false);
+    }
+  }
+
   async function saveConfig() {
     try {
       // 只提交本 agent 实际展示的字段，避免把未显示项(如 goals 的 max_turns)覆盖成默认。
@@ -368,7 +409,10 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   <div className="flex flex-wrap items-center gap-3">
                     <Select
                       value={thinkingMode || "__follow__"}
-                      onValueChange={(v) => setThinkingMode(v === "__follow__" ? "" : (v as "enabled" | "disabled"))}
+                      onValueChange={(v) => {
+                        setThinkingMode(v === "__follow__" ? "" : (v as "enabled" | "disabled"));
+                        setProbeResult(null);
+                      }}
                     >
                       <SelectTrigger id="thinking-mode" className="h-8 w-72">
                         <SelectValue />
@@ -379,12 +423,46 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                         <SelectItem value="disabled">强制关闭</SelectItem>
                       </SelectContent>
                     </Select>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8"
+                      onClick={() => void probeThinking()}
+                      disabled={probing}
+                      title="用当前（或即将保存的）思考配置真实请求一次，看推理是否真的关掉"
+                    >
+                      {probing ? <Spinner data-icon="inline-start" /> : <FlaskConicalIcon data-icon="inline-start" />}
+                      测试
+                    </Button>
                     <span className="text-muted-foreground max-w-md text-xs">
-                      按角色覆盖 LLM 配置里的思考开关。关闭后不再发送 thinking
-                      与推理强度字段（对不支持显式关闭的模型也安全），
-                      单轮延迟明显下降，代价是复杂判断可能变差；不确定就保持「跟随」。点「保存配置」生效。
+                      按角色覆盖 LLM 配置里的思考开关。关闭会发送 thinking.type=disabled（多数网关只有这种写法才真正关掉推理，
+                      实测单轮可快 40% 左右），代价是复杂判断可能变差；不确定就保持「跟随」。
+                      <span className="block pt-0.5">
+                        注意：部分模型（如 MiniMax）要求自适应思考，会直接拒绝该字段并返回 400——
+                        这类模型请改用「跟随」，或点「测试」先确认。
+                      </span>
                     </span>
                   </div>
+                  {probeResult ? (
+                    <div
+                      className={cn(
+                        "rounded-md border px-2.5 py-1.5 text-xs [overflow-wrap:anywhere]",
+                        probeResult.ok && probeResult.reasoning_off
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                      )}
+                    >
+                      {probeResult.ok
+                        ? probeResult.reasoning_off
+                          ? `已确认推理关闭（${probeResult.latency_ms}ms，回复 ${probeResult.reply_chars} 字，推理 0 字）。`
+                          : `请求成功但**仍在推理**（推理 ${probeResult.reasoning_chars} 字，${probeResult.latency_ms}ms）。该模型/网关可能不支持关闭，建议改用「跟随」。`
+                        : `测试失败：${probeResult.error || "未知错误"}${
+                            /400|adaptive|thinking/i.test(probeResult.error || "")
+                              ? "。该模型可能要求自适应思考，请改用「跟随」。"
+                              : ""
+                          }`}
+                    </div>
+                  ) : null}
                 </div>
               )}
               <div className="flex flex-wrap items-end gap-3">

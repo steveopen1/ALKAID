@@ -257,6 +257,7 @@ const API_KEYS = [
   "updateTrigger",
   "deleteTrigger",
   "saveAgentConfig",
+  "probeAgentThinking",
   "previewAgentPrompt",
   "setAgentVisibility",
   "tools",
