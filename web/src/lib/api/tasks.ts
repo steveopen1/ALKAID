@@ -218,7 +218,7 @@ export const tasksApi = {
       company_ids: input.companyIds ?? [],
       timeout_seconds: input.timeoutSeconds ?? 0,
       seed_first_intent: input.seedFirstIntent ?? false,
-      plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = 后端归一到默认 600(10min)
+      plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = 后端取默认 60s；可设 15–3600s
       share_global_assets: input.shareGlobalAssets ?? false, // 任务是否共享全局资产（默认关）
       coverage_enabled: input.coverageEnabled ?? true, // 默认开;false=关闭资产覆盖度功能
       intercept_rules: input.interceptRules ?? [], // 任务级资产拦截规则

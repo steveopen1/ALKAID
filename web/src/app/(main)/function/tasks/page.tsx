@@ -3760,7 +3760,7 @@ function CreateTaskSheet({
   const [llmProfileIDs, setLLMProfileIDs] = React.useState<string[]>([]);
   const [creating, setCreating] = React.useState(false);
   const [timeoutMin, setTimeoutMin] = React.useState(""); // 任务级超时(分钟);空/0 = 不限时
-  const [heartbeatMin, setHeartbeatMin] = React.useState("10"); // planner 心跳(分钟);默认10,下限10(与后端一致)
+  const [heartbeatMin, setHeartbeatMin] = React.useState("1"); // planner 心跳(分钟);默认1(=60s),可设 0.25–60
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认关闭,走标准先规划再执行
   const [reviewEnabled, setReviewEnabled] = React.useState(false); // 【增强·P-REVIEW·D2c】任务级意图审核总开关（m03934；默认关）
   const [assetMode, setAssetMode] = React.useState("pentest"); // 【增强·P-REVIEW·D12】资产模式（m04039：选分类带出，可改）
@@ -3849,7 +3849,11 @@ function CreateTaskSheet({
     setCreating(true);
     try {
       const timeoutSec = Math.max(0, Math.floor(Number(timeoutMin) || 0)) * 60;
-      const heartbeatSec = Math.max(10, Math.floor(Number(heartbeatMin) || 10)) * 60; // 下限 10min，与后端归一一致
+      // 心跳(分钟) → 秒，夹到后端归一区间 15–3600s；留空/0 交给后端取默认 60s。
+      const hbMin = Number(heartbeatMin);
+      const heartbeatSec = heartbeatMin.trim() === "" || !Number.isFinite(hbMin) || hbMin <= 0
+        ? 0
+        : Math.min(60, Math.max(0.25, hbMin)) * 60;
       await api.createTask({
         name: name.trim(),
         remark: remark.trim(),
@@ -4310,15 +4314,18 @@ function CreateTaskSheet({
                   <Input
                     id="heartbeat-min"
                     type="number"
-                    min={10}
+                    min={0.25}
+                    max={60}
+                    step={0.25}
                     className="w-40"
-                    placeholder="默认 10"
+                    placeholder="默认 1"
                     value={heartbeatMin}
                     onChange={(e) => setHeartbeatMin(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
                     距上轮规划结束/任务开始满该时长且期间无触发，自动触发一轮规划（兜底卡死 + 唤醒去监督在跑的
-                    worker）。下限 10 分钟。
+                    worker）。默认 1 分钟（60 秒），可设 0.25–60 分钟；留空用默认。
+                    这是兜底通道——worker 产出新事实/结束时也会立即唤醒规划，无需等心跳。
                   </p>
                 </div>
                 {/* 【增强·P-TPL·U2】起 —— 规划模板/提示词覆盖/Worker 数量三控件（样例 planner模板样例.html 转换） */}

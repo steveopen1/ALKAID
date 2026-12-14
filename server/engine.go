@@ -896,13 +896,10 @@ func workerCountForTask(t *Task, global int) int {
 }
 
 // plannerHeartbeatInterval 解析任务的 planner 心跳间隔。db.CreateTask 已归一
-// (低于 600 一律抬到 600);这里再兜一次底,防内存态异常值。
+// (0/负值 → 默认 60s；低于 15s 抬到 15s；高于 1h 钳到 1h)。这里再兜一次底，
+// 防内存态异常值（例如从 DB 直接读出的历史行仍存着旧默认 300/600）。
 func plannerHeartbeatInterval(t *Task) time.Duration {
-	sec := t.PlanHeartbeatSeconds
-	if sec < db.MinPlanHeartbeatSeconds { // 下限=默认=600(10min)
-		sec = db.MinPlanHeartbeatSeconds
-	}
-	return time.Duration(sec) * time.Second
+	return time.Duration(db.NormalizeHeartbeat(t.PlanHeartbeatSeconds)) * time.Second
 }
 
 // resetPlannerTimer 安全重臂一个可能已触发的 Timer(标准 Stop→drain→Reset 模式)。

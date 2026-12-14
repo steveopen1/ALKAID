@@ -127,9 +127,23 @@ func IsTerminal(status string) bool {
 // CreateTask creates an exploration + task in one transaction and returns the task.
 // timeoutSeconds is the task-level wall-clock budget (0 = 不限时); deadline_at is
 // stamped later at first real run (see engine), not here.
-// MinPlanHeartbeatSeconds 是 planner 心跳间隔的下限 = 默认 = 10min。
-// 低于它(含缺省 0 / 负值 / 误配的小值)一律抬到 10min，防止把 planner 打爆。
-const MinPlanHeartbeatSeconds = 600
+// planner 心跳间隔：默认 60s，可被任务级 plan_heartbeat_seconds 覆盖。
+//
+// 历史：这里原本把下限和默认都钉在 600s(10min)，理由是「防止把 planner 打爆」。
+// 但心跳是**兜底**通道——边沿触发(worker 结束/新 fact)才是主路径，心跳只在
+// 完全没动静时补一轮。十几分钟的空窗意味着 worker 都在睡而没人补位（实测
+// exp30 平均只有 0.58 个 open 意图），代价远大于多花几轮 planner。
+// 现在默认 60s，并把下限放到 15s：用户可按任务调，但仍有最低保护。
+const (
+	// DefaultPlanHeartbeatSeconds 是未配置时的心跳间隔。
+	DefaultPlanHeartbeatSeconds = 60
+	// MinPlanHeartbeatSeconds 是允许配置的最小值（含缺省/负值/误配小值的兜底）。
+	// 再低会让 planner 轮次挤占 worker 的模型调用配额，且单轮规划本身就要几秒。
+	MinPlanHeartbeatSeconds = 15
+	// MaxPlanHeartbeatSeconds 是允许配置的最大值：超过它心跳已失去「兜底」意义
+	// （任务大概率早就靠边沿触发推进了），钳制一下避免误配成几天。
+	MaxPlanHeartbeatSeconds = 3600
+)
 
 // MaxTaskSourceCount bounds the amount of live inherited context one task can
 // pull into every planner/main-agent prompt. Inheritance is intentionally direct
@@ -173,9 +187,18 @@ func NormalizeTaskCompanyIDs(ids []int64) ([]int64, error) {
 	return normalized, nil
 }
 
-func normalizeHeartbeat(sec int) int {
+// NormalizeHeartbeat 把任务的 plan_heartbeat_seconds 归一到一个可用值。
+// 0/负值（=未配置）→ 默认 60s；低于下限抬到下限；高于上限钳到上限。
+// 导出是因为 engine 侧还要对从 DB 直读的历史行再兜一次底。
+func NormalizeHeartbeat(sec int) int {
+	if sec <= 0 {
+		return DefaultPlanHeartbeatSeconds
+	}
 	if sec < MinPlanHeartbeatSeconds {
 		return MinPlanHeartbeatSeconds
+	}
+	if sec > MaxPlanHeartbeatSeconds {
+		return MaxPlanHeartbeatSeconds
 	}
 	return sec
 }
@@ -301,7 +324,7 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 	if opts.TimeoutSeconds < 0 {
 		opts.TimeoutSeconds = 0
 	}
-	opts.PlanHeartbeatSeconds = normalizeHeartbeat(opts.PlanHeartbeatSeconds)
+	opts.PlanHeartbeatSeconds = NormalizeHeartbeat(opts.PlanHeartbeatSeconds)
 	coverageEnabled := opts.CoverageEnabled == nil || *opts.CoverageEnabled
 	opts.WorkerCount = normalizeWorkerCount(opts.WorkerCount)
 	if err := validateWorkerCount(opts.WorkerCount); err != nil {

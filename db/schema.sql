@@ -537,7 +537,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     company_id     BIGINT REFERENCES companies(id) ON DELETE SET NULL,
     parent_ref     TEXT,
     timeout_seconds INTEGER NOT NULL DEFAULT 0,
-    plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 300,
+    plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 60,
     coverage_enabled BOOLEAN NOT NULL DEFAULT true,
     worker_count   INTEGER NOT NULL DEFAULT 0, -- 0=用全局默认 workers
     pinned_at      TIMESTAMPTZ,
@@ -556,8 +556,15 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)          WHERE dele
 DROP TRIGGER IF EXISTS trg_tasks_upd ON tasks;
 CREATE TRIGGER trg_tasks_upd BEFORE UPDATE ON tasks
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
--- planner 心跳触发间隔(秒);补旧库。默认 300s(5min)。见 docs/planner-trigger-impl-plan.md
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 300;
+-- planner 心跳触发间隔(秒);补旧库。默认 60s。见 docs/planner-trigger-impl-plan.md
+-- 心跳只是兜底通道(边沿触发才是主路径)，间隔过长会让 worker 空等；默认拉到 60s，
+-- 用户可按任务在 15s–1h 之间调整(见 db.NormalizeHeartbeat)。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 60;
+-- 把历史默认值(300/600)迁移到新默认 60：只改「仍等于旧默认」的行，用户显式设过的
+-- 其它值不动。两个老默认值都覆盖（300 来自列定义，600 来自旧的归一逻辑）。
+ALTER TABLE tasks ALTER COLUMN plan_heartbeat_seconds SET DEFAULT 60;
+UPDATE tasks SET plan_heartbeat_seconds = 60
+ WHERE plan_heartbeat_seconds IN (300, 600) AND deleted_at IS NULL;
 -- 并发上限挂起态;补旧库。true=因并发上限排队、等待空位自动启动。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false;
 -- 资产覆盖度功能开关;补旧库。true(默认)=计算/展示测试覆盖度、自动累积测试范围、
@@ -996,6 +1003,19 @@ ALTER TABLE agents ADD COLUMN IF NOT EXISTS thinking_mode TEXT NOT NULL DEFAULT 
 ALTER TABLE agents DROP CONSTRAINT IF EXISTS agents_thinking_mode_ck;
 ALTER TABLE agents ADD CONSTRAINT agents_thinking_mode_ck
     CHECK (thinking_mode IN ('', 'enabled', 'disabled'));
+-- 默认按角色设置：planner 强制开启（多步决策需要推理），worker 强制关闭（只执行
+-- 已拆解好的意图，思考纯属浪费 output token —— 实测 output 决定延迟，见上述注释）。
+-- 用 settings 里的一次性标记保证「只播种一次」：否则用户显式选了「跟随配置」('')，
+-- 下次启动又会被这段 UPDATE 覆盖回默认值（空值无法区分「没设过」和「就是要跟随」）。
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM settings WHERE key = 'agents.thinking_mode_defaults_v1') THEN
+    UPDATE agents SET thinking_mode = 'enabled'  WHERE key = 'planner' AND thinking_mode = '';
+    UPDATE agents SET thinking_mode = 'disabled' WHERE key = 'worker'  AND thinking_mode = '';
+    INSERT INTO settings(key, value) VALUES ('agents.thinking_mode_defaults_v1', 'applied')
+      ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
 DROP TRIGGER IF EXISTS trg_agents_upd ON agents;
 CREATE TRIGGER trg_agents_upd BEFORE UPDATE ON agents
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
