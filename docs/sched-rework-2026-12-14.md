@@ -1,0 +1,197 @@
+# 调度层改造记录：worker 4 路 + planner 空槽封顶
+
+> 日期：2026-12-14
+> 对象：ARTEX（`/root/work-arTex/src-tree`，rt-engine @ 8787）
+> 参照：Gatyusha Desktop 0.1.8 调度内核（`pi-engine.js` supervise/workerCount/plan）
+> 备份：git tag `backup-before-sched-rework`（345bd15e）+ bundle `backup-sched-1214-2002.bundle` + DB 快照
+
+---
+
+## 一、改造前的诊断（推翻了历史结论）
+
+### 1.1 历史报告说「worker 饿死」，实测是反的
+
+早期几份报告都判断「意图供给不足 → worker 饿死」（依据：exp30 平均 open 意图 0.58、
+work#3 只有 34% 时间活跃）。**这个结论是把任务暂停期算进了分母。**
+
+按活跃段重算（相邻 activity 事件间隔 >5min 视为中断，只看最长连续段）：
+
+| 任务 | 活跃时长 | 平均 worker 并行 | 全空闲占比 | 排队意图 |
+|---|---|---|---|---|
+| 30 | 133min | 2.46 / 3 | 5% | — |
+| 28 | 335min | **2.88 / 3** | **0%** | **19.3（最大30）** |
+| 26 | 522min | 2.60 / 3 | 1% | 3.8 |
+| 19 | 369min | 2.62 / 3 | 0% | **15.7（最大28）** |
+| 17 | 760min | 2.66 / 3 | 0% | — |
+
+最硬的指标：**worker LLM 调用间隔中位 5 秒**（3 worker 并发下，每 worker 约 15s 一轮）。
+
+**结论：worker 几乎从不空闲（0–5%），而队列稳定积压 15–20 条意图。**
+
+### 1.2 真正的瓶颈是 worker 数
+
+| 项 | 实测 |
+|---|---|
+| 意图产出速率 | **12–25 条/小时** |
+| 意图消费能力（3 worker × 约 34min/意图） | 约 **5.3 条/小时** |
+| 结论 | 供给是消费的 **3–5 倍**，队列单调变深 |
+
+旁证：task17 的 200 条意图只有 27 条 done（14%）——不是执行失败，是**排不上队**。
+
+---
+
+## 二、参照的喀秋莎机制（代码实证，0.1.8）
+
+### 2.1 槽位驱动 planner（`pi-engine.js:1539` supervise）
+
+```js
+const slots = Math.max(0, MAX_WORKERS - st.active)
+if (!slots) { await this.waitIntentSettled(run, HEARTBEAT_MS); continue }
+run.plannerRound++
+const r = await this.plan(...)      // 有空槽才规划
+startWorkers()                       // 规划后按需扩 worker
+```
+
+**方向：槽位驱动 planner，而非 planner 驱动槽位。**
+
+### 2.2 落库前双重封顶（`plan()`）
+
+```js
+const free  = MAX_WORKERS - intentStats(taskId).active
+const cap   = round === 1 ? 7 : 8
+const limit = Math.min(cap, free)
+if (!limit) return { created: 0 }
+for (const raw of items.slice(0, limit)) { ... }   // 物理截断
+```
+
+### 2.3 worker 数跟随活跃意图（`workerCount()`）
+
+```js
+return Math.min(MAX_WORKERS - reserve, Math.max(run.workers, st.active - reserve))
+```
+
+### 2.4 结算即唤醒（零 debounce）
+
+```js
+notifyIntentSettled(run) { run.settleWaiters?.shift()?.() }   // 直接 resolve supervise
+```
+
+### 2.5 常量
+
+`MAX_WORKERS=8` / `MAX_INTENTS_PER_ROUND=8` / `MAX_FIRST_ROUND_INTENTS=7` /
+`HEARTBEAT_MS=60s` / `FAST_HEARTBEAT_MS=15s` / `INTENT_STALL_MS=10min` / `INTENT_MAX_MS=30min`
+
+---
+
+## 三、实施的三项改动
+
+### 3.1 worker 默认 3 → 4（`server/manager.go`）
+
+```go
+defaultWorkers = 4
+```
+
+用户仍可用 `settings.workers` 覆盖，任务级 `tasks.worker_count` 优先。
+（喀秋莎 MAX_WORKERS=8 另加 4 路常驻层；4 是保守起点。）
+
+### 3.2 planner 按空槽封顶（`db/exploration.go` + `agent/tools.go` + `agent/planner.go` + `server/task_llm.go`）
+
+- 新增 `CountActiveIntents()`：`state IN ('open','running')` = 已占槽位
+- `ToolSet.capIntentsToFreeSlots()`：落库前截断到 `workerCount - active`
+- **只对 planner 生效**：worker/main 直投是人的明确意图，不该被槽位饿掉
+- 槽位满时返回明确文案（"等它们收尾唤醒后再派"），避免模型误判失败重试
+- 批量返回附 `skipped_by_slot_limit`
+- 计数失败 / `workerCount=0` / 无任务上下文 → 一律放行（不因一次读库失败丢整轮）
+- worker 数解析器与 `engine.Run` 展开槽位同口径（`workerCountForTask`）
+
+### 3.3 槽位满时跳过 planner（`server/engine.go`）
+
+**这项是测试中新发现的浪费**：task40 的 4 条意图全在跑时，planner 仍被唤醒跑了
+**7 轮、9,879 output token，一条意图都派不出**（已被 3.2 截断为 0）。
+
+对齐喀秋莎的 `if (!slots) continue`，在 plannerLoop 的 guard 链补同一道闸：
+
+```go
+if active >= workerCount { drainTriggers(); return }   // 不调模型
+```
+
+不丢唤醒：意图结算走 `NotifyDone`，槽位腾出后自然恢复；心跳兜底。
+
+### 3.4 附带改动
+
+- worker 槽位数日志 Debug → Info（吞吐/积压排障第一现场）
+
+---
+
+## 四、实测结果
+
+### 4.1 开关型验证
+
+| 项 | 证据 |
+|---|---|
+| worker = 4 | `[engine] task 40 worker 槽位：跟随全局 4（实际 4）`，`work#1/2/3/4` 同时领取 |
+| 空槽封顶 | planner 一次提交正好 4 条 `{"created":true,"ids":[3310,3311,3312,3313]}`，队列深度 0 |
+| 槽位守卫 | `[engine] task 28 planner 跳过：21 个意图已占满 4 个 worker 槽位，等结算唤醒` |
+| 补位闭环 | #3313 done → NotifyDone 唤醒 planner → 补 1 条 → 回到 4 条满载 |
+
+### 4.2 同量级任务对照（都是专项测试类）
+
+| 指标 | task33（改前，3 worker） | task40（改后，4 worker） | 变化 |
+|---|---|---|---|
+| worker input 中位 | 52,031 | **31,422** | **−40%** |
+| worker output 中位 | 651 | **426** | **−35%** |
+| worker 延迟中位 | 9,749ms | **7,783ms** | **−20%** |
+| planner 轮次 | 34 | **14** | **−59%** |
+| worker LLM 调用数 | 254 | 113 | −56% |
+
+> 计数为导出时刻快照；task40 仍在运行，最终数值会继续增长。
+
+> 注：input/output 的下降主要来自此前已上线的「思考开关按角色/意图覆盖」，
+> 本轮的贡献是 planner 轮次减半与 4 路并行。
+
+### 4.3 全局口径（12-14 12:00 UTC 之后，含老任务）
+
+| 指标 | 改造前基线(12-09~12-10) | 改造后 |
+|---|---|---|
+| worker 延迟中位 | 9,879ms | **6,151ms** |
+| worker output 中位 | 611 | **295** |
+| worker input 中位 | 63,891 | 80,693（老任务上下文大，非本改动导致） |
+
+### 4.4 限流风险：不成立
+
+- 历史 10 天内同时活跃任务数：**1 个 = 1,629 分钟 / 2 个 = 64 分钟 / 3 个 = 2 分钟**
+- 实际并发压力：**1 任务 × 4 worker = 4 路**
+- `llm_usage` 中无 429/402/quota 限流记录（日志里的 "402/429" 均为端口号与连接重置）
+- 近 3 天调用错误率约 3%，非限流
+
+---
+
+## 五、与喀秋莎仍存在的差距
+
+| # | 差距 | 喀秋莎 | ARTEX 现状 | 影响 |
+|---|---|---|---|---|
+| 1 | 意图级看门狗 | STALL 10min / MAX 30min | 只有任务级 deadline | 单意图可能长时间占槽 |
+| 2 | 结算即唤醒 | 零 debounce，直接 resolve | debounce 800ms | 轻微，可接受 |
+| 3 | 常驻层 | 3 需求层 + 1 深测，不占 planner | 无 | 信息搜集散落在 worker |
+| 4 | claim 退避 | 250ms→2s 指数 | 固定 800ms | 影响小 |
+| 5 | worker 弹性 | min(8, max(base, active)) | 固定 4（用户可调） | 单任务场景够用 |
+
+**当前单任务场景下，1 和 5 的收益有限；2/4 影响很小。3（常驻层）是剩余最大的结构性差异，
+但会带来「低价值重复劳动」，需先评估。**
+
+---
+
+## 六、回滚方法
+
+```bash
+cd /root/work-arTex/src-tree
+git reset --hard backup-before-sched-rework
+# 或仅回滚 DB 侧配置：
+python3 - <<'PY'
+import psycopg2
+c=psycopg2.connect("postgres://...")
+c.autocommit=True; c.cursor().execute("delete from settings where key='workers'")  # 恢复默认
+PY
+```
+
+二进制：`cp /tmp/rt-engine.bak-* /tmp/rt-engine && systemctl restart artex.service`
