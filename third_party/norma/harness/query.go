@@ -831,6 +831,13 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 		return exec.drain()
 	}
 
+	// A nil CallModel means the host wired no provider (and passed none in
+	// QueryInput). Turning that into a plain error keeps the failure in the
+	// agent's normal error path; dereferencing it here used to panic the whole
+	// goroutine (observed with a custom executor whose agent had no LLM profile).
+	if l.deps.CallModel == nil {
+		return asst, exec, "", fmt.Errorf("harness: no model provider configured"), false, false
+	}
 	for ev, e := range l.deps.CallModel(l.ctx, req) {
 		if e != nil {
 			err = e
@@ -886,6 +893,9 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 // emission, and recorder all see identical numbers.
 func (l *loop) completeAndExecute(req llm.CompletionRequest) (asst llm.Message, exec *streamExec, stopReason string, err error, consumerStopped, aborted bool) {
 	exec = newStreamExec(l)
+	if l.deps.CallModelSync == nil {
+		return asst, exec, "", fmt.Errorf("harness: no model provider configured"), false, false
+	}
 	msg, sr, usage, cerr := l.deps.CallModelSync(l.ctx, req)
 	if cerr != nil {
 		return asst, exec, "", cerr, false, false

@@ -36,6 +36,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		ReviewEnabled         *bool   `json:"review_enabled"`          // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
 		ModelFallbackApproval *bool   `json:"model_fallback_approval"` // 任务级模型兜底审批开关
 		StandingIntel         *bool   `json:"standing_intel"`          // 信息收集常驻开关（占 worker 槽位）
+		StandingAgent         *string `json:"standing_agent"`          // 常驻意图执行器 executor_key（''=内置 recon）
 	}
 	if err := decode(r, &request); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -46,8 +47,8 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil {
-		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval 或 standing_intel")
+	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil && request.StandingAgent == nil {
+		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval、standing_intel 或 standing_agent")
 		return
 	}
 	if request.Name != nil {
@@ -113,7 +114,16 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		// 查询失败不阻断：交给下面的 UpdateTaskMetadata 报出真实错误，
 		// 而不是在这里假装「未开启审核」掩盖数据源故障。
 	}
-	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel})
+	if request.StandingAgent != nil {
+		trimmed := strings.TrimSpace(*request.StandingAgent)
+		// 空串 = 回到内置 recon；非空必须是可用执行器，否则落到常驻意图里只会静默回退。
+		if err := validatePreAgent(s.m.pg, trimmed); err != nil {
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("常驻执行器 %q 不可用（须为已启用自定义 agent 的 executor_key）", trimmed))
+			return
+		}
+		request.StandingAgent = &trimmed
+	}
+	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel, StandingAgent: request.StandingAgent})
 	if err != nil {
 		writeErrRedacted(w, http.StatusInternalServerError, err.Error())
 		return

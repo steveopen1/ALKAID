@@ -86,6 +86,7 @@ type Task struct {
 	ModelFallbackApproval bool   `json:"model_fallback_approval"`           // 任务级模型兜底审批：命中拦截后由任务 LLM 再做一次放行判断
 	AssetMode             string `json:"asset_mode"`                        // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
 	StandingIntel         bool   `json:"standing_intel"`                    // 信息收集常驻开关（占 worker 槽位；引擎在意图结算后重排同一条意图）
+	StandingAgent         string `json:"standing_agent,omitempty"`          // 常驻意图执行器 executor_key（空=内置 recon）
 	// 【增强·P-INTENT·D7】止
 	FirstRunAt          int64                  `json:"first_run_at,omitempty"`
 	DeadlineAt          int64                  `json:"deadline_at,omitempty"`
@@ -1300,6 +1301,7 @@ func taskFromPG(m *Manager, pt *pgdb.Task, store *pgdb.ExplorationStore, ic *int
 		ModelFallbackApproval: pt.ModelFallbackApproval,
 		AssetMode:             pt.AssetMode,
 		StandingIntel:         pt.StandingIntel,
+		StandingAgent:         pt.StandingAgent,
 		FirstRunAt:            unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
 		ActiveRunSeconds: pt.ActiveRunSeconds, RunSegmentStartedAt: unixOrZero(pt.RunSegmentStartedAt),
 		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
@@ -1392,6 +1394,9 @@ func (m *Manager) UpdateTaskMetadata(taskID string, patch pgdb.TaskPatch) (*Task
 	}
 	if patch.StandingIntel != nil {
 		task.StandingIntel = updated.StandingIntel
+	}
+	if patch.StandingAgent != nil {
+		task.StandingAgent = updated.StandingAgent
 	}
 	return task, nil
 }

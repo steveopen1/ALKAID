@@ -20,6 +20,7 @@ import (
 	"log"
 	"norma/harness"
 	"norma/llm"
+	"norma/transcript"
 	"runtime/debug" // 【P-LOG·M1】panic 栈
 	"strconv"
 	"strings"
@@ -109,6 +110,11 @@ type Engine struct {
 
 	// 【增强·P-EXEC·S1】providerFn：执行器 agent 的 LLM 装配回调——server 层 providerForProfile 注入（engine 不反向依赖 Server）
 	providerFn func(profileID int64) (llm.Provider, agent.Config, bool)
+
+	// transcriptFn 返回意图会话的持久化目录（server 层注入）。自定义执行器复用它做
+	// 「同一意图重排时续跑上一轮对话」——信息收集常驻靠这个避免每轮从零开始。
+	// nil 时自定义执行器退化为每轮全新会话（旧行为）。
+	transcriptFn func() *transcript.Store
 
 	started  sync.Map // taskID -> bool, so Run is idempotent per task
 	lastAct  sync.Map // taskID -> int64 unix, last planner/worker activity (heartbeat)
@@ -1358,20 +1364,43 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		} else {
 			// 【增强·P-LOG·S1】命中日志：INFO 记 executor 路由命中。
 			log.Printf("[engine] executor 路由命中：task %s 意图 #%d executor=%s（pre_agent 编排路由）", t.ID, intent.ID, executorKey)
-			// Provider：按执行器 agent 的 LLM 绑定解析（nil → 全局激活配置）。
-			// engine 不持有 *Server；Engine 加 providerFn 回调（NewEngine 注入点见 server.go NewServer）。
+			// Provider：按执行器 agent 的 LLM 绑定解析；agent 没绑 profile 时回退到本任务
+			// 的 worker provider——而不是 providerForProfile(0)。
+			//
+			// providerForProfile(0) 查不到 profile 行为 nil Provider，直接交给 harness
+			// 会在 streamAndExecute 里空指针 panic（实测 task46：recon 的
+			// llm_profile_id 是 NULL，意图 #3366 一启动就 goroutine PANIC）。
+			// 命令意图"用任务的模型跑"本来就是最合理的默认，这里按此回退。
 			var prov llm.Provider
-			if e.providerFn != nil {
-				prov, _, _ = e.providerFn(llmProfileOrZero(ea.LLMProfileID))
+			if e.providerFn != nil && ea.LLMProfileID != nil {
+				prov, _, _ = e.providerFn(*ea.LLMProfileID)
 			}
-			reason, wrote, err = agent.RunCustomExecutor(workCtx, agent.CustomExecutorConfig{
-				Agent: ea, Provider: prov, TaskID: wTaskID, Intent: intent,
-				Assets: e.m.assets, Store: t.Store, Goal: t.Goal,
-				Hooks: hooks, Emit: emit, Enrich: e.m.enrich,
-				NotifyFinding: t.NotifyFinding,
-				WorkDir:       e.m.dir, ProxyAddr: e.m.ProxyAddr(), ProxyCACert: e.m.ProxyCACert(),
-			})
-			routed = true
+			if prov == nil {
+				_, defaultWorker := e.snapshotFor(t)
+				if defaultWorker != nil {
+					prov = defaultWorker.Provider()
+				}
+			}
+			if prov == nil {
+				// 仍然没有 → 不硬跑（harness 会 panic），把执行器判为不可用并回退默认 worker。
+				e.emitActivity(t, db.Activity{Worker: "system", Kind: "text",
+					Summary: fmt.Sprintf("意图 #%d 指定执行器 %q 没有可用的 LLM 配置，已回退默认 worker", intent.ID, executorKey)})
+				log.Printf("[P-INTENT·S1] WARN task %s 意图 #%d executor %q 无可用 provider，回退默认 worker", t.ID, intent.ID, executorKey)
+			} else {
+				var txStore *transcript.Store
+				if e.transcriptFn != nil {
+					txStore = e.transcriptFn()
+				}
+				reason, wrote, err = agent.RunCustomExecutor(workCtx, agent.CustomExecutorConfig{
+					Agent: ea, Provider: prov, TaskID: wTaskID, Intent: intent,
+					Assets: e.m.assets, Store: t.Store, Goal: t.Goal,
+					Hooks: hooks, Emit: emit, Enrich: e.m.enrich,
+					NotifyFinding: t.NotifyFinding,
+					WorkDir:       e.m.dir, ProxyAddr: e.m.ProxyAddr(), ProxyCACert: e.m.ProxyCACert(),
+					Transcript: txStore,
+				})
+				routed = true
+			}
 		}
 	}
 	// 【增强·P-LOG·S1】续跑 DEBUG：executor 非空但本次是人发消息续跑 → 强制默认 worker。

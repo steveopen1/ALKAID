@@ -32,6 +32,16 @@ var assetMapperDefaultTmpl = prompts.Text("asset_mapper")
 // / report_finding / list_findings (bound in toolcatalog + seedPentestDefaultBindings).
 var pentestDefaultTmpl = prompts.Text("pentest")
 
+// ReconDefaultPrompt is the seeded prompt for the "信息收集"(recon) agent — the
+// default executor of the task-level 信息收集常驻 intent: passive/low-intensity
+// reconnaissance only (no exploitation), one class of attack-surface basics per
+// round, everything written back as facts/assets.
+//
+// 刻意做成【自定义 agent】而不是内置 agent：内置 agent 不允许声明 executor_key
+// （DB CHECK + resolveExecutor 三层校验），而常驻意图要靠 payload.executor 路由到它。
+// 与「漏洞复测」「报告撰写」同款——它们也是自定义 agent + 预置提示词。
+var ReconDefaultPrompt = prompts.Text("recon")
+
 // DefaultAssistantPrompt is the starter/fallback body for CUSTOM conversational
 // agents — they have no per-key in-code default. It is seeded into agent_prompts
 // when a custom agent is created (so the editor isn't blank) and used as the

@@ -240,3 +240,48 @@ ARTEX 不做常驻常开，改成一个**任务级开关**：
 | PATCH false | 排队中的常驻意图 → `stopped`，在跑的那条跑完即止 |
 
 单测：`db/standing_intent_test.go`（非常驻不重排 / 仅终态可重排 / 次数上限 / 活跃判定 / 撤销 / 列往返），全部通过。
+
+### 7.4 第二轮：修三处口径 + 做成可选 agent（2026-12-14 晚）
+
+第一轮实现里有三处问题，实测发现后修掉：
+
+| 问题 | 原因 | 修法 |
+|---|---|---|
+| 不够「让位」 | 优先级给了 6，意图价值分 +12 处在中游；队列浅时排前面、深时排后面，行为不可预测 | 改 1（+2 分），明确排在队尾，只在槽位空闲时补位 |
+| aging 一直满额 | 重排不刷 `created_at`，`priority + min(等待/600, 12)` 的兜底项永远 +12，永久钉在队首 | 重排时 `created_at=now()`，与新意图同起跑线 |
+| UI 说 6 次实际 7 轮 | 常量是「重排次数 6」，加上初版 1 次 = 总 7 轮 | 文案统一写「最多重排 6 次（共 7 轮）」 |
+
+**做成可选 agent**（用户要求「策略开关时可选指定这个信息收集 agent」）：
+
+- 内置 agent 不能声明 `executor_key`（schema CHECK + `resolveExecutor` 三层校验），所以 `recon` 建成**自定义 agent**（与「漏洞复测」「报告撰写」同款），预置提示词 + `executor_key=recon` + 9 个工具绑定。
+- 常驻意图通过 `payload.executor` 路由，与种子意图的 pre_agent 走同一条 `RunCustomExecutor` 链路。
+- 任务级 `tasks.standing_agent` 覆盖：空=内置 recon；非空=该自定义 agent 的 executor_key（建任务与 PATCH 都校验，非法值 400）。
+- 前端：建任务对话框 + 任务配置页都有下拉选择。
+
+**连带修掉的两个真 bug**（都是「指定 agent」这条新路径暴露的）：
+
+1. **自定义执行器不复用会话**：`RunCustomExecutor` 原来每轮 `captureRun` 建全新会话，常驻意图重排一次就从零推导一遍。改为可选传入 `Transcript`，session id 用 `exp{expID}-exec-{agentKey}-i{intentID}`（带 exec 前缀，与 worker 会话隔离），有历史时续跑。
+2. **nil Provider 直接 panic**：recon 的 `llm_profile_id` 是 NULL → `providerForProfile(0)` 返回 nil → 传给 harness 后在 `streamAndExecute` 空指针 panic，整个 worker goroutine 挂掉（实测 task46 意图 #3366）。修法两层：
+   - 引擎侧：agent 没绑 profile 时回退到**本任务的 worker provider**（用任务的模型跑是最合理的默认）；仍拿不到则判执行器不可用、回退默认 worker，而不是硬跑。
+   - harness 侧：`CallModel`/`CallModelSync` 为 nil 时返回普通 error 而不是解引用（这类配置问题不该拖垮整个 goroutine）。
+
+**实测（task47，worker_count=2）**：
+
+```
+23:08:19 executor 路由命中：意图 #3372 executor=recon
+23:08:19 [executor] 自定义执行器启动：agent=信息收集（recon）
+23:09:20 planner 跳过：2 个意图已占满 2 个 worker 槽位
+23:11:08 [executor] 自定义执行器完成：写入=1 终止=completed
+23:11:08 [standing] 常驻意图 #3372 已重排回 open
+23:11:08 [executor] 自定义执行器启动：agent=信息收集（recon）   ← 同一意图续跑
+```
+
+transcript 分轮统计（同一意图 #3372）：
+
+| 轮次 | 调用 | input | 命中缓存 | output |
+|---|---|---|---|---|
+| 1 | 8 | 101,521 | 82,944 | 2,416 |
+| 2 | 7 | 155,587 | 129,920 | 3,569 |
+| 3 | 3 | 82,094 | 52,992 | 2,170 |
+
+第 2 轮 input 里有 130K 命中缓存，证实确实在续用上一轮上下文而不是从零开始。

@@ -3763,6 +3763,7 @@ function CreateTaskSheet({
   const [heartbeatMin, setHeartbeatMin] = React.useState("1"); // planner 心跳(分钟);默认1(=60s),可设 0.25–60
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(true); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认开启（省掉一次规划往返），可取消勾选走标准先规划再执行
   const [standingIntel, setStandingIntel] = React.useState(false); // 信息收集常驻：额外下发 1 条常驻意图（占 worker 槽位、跑完自动重排、有次数上限）
+  const [standingAgent, setStandingAgent] = React.useState(""); // 常驻意图执行器 executor_key；''=内置 recon agent
   const [reviewEnabled, setReviewEnabled] = React.useState(false); // 【增强·P-REVIEW·D2c】任务级意图审核总开关（m03934；默认关）
   const [assetMode, setAssetMode] = React.useState("pentest"); // 【增强·P-REVIEW·D12】资产模式（m04039：选分类带出，可改）
   // 【增强·P-TPL·U2】起 —— planner 模板/提示词覆盖/worker 数三控件状态
@@ -3868,6 +3869,7 @@ function CreateTaskSheet({
         timeoutSeconds: timeoutSec,
         seedFirstIntent,
         standingIntel,
+        standingAgent,
         // 【增强·P-INTENT·U2】起 —— 种子意图预选执行器透传（选中即种子带 payload.executor 直发 open，不经审核，m00973）
         preAgent: seedFirstIntent && execMode === "custom" ? preAgent : "",
         // 【增强·P-INTENT·U2】止
@@ -3901,6 +3903,7 @@ function CreateTaskSheet({
       setHeartbeatMin("1");
       setSeedFirstIntent(true); // 默认值：下次新建仍是「直接下发首个意图」
       setStandingIntel(false);
+      setStandingAgent("");
       // 【增强·P-TPL·U2】起
       setPlannerTemplateID(null);
       setPlannerPrompt("");
@@ -4394,9 +4397,43 @@ function CreateTaskSheet({
                   </label>
                   <p className="text-muted-foreground text-xs">
                     开启后额外下发 1 条常驻意图（登录入口／路径清单／公开情报合并成一条），跑完自动重排，
-                    最多 6 次。它与 planner 派发的意图同池竞争，不会突破 worker 数上限；worker 少于 2 个时不生效
+                    最多重排 6 次（共 7 轮）。它与 planner 派发的意图同池竞争，不会突破 worker 数上限；worker 少于 2 个时不生效
                     （否则整个任务只剩信息收集在跑）。
                   </p>
+                  {standingIntel && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="standing-agent" className="text-sm">
+                        执行器
+                      </Label>
+                      <select
+                        id="standing-agent"
+                        className="h-8 w-full rounded-md border bg-card px-2 text-sm"
+                        value={standingAgent}
+                        onChange={(e) => setStandingAgent(e.target.value)}
+                        onFocus={() => {
+                          if (executorAgents.length === 0) {
+                            api
+                              .agents()
+                              .then((l) => setExecutorAgents(l.filter((a) => a.executor_key)))
+                              .catch(() => {});
+                          }
+                        }}
+                      >
+                        <option value="">内置 recon（默认侦察 agent）</option>
+                        {executorAgents
+                          .filter((a) => a.executor_key !== "recon")
+                          .map((a) => (
+                            <option key={a.key} value={a.executor_key}>
+                              {a.executor_key}（{a.name}）
+                            </option>
+                          ))}
+                      </select>
+                      <p className="text-muted-foreground text-xs">
+                        常驻意图交给谁执行。默认用内置 recon；选其它执行器时按该 agent 的提示词与工具跑，
+                        适合「信息收集要结合特定场景」（如带客户端包、内网域）的任务。
+                      </p>
+                    </div>
+                  )}
                 </div>
                 {/* ═══ ALKAID 增强 · [P-INTENT·U2 种子意图执行方式子区] ═══
                     功能介绍：种子意图勾选后展开——执行方式 RadioGroup（默认 worker / 自定义执行器）+ executor Select；选中即种子带 payload.executor 直发 open，池领取后 pickExecutor 路由，全程无审核停留（m00973）

@@ -574,6 +574,10 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS standing_intel BOOLEAN NOT NULL DEFAU
 -- 同一探索内最多一条常驻意图由代码保证（seedStandingIntent 前查 HasActiveStandingIntent）；
 -- 不开唯一索引是因为 payload->>'standing' 在 jsonb 上不是 immutable 表达式，建不了索引。
 CREATE INDEX IF NOT EXISTS idx_tasks_standing_intel ON tasks(standing_intel) WHERE standing_intel;
+-- 常驻意图的执行者覆盖：'' 或 NULL = 用内置 recon agent；否则是该自定义 agent 的
+-- executor_key（须已启用、非内置）。做成任务级而不是全局，因为「信息收集该由谁做」
+-- 取决于任务场景：纯 Web 目标和有客户端包的目标，最优执行者不是同一个。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS standing_agent TEXT NOT NULL DEFAULT '';
 UPDATE tasks SET plan_heartbeat_seconds = 60
  WHERE plan_heartbeat_seconds IN (300, 600) AND deleted_at IS NULL;
 -- 并发上限挂起态;补旧库。true=因并发上限排队、等待空位自动启动。

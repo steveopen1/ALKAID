@@ -192,6 +192,7 @@ export const tasksApi = {
     timeoutSeconds?: number;
     seedFirstIntent?: boolean;
     standingIntel?: boolean; // 信息收集常驻：额外下发 1 条常驻意图，占 worker 槽位、跑完自动重排
+    standingAgent?: string; // 常驻意图执行器 executor_key（空=内置 recon agent）
     planHeartbeatSeconds?: number;
     shareGlobalAssets?: boolean;
     coverageEnabled?: boolean;
@@ -220,6 +221,8 @@ export const tasksApi = {
       timeout_seconds: input.timeoutSeconds ?? 0,
       seed_first_intent: input.seedFirstIntent ?? true, // 默认开启：创建即下发种子意图，省掉首轮规划往返
       standing_intel: input.standingIntel ?? false, // 信息收集常驻（占 worker 槽位）
+      // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略=内置 recon）。
+      standing_agent: input.standingAgent || undefined, // 常驻意图执行器
       plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = 后端取默认 60s；可设 15–3600s
       share_global_assets: input.shareGlobalAssets ?? false, // 任务是否共享全局资产（默认关）
       coverage_enabled: input.coverageEnabled ?? true, // 默认开;false=关闭资产覆盖度功能
@@ -294,6 +297,7 @@ export const tasksApi = {
       review_enabled?: boolean;
       model_fallback_approval?: boolean;
       standing_intel?: boolean; // 信息收集常驻（占 worker 槽位；关掉会撤销排队中的常驻意图）
+      standing_agent?: string; // 常驻意图执行器 executor_key（''=内置 recon）
     },
   ) => patch<Task>(`/tasks/${id}`, input),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),

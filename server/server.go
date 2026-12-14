@@ -217,6 +217,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	m.SetProxyScopeGate(s.proxyScopeGate)
 	// 【增强·P-EXEC·S1】engine.providerFn：执行器 agent 的 LLM 装配回调（走 providerForProfile 缓存链）
 	s.engine.providerFn = s.providerForProfile
+	// 自定义执行器的意图会话目录（信息收集常驻要跨重排续跑，不能每轮从零开始）。
+	s.engine.transcriptFn = func() *transcript.Store {
+		return transcript.NewStore(filepath.Join(s.m.dir, "transcripts"))
+	}
 	s.initSideQuestions()
 	if m.pg != nil {
 		if err := s.basicAuth.load(m.pg); err != nil {
@@ -341,6 +345,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
+		}
+		if err := s.seedReconAgent(); err != nil {
+			log.Printf("[recon] seed: %v", err)
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()         // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
@@ -1986,7 +1993,9 @@ type createTaskReq struct {
 	SeedFirstIntent      *bool            `json:"seed_first_intent,omitempty"` // 创建时直接下发一条种子意图(内容=描述+目标),让 worker 免等首轮 planner 直接开跑。省略/null=默认开启；显式传 false 可关闭（走"先规划再执行"）。
 	// StandingIntel 开启「信息收集常驻」：额外下发 1 条常驻意图（登录入口/路径清单/OSINT
 	// 合并），跑完自动重排、受次数上限约束，**占普通 worker 槽位**。省略/null=默认关闭。
-	StandingIntel     *bool  `json:"standing_intel,omitempty"`
+	StandingIntel *bool `json:"standing_intel,omitempty"`
+	// StandingAgent 常驻意图的执行器 executor_key；空/省略=内置 recon agent。
+	StandingAgent     string `json:"standing_agent,omitempty"`
 	ShareGlobalAssets bool   `json:"share_global_assets"`
 	CoverageEnabled   *bool  `json:"coverage_enabled,omitempty"` // 资产覆盖度功能;省略/null=默认开(true)。false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets。company 关联不受影响。
 	Remark            string `json:"remark,omitempty"`           // 任务备注(最多2000字);空=无
@@ -2229,6 +2238,20 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		}
 		writeErrRedacted(w, 500, err.Error())
 		return
+	}
+	if agentKey := strings.TrimSpace(req.StandingAgent); agentKey != "" {
+		// 建任务时就校验执行器，别等到意图落库后才发现 key 是错的（那时只会静默回退）。
+		if err := validatePreAgent(s.m.pg, agentKey); err != nil {
+			writeErr(w, 400, fmt.Sprintf("常驻执行器 %q 不可用（须为已启用自定义 agent 的 executor_key）", agentKey))
+			return
+		}
+		if id, err := strconv.ParseInt(t.ID, 10, 64); err == nil {
+			if _, err := s.m.pg.UpdateTask(id, db.TaskPatch{StandingAgent: &agentKey}); err != nil {
+				log.Printf("[standing] task %s: 写 standing_agent 失败: %v", t.ID, err)
+			} else {
+				t.StandingAgent = agentKey
+			}
+		}
 	}
 	if req.StandingIntel != nil && *req.StandingIntel {
 		// 必须同时更新内存态：引擎的 settleStandingIntent 读的是 t.StandingIntel，
@@ -2485,7 +2508,23 @@ func (s *Server) seedStandingIntent(t *Task) {
 		// standing_runs 由 RequeueStandingIntent 累加；这里是初始值 0。
 		"standing_runs": 0,
 	}
-	id, err := t.Store.AddIntent(payload, 6, nil, "standing") // 优先级低于种子意图(8)，低于常规规划(通常 5-7 之间浮动)
+	// 执行器路由：未指定 → 内置 recon agent；指定了 → 用该 executor_key。
+	// 解析失败（禁用/不存在）时回退内置 recon，并把原因打到日志——常驻层是可选
+	// 增强，不能因为一个填错的 key 就让整条意图卡死。
+	executorKey := strings.TrimSpace(t.StandingAgent)
+	if executorKey == "" {
+		executorKey = ReconExecutorKey
+	}
+	if _, err := s.engine.resolveExecutor(executorKey); err != nil {
+		log.Printf("[standing] task %s: 指定执行器 %q 不可用（%v），回退内置 recon", t.ID, executorKey, err)
+		executorKey = ReconExecutorKey
+	}
+	payload["executor"] = executorKey
+	// 优先级刻意给低（1）：意图价值分 = 40 + priority*2 + …，planner 派发的意图
+	// 实测分 60-74、priority 多为 5-8。常驻层是**背景补充**，不该抢在真正的进攻
+	// 意图前面；给低分让它排在队尾，只在槽位空闲时补位。之前给的 6（+12 分）处在
+	// 中游，队列浅时排前面、队列深时排后面，行为不可预测。
+	id, err := t.Store.AddIntent(payload, 1, nil, "standing")
 	if err != nil {
 		log.Printf("[standing] task %s: 下发常驻意图失败: %v", t.ID, err)
 		return
@@ -2493,7 +2532,7 @@ func (s *Server) seedStandingIntent(t *Task) {
 	if origin, _ := t.Store.OriginFactID(); origin > 0 {
 		_ = t.Store.Link(origin, db.RelDerivedFrom, id)
 	}
-	log.Printf("[standing] task %s: 已下发信息收集常驻意图 #%d（占 worker 槽位，跑完自动重排）", t.ID, id)
+	log.Printf("[standing] task %s: 已下发信息收集常驻意图 #%d（执行器 %s，占 worker 槽位，跑完自动重排）", t.ID, id, executorKey)
 }
 
 func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {

@@ -346,9 +346,13 @@ WHERE id=$1 AND exploration_id=$2 AND kind='intent'`, id, s.expID).Scan(&payload
 	}
 	p["standing_runs"] = runs + 1
 	updated, _ := json.Marshal(p)
+	// created_at 一并刷成 now()：Frontier 的 aging 兜底项是
+	// priority + min((now-created_at)/600, 12)，常驻意图从不新建行，不刷就会
+	// 白拿满额 +12，永久钉在队列最前面——这与「和普通意图同池公平竞争」的
+	// 预期相反（实测它总能被立刻领走）。重置后它和一条新意图同起跑线。
 	res, err := s.db.Exec(`UPDATE exploration_nodes
 SET state='open', owner=NULL, blocked_reason=NULL, completed_at=NULL,
-    payload=$3::jsonb, content_version=content_version+1
+    created_at=now(), payload=$3::jsonb, content_version=content_version+1
 WHERE id=$1 AND exploration_id=$2 AND kind='intent' AND state=$4`, id, s.expID, string(updated), state)
 	if err != nil {
 		return false, err

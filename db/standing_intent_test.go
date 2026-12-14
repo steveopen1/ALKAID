@@ -198,6 +198,22 @@ func TestTaskStandingIntelRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	// PATCH 路径（UpdateTask）也要能关，并回带 standing_intel 供 DTO 读
+	// 执行器覆盖也要能来回改：空=内置，非空=指定 executor_key
+	if err := d.UpdateTaskStandingAgent(task.ID, "recon"); err != nil {
+		t.Fatalf("设置 standing_agent: %v", err)
+	}
+	var gotAgent string
+	if err := d.QueryRow(`SELECT standing_agent FROM tasks WHERE id=$1`, task.ID).Scan(&gotAgent); err != nil || gotAgent != "recon" {
+		t.Fatalf("standing_agent 落库不对: %q err=%v", gotAgent, err)
+	}
+	empty := ""
+	if _, err := d.UpdateTask(task.ID, TaskPatch{StandingAgent: &empty}); err != nil {
+		t.Fatalf("清空 standing_agent: %v", err)
+	}
+	if err := d.QueryRow(`SELECT standing_agent FROM tasks WHERE id=$1`, task.ID).Scan(&gotAgent); err != nil || gotAgent != "" {
+		t.Fatalf("standing_agent 未清空: %q err=%v", gotAgent, err)
+	}
+
 	updated, err := d.UpdateTask(task.ID, TaskPatch{StandingIntel: boolPtr(false)})
 	if err != nil || updated == nil {
 		t.Fatalf("UpdateTask: %v", err)

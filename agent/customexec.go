@@ -19,8 +19,10 @@ import (
 
 	"artex/db"
 	"artex/intercept"
+	"norma/agentcore"
 	"norma/harness"
 	"norma/llm"
+	"norma/transcript"
 )
 
 // CustomExecutorConfig 自定义执行器输入。Provider 由 engine 侧按 Agent.LLMProfileID 解析注入（S1 Provider 注）。
@@ -41,6 +43,11 @@ type CustomExecutorConfig struct {
 	WorkDir       string
 	ProxyAddr     string
 	ProxyCACert   string
+	// Transcript, when non-nil, enables conversation resume for repeat runs of the
+	// SAME intent (the standing-intel path re-queues one intent id many times).
+	// Without it every re-run starts from zero context — the standing intent would
+	// re-derive what it already learned instead of continuing.
+	Transcript *transcript.Store
 }
 
 // RunCustomExecutor 用声明 executor_key 的自定义 agent 执行一条意图。
@@ -100,7 +107,24 @@ func RunCustomExecutor(ctx context.Context, cfg CustomExecutorConfig) (harness.T
 	// emit 包装：打上执行器名与意图 id，活动流可追溯是哪个执行器跑的。
 	emitWrap := wrapIntentEmit(cfg.Emit, name, cfg.Intent.ID)
 	input := "执行你领到的意图。"
-	_, reason, err := captureRun(ctx, opts, input, emitWrap)
+	// 会话复用：同一条意图被重排多次时（信息收集常驻），续用上次的对话，
+	// 否则每轮都从零开始、重复推导已确认的结论。会话 id 与 worker 同构，
+	// 但带 exec: 前缀，避免两种执行路径共用同一份 transcript 互相污染。
+	var s *agentcore.Session
+	if cfg.Transcript != nil {
+		opts.Transcript = cfg.Transcript
+		opts.SessionID = fmt.Sprintf("exp%d-exec-%s-i%d", explorationID(cfg.Store), cfg.Agent.Key, cfg.Intent.ID)
+		s = agentcore.NewSession(opts)
+		if resumeErr := s.Resume(opts.SessionID); resumeErr != nil {
+			log.Printf("[executor] task %d 意图 #%d 续跑会话读取失败（按全新会话继续）：%v", cfg.TaskID, cfg.Intent.ID, resumeErr)
+		} else if len(s.Messages()) > 0 {
+			input = "继续执行。"
+		}
+	} else {
+		s = agentcore.NewSession(opts)
+	}
+	defer s.Close()
+	_, reason, err := captureRunSession(ctx, s, input, emitWrap)
 	if err != nil {
 		// 【增强·P-LOG·A2】异常 WARN（排障：执行器为什么没跑完）。
 		log.Printf("[executor] 自定义执行器异常 ⚠ task %d 意图 #%d agent=%s：%v", cfg.TaskID, cfg.Intent.ID, cfg.Agent.Key, err)
