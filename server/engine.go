@@ -995,6 +995,19 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			return
 		}
 		// 【增强·P-INTENT·S3】止
+		// 槽位守卫（对齐喀秋莎 supervise 的 `const slots = MAX_WORKERS - st.active;
+		// if (!slots) { await waitIntentSettled(...); continue }`）：
+		// 空槽为 0 时不调 planner —— 此时它必然派不出任何意图（add_intent 已被
+		// capIntentsToFreeSlots 截断为 0），白跑一轮实测每次约 1.4k output token。
+		// 意图结算会经 NotifyDone 唤醒本循环，槽位腾出后自然恢复规划；心跳也在
+		// 兜底。只丢触发、不丢状态：drainTriggers 防止 done/finding 事件无界累积。
+		if workerN := workerCountForTask(t, e.m.Workers()); workerN > 0 {
+			if active, aerr := t.Store.CountActiveIntents(); aerr == nil && active >= workerN {
+				log.Printf("[engine] task %s planner 跳过：%d 个意图已占满 %d 个 worker 槽位，等结算唤醒", t.ID, active, workerN)
+				t.drainTriggers()
+				return
+			}
+		}
 		// goalless（人工直投）分支：任务已无 open 目标时 planner 不跑——跑了会重判
 		// met→cancelExec 杀掉用户经主 agent 直投的意图。是否结束改由 frontier 决定：
 		// 还有 open/running 意图 → 保持 running、静默等待；意图已全部跑干 → 落 done。
