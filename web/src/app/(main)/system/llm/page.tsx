@@ -932,30 +932,38 @@ export default function LLMPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <PageHeader title="模型服务" description="全 Agent 共享的格式 / 模型 / 限速配置。点击卡片编辑，星标为当前激活配置。" />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
-            <ZapIcon /> 轮询配置
-            {poolOn && (
-              <Badge variant="outline" className="ml-1 border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
-                已开启
-              </Badge>
-            )}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
-            <PlusIcon /> 新建
-          </Button>
-        </div>
-      </div>
+      {/* Tabs 包住页头：切换器与操作按钮并排放在 PageHeader 右侧。
+          原来这里是「页头 / 只有两个按钮的空行 / 切换器」三行讲同一件事，
+          右边两行都是空的，纯占高度。 */}
+      <Tabs defaultValue="profiles" className="flex flex-1 flex-col gap-4">
+        <PageHeader
+          title="模型服务"
+          description="全 Agent 共享的格式 / 模型 / 限速配置。点击卡片编辑，星标为当前激活配置。"
+          actions={
+            <>
+              <TabsList>
+                <TabsTrigger value="profiles">模型配置</TabsTrigger>
+                <TabsTrigger value="retry">重试与退避</TabsTrigger>
+              </TabsList>
+              <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
+                <ZapIcon /> 轮询配置
+                {poolOn && (
+                  <Badge
+                    variant="outline"
+                    className="ml-1 border-emerald-500/50 text-emerald-600 dark:text-emerald-400"
+                  >
+                    已开启
+                  </Badge>
+                )}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
+                <PlusIcon /> 新建
+              </Button>
+            </>
+          }
+        />
 
-      <Tabs defaultValue="profiles" className="flex-1">
-        <TabsList>
-          <TabsTrigger value="profiles">模型配置</TabsTrigger>
-          <TabsTrigger value="retry">重试与退避</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="profiles" className="mt-4">
+        <TabsContent value="profiles" className="mt-0">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {profiles.map((p) => {
               const h = healthOf(p, health.get(p.id));

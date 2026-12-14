@@ -467,28 +467,31 @@ export default function ToolsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <PageHeader
-        title="工具"
-        description="系统工具的描述/绑定，自定义工具(command/script/http)，以及上传的外部攻防二进制"
-        actions={
-          <div className="relative w-64">
-            <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-            <Input
-              className="h-8 pl-8 text-sm"
-              placeholder="搜索工具名、描述、Agent…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-        }
-      />
-
-      <Tabs defaultValue="system">
-        <TabsList>
-          <TabsTrigger value="system">系统工具</TabsTrigger>
-          <TabsTrigger value="custom">自定义工具</TabsTrigger>
-          <TabsTrigger value="assets">外部工具</TabsTrigger>
-        </TabsList>
+      {/* Tabs 包住页头与内容：切换器挂到 PageHeader 右侧（页面右上角），
+          不再独占内容区一行；Sheet/Dialog 留在 Tabs 外，与切换无关。 */}
+      <Tabs defaultValue="system" className="flex min-h-0 flex-1 flex-col gap-4">
+        <PageHeader
+          title="工具"
+          description="系统工具的描述/绑定，自定义工具(command/script/http)，以及上传的外部攻防二进制"
+          actions={
+            <>
+              <TabsList>
+                <TabsTrigger value="system">系统工具</TabsTrigger>
+                <TabsTrigger value="custom">自定义工具</TabsTrigger>
+                <TabsTrigger value="assets">外部工具</TabsTrigger>
+              </TabsList>
+              <div className="relative w-64">
+                <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+                <Input
+                  className="h-8 pl-8 text-sm"
+                  placeholder="搜索工具名、描述、Agent…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+            </>
+          }
+        />
 
         <TabsContent value="system">
           <Card>

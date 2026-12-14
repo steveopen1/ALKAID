@@ -369,7 +369,8 @@ export default function NotifyPage() {
       </Card>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "channels" | "deliveries")} className="flex flex-col gap-4">
-        <TabsList>
+        {/* 切换器放左侧、与下方内容左对齐，不再单独占一行居中悬空。 */}
+        <TabsList className="justify-start">
           <TabsTrigger value="channels">渠道</TabsTrigger>
           <TabsTrigger value="deliveries">投递记录</TabsTrigger>
         </TabsList>
