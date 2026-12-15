@@ -37,15 +37,26 @@ func TestCredentialProcessingFlowBindingAndScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID := *f.TaskID
-	oldRecording := s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence)
-	oldOn, oldBind := s.m.pg.GetBool(db.SettingCredentialAgent, false), s.m.pg.GetBool(db.SettingCredentialTraffic, false)
+	restore := map[string]*string{}
+	for _, key := range []string{db.SettingTaskIntelligence, db.SettingCredentialAgent, db.SettingCredentialTraffic} {
+		if old, ok, err := s.m.pg.GetSetting(key); err != nil {
+			t.Fatal(err)
+		} else if ok {
+			v := old
+			restore[key] = &v
+		}
+		if _, err := s.m.pg.Exec(`DELETE FROM settings WHERE key=$1`, key); err != nil {
+			t.Fatal(err)
+		}
+	}
 	defer func() {
-		_ = s.m.pg.SetBool(db.SettingTaskIntelligence, oldRecording)
-		_ = s.m.pg.SetCredentialAgentSettings(t.Context(), &oldOn, nil)
-		if oldOn {
-			_ = s.m.pg.SetCredentialAgentSettings(t.Context(), nil, &oldBind)
+		for key, value := range restore {
+			_ = s.m.pg.SetSetting(key, *value)
 		}
 	}()
+	if s.settingsPayload()[db.SettingCredentialAgent] != true || s.settingsPayload()[db.SettingCredentialTraffic] != true {
+		t.Fatal("credential switches must default to on when unset")
+	}
 	_ = s.m.pg.SetBool(db.SettingCredentialAgent, false)
 	_ = s.m.pg.SetBool(db.SettingCredentialTraffic, false)
 	// 自动记录现默认开启；先显式关闭以验证依赖闸门。
@@ -65,7 +76,7 @@ func TestCredentialProcessingFlowBindingAndScopes(t *testing.T) {
 		t.Fatal(r.Code, r.Body)
 	}
 	if s.settingsPayload()[db.SettingCredentialTraffic] != false {
-		t.Fatal("binding default must be off")
+		t.Fatal("explicitly disabled binding must stay off")
 	}
 	assetID, err := s.m.Assets().UpsertHTTPService(db.UpsertHTTPServiceReq{URL: "http://evidence.local", TaskID: taskID})
 	if err != nil {

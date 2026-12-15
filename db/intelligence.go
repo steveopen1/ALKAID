@@ -19,6 +19,12 @@ const SettingTaskIntelligence = "task_intelligence_enabled"
 // DefaultTaskIntelligence is the fallback for SettingTaskIntelligence when unset.
 const DefaultTaskIntelligence = true
 
+// 凭据整理与流量绑定未设置时跟随默认开启；用户显式关闭的值保留。
+const (
+	DefaultCredentialAgent   = true
+	DefaultCredentialTraffic = true
+)
+
 var ErrIntelligenceInvalid = errors.New("invalid intelligence")
 var ErrIntelligenceNotFound = errors.New("intelligence not found")
 
@@ -241,8 +247,8 @@ func (d *DB) ListIntelligence(ctx context.Context, f IntelligenceFilter) (*Intel
 		f.Offset = 0
 	}
 	page := &IntelligencePage{Items: []*Intelligence{}, Counts: map[string]int{"credential": 0, "lead": 0, "sensitive_data": 0}, Enabled: d.GetBool(SettingTaskIntelligence, DefaultTaskIntelligence)}
-	page.CredentialAgentEnabled = d.GetBool(SettingCredentialAgent, false)
-	page.CredentialTrafficBinding = page.CredentialAgentEnabled && d.GetBool(SettingCredentialTraffic, false)
+	page.CredentialAgentEnabled = d.GetBool(SettingCredentialAgent, DefaultCredentialAgent)
+	page.CredentialTrafficBinding = page.CredentialAgentEnabled && d.GetBool(SettingCredentialTraffic, DefaultCredentialTraffic)
 	scope := intelligenceScope()
 	args := []any{f.TaskID, f.AssetID}
 	rows, err := d.QueryContext(ctx, `SELECT kind,count(*)`+scope+` GROUP BY kind`, args...)

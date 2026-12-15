@@ -1385,10 +1385,10 @@ export interface Settings {
   credential_agent_enabled: boolean;
   credential_traffic_binding: boolean;
   task_intelligence_enabled: boolean; // 默认开启；关闭不注入情报工具或提示
-  task_auto_title_enabled: boolean; // Agent 创建任务时自动生成任务名称
+  task_auto_title_enabled: boolean; // Agent 创建任务时自动生成任务名称（默认开）
   chat_auto_title_enabled: boolean; // 对话首条消息后自动生成会话标题
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认开启；不影响人工绑定
-  llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
+  llm_record: boolean; // LLM 录制开关（默认开）；关闭时不记录任何 LLM 调用
   llm_record_retention_days: number; // LLM 录制保留天数；0 = 永久保留（不自动清理）
   intercept_retention_days?: number; // 审批记录保留天数；0 = 永久保留。只清已决策行，pending 永不删
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
@@ -1419,7 +1419,7 @@ export interface Settings {
   proxy_health_check_interval_seconds?: number;
   proxy_reconnect_max_attempts?: number;
   proxy_reconnect_interval_seconds?: number;
-  show_egress_ip?: boolean; // 在顶栏显示直连 / 全局代理出口 IP；默认关闭
+  show_egress_ip?: boolean; // 在顶栏显示直连 / 全局代理出口 IP；默认开启
   egress_probe_url?: string; // 自定义 IP 探测服务；空=默认公共回显服务
   python_interpreter?: string; // 自定义脚本工具的 python 解释器路径(空=运行时检测)
   workers?: number; // 并发工作 agent 数(默认3)；对之后启动的任务生效

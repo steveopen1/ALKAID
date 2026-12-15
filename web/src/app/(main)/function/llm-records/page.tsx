@@ -104,9 +104,9 @@ export default function LLMRecordsPage() {
   // 之后表格保留旧数据 + 顶部进度线，避免内容闪烁。
   const [loaded, setLoaded] = React.useState(false);
 
-  // Recording on/off toggle (settings.llm_record; default off). When off the
+  // Recording on/off toggle (settings.llm_record; default on). When off the
   // backend records nothing.
-  const [recEnabled, setRecEnabled] = React.useState(false);
+  const [recEnabled, setRecEnabled] = React.useState(true);
   const [recBusy, setRecBusy] = React.useState(false);
 
   // 保留策略：录制开着时表会一直涨（生产库实测单行 190KB、任务跑一天涨
@@ -158,7 +158,7 @@ export default function LLMRecordsPage() {
     api
       .settings()
       .then((s) => {
-        if (alive) setRecEnabled(!!s.llm_record);
+        if (alive) setRecEnabled(s.llm_record !== false);
       })
       .catch((e) => {
         // 静默失败会让用户以为「录制没开」，实际是读取失败。
@@ -179,7 +179,7 @@ export default function LLMRecordsPage() {
     setRecEnabled(on); // optimistic
     try {
       const s = await api.setSettings({ llm_record: on });
-      setRecEnabled(!!s.llm_record);
+      setRecEnabled(s.llm_record !== false);
     } catch {
       setRecEnabled(!on); // revert on failure
     } finally {

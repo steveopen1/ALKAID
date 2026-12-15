@@ -396,10 +396,15 @@ const (
 	settingScreenshotTimestamp = "browser_screenshot_timestamp_enabled"
 	settingOpsecEnabled        = "opsec_enabled"
 	settingAgentTrafficBinding = "agent_traffic_binding"
-	// 证据/情报类开关在库中未设置时的默认值：默认开启（用户显式关闭的值保留）。
+	// 运行开关在库中未设置时的默认值：默认开启（用户显式关闭的值保留）。
 	defaultBrowserScreenshot   = true
 	defaultScreenshotTimestamp = true
 	defaultAgentTrafficBinding = true
+	defaultTrafficCapture      = true
+	defaultLLMRecord           = true
+	defaultWebSearchOn         = true
+	defaultShowEgressIP        = true
+	defaultTaskAutoTitle       = true
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
@@ -770,11 +775,11 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	}
 	// Asset auto-completion engine (§5): HTTP probes routed through the recording
 	// proxy (via m.ProxyAddr, which honors the traffic-capture toggle).
-	m.trafficOn = pg.GetBool(settingTrafficCapture, false)
+	m.trafficOn = pg.GetBool(settingTrafficCapture, defaultTrafficCapture)
 	// LLM 录制开关（默认关）。录制器每次调用时读取此标志。
-	m.llmRecOn = pg.GetBool(settingLLMRecord, false)
+	m.llmRecOn = pg.GetBool(settingLLMRecord, defaultLLMRecord)
 	// Load persisted web-search config (default: off, ddgs).
-	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
+	m.webSearchOn = pg.GetBool(settingWebSearchOn, defaultWebSearchOn)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
 		m.webSearchBackend = v
 	} else {
@@ -808,7 +813,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	return m, nil
 }
 
-// TrafficEnabled reports whether traffic capture is on (default off). When off,
+// TrafficEnabled reports whether traffic capture is on (default on when unset). When off,
 // no proxy/traffic tools/prompt are injected into agents (nothing is recorded).
 func (m *Manager) TrafficEnabled() bool {
 	m.mu.RLock()

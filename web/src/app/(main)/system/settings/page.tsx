@@ -33,21 +33,21 @@ import { BasicAuthCard } from "./_components/basic-auth-card";
 import { UpdateCard } from "./_components/update-card";
 
 export default function SystemSettingsPage() {
-  const [credentialAgent, setCredentialAgent] = React.useState(false);
-  const [credentialBinding, setCredentialBinding] = React.useState(false);
+  const [credentialAgent, setCredentialAgent] = React.useState(true);
+  const [credentialBinding, setCredentialBinding] = React.useState(true);
   const [savingCredentials, setSavingCredentials] = React.useState(false);
   const [intelligenceEnabled, setIntelligenceEnabled] = React.useState(true);
-  const [taskAutoTitleEnabled, setTaskAutoTitleEnabled] = React.useState(false);
+  const [taskAutoTitleEnabled, setTaskAutoTitleEnabled] = React.useState(true);
   const [chatAutoTitleEnabled, setChatAutoTitleEnabled] = React.useState(false);
   const [savingIntelligence, setSavingIntelligence] = React.useState(false);
-  const [trafficCapture, setTrafficCapture] = React.useState(false);
+  const [trafficCapture, setTrafficCapture] = React.useState(true);
   const [browserScreenshot, setBrowserScreenshot] = React.useState(true);
   const [browserScreenshotTimestamp, setBrowserScreenshotTimestamp] = React.useState(true);
   const [opsecEnabled, setOpsecEnabled] = React.useState(false);
   const [settingQuery, setSettingQuery] = React.useState("");
   const [activeCategory, setActiveCategory] = React.useState("system");
   const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(true);
-  const [webSearch, setWebSearch] = React.useState(false);
+  const [webSearch, setWebSearch] = React.useState(true);
   const [backend, setBackend] = React.useState("ddgs");
   const [braveKeySet, setBraveKeySet] = React.useState(false);
   const [braveKeyInput, setBraveKeyInput] = React.useState("");
@@ -119,17 +119,17 @@ export default function SystemSettingsPage() {
   } = useEgressIp();
 
   const apply = React.useCallback((s: Settings) => {
-    setCredentialAgent(!!s.credential_agent_enabled);
-    setCredentialBinding(!!s.credential_traffic_binding);
+    setCredentialAgent(s.credential_agent_enabled !== false);
+    setCredentialBinding(s.credential_traffic_binding !== false);
     setIntelligenceEnabled(s.task_intelligence_enabled !== false);
-    setTaskAutoTitleEnabled(!!s.task_auto_title_enabled);
+    setTaskAutoTitleEnabled(s.task_auto_title_enabled !== false);
     setChatAutoTitleEnabled(!!s.chat_auto_title_enabled);
-    setTrafficCapture(!!s.traffic_capture);
+    setTrafficCapture(s.traffic_capture !== false);
     setBrowserScreenshot(s.browser_screenshot_enabled !== false);
     setBrowserScreenshotTimestamp(s.browser_screenshot_timestamp_enabled !== false);
     setOpsecEnabled(!!s.opsec_enabled);
     setAgentTrafficBinding(s.agent_traffic_binding !== false);
-    setWebSearch(!!s.web_search_enabled);
+    setWebSearch(s.web_search_enabled !== false);
     setBackend(s.web_search_backend || "ddgs");
     setBraveKeySet(!!s.brave_key_set);
     setTavilyKeySet(!!s.tavily_key_set);
@@ -680,8 +680,8 @@ export default function SystemSettingsPage() {
     setSavingCredentials(true);
     try {
       const s = await api.setSettings(patch);
-      setCredentialAgent(!!s.credential_agent_enabled);
-      setCredentialBinding(!!s.credential_traffic_binding);
+      setCredentialAgent(s.credential_agent_enabled !== false);
+      setCredentialBinding(s.credential_traffic_binding !== false);
       setIntelligenceEnabled(s.task_intelligence_enabled !== false);
       toast.success("凭据处理设置已保存");
     } catch (e) {
@@ -802,10 +802,10 @@ export default function SystemSettingsPage() {
                   流量捕获
                 </CardTitle>
                 <CardDescription>
-                  开启后，所有 Agent 的 HTTP 流量经记录代理全量落库，并向 Agent 注入 traffic_search / traffic_get
+                  默认开启。开启后，所有 Agent 的 HTTP 流量经记录代理全量落库，并向 Agent 注入 traffic_search / traffic_get
                   工具与代理配置（提示词含代理说明）。
                   <br />
-                  关闭（默认）时不记录任何流量：Agent
+                  关闭时不记录任何流量：Agent
                   <b>不会</b>拿到代理配置与流量工具，提示词也<b>不含</b>代理相关内容。切换后会即时重建 Agent 生效。
                 </CardDescription>
               </CardHeader>
@@ -1419,7 +1419,7 @@ export default function SystemSettingsPage() {
               <CardHeader>
                 <CardTitle>自动标题</CardTitle>
                 <CardDescription>
-                  为 Agent 创建的任务和对话首条消息生成简短标题。两个开关独立生效，默认关闭。
+                  为 Agent 创建的任务和对话首条消息生成简短标题。两个开关独立生效，任务名称默认开启，会话标题默认关闭。
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1493,7 +1493,7 @@ export default function SystemSettingsPage() {
                   <FieldContent>
                     <FieldLabel htmlFor="credential-agent">Agent 开关</FieldLabel>
                     <FieldDescription>
-                      默认关闭。独立整理已有和新增凭据，拆分并高亮账号、密码、Token 和
+                      默认开启。独立整理已有和新增凭据，拆分并高亮账号、密码、Token 和
                       Cookie，不改变原始上报或验证状态。复杂文本会使用额外模型 Token；可解析的 JSON
                       无需模型。需先开启上方自动记录。模型可在「Agent → 凭据整理」中配置。
                     </FieldDescription>
@@ -1510,7 +1510,7 @@ export default function SystemSettingsPage() {
                     <FieldContent>
                       <FieldLabel htmlFor="credential-traffic">绑定流量</FieldLabel>
                       <FieldDescription>
-                        默认关闭，仅在 Agent
+                        默认开启，仅在 Agent
                         开关开启时可用。核对已抓取流量中的资产与凭据，关联真实请求或响应并保存匹配片段；不主动登录，也不把匹配流量视为验证成功。关闭
                         Agent 时同时停用，已有绑定保留。
                       </FieldDescription>
@@ -1535,7 +1535,7 @@ export default function SystemSettingsPage() {
                   网络搜索
                 </CardTitle>
                 <CardDescription>
-                  这是网络搜索的<b>总开关 + 来源配置</b>。开启后，才能在<b>每个 Agent 的配置</b>里单独选择是否启用
+                  这是网络搜索的<b>总开关 + 来源配置</b>（默认开启）。开启后，才能在<b>每个 Agent 的配置</b>里单独选择是否启用
                   <b>web_search</b>（仅返回标题/链接/摘要，不抓取正文；抓取由 WebFetch 负责）。网络搜索<b>不走</b>
                   记录代理，独立于流量捕获。
                   <br />

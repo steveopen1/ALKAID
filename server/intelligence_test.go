@@ -15,11 +15,29 @@ func TestIntelligenceHTTPSettingsAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID := *f.TaskID
+	// 清掉历史遗留值，验证未设置时的代码默认值；结束后恢复原状（未设置则删除）。
+	restore := map[string]*string{}
+	for _, key := range []string{db.SettingTaskIntelligence, db.SettingTaskAutoTitle, db.SettingChatAutoTitle} {
+		if old, ok, err := s.m.pg.GetSetting(key); err != nil {
+			t.Fatal(err)
+		} else if ok {
+			v := old
+			restore[key] = &v
+		}
+		if _, err := s.m.pg.Exec(`DELETE FROM settings WHERE key=$1`, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() {
+		for key, value := range restore {
+			_ = s.m.pg.SetSetting(key, *value)
+		}
+	}()
 	if s.settingsPayload()[db.SettingTaskIntelligence] != true {
 		t.Fatal("default must be on")
 	}
-	if s.settingsPayload()[db.SettingTaskAutoTitle] != false || s.settingsPayload()[db.SettingChatAutoTitle] != false {
-		t.Fatal("auto title settings must default to off")
+	if s.settingsPayload()[db.SettingTaskAutoTitle] != true || s.settingsPayload()[db.SettingChatAutoTitle] != false {
+		t.Fatal("task auto title defaults on; chat auto title defaults off")
 	}
 	if r := request("PUT", "/api/settings", `{"task_auto_title_enabled":true,"chat_auto_title_enabled":true}`); r.Code != 200 {
 		t.Fatal(r.Code, r.Body)
@@ -27,12 +45,11 @@ func TestIntelligenceHTTPSettingsAndScope(t *testing.T) {
 	if !s.m.pg.GetBool(db.SettingTaskAutoTitle, false) || !s.m.pg.GetBool(db.SettingChatAutoTitle, false) {
 		t.Fatal("auto title settings were not persisted")
 	}
-	defer s.m.pg.SetBool(db.SettingTaskAutoTitle, false)
-	defer s.m.pg.SetBool(db.SettingChatAutoTitle, false)
+
 	if r := request("PUT", "/api/settings", `{"task_intelligence_enabled":true}`); r.Code != 200 {
 		t.Fatal(r.Code, r.Body)
 	}
-	defer s.m.pg.SetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence)
+
 	if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) {
 		t.Fatal("setting not persisted")
 	}

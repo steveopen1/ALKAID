@@ -53,14 +53,14 @@ func (s *Server) runCredentialProcessor() {
 		case <-ticker.C:
 		case <-s.credentialWake:
 		}
-		if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, false) {
+		if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, db.DefaultCredentialAgent) {
 			continue
 		}
 		a, err := s.m.pg.GetAgentByKey(db.CredentialAgentKey)
 		if err != nil || a == nil || !a.Enabled {
 			continue
 		}
-		item, err := s.m.pg.ClaimCredentialJob(s.ctx, s.m.pg.GetBool(db.SettingCredentialTraffic, false), 0)
+		item, err := s.m.pg.ClaimCredentialJob(s.ctx, s.m.pg.GetBool(db.SettingCredentialTraffic, db.DefaultCredentialTraffic), 0)
 		if err != nil {
 			if s.ctx.Err() == nil {
 				log.Printf("[credentials] queue: %v", err)
@@ -74,7 +74,7 @@ func (s *Server) runCredentialProcessor() {
 	}
 }
 func (s *Server) processCredentialJob(parent context.Context, item *db.Intelligence) {
-	if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, false) {
+	if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, db.DefaultCredentialAgent) {
 		_ = s.m.pg.FinishCredentialJob(parent, item, *item.Credentials)
 		return
 	}
@@ -89,7 +89,7 @@ func (s *Server) processCredentialJob(parent context.Context, item *db.Intellige
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, false) {
+				if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, db.DefaultCredentialAgent) {
 					cancel()
 					return
 				}
@@ -163,7 +163,7 @@ func (s *Server) processCredentialJob(parent context.Context, item *db.Intellige
 	if result.State == "ready" && len(result.Accounts) == 0 {
 		result.Note = "未识别到可独立展示的凭据，原文已保留"
 	}
-	if result.State == "ready" && s.m.pg.GetBool(db.SettingCredentialTraffic, false) && ctx.Err() == nil {
+	if result.State == "ready" && s.m.pg.GetBool(db.SettingCredentialTraffic, db.DefaultCredentialTraffic) && ctx.Err() == nil {
 		matched, state, note := s.matchCredentialTraffic(ctx, item, result.Accounts)
 		// Binding is additive: a later retry must not discard previously saved
 		// evidence just because disposable traffic has since been purged.
@@ -184,7 +184,7 @@ func (s *Server) processCredentialJob(parent context.Context, item *db.Intellige
 				result.TrafficNote = "既有流量引用与匹配片段已保留；原始流量可能已删除或暂不可用"
 			}
 		}
-	} else if !s.m.pg.GetBool(db.SettingCredentialTraffic, false) {
+	} else if !s.m.pg.GetBool(db.SettingCredentialTraffic, db.DefaultCredentialTraffic) {
 		result.TrafficState = "off"
 	}
 	if ctx.Err() != nil && result.State == "ready" {
@@ -401,7 +401,7 @@ func (s *Server) matchCredentialTraffic(ctx context.Context, item *db.Intelligen
 }
 
 func (s *Server) retryCredentials(w http.ResponseWriter, r *http.Request) {
-	if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, false) {
+	if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) || !s.m.pg.GetBool(db.SettingCredentialAgent, db.DefaultCredentialAgent) {
 		writeErr(w, 409, "请先开启 Agent 开关")
 		return
 	}

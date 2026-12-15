@@ -22,7 +22,7 @@ type EgressIpContextValue = {
 const EgressIpContext = React.createContext<EgressIpContextValue | null>(null);
 
 export function EgressIpProvider({ children }: { children: React.ReactNode }) {
-  const [enabled, setEnabledState] = React.useState(false);
+  const [enabled, setEnabledState] = React.useState(true);
   const [report, setReport] = React.useState<EgressReport | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
@@ -50,7 +50,7 @@ export function EgressIpProvider({ children }: { children: React.ReactNode }) {
       .settings()
       .then((settings) => {
         if (cancelled) return;
-        const nextEnabled = !!settings.show_egress_ip;
+        const nextEnabled = settings.show_egress_ip !== false;
         const nextProxy = settings.global_proxy ?? "";
         setEnabledState(nextEnabled);
         if (nextEnabled) void probeForProxy(nextProxy);

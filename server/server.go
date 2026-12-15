@@ -4677,10 +4677,10 @@ func (s *Server) settingsPayload() map[string]any {
 		"opsec_enabled":                        s.m.pg.GetBool(settingOpsecEnabled, false),
 		"agent_traffic_binding":                s.m.pg.GetBool(settingAgentTrafficBinding, defaultAgentTrafficBinding),
 		"task_intelligence_enabled":            s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence),
-		db.SettingTaskAutoTitle:                s.m.pg.GetBool(db.SettingTaskAutoTitle, false),
+		db.SettingTaskAutoTitle:                s.m.pg.GetBool(db.SettingTaskAutoTitle, defaultTaskAutoTitle),
 		db.SettingChatAutoTitle:                s.m.pg.GetBool(db.SettingChatAutoTitle, false),
-		db.SettingCredentialAgent:              s.m.pg.GetBool(db.SettingCredentialAgent, false),
-		db.SettingCredentialTraffic:            s.m.pg.GetBool(db.SettingCredentialAgent, false) && s.m.pg.GetBool(db.SettingCredentialTraffic, false),
+		db.SettingCredentialAgent:              s.m.pg.GetBool(db.SettingCredentialAgent, db.DefaultCredentialAgent),
+		db.SettingCredentialTraffic:            s.m.pg.GetBool(db.SettingCredentialAgent, db.DefaultCredentialAgent) && s.m.pg.GetBool(db.SettingCredentialTraffic, db.DefaultCredentialTraffic),
 		"llm_record":                           s.m.LLMRecordEnabled(),
 		"llm_record_retention_days":            s.m.LLMRecordRetentionDays(),
 		"intercept_retention_days":             s.m.InterceptRetentionDays(),
@@ -4709,7 +4709,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"proxy_health_check_interval_seconds": proxyIntSetting(s.m.pg, settingProxyHealthInterval, defaultProxyHealthInterval),
 		"proxy_reconnect_max_attempts":        func() int { n, _ := s.proxyReconnectConfig(); return n }(),
 		"proxy_reconnect_interval_seconds":    func() int { _, d := s.proxyReconnectConfig(); return int(d / time.Second) }(),
-		"show_egress_ip":                      s.m.pg.GetBool(settingShowEgressIP, false),
+		"show_egress_ip":                      s.m.pg.GetBool(settingShowEgressIP, defaultShowEgressIP),
 		"egress_probe_url":                    s.m.EgressProbeURL(),
 		"python_interpreter":                  strings.TrimSpace(pyStored), // 用户/自动设的值(空=用运行时检测)
 		"workers":                             s.m.Workers(),               // 并发工作 agent 数(默认3)；对之后启动的任务生效
@@ -4790,7 +4790,7 @@ type settingsPatch struct {
 	ChatAutoTitle       *bool `json:"chat_auto_title_enabled"`
 	CredentialAgent     *bool `json:"credential_agent_enabled"`
 	CredentialTraffic   *bool `json:"credential_traffic_binding"`
-	LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
+	LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认开）；即时生效，无需重建 agent
 	// LLM 录制保留天数。0 = 永久保留（不自动清理）；>0 = 定期清理超期记录。
 	LLMRecordRetentionDays *int `json:"llm_record_retention_days"`
 	// 审批记录保留天数。0 = 永久保留；>0 = 定期清理超期的「已决策」记录（pending 永不删）。
@@ -4813,7 +4813,7 @@ type settingsPatch struct {
 	ProxyHealthInterval    *int          `json:"proxy_health_check_interval_seconds"`
 	ProxyReconnectMax      *int          `json:"proxy_reconnect_max_attempts"`
 	ProxyReconnectInterval *int          `json:"proxy_reconnect_interval_seconds"`
-	ShowEgressIP           *bool         `json:"show_egress_ip"`     // 在顶栏显示直连/全局代理出口 IP；默认关
+	ShowEgressIP           *bool         `json:"show_egress_ip"`     // 在顶栏显示直连/全局代理出口 IP；默认开
 	EgressProbeURL         *string       `json:"egress_probe_url"`   // null=不改；空串=默认公共探测服务
 	PythonInterp           *string       `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
 	Workers                *int          `json:"workers"`            // 并发工作 agent 数(>0)；对之后启动的任务生效
