@@ -4,6 +4,46 @@
 
 版本命名：**ALKAID <主版本>.<次版本>.<修订号>**，Git Tag 为 **v<同版本号>**。
 
+## [0.3.9] - 2026-12-15
+
+本版集中在三块：**调度可调与可观测**（思考开关下放、常驻信息收集、槽位态势、任务级并发与恢复）、**数据面能力**（年度总结、任务文件浏览、漏洞备注、服务端分页、流量/审批优化）以及**默认开关收敛**（证据与流量相关能力默认开启）。
+
+### Added
+
+- **思考开关下放到 Agent 清单**：每个内置角色（planner / worker / mainagent）可覆盖「跟随全局 / 强制开启 / 强制关闭」；关闭时向模型发送显式 `disabled`，并新增按角色实测的「测试」按钮。`add_intent` 支持 `complexity`，按意图深度决定是否开启思考；默认 planner 开启思考、worker 关闭，planner 心跳默认 60s 且可配。
+- **常驻信息收集 + 可选自定义执行者**：`standing_intel` 下发一条常驻意图（占普通 worker 槽位，最多重排 6 次）；可指定自定义 `recon` agent；常驻执行者获得与 worker 同源的全局态势（含 `recent_facts` / `recent_done_intents`）与周期进展上报。
+- **调度态势与槽位水位**：planner 概览新增 `work_slots {total, active, free}`；空槽优先派发，意图多时按维度合并；移除「意图供给受空槽封顶」与「槽位满时 planner 停工」两处过度约束；心跳增加静置守卫（无进展不空转，超时兜底）。
+- **任务级 Worker 并发热更新**：修改 `worker_count` 或全局 Worker 配置后实时对账，新增槽位立即开跑、缩减等待当前意图完成后退出；支持 0=跟随全局、1..50。
+- **原地恢复 / 追加目标与意图**：新增 `resume_task` / `set_task_goals` / `add_task_intent` 与 `POST /api/tasks/{id}/resume`；暂停任务恢复运行，终态任务在仍有未达目标或待执行意图时原地重开。
+- **任务无成果止损**：按实际运行时长检查一次，达标漏洞不足时自动收尾并标记 `no_result`。
+- **2026 年度总结**：按年聚合漏洞/任务/资产/对话/工具/模型/节奏与 HTTP 流量计数，前端 8 屏回顾弹窗支持本地导出 PNG/Markdown。
+- **任务详情只读文件浏览**：目录树、最近文件、预览、下载与 ZIP 打包。
+- **漏洞备注与完整编辑**：支持名称/类别/等级/状态/摘要/证据/报告/备注编辑，搜索与导出同步。
+- **列表服务端分页**：任务、对话、计划任务、企业列表支持服务端筛选/排序/分页；任务列表返回 `total/all_total/status_counts`，企业列表保留裸数组兼容。
+- **任务级授权范围校验开关**：默认开启；创建接口与 PATCH 均可配置，关闭后跳过命令/URL/代理拦截但保留范围条目作覆盖度分母。
+- **出站 HTTP 随机浏览器 UA 池**：内置 20 条桌面浏览器 UA，`ARTEX_HTTP_USER_AGENT` 可覆盖；WebFetch、出口探测、资产富化、站点图标、工具下载、自更新与复测默认使用随机 UA；api-recon 采集脚本同步。
+- **流量与审批优化**：流量列表支持按流量 ID 检索；按筛选口径统计发现；新增轻量待审摘要接口，详情页与侧栏徽标改为轻量轮询。
+
+### Changed
+
+- **默认开启项收敛**：`browser_screenshot_enabled`、`browser_screenshot_timestamp_enabled`、`task_intelligence_enabled`、`traffic_capture`、`llm_record`、`web_search_enabled`、`task_auto_title_enabled`、`credential_agent_enabled`、`credential_traffic_binding`、`show_egress_ip` 未显式设置时默认开启，显式 `false` 仍保留；凭据相关 SQL 改为「未显式关闭即开启」。
+- **界面降噪**：新建任务表单必填上移、可选分组折叠；「当前任务 / 已归档」移入工具条；工具/模型/通知页切换器与筛选同行；任务详情页遇到 404 立即清空并停止轮询。
+- **Worker 默认并发 3 → 4**；任务 DTO 补齐 `plan_heartbeat_seconds` 并统一心跳读出口。
+
+### Fixed
+
+- **提示词回归**：回补 worker「瞥见线索交规划者」条款；修复迁移误刷 planner/worker 领域模板的问题，并新增领域模板互异回归测试。
+- **拦截规则匹配**：`tool_input` 规则先匹配原始 JSON，再匹配解码后的所有字符串值，修复换行/制表符/转义引号导致内置规则漏拦。
+- **旁路摘要恢复**：摘要空正文/截断/超长时提高输出预算并重放原材料的单次有界重试，失败不写入 memory。
+- **部署端口**：本部署改到 9787/9788；平台自身端口按实际监听地址动态登记，保留默认集合。
+- **归档打包**：跳过 socket/FIFO/设备等非普通文件；配额耗尽识别补充 usage limit 标记。
+- **依赖**：`go-mitmproxy` v1.9.2 → v1.9.5（修复 SOCKS5 握手失败 nil panic）。
+
+### 验证
+
+- `go build ./...`、`cd web && npx tsc --noEmit`、`npm run build:static` 通过。
+- 相关 `db` / `server` / `intercept` / `sidequestion` / `httpidentity` 测试通过；线上 `/api/settings` 确认默认开启项生效。
+
 ## [0.3.8] - 2026-12-14
 
 本版把「测试」真正接进工程流程：空库可初始化、全量测试转绿、发版由测试门禁把关。

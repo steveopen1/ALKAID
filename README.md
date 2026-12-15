@@ -7,7 +7,7 @@
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
-当前版本 **0.3.8** · Git Tag **v0.3.8**
+当前版本 **0.3.9** · Git Tag **v0.3.9**
 
 > **设计重点**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关、
@@ -29,16 +29,20 @@
 
 ---
 
-## 最近更新（v0.3.8）
+## 最近更新（v0.3.9）
 
 > 为保护测试数据，公开仓库**不包含任何界面截图**；本地运行时界面会展示你自己任务的数据。
 
 | 变更 | 说明 |
 | --- | --- |
-| **日常 CI** | 新增 `.github/workflows/ci.yml`：push/PR 触发 `go vet` + `go test ./...`，自带 `postgres:16-alpine`；失败时把 `FAIL / xxx.go:NN` 写成 annotation，只读 token 也能取诊断 |
-| **发版门禁** | `release.yml` 增加 `test` job，`binaries` 依赖它——测试不过就不出包、不发 Release |
-| **测试全绿** | 干净库全量：22 包通过 / 0 失败；4 条与当前语义脱节的用例（复测不改漏洞、默认策略、schema 逐句执行、报告 JSON 换行）已修正 |
-| **任务资产 tab** | 只保留表格视图，类型筛选可取消，搜索框改为普通输入 |
+| **思考开关下放** | planner / worker / mainagent 可按角色覆盖「跟随 / 强制开启 / 强制关闭」；关闭时显式发送 `disabled`；`add_intent` 支持 `complexity` |
+| **调度增强** | 态势加入 `work_slots` 槽位水位与空槽优先；常驻信息收集可配置独立 `recon` agent；意图多时按维度合并；心跳静置守卫 |
+| **任务级 Worker 并发热更新** | 修改并发数实时对账：新增槽位立即启动，缩减等待当前意图结束后退出 |
+| **原地恢复与文件/漏洞编辑** | 暂停或终态任务可原地继续并追加目标/意图；任务详情只读文件浏览；漏洞支持备注与完整编辑 |
+| **列表服务端分页** | 任务、对话、计划任务、企业列表接入服务端筛选/排序/分页，任务统计随分页口径返回 |
+| **年度总结** | 2026 年度回顾：纯计数聚合 + 8 屏弹窗与本地 PNG/Markdown 分享卡 |
+| **出站随机 UA** | 20 条桌面浏览器 UA 随机池，`ARTEX_HTTP_USER_AGENT` 可覆盖；采集脚本同步 |
+| **默认开关收敛** | 截图、情报、流量捕获、LLM 录制、联网搜索、自动标题、凭据绑定与出口 IP 等未显式设置时默认开启 |
 
 ## 目录
 
@@ -69,7 +73,7 @@
 调用工具执行、记录事实、确认漏洞、沉淀证据，最后产出可交付的报告。它不是"一个聊天框套几个扫描器"，
 而是一台带**全局资产图 + 任务探索图**双图状态机、可中断可审批可复盘的自主执行引擎。
 
-`ALKAID` 从 0.1.x 迭代到 0.3.8，围绕「可自托管、可审批、可编排、可交付」持续演进：
+`ALKAID` 从 0.1.x 迭代到 0.3.9，围绕「可自托管、可审批、可编排、可交付」持续演进：
 以双图引擎为底座，补齐场景编排、意图审核、自定义执行者、证据驱动交付、报告作业化与复测闭环，
 形成一条从目标输入到交付物产出的完整链路。
 
@@ -111,9 +115,9 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.8/artex-0.3.8-linux-amd64.deploy.tar.gz
-tar xzf artex-0.3.8-linux-amd64.deploy.tar.gz
-sudo bash install.sh --server artex-0.3.8-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.9/artex-0.3.9-linux-amd64.deploy.tar.gz
+tar xzf artex-0.3.9-linux-amd64.deploy.tar.gz
+sudo bash install.sh --server artex-0.3.9-linux-amd64.deploy.tar.gz
 ```
 
 `install.sh --server` 会：安装 PostgreSQL 与运行依赖 → 幂等创建 `artex` 库/账号（密码随机生成，
@@ -157,12 +161,12 @@ Releases 提供 5 个平台的 zip，以及 linux-amd64 一键部署包：
 
 | 产物 | 平台 | 说明 |
 | --- | --- | --- |
-| `artex-0.3.8-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
-| `artex-0.3.8-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
-| `artex-0.3.8-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
-| `artex-0.3.8-darwin-amd64.zip` | macOS Intel | 免安装 |
-| `artex-0.3.8-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
-| `artex-0.3.8-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
+| `artex-0.3.9-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
+| `artex-0.3.9-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
+| `artex-0.3.9-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
+| `artex-0.3.9-darwin-amd64.zip` | macOS Intel | 免安装 |
+| `artex-0.3.9-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
+| `artex-0.3.9-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
 | `SHA256SUMS` | — | 覆盖全部 zip 与 linux-amd64 部署包 |
 
 Linux / macOS 解压后：
