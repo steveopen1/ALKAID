@@ -15,8 +15,8 @@ func TestIntelligenceHTTPSettingsAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID := *f.TaskID
-	if s.settingsPayload()[db.SettingTaskIntelligence] != false {
-		t.Fatal("default must be off")
+	if s.settingsPayload()[db.SettingTaskIntelligence] != true {
+		t.Fatal("default must be on")
 	}
 	if s.settingsPayload()[db.SettingTaskAutoTitle] != false || s.settingsPayload()[db.SettingChatAutoTitle] != false {
 		t.Fatal("auto title settings must default to off")
@@ -32,8 +32,8 @@ func TestIntelligenceHTTPSettingsAndScope(t *testing.T) {
 	if r := request("PUT", "/api/settings", `{"task_intelligence_enabled":true}`); r.Code != 200 {
 		t.Fatal(r.Code, r.Body)
 	}
-	defer s.m.pg.SetBool(db.SettingTaskIntelligence, false)
-	if !s.m.pg.GetBool(db.SettingTaskIntelligence, false) {
+	defer s.m.pg.SetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence)
+	if !s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence) {
 		t.Fatal("setting not persisted")
 	}
 	in := db.IntelligenceInput{Kind: "credential", Title: "test credential", Content: "local-api-fixture-secret", Evidence: "local fixture evidence", Confidence: "observed"}

@@ -36,17 +36,17 @@ export default function SystemSettingsPage() {
   const [credentialAgent, setCredentialAgent] = React.useState(false);
   const [credentialBinding, setCredentialBinding] = React.useState(false);
   const [savingCredentials, setSavingCredentials] = React.useState(false);
-  const [intelligenceEnabled, setIntelligenceEnabled] = React.useState(false);
+  const [intelligenceEnabled, setIntelligenceEnabled] = React.useState(true);
   const [taskAutoTitleEnabled, setTaskAutoTitleEnabled] = React.useState(false);
   const [chatAutoTitleEnabled, setChatAutoTitleEnabled] = React.useState(false);
   const [savingIntelligence, setSavingIntelligence] = React.useState(false);
   const [trafficCapture, setTrafficCapture] = React.useState(false);
-  const [browserScreenshot, setBrowserScreenshot] = React.useState(false);
-  const [browserScreenshotTimestamp, setBrowserScreenshotTimestamp] = React.useState(false);
+  const [browserScreenshot, setBrowserScreenshot] = React.useState(true);
+  const [browserScreenshotTimestamp, setBrowserScreenshotTimestamp] = React.useState(true);
   const [opsecEnabled, setOpsecEnabled] = React.useState(false);
   const [settingQuery, setSettingQuery] = React.useState("");
   const [activeCategory, setActiveCategory] = React.useState("system");
-  const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(false);
+  const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(true);
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
   const [braveKeySet, setBraveKeySet] = React.useState(false);
@@ -121,14 +121,14 @@ export default function SystemSettingsPage() {
   const apply = React.useCallback((s: Settings) => {
     setCredentialAgent(!!s.credential_agent_enabled);
     setCredentialBinding(!!s.credential_traffic_binding);
-    setIntelligenceEnabled(!!s.task_intelligence_enabled);
+    setIntelligenceEnabled(s.task_intelligence_enabled !== false);
     setTaskAutoTitleEnabled(!!s.task_auto_title_enabled);
     setChatAutoTitleEnabled(!!s.chat_auto_title_enabled);
     setTrafficCapture(!!s.traffic_capture);
-    setBrowserScreenshot(!!s.browser_screenshot_enabled);
-    setBrowserScreenshotTimestamp(!!s.browser_screenshot_timestamp_enabled);
+    setBrowserScreenshot(s.browser_screenshot_enabled !== false);
+    setBrowserScreenshotTimestamp(s.browser_screenshot_timestamp_enabled !== false);
     setOpsecEnabled(!!s.opsec_enabled);
-    setAgentTrafficBinding(!!s.agent_traffic_binding);
+    setAgentTrafficBinding(s.agent_traffic_binding !== false);
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
     setBraveKeySet(!!s.brave_key_set);
@@ -682,7 +682,7 @@ export default function SystemSettingsPage() {
       const s = await api.setSettings(patch);
       setCredentialAgent(!!s.credential_agent_enabled);
       setCredentialBinding(!!s.credential_traffic_binding);
-      setIntelligenceEnabled(!!s.task_intelligence_enabled);
+      setIntelligenceEnabled(s.task_intelligence_enabled !== false);
       toast.success("凭据处理设置已保存");
     } catch (e) {
       toast.error("保存失败：" + (e as Error).message);
@@ -871,7 +871,7 @@ export default function SystemSettingsPage() {
                       浏览器截图
                     </Label>
                     <p className="text-muted-foreground mt-1 text-xs">
-                      报告撰写 Agent 可使用 browser MCP 为复现步骤保存截图。
+                      默认开启。报告撰写 Agent 可使用 browser MCP 为复现步骤保存截图。
                     </p>
                   </div>
                   <Switch
@@ -886,7 +886,7 @@ export default function SystemSettingsPage() {
                     <Label htmlFor="browser-screenshot-timestamp" className="text-sm font-medium">
                       截图时间标记
                     </Label>
-                    <p className="text-muted-foreground mt-1 text-xs">在截图右上角显示年月日时分秒，不修改原始文件。</p>
+                    <p className="text-muted-foreground mt-1 text-xs">默认开启。在截图右上角显示年月日时分秒，不修改原始文件。</p>
                   </div>
                   <Switch
                     id="browser-screenshot-timestamp"
@@ -1464,7 +1464,7 @@ export default function SystemSettingsPage() {
                   <FieldContent>
                     <FieldLabel htmlFor="task-intelligence">Agent 自动记录</FieldLabel>
                     <FieldDescription>
-                      默认关闭。任务执行时上报凭据、重要线索和敏感数据，会增加任务 Agent 的提示与上报
+                      默认开启。任务执行时上报凭据、重要线索和敏感数据，会增加任务 Agent 的提示与上报
                       Token。仅负责记录，不启动凭据整理。关闭后同时停用下方 Agent
                       与流量绑定，已有情报和整理结果仍可查看。
                     </FieldDescription>

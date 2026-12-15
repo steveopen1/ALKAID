@@ -396,9 +396,9 @@ const (
 	settingScreenshotTimestamp = "browser_screenshot_timestamp_enabled"
 	settingOpsecEnabled        = "opsec_enabled"
 	settingAgentTrafficBinding = "agent_traffic_binding"
-	// agent_traffic_binding 未设置时的默认值：默认开启。
-	// 关闭时 report_finding 的 traffic_refs 参数会被剥离、补绑工具被移除，
-	// 漏洞就再也拿不到流量证据（历史数据无法事后回填），因此默认开更符合预期。
+	// 证据/情报类开关在库中未设置时的默认值：默认开启（用户显式关闭的值保留）。
+	defaultBrowserScreenshot   = true
+	defaultScreenshotTimestamp = true
 	defaultAgentTrafficBinding = true
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
@@ -1042,9 +1042,9 @@ func (m *Manager) syncBrowserMCPProxy() {
 	proxy := m.ProxyAddr()  // "" when capture off
 	cert := m.ProxyCACert() // "" when capture off
 
-	args := ensureBrowserMCPArgs(stripProxyArgs(decodeStrSlice(srv.Args)), m.pg.GetBool(settingBrowserScreenshot, false))
+	args := ensureBrowserMCPArgs(stripProxyArgs(decodeStrSlice(srv.Args)), m.pg.GetBool(settingBrowserScreenshot, defaultBrowserScreenshot))
 	env := decodeStrMap(srv.Env)
-	if m.pg.GetBool(settingBrowserScreenshot, false) {
+	if m.pg.GetBool(settingBrowserScreenshot, defaultBrowserScreenshot) {
 		// A persisted screenshot opt-in must survive restart even if an older
 		// database had the seeded MCP disabled.
 		srv.Enabled = true
@@ -1086,6 +1086,12 @@ func ensureBrowserMCPArgs(args []string, screenshotEnabled bool) []string {
 			}
 		}
 		return false
+	}
+	if !has("--browser") {
+		// @playwright/mcp defaults to channel="chrome" (/opt/google/chrome/chrome),
+		// which may be absent on minimal hosts. Select Playwright's bundled Chromium
+		// unless the user configured another browser.
+		out = append(out, "--browser", "chromium")
 	}
 	if !has("--headless") {
 		out = append(out, "--headless")

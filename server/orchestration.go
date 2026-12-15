@@ -971,7 +971,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradePlannerFindingDispatch() // 关闭 dispatcher/cleaner 旧全局 Finding 入口
 	s.upgradeReporterTriggerMessage() // 老库补迁移:让 reporter 回传 evidence_version(一次性)
 	s.migrateReporterWorkflow()       // 修复旧库残留的 reproduction 工具/提示词绑定
-	if s.m.pg.GetBool(settingBrowserScreenshot, false) {
+	if s.m.pg.GetBool(settingBrowserScreenshot, defaultBrowserScreenshot) {
 		// Re-apply the opt-in after startup seeding so an existing database gets
 		// both reporter visibility and the repaired Playwright launch arguments.
 		if err := s.setReporterBrowserScreenshotVisibility(true); err != nil {

@@ -37,7 +37,7 @@ func TestCredentialProcessingFlowBindingAndScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID := *f.TaskID
-	oldRecording := s.m.pg.GetBool(db.SettingTaskIntelligence, false)
+	oldRecording := s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence)
 	oldOn, oldBind := s.m.pg.GetBool(db.SettingCredentialAgent, false), s.m.pg.GetBool(db.SettingCredentialTraffic, false)
 	defer func() {
 		_ = s.m.pg.SetBool(db.SettingTaskIntelligence, oldRecording)
@@ -48,6 +48,10 @@ func TestCredentialProcessingFlowBindingAndScopes(t *testing.T) {
 	}()
 	_ = s.m.pg.SetBool(db.SettingCredentialAgent, false)
 	_ = s.m.pg.SetBool(db.SettingCredentialTraffic, false)
+	// 自动记录现默认开启；先显式关闭以验证依赖闸门。
+	if r := request("PUT", "/api/settings", `{"task_intelligence_enabled":false}`); r.Code != 200 {
+		t.Fatal(r.Code, r.Body)
+	}
 	if r := request("PUT", "/api/settings", `{"credential_traffic_binding":true}`); r.Code != 400 {
 		t.Fatal("ungated binding", r.Code, r.Body)
 	}
@@ -209,7 +213,7 @@ func TestCredentialDisableCancelsInFlightModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID := *finding.TaskID
-	oldRecording := s.m.pg.GetBool(db.SettingTaskIntelligence, false)
+	oldRecording := s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence)
 	oldOn, oldBinding := s.m.pg.GetBool(db.SettingCredentialAgent, false), s.m.pg.GetBool(db.SettingCredentialTraffic, false)
 	defer func() {
 		_ = s.m.pg.SetBool(db.SettingTaskIntelligence, oldRecording)
@@ -274,7 +278,7 @@ func TestCredentialFailedModelCanRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID := *finding.TaskID
-	oldRecord, oldAgent, oldBind := s.m.pg.GetBool(db.SettingTaskIntelligence, false), s.m.pg.GetBool(db.SettingCredentialAgent, false), s.m.pg.GetBool(db.SettingCredentialTraffic, false)
+	oldRecord, oldAgent, oldBind := s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence), s.m.pg.GetBool(db.SettingCredentialAgent, false), s.m.pg.GetBool(db.SettingCredentialTraffic, false)
 	defer s.m.pg.SetIntelligenceSettings(t.Context(), &oldRecord, &oldAgent, &oldBind)
 	on, off := true, false
 	_ = s.m.pg.SetIntelligenceSettings(t.Context(), &on, &on, &off)

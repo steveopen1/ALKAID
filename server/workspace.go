@@ -274,7 +274,7 @@ func (s *Server) wsPreview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 415, "仅支持图片预览")
 		return
 	}
-	if s.m.pg.GetBool(settingScreenshotTimestamp, false) {
+	if s.m.pg.GetBool(settingScreenshotTimestamp, defaultScreenshotTimestamp) {
 		rawRel := filepath.ToSlash(strings.TrimPrefix(strings.TrimSpace(rawPath), "/"))
 		rel := filepath.ToSlash(s.wsRel(abs))
 		if strings.HasPrefix(rawRel, "findings/screenshots/") || strings.HasPrefix(rel, "findings/screenshots/") || strings.Contains(rel, "/findings/screenshots/") {
