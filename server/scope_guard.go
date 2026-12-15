@@ -40,6 +40,10 @@ func (s *Server) scopeCheckerForTask(taskID int64) func(ctx context.Context, too
 
 // checkCommandScope 是实际判定：提取目标 → 逐个过 matcher → 有越界就拦。
 func (s *Server) checkCommandScope(ctx context.Context, taskID int64, tool, command string) (bool, string) {
+	if !s.scopeEnforcementEnabledForTask(taskID) {
+		s.auditCommandScope(taskID, tool, command, nil, "任务已关闭授权范围校验，跳过")
+		return false, ""
+	}
 	targets := scopetext.Targets(command)
 	if len(targets) == 0 {
 		// 解析不出目标：按既定口径放行，但要留审计 —— 否则事后无法回答
@@ -118,6 +122,21 @@ func quoteList(xs []string) string {
 	return strings.Join(parts, "、")
 }
 
+// scopeEnforcementEnabledForTask 读任务级「授权范围校验」开关（默认 true）。
+//
+// 关闭时所有范围校验入口（命令级 / 代理层 / 受管工具 / 重放 / URL 校验）都跳过
+// 拦截：任务不再受 task_scope 限制，但仍保留已配置的 task_scope 条目（它们仍可
+// 作为覆盖度分母）。读取失败 → true（沿用 historical 默认，宁可不放松）。
+func (s *Server) scopeEnforcementEnabledForTask(taskID int64) bool {
+	if taskID <= 0 {
+		return true
+	}
+	if s.m == nil || s.m.assets == nil {
+		return true
+	}
+	return s.m.assets.ScopeEnforcementEnabled(taskID)
+}
+
 // taskIDFromCtx 取当前运行的 taskID（0 表示非任务上下文，如对话）。
 func taskIDFromCtx(ctx context.Context) int64 {
 	return agent.RunInfoFrom(ctx).TaskID
@@ -130,6 +149,9 @@ func (s *Server) checkURLScope(ctx context.Context, tool, rawURL string) (bool, 
 	taskID := taskIDFromCtx(ctx)
 	if taskID <= 0 {
 		return false, "" // 非任务上下文（对话/主 agent 无任务绑定）不在此层约束
+	}
+	if !s.scopeEnforcementEnabledForTask(taskID) {
+		return false, ""
 	}
 	matcher, err := s.taskScopeMatcher(taskID)
 	if err != nil || !matcher.HasAny {
@@ -153,6 +175,9 @@ func (s *Server) checkURLScope(ctx context.Context, tool, rawURL string) (bool, 
 // 因为主机名是确定的。唯一的放行条件是"任务没有配置任何范围"——那种情况下
 // 平台确实没有依据拒绝，硬拒会打断正常任务。
 func (s *Server) proxyScopeGate(taskID int64, host string) (string, bool) {
+	if !s.scopeEnforcementEnabledForTask(taskID) {
+		return "", false
+	}
 	matcher, err := s.taskScopeMatcher(taskID)
 	if err != nil || !matcher.HasAny {
 		return "", false

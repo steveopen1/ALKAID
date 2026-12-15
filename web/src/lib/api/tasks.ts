@@ -196,6 +196,7 @@ export const tasksApi = {
     planHeartbeatSeconds?: number;
     shareGlobalAssets?: boolean;
     coverageEnabled?: boolean;
+    scopeEnforcement?: boolean; // 授权范围校验开关(默认开)；false=本任务跳过范围拦截
     interceptRules?: AssetInterceptRuleInput[];
     schedule?: ScheduleInput;
     // 【增强·P-INTENT·U1】起 —— createTask 四新字段透传（00 册 S7）
@@ -226,6 +227,7 @@ export const tasksApi = {
       plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = 后端取默认 60s；可设 15–3600s
       share_global_assets: input.shareGlobalAssets ?? false, // 任务是否共享全局资产（默认关）
       coverage_enabled: input.coverageEnabled ?? true, // 默认开;false=关闭资产覆盖度功能
+      scope_enforcement: input.scopeEnforcement ?? true, // 默认开;false=本任务跳过授权范围校验
       intercept_rules: input.interceptRules ?? [], // 任务级资产拦截规则
       schedule: input.schedule ? schedulePayload(input.schedule) : undefined, // 建任务同时挂计划（计划任务功能）
       // 【增强·P-INTENT·U1】透传四新字段（00 册 S7）
@@ -298,6 +300,7 @@ export const tasksApi = {
       model_fallback_approval?: boolean;
       standing_intel?: boolean; // 信息收集常驻（占 worker 槽位；关掉会撤销排队中的常驻意图）
       standing_agent?: string; // 常驻意图执行器 executor_key（''=内置 recon）
+      scope_enforcement?: boolean; // 授权范围校验开关（默认开；false=本任务跳过范围拦截）
     },
   ) => patch<Task>(`/tasks/${id}`, input),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),

@@ -29,8 +29,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
+
 import { api } from "@/lib/api";
 import type { AssetInterceptKind, AssetInterceptRule, TaskConstraint, TaskGoal, TaskScopeRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -113,6 +116,9 @@ export function TaskConfigTab({
   const [scopeValueInput, setScopeValueInput] = React.useState("");
   const [scopeBusy, setScopeBusy] = React.useState(false);
   const [scopeErr, setScopeErr] = React.useState("");
+  // 授权范围校验开关（任务级，默认开）。关掉只跳过范围拦截，范围条目仍保留。
+  const [scopeEnforcement, setScopeEnforcement] = React.useState<boolean | null>(null);
+  const [scopeEnforcementBusy, setScopeEnforcementBusy] = React.useState(false);
   // 目标管理：目标列表 + 新增表单 + 行内编辑状态。
   const [goals, setGoals] = React.useState<TaskGoal[]>([]);
   const [goalText, setGoalText] = React.useState("");
@@ -140,6 +146,30 @@ export function TaskConfigTab({
       // 忽略：无 asset store 时接口 503，范围卡片自然为空
     }
   }, [taskId]);
+
+  const loadScopeEnforcement = React.useCallback(async () => {
+    try {
+      const t = await api.task(taskId);
+      setScopeEnforcement(t.scope_enforcement !== false);
+    } catch {
+      // 读取失败按默认开显示（与实际行为一致：读不到时后端也按开处理）
+    }
+  }, [taskId]);
+
+  const toggleScopeEnforcement = async (v: boolean) => {
+    if (scopeEnforcementBusy) return;
+    setScopeEnforcementBusy(true);
+    try {
+      await api.updateTask(taskId, { scope_enforcement: v });
+      setScopeEnforcement(v);
+      if (v) toast.success("已开启授权范围校验：越界目标会被拦截");
+      else toast.info("已关闭授权范围校验：本任务不再拦截越界目标（范围条目仍保留）");
+    } catch (e) {
+      toast.error(`更新范围校验失败：${(e as Error).message}`);
+    } finally {
+      setScopeEnforcementBusy(false);
+    }
+  };
 
   const loadGoals = React.useCallback(async () => {
     try {
@@ -295,7 +325,8 @@ export function TaskConfigTab({
     void loadScope();
     void loadGoals();
     void loadConstraints();
-  }, [loadScope, loadGoals, loadConstraints]);
+    void loadScopeEnforcement();
+  }, [loadScope, loadGoals, loadConstraints, loadScopeEnforcement]);
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
@@ -651,6 +682,24 @@ export function TaskConfigTab({
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
+                {/* 授权范围校验开关：关闭只跳过范围拦截，范围条目仍保留（仍用作覆盖度分母） */}
+                <div className="flex items-start justify-between gap-3 rounded-md border px-3 py-2">
+                  <div className="min-w-0">
+                    <Label htmlFor="scope-enforcement" className="text-sm font-medium">
+                      授权范围校验
+                    </Label>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      开启时越界目标会被平台拦截（命令级 / 代理层 / 受管工具 / 重放四处）。
+                      关闭后本任务不再拦截——范围条目仍保留，仅用于覆盖度分母。
+                    </p>
+                  </div>
+                  <Switch
+                    id="scope-enforcement"
+                    checked={scopeEnforcement !== false}
+                    disabled={scopeEnforcementBusy || scopeEnforcement === null}
+                    onCheckedChange={(v) => void toggleScopeEnforcement(!!v)}
+                  />
+                </div>
                 {/* 新增表单 */}
                 <div className="flex flex-wrap items-center gap-2">
                   <NativeSelect

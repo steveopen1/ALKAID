@@ -75,6 +75,7 @@ type Task struct {
 	TimeoutSeconds       int  `json:"timeout_seconds"`
 	PlanHeartbeatSeconds int  `json:"plan_heartbeat_seconds"` // planner 心跳触发间隔(秒)
 	CoverageEnabled      bool `json:"coverage_enabled"`       // 资产覆盖度功能开关(创建时定,默认开)
+	ScopeEnforcement     bool `json:"scope_enforcement"`      // 授权范围校验开关(默认开;false=本任务跳过范围拦截)
 	ShareGlobalAssets    bool `json:"share_global_assets"`
 	// 【增强·P-INTENT·D7】起 —— db.Task 镜像（taskFromPG 透传；S10 种子 executor / P3 模板快照 / 任务级 worker 池）
 	PreAgent              string `json:"pre_agent,omitempty"`               // 种子意图预选执行器 executor_key（空=默认 worker）
@@ -1293,6 +1294,7 @@ func taskFromPG(m *Manager, pt *pgdb.Task, store *pgdb.ExplorationStore, ic *int
 		CompanyIDs:     append([]int64(nil), pt.CompanyIDs...),
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled, ShareGlobalAssets: pt.ShareGlobalAssets, WorkerCount: pt.WorkerCount,
+		ScopeEnforcement: pt.ScopeEnforcement,
 		// 【增强·P-INTENT·D7 / P-REVIEW】db.Task 镜像：提示词快照、审核开关、资产图模式。
 		PlannerPromptOverride: pt.PlannerPromptOverride,
 		WorkerPromptOverride:  pt.WorkerPromptOverride,
@@ -1397,6 +1399,9 @@ func (m *Manager) UpdateTaskMetadata(taskID string, patch pgdb.TaskPatch) (*Task
 	}
 	if patch.StandingAgent != nil {
 		task.StandingAgent = updated.StandingAgent
+	}
+	if patch.ScopeEnforcement != nil {
+		task.ScopeEnforcement = updated.ScopeEnforcement
 	}
 	return task, nil
 }

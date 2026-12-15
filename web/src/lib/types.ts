@@ -71,6 +71,7 @@ export interface Task {
   company_ids?: number[]; // associated company scopes; current company assets join the task at creation
   share_global_assets?: boolean; // opt-in global asset visibility; default false
   coverage_enabled?: boolean; // 资产覆盖度功能开关(创建时定,默认开)；false=不计算/不展示覆盖度
+  scope_enforcement?: boolean; // 授权范围校验开关(默认开)；false=本任务跳过范围拦截（命令级/代理层/受管工具/重放）
   // 【增强·P-INTENT·U5】起 —— 任务级新字段（00 册 U5 / D2 / D7）
   planner_prompt_override?: string; // planner 提示词任务级快照（D2 列；空=走全局/默认链）
   worker_prompt_override?: string; // Worker 提示词任务级快照；创建后不受模板修改影响

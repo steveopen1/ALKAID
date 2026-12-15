@@ -3794,6 +3794,7 @@ function CreateTaskSheet({
   // 【增强·P-INTENT·U2】止
   const [shareGlobalAssets, setShareGlobalAssets] = React.useState(false);
   const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 资产覆盖度功能;默认开。关闭=不计算/展示覆盖度、不累积范围、隐藏范围类工具(company 关联不受影响)
+  const [scopeEnforcement, setScopeEnforcement] = React.useState(true); // 授权范围校验;默认开。关闭=本任务不拦截越界目标
   const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 任务级资产拦截规则(仅本任务生效,不进全局表)
   const [scheduleEnabled, setScheduleEnabled] = React.useState(false);
   const [schedule, setSchedule] = React.useState<ScheduleInput>({
@@ -3889,6 +3890,7 @@ function CreateTaskSheet({
         // 【增强·P-INTENT·U2】止
         planHeartbeatSeconds: heartbeatSec,
         coverageEnabled,
+        scopeEnforcement,
         // 【增强·P-TPL·U2】起
         plannerPrompt: plannerPrompt.trim(),
         plannerTemplateId: plannerTemplateID ?? 0,
@@ -3931,6 +3933,7 @@ function CreateTaskSheet({
       setPreAgent("");
       setExecMode("worker");
       setCoverageEnabled(true);
+      setScopeEnforcement(true);
       setShareGlobalAssets(false);
       setWorkerCount("");
       setInterceptRules([]);
@@ -4446,6 +4449,20 @@ function CreateTaskSheet({
                   <p className="text-muted-foreground text-xs">
                     默认开启：计算并展示测试覆盖度、态势图显示测试进度、自动累积测试范围。关闭后不再计算/展示覆盖度，
                     态势图仅展示资产不显示进度，agent 也不再获得范围类工具。关闭不影响「关联企业资产范围」。
+                  </p>
+                </div>
+                <div className="grid gap-2">
+                  <label htmlFor="scope-enforcement" className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      id="scope-enforcement"
+                      checked={scopeEnforcement}
+                      onCheckedChange={(v) => setScopeEnforcement(!!v)}
+                    />
+                    授权范围校验
+                  </label>
+                  <p className="text-muted-foreground text-xs">
+                    默认开启：越界目标会被平台拦截（命令级 / 代理层 / 受管工具 / 重放四处）。关闭后本任务不再拦截越界目标，
+                    已配置的测试范围条目仍保留（仍用于覆盖度分母）。事后可在任务配置 → 测试范围里随时改。
                   </p>
                 </div>
                 <FieldSet>

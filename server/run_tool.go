@@ -175,6 +175,10 @@ func (s *Server) runToolExec(ctx context.Context, in json.RawMessage, tc *actool
 		scopeMode = db.ScopeEnforced
 	}
 	scopeApplies := eff.AllowTargetsInScopeOnly || (eff.Target != nil && eff.Target.RequireScope)
+	// 任务级开关：任务关闭了范围校验时，enforced 也退化为「不拦」（advisory 本来就只警告）。
+	if !s.scopeEnforcementEnabledForTask(taskID) {
+		scopeApplies = false
+	}
 	if scopeApplies && scopeMode == db.ScopeEnforced {
 		matcher, merr := s.taskScopeMatcher(taskID)
 		if merr != nil {

@@ -578,6 +578,10 @@ CREATE INDEX IF NOT EXISTS idx_tasks_standing_intel ON tasks(standing_intel) WHE
 -- executor_key（须已启用、非内置）。做成任务级而不是全局，因为「信息收集该由谁做」
 -- 取决于任务场景：纯 Web 目标和有客户端包的目标，最优执行者不是同一个。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS standing_agent TEXT NOT NULL DEFAULT '';
+-- 任务级「授权范围校验」开关（默认开）：false = 该任务跳过 scope 校验（命令级 /
+-- 代理层 / 受管工具 / 重放），用于临时靶场或不需要范围约束的场景。
+-- 关掉只是不做范围拦截，任务自身的 task_scope 条目仍保留（仍可作为覆盖度分母）。
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scope_enforcement BOOLEAN NOT NULL DEFAULT true;
 UPDATE tasks SET plan_heartbeat_seconds = 60
  WHERE plan_heartbeat_seconds IN (300, 600) AND deleted_at IS NULL;
 -- 并发上限挂起态;补旧库。true=因并发上限排队、等待空位自动启动。

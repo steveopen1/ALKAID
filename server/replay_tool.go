@@ -210,7 +210,7 @@ func (s *Server) runHTTPReplay(ctx context.Context, raw json.RawMessage) (actool
 	if merr != nil {
 		return actool.Errorf(fmt.Sprintf("范围校验失败: %v", merr)), nil
 	}
-	if !matcher.InScope(rawURL) {
+	if s.scopeEnforcementEnabledForTask(taskID) && !matcher.InScope(rawURL) {
 		return actool.Errorf(fmt.Sprintf(
 			"目标 %q 不在本任务的授权范围内，已拒绝重放。请先通过 add_task_scope / add_company_scope 扩大授权范围",
 			redactURLCreds(rawURL))), nil

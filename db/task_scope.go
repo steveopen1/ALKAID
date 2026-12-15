@@ -328,6 +328,20 @@ func (s *AssetStore) CoverageEnabled(taskID int64) bool {
 	return enabled
 }
 
+// ScopeEnforcementEnabled reports whether this task's scope enforcement is on
+// (tasks.scope_enforcement, default true). Missing row / error → true: legacy
+// tasks keep the historical behavior (范围校验默认生效).
+func (s *AssetStore) ScopeEnforcementEnabled(taskID int64) bool {
+	if taskID <= 0 {
+		return true
+	}
+	var enabled bool
+	if err := s.db.QueryRow(`SELECT COALESCE(scope_enforcement,true) FROM tasks WHERE id=$1`, taskID).Scan(&enabled); err != nil {
+		return true
+	}
+	return enabled
+}
+
 // task_scope→assets match predicate, reused by the count / by-type / untested queries. $1=taskID.
 const covTargetCTE = directTaskContextCTE + taskAssetVisibilityCTE + `,
 target AS (

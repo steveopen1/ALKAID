@@ -88,6 +88,7 @@ type TaskDTO struct {
 	ReviewEnabled      bool               `json:"review_enabled"`           // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
 	AssetMode          string             `json:"asset_mode"`               // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
 	StandingIntel      bool               `json:"standing_intel"`           // 信息收集常驻开关（占 worker 槽位）
+	ScopeEnforcement   bool               `json:"scope_enforcement"`        // 授权范围校验开关（默认开；false=本任务跳过范围拦截）
 	StandingAgent      string             `json:"standing_agent,omitempty"` // 常驻意图执行器 executor_key（空=内置 recon）
 	ShareGlobalAssets  bool               `json:"share_global_assets"`
 	WorkerCount        int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
@@ -195,6 +196,7 @@ func taskDTO(t *Task, status string) TaskDTO {
 		ReviewEnabled:        t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
 		AssetMode:            t.AssetMode,     // 【增强·P-REVIEW·D12】
 		StandingIntel:        t.StandingIntel, // 信息收集常驻
+		ScopeEnforcement:     t.ScopeEnforcement,
 		StandingAgent:        t.StandingAgent,
 		PlanHeartbeatSeconds: t.PlanHeartbeatSeconds,
 	}

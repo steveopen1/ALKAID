@@ -1999,8 +1999,11 @@ type createTaskReq struct {
 	StandingAgent     string `json:"standing_agent,omitempty"`
 	ShareGlobalAssets bool   `json:"share_global_assets"`
 	CoverageEnabled   *bool  `json:"coverage_enabled,omitempty"` // 资产覆盖度功能;省略/null=默认开(true)。false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets。company 关联不受影响。
-	Remark            string `json:"remark,omitempty"`           // 任务备注(最多2000字);空=无
-	WorkerCount       int    `json:"worker_count,omitempty"`     // 本任务 Worker 数;0/省略=用全局默认;上限50
+	// ScopeEnforcement 任务级授权范围校验开关;省略/null=默认开(true)。false=本任务跳过
+	// 范围拦截（命令级 / 代理层 / 受管工具 / 重放），task_scope 条目仍保留。
+	ScopeEnforcement *bool  `json:"scope_enforcement,omitempty"`
+	Remark           string `json:"remark,omitempty"`       // 任务备注(最多2000字);空=无
+	WorkerCount      int    `json:"worker_count,omitempty"` // 本任务 Worker 数;0/省略=用全局默认;上限50
 	// InterceptRules 任务级资产拦截/允许规则(创建时录入,存 task_intercept_rules,不进全局表)。
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 	// 【增强·P-INTENT·S7】起 —— 建任务四新字段（00 册 S7）
@@ -2217,6 +2220,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		SourceTaskIDs: sourceIDs, CompanyIDs: req.CompanyIDs, LLMProfileIDs: req.LLMProfileIDs,
 		TimeoutSeconds: req.TimeoutSeconds, PlanHeartbeatSeconds: req.PlanHeartbeatSeconds,
 		CoverageEnabled:   req.CoverageEnabled,
+		ScopeEnforcement:  req.ScopeEnforcement,
 		InterceptRules:    interceptRules,
 		ShareGlobalAssets: req.ShareGlobalAssets,
 		Remark:            remark,
