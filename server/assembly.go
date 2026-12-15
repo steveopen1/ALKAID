@@ -268,6 +268,9 @@ func seedPrompts(pg *db.DB) {
 	if err := upgradeWorkerTopologyFactPrompt(pg); err != nil {
 		log.Printf("[prompts] 内网 Worker 拓扑 fact 提示词迁移失败: %v", err)
 	}
+	if err := upgradePlannerSlotPrompt(pg); err != nil {
+		log.Printf("[prompts] planner 空槽提示词迁移失败: %v", err)
+	}
 	// 【增强·P-SCENARIO·MERGE】起 —— 外网渗透 + 内置五领域场景 seed 为「分类预设包」：
 	// 模板按 nkey 解析 id（模板 seed 就在上方，天然有序）；内网渗透/权限提升/漏洞利用默认开审核，
 	// 外网渗透/漏洞挖掘/代码审计默认关；种子意图默认关。ON CONFLICT (nkey) DO NOTHING 幂等：

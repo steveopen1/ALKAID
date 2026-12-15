@@ -598,6 +598,23 @@ func (t *ToolSet) graphOverview() actool.CoreTool {
 // graph_overview tool and the planner's wake-up prompt (which pre-injects it so
 // the model needn't spend a turn calling the tool — every plan round starts with
 // an empty context and always needs this first).
+// workSlotsView 组装 worker 槽位水位（total / active / free）。
+//
+// 抽出成纯函数是为了可单测：它决定 planner 是否「看到还有空槽」，算错会让空槽继续
+// 闲置（见 graph_overview_slots_test.go）。free 钳到 ≥0：active 超过 total（历史
+// 脏数据 / worker_count 被调小）时绝不能给 planner 一个负的 free，否则它会以为
+// 还有空位而白派。
+func workSlotsView(total, active int) map[string]any {
+	if active < 0 {
+		active = 0
+	}
+	free := total - active
+	if free < 0 {
+		free = 0
+	}
+	return map[string]any{"total": total, "active": active, "free": free}
+}
+
 func (t *ToolSet) graphOverviewData() map[string]any {
 	out := map[string]any{}
 	// guard_stats: platform-governance counters for this task (deny / ask /
@@ -740,8 +757,20 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// via node_detail(id).
 	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, 1000)
 	factNodes, _ := t.ts.ListByKind(db.KindFact, 1000) // newest first
-	out["findings_total"] = len(vulnNodes)             // 确认漏洞总数（目标判定看它）；明细见 finding_list（最新一窗）
-	out["facts"] = len(factNodes)                      // 探索事实/结论数（含否定结论）
+	// work_slots：worker 槽位水位（总槽位 / 占用 / 空槽）。
+	//
+	// 为什么必须给 planner 看：它原本只知道「有几个 running 意图」，不知道「总共几个槽」
+	// 「还空几个」。于是当 running=1、worker=4 时，它按硬底线（「没有任何 open 或 running
+	// 意图时才必须派」）判定「无需强派」，剩下 3 个槽位空转到任务结束——实测 task55
+	// (worker=4) 三轮 planner 全部产出 0 意图，work#1/2/3 工具调用为 0。
+	//
+	// 空槽数直接算好给出去（而不是只给总数让模型自己减）：planner 做减法容易出错，
+	// 且这里要的是「看到空槽就填」的直觉，不是一道算术题。
+	if t.workerCount > 0 {
+		out["work_slots"] = workSlotsView(t.workerCount, len(fr)+len(running))
+	}
+	out["findings_total"] = len(vulnNodes) // 确认漏洞总数（目标判定看它）；明细见 finding_list（最新一窗）
+	out["facts"] = len(factNodes)          // 探索事实/结论数（含否定结论）
 	// findings 是任务里最高价值的产物 → 概览带最新一窗（≤10 条，vulnNodes 已按 id 降序即最新在前），
 	// 让 planner 每轮判目标时一眼看到最近确认的漏洞；全量/更早的用 list_findings 取。
 	// 每条只留 {id, summary, from_intent?}：from_intent 是产生本漏洞的意图。
