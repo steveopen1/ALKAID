@@ -8,6 +8,7 @@
  */
 import { arr, del, get, http, post, put, uploadForm } from "@/lib/api/http";
 import type {
+  AnnualReport,
   IntentReviewPage,
   IntentReviewQuery,
   CommandRecord,
@@ -136,6 +137,11 @@ export const miscApi = {
   systemMetrics: () => get<SystemMetrics>("/system/metrics"),
   retryCredentials: (taskId: number, intelligenceId: number) =>
     post<{ queued: boolean }>(`/tasks/${taskId}/intelligence/${intelligenceId}/credentials/retry`),
+
+  annualReport: (year = 2026, refresh = false) =>
+    http<AnnualReport>(`/reports/annual?year=${year}${refresh ? "&refresh=1" : ""}`, { cache: "no-store" }),
+  markAnnualReportSeen: (year = 2026) =>
+    post<{ ok: boolean; year: number; seen: boolean }>("/reports/annual/seen", { year }),
 
   // ---- 扩展能力 ----
   gc: (ttl = 86400) => post<{ removed: number }>(`/gc?ttl=${ttl}`, {}),

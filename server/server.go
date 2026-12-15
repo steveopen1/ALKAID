@@ -164,6 +164,8 @@ type Server struct {
 	// servers leave it nil and use probeEgress directly.
 	proxyProbe func(context.Context, string, string, []string, time.Duration) egressProbeResult
 	side       *sideQuestionState
+	annualMu    sync.Mutex
+	annualCache map[int]annualReportCacheEntry
 }
 
 // provEntry is a cached provider + its config for one LLM profile id.
@@ -1126,6 +1128,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/finding-case-review", s.caseReviewRuns)
 	mux.HandleFunc("GET /api/exploration/findings/asset-tree", s.findingAssetTree)
 	mux.HandleFunc("GET /api/exploration/findings/stats", s.findingStats)
+	mux.HandleFunc("GET /api/reports/annual", s.getAnnualReport)
+	mux.HandleFunc("POST /api/reports/annual/seen", s.markAnnualReportSeen)
 	mux.HandleFunc("GET /api/exploration/findings/export", s.findingsExport)
 	// 全选全部页：只返回筛选命中的 id，供前端「选择全部」后走 selected 导出。
 	// 字面量段优先于下面的 {id} 通配，不会与单条详情路由冲突。

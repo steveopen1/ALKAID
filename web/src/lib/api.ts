@@ -402,6 +402,8 @@ const API_KEYS = [
   "pendingIntentReviews",
   "getStallPolicy",
   "setStallPolicy",
+  "annualReport",
+  "markAnnualReportSeen",
 ] as const satisfies readonly (keyof typeof api)[];
 type ExpectNever<T extends never> = T;
 type _AllApiKeysDocumented = ExpectNever<Exclude<keyof typeof api, (typeof API_KEYS)[number]>>;

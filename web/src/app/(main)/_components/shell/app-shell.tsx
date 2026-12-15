@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 
 import { Minimize2Icon } from "lucide-react";
 
+import { AnnualReportDialog } from "@/app/(main)/_components/annual-report-dialog";
 import { EgressIpProvider } from "@/app/(main)/_components/egress-ip-banner";
 import { cn } from "@/lib/utils";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
@@ -209,6 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MainContent>{children}</MainContent>
           </div>
         </div>
+        <AnnualReportDialog />
       </div>
     </EgressIpProvider>
   );

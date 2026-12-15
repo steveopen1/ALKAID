@@ -28,8 +28,10 @@ import {
   MenuIcon,
   PanelLeftOpenIcon,
   ShieldAlertIcon,
+  SparklesIcon,
 } from "lucide-react";
 
+import { openAnnualReportDialog } from "@/app/(main)/_components/annual-report-dialog";
 import { EgressIpNavbar } from "@/app/(main)/_components/egress-ip-banner";
 import { LiveClock } from "@/app/(main)/_components/live-clock";
 import { SearchDialog } from "@/app/(main)/_components/sidebar/search-dialog";
@@ -278,6 +280,17 @@ export function TopNav({
         <div className="hidden sm:block">
           <UpdateBadge />
         </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="hidden gap-1.5 sm:inline-flex"
+          onClick={openAnnualReportDialog}
+          aria-label="查看 2026 年度总结"
+          title="查看 2026 年度总结"
+        >
+          <SparklesIcon className="size-4" />
+          <span className="hidden xl:inline">2026 总结</span>
+        </Button>
         <NotificationMenu />
         <div className="hidden md:block">
           <HelpMenu version={version} />
