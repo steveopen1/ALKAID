@@ -1,11 +1,10 @@
-// planner_slot_prompt_migration.go：一次性迁移——把「空槽优先」的 planner 提示词
-// 刷入存量库（内置 planner 模板 + 当前提示词 + 任务级默认快照）。
+// planner_slot_prompt_migration.go：一次性迁移——把 planner 提示词刷入存量库
+// （内置 planner 模板 + 当前提示词 + 任务级默认快照）。
 //
-// 背景：planner 此前看不到 worker 槽位水位，于是 running=1 / worker=4 时按硬底线
-// 判定「无需强派」，剩余空槽空转到任务结束（实测 task55 三轮规划 0 意图，
-// work#1/2/3 工具调用为 0）。提示词新增 work_slots 指引后，光改代码默认不够：
-// planner 实际吃的是「任务级快照（①）」→「库里的默认模板（③）」这条链，所以必须
-// 把库里那两份也刷掉，否则存量任务仍然按旧文案规划。
+// 背景：planner 提示词新增了「维度合并」指引（意图多时按攻击机理合并成不同维度
+// 的意图，而不是同维度继续追加）。planner 实际吃的是「任务级快照（①）」→
+// 「库里的默认模板（③）」这条链，光改代码默认不够，必须把库里那两份也刷掉。
+// v1（work_slots 水位）已经跑过；本次用新 flag 再刷一次。
 //
 // 只刷「等于旧内置默认」的行：用户自定义过的模板/快照不能动——那是人的配置，
 // 不是我们的默认值。任务快照存的是模板原文（含 {{.Goal}} 占位符），可直接比对。
@@ -18,7 +17,7 @@ import (
 	db "artex/db"
 )
 
-const plannerSlotPromptMigrationKey = "planner_work_slots_prompt_v1"
+const plannerSlotPromptMigrationKey = "planner_dimension_merge_prompt_v2"
 
 func upgradePlannerSlotPrompt(pg *db.DB) error {
 	if v, ok, err := pg.GetSetting(plannerSlotPromptMigrationKey); err != nil || (ok && v == "done") {

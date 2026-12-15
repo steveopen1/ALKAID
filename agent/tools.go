@@ -173,7 +173,7 @@ type ToolSet struct {
 	// arbitrationOff 表示任务选了 default 档（原版行为）——不输出 verdict。
 	// untested_surface 仍照常给（那是事实数据，不是仲裁建议），只是不给结论。
 	arbitrationOff bool
-	// workerCount 是本任务配置的 worker 槽位数（0 = 未知/不封顶）。只给 planner 用：
+	// workerCount 是本任务配置的 worker 槽位数（0 = 未知）。只给 planner 用：
 	// add_intent 落库前按「空槽 = workerCount - (open+running)」截断本轮提交的意图数，
 	// 对齐喀秋莎 plan() 的 limit=min(cap, MAX_WORKERS-active)——不封顶的话 planner 每轮
 	// 都可派 4 条而上限只有 N 条 worker，队列会单调变深（实测积压 15–20 条）。
@@ -342,29 +342,6 @@ func (t *ToolSet) Writes() WriteCounts { return t.writes }
 // SetWorkerCount 告知 ToolSet 本任务的 worker 槽位数，供 planner 的 add_intent 按空槽封顶。
 // 0 = 未知 → 不封顶（保持旧行为，测试与无任务上下文场景安全）。
 func (t *ToolSet) SetWorkerCount(n int) { t.workerCount = n }
-
-// capIntentsToFreeSlots 把本轮要落库的意图数截到当前空槽数，返回截断后的切片与被丢弃的条数。
-//
-// 为什么只对 planner 生效：worker/main 直投意图是人的明确意图，不该被槽位限制饿掉；
-// planner 的批量派发才是「供给」侧，需要与消费能力对齐（喀秋莎同样只约束 plan()）。
-// 计数失败时放行（宁可多派也不因一次读库失败把规划整轮丢掉）。
-func (t *ToolSet) capIntentsToFreeSlots(items []intentItem) ([]intentItem, int) {
-	if t.workerCount <= 0 || t.worker == "" || t.worker != "planner" || t.ts == nil || len(items) == 0 {
-		return items, 0
-	}
-	active, err := t.ts.CountActiveIntents()
-	if err != nil {
-		return items, 0
-	}
-	free := t.workerCount - active
-	if free < 0 {
-		free = 0
-	}
-	if free >= len(items) {
-		return items, 0
-	}
-	return items[:free], len(items) - free
-}
 
 func NewToolSet(ts *db.ExplorationStore, worker string) *ToolSet {
 	t := &ToolSet{ts: ts, worker: worker}
@@ -1713,14 +1690,9 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 			if !batch {
 				items = []intentItem{a.intentItem}
 			}
-			// 按空槽封顶（仅 planner）：本轮最多补到 worker 数，不把队列越堆越深。
-			var cappedOut int
-			items, cappedOut = t.capIntentsToFreeSlots(items)
-			if len(items) == 0 && cappedOut > 0 {
-				// 槽位已满：明确告知，避免模型以为提交失败而反复重试。
-				return actool.Text(fmt.Sprintf("已跳过 %d 条：当前有 %d 个意图在排队/执行，worker 槽位已满（共 %d 个），等它们收尾唤醒后再派。", cappedOut, t.workerCount, t.workerCount)), nil
-			}
-
+			// 不再按空槽截断：意图允许堆积（队列里的意图 = 不同维度的候选取向，
+			// worker 一腾出就能立刻接力）。真正的广度来自不同维度的探索，而不是
+			// 把意图数限制在 worker 数以内。
 			ids := make([]int64, len(items))
 			errs := map[string]string{}
 			createdAny := false
@@ -1752,10 +1724,6 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 			out := map[string]any{"ids": ids, "created": createdAny}
 			if len(errs) > 0 {
 				out["errors"] = errs
-			}
-			if cappedOut > 0 {
-				// 让 planner 知道「不是失败，是被槽位限制」，避免下轮重复提同样方向。
-				out["skipped_by_slot_limit"] = cappedOut
 			}
 			return jsonResult(out)
 		})

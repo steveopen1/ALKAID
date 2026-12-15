@@ -39,7 +39,7 @@ type Planner struct {
 	window          int               // context window in tokens (for compaction)
 	windowFn        func() int        // optional dynamic task-chain minimum
 	maxTurns        int               // max agent turns per run (0 = unlimited)
-	// workerCountResolver 解析本任务的 worker 槽位数，供 add_intent 按空槽封顶（nil = 不封顶）。
+	// workerCountResolver 解析本任务的 worker 槽位数，供 graph_overview 的 work_slots 水位展示。
 	workerCountResolver func() int
 	killWork            func(intentID int64) error             // engine callback to terminate a running work (nil = off)
 	steerWork           func(intentID int64, msg string) error // engine callback to steer a running work mid-run (nil = off)
@@ -114,7 +114,7 @@ func (p *Planner) SetHooks(fn func() *hook.Registry) { p.hooksFn = fn }
 // Read each round so a rebuilt Guard is picked up without rebuilding the Planner.
 func (p *Planner) SetGuardStats(fn func() any) { p.guardStatsFn = fn }
 
-// SetWorkerCountResolver 注入「本任务 worker 槽位数」的解析器，供 add_intent 按空槽
+// SetWorkerCountResolver 注入「本任务 worker 槽位数」的解析器，供 graph_overview 的
 // 封顶本轮派发量（对齐喀秋莎 plan() 的 limit=min(cap, MAX_WORKERS-active)）。
 // nil/unset 或返回 0 = 不封顶，保持旧行为。
 func (p *Planner) SetWorkerCountResolver(fn func() int) { p.workerCountResolver = fn }
@@ -586,7 +586,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	tsx.SetTaskID(taskID)
 	tsx.SetGuardStats(p.guardStatsFn)
-	tsx.SetWorkerCount(p.resolvedWorkerCount()) // 空槽封顶用；0=不封顶
+	tsx.SetWorkerCount(p.resolvedWorkerCount()) // work_slots 水位展示用；0=未知
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))
 	// default 档不启用仲裁：stale 阈值用中性默认，且不推进欠账。
 	// untested_surface.stale 的判定阈值跟随任务级策略：深度优先的任务里
