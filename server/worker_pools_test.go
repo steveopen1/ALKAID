@@ -24,8 +24,8 @@ func TestExpandWorkerSlotsLegacy(t *testing.T) {
 		want  int
 	}{
 		{"configured", 2, 2},
-		{"zero defaults", 0, 3},
-		{"negative defaults", -1, 3},
+		{"zero defaults", 0, defaultWorkers},
+		{"negative defaults", -1, defaultWorkers},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			slots, err := ExpandWorkerSlots(nil, tc.count)
