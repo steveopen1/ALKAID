@@ -1,6 +1,7 @@
 package selfupdate
 
 import (
+	"artex/internal/httpidentity"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -131,7 +132,7 @@ func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "artex-selfupdate")
+	httpidentity.Apply(req)
 
 	resp, err := c.Do(req)
 	if err != nil {

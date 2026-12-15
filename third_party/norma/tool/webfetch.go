@@ -33,6 +33,10 @@ type WebFetchConfig struct {
 	InsecureTLS bool
 }
 
+// WebFetchUserAgent optionally supplies the User-Agent for each fetch request.
+// When nil, the SDK uses its built-in default identity.
+var WebFetchUserAgent func() string
+
 // NewWebFetch builds the WebFetch tool: fetches a URL over HTTP(S) and returns
 // its content as Markdown (HTML is parsed and rendered; non-HTML is returned
 // as-is). With extract=true it also appends a RECON section that preserves the
@@ -41,6 +45,15 @@ type WebFetchConfig struct {
 // reconnaissance. cfg optionally routes requests through a proxy and/or skips
 // TLS verification (see WebFetchConfig). It is network-facing, so it is not part
 // of DefaultTools and requires permission to run.
+func webFetchUserAgent() string {
+	if WebFetchUserAgent != nil {
+		if ua := WebFetchUserAgent(); ua != "" {
+			return ua
+		}
+	}
+	return "norma/0.4"
+}
+
 func NewWebFetch(cfg WebFetchConfig) CoreTool {
 	return Build(Spec{
 		Name:        "WebFetch",
@@ -185,14 +198,14 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 		if err != nil {
 			return Errorf("Error: " + err.Error()), nil
 		}
-		req.Header.Set("user-agent", "norma/0.4")
+		req.Header.Set("user-agent", webFetchUserAgent())
 		resp, err := client.Do(req)
 		// One direct retry when the proxied attempt failed for a proxy-caused reason.
 		// A non-proxy error (bad host, caller timeout/cancel) is returned as-is — a
 		// direct retry wouldn't fix it. The direct response is NOT captured by the proxy.
 		if err != nil && direct != nil && proxyLikelyErr(err) {
 			if r2, e2 := http.NewRequestWithContext(cctx, http.MethodGet, in.URL, nil); e2 == nil {
-				r2.Header.Set("user-agent", "norma/0.4")
+				r2.Header.Set("user-agent", webFetchUserAgent())
 				if resp2, err2 := direct.Do(r2); err2 == nil {
 					resp, err = resp2, nil
 				} else {

@@ -10,6 +10,7 @@
 package server
 
 import (
+	"artex/internal/httpidentity"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -257,7 +258,7 @@ func getLimited(ctx context.Context, target, accept string, limit int64) ([]byte
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; ALKAID-AssetIcon/1.0)")
+	httpidentity.Apply(req)
 	req.Header.Set("Accept", accept)
 	resp, err := iconClient.Do(req)
 	if err != nil {

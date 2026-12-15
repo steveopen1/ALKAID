@@ -28,6 +28,7 @@ package server
 
 import (
 	"archive/tar"
+	"artex/internal/httpidentity"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -63,9 +64,6 @@ const (
 	// envPrepTimeout 覆盖"下载 + 解压"的总时长。
 	envPrepTimeout = 10 * time.Minute
 )
-
-// envPrepUserAgent 让上层能识别是谁在下（有些 CDN 对空 UA 直接 403）。
-const envPrepUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 // ─────────────────────────── 下载 ───────────────────────────
 
@@ -149,7 +147,7 @@ func (s *Server) envPrepDownload(ctx context.Context, rawURL string) (body []byt
 	if sc != "http" && sc != "https" {
 		return nil, "", "", fmt.Errorf("只支持 http/https 下载地址，收到 %q", req.URL.Scheme)
 	}
-	req.Header.Set("User-Agent", envPrepUserAgent)
+	httpidentity.Apply(req)
 	req.Header.Set("Accept", "*/*")
 
 	resp, derr := s.envPrepHTTPClient().Do(req)

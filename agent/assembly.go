@@ -6,6 +6,7 @@
 package agent
 
 import (
+	"artex/internal/httpidentity"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -101,4 +102,8 @@ func (g *guardedTool) Call(ctx context.Context, in json.RawMessage, tc *actool.T
 		}
 	}()
 	return g.CoreTool.Call(ctx, in, tc)
+}
+
+func init() {
+	actool.WebFetchUserAgent = httpidentity.UserAgent
 }

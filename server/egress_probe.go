@@ -7,6 +7,7 @@ package server
 // ② 发往哪个地址由 egressTarget 决定——那是本文件唯一需要判断的地方。
 
 import (
+	"artex/internal/httpidentity"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -303,7 +304,7 @@ func probeOne(ctx context.Context, client *http.Client, target string) (string, 
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+	httpidentity.Apply(req)
 
 	resp, err := client.Do(req)
 	if err != nil {

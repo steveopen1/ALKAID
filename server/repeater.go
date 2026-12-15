@@ -1,6 +1,7 @@
 package server
 
 import (
+	"artex/internal/httpidentity"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -170,6 +171,9 @@ func (s *Server) executeRepeaterSend(ctx context.Context, in repeaterSendRequest
 			continue
 		}
 		req.Header.Set(name, value)
+	}
+	if req.Header.Get("User-Agent") == "" {
+		httpidentity.Apply(req)
 	}
 
 	transport := s.repeaterTransport(useRecordingProxy, in.InsecureSkipVerify, in.AllowLocal)

@@ -8,6 +8,7 @@
 package server
 
 import (
+	"artex/internal/httpidentity"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -544,6 +545,9 @@ func (s *Server) runHTTPTool(ctx context.Context, execRaw json.RawMessage, param
 	}
 	for k, v := range spec.Headers {
 		req.Header.Set(k, renderTemplate(v, params, identity))
+	}
+	if req.Header.Get("User-Agent") == "" {
+		httpidentity.Apply(req)
 	}
 	client := &http.Client{Timeout: timeoutOr(spec.TimeoutMs, 30000)}
 	if tr := s.httpProxyTransport(spec); tr != nil {
