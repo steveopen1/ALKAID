@@ -10,6 +10,8 @@ package db
 
 import (
 	"database/sql"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -163,6 +165,50 @@ ORDER BY (pinned_at IS NOT NULL) DESC, pinned_at DESC NULLS LAST, updated_at DES
 		out = append(out, &c)
 	}
 	return out, rows.Err()
+}
+
+// ListConversationsPage returns one page of conversations matching the optional
+// free-text and agent_key filters, plus the total matching row count. Ordering
+// matches ListConversations (pinned first, then most recently updated).
+func (d *DB) ListConversationsPage(query, agentKey string, limit, offset int) ([]*Conversation, int, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where := " WHERE TRUE"
+	args := []any{}
+	if q := strings.TrimSpace(query); q != "" {
+		args = append(args, "%"+strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q)+"%")
+		where += " AND (title ILIKE $1 ESCAPE '\\' OR CAST(id AS TEXT) LIKE $1 ESCAPE '\\')"
+	}
+	if ak := strings.TrimSpace(agentKey); ak != "" {
+		args = append(args, ak)
+		where += " AND agent_key = $" + strconv.Itoa(len(args))
+	}
+	var total int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM conversations`+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	pageArgs := append(append([]any{}, args...), limit, offset)
+	q := `SELECT ` + convCols + ` FROM conversations` + where +
+		` ORDER BY (pinned_at IS NOT NULL) DESC, pinned_at DESC NULLS LAST, updated_at DESC, id DESC LIMIT $` +
+		strconv.Itoa(len(args)+1) + ` OFFSET $` + strconv.Itoa(len(args)+2)
+	rows, err := d.Query(q, pageArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []*Conversation{}
+	for rows.Next() {
+		c, err := scanConv(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, &c)
+	}
+	return out, total, rows.Err()
 }
 
 // GetConversation returns one thread (nil, nil if absent).

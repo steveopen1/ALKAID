@@ -70,7 +70,9 @@ func (s *Server) scheduleDTO(item *db.TaskSchedule, runStats *db.ScheduleRunStat
 	return dto
 }
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
-	items, err := s.m.pg.ListTaskSchedules()
+	q := r.URL.Query()
+	page, limit, offset := parseListPageParams(q, defaultListPageSize, maxListPageSize)
+	items, total, err := s.m.pg.ListTaskSchedulesPage(q.Get("q"), limit, offset)
 	if err != nil {
 		writeErrRedacted(w, 500, err.Error())
 		return
@@ -80,7 +82,7 @@ func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		runStats = nil // 统计拿不到不影响列表本身
 	}
-	dtos := []map[string]any{}
+	dtos := make([]map[string]any, 0, len(items))
 	for _, item := range items {
 		var stats *db.ScheduleRunStats
 		if v, ok := runStats[item.ID]; ok {
@@ -88,7 +90,13 @@ func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		dtos = append(dtos, s.scheduleDTO(item, stats))
 	}
-	writeJSON(w, 200, map[string]any{"schedules": dtos})
+	writeJSON(w, 200, map[string]any{
+		"schedules": dtos,
+		"total":     total,
+		"page":      page,
+		"page_size": limit,
+		"has_more":  offset+len(dtos) < total,
+	})
 }
 
 func (s *Server) getSchedule(w http.ResponseWriter, r *http.Request) {

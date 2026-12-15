@@ -40,7 +40,7 @@ function useScreenData() {
     let alive = true;
     const load = async () => {
       const [t, a, f] = await Promise.all([
-        api.tasks().catch(() => ({ tasks: [] as Task[] })),
+        api.tasksPage({ page: 1, limit: 200 }).catch(() => ({ tasks: [] as Task[] })),
         api.activity(undefined, { limit: 80 }).catch(() => ({ items: [] as Activity[] })),
         api.findings().catch(() => [] as Finding[]),
       ]);

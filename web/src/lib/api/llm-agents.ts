@@ -212,6 +212,30 @@ export const llmAgentsApi = {
 
   // ---- conversations (chat page) ----
   conversations: () => get<{ conversations: Conversation[] }>("/conversations").then((r) => arr(r.conversations)),
+  conversationsPage: (opts?: { page?: number; limit?: number; q?: string; agent_key?: string }) => {
+    const p = new URLSearchParams();
+    if (opts?.page != null) p.set("page", String(opts.page));
+    if (opts?.limit != null) p.set("limit", String(opts.limit));
+    if (opts?.q?.trim()) p.set("q", opts.q.trim());
+    if (opts?.agent_key?.trim()) p.set("agent_key", opts.agent_key.trim());
+    const qs = p.toString();
+    return get<{
+      conversations: Conversation[];
+      total?: number;
+      page?: number;
+      page_size?: number;
+      has_more?: boolean;
+    }>(`/conversations${qs ? `?${qs}` : ""}`).then((r) => {
+      const list = arr(r.conversations);
+      return {
+        conversations: list,
+        total: r.total ?? list.length,
+        page: r.page ?? opts?.page ?? 1,
+        page_size: r.page_size ?? opts?.limit ?? list.length,
+        has_more: r.has_more ?? false,
+      };
+    });
+  },
   createConversation: (agent_key: string, title = "", llm_profile_id?: number | null) =>
     post<Conversation>("/conversations", { agent_key, title, llm_profile_id: llm_profile_id ?? null }),
   updateConversation: (id: number, input: { title?: string; pinned?: boolean }) =>

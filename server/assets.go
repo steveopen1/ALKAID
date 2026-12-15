@@ -86,12 +86,33 @@ func (s *Server) listCompanies(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "数据库暂时不可用，请稍后重试")
 		return
 	}
-	companies, err := cs.ListCompanies()
+	q := r.URL.Query()
+	paginated := q.Get("page") != "" || q.Get("limit") != "" || q.Get("size") != "" || q.Get("offset") != "" || q.Get("q") != ""
+	if !paginated {
+		// 兼容旧调用方：无分页参数时返回裸数组，但最多 maxListPageSize 条，避免全表倾倒。
+		companies, total, err := cs.ListCompaniesPage("", maxListPageSize, 0)
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		w.Header().Set("X-Total-Count", strconv.Itoa(total))
+		writeJSON(w, 200, companies)
+		return
+	}
+	page, limit, offset := parseListPageParams(q, defaultListPageSize, maxListPageSize)
+	companies, total, err := cs.ListCompaniesPage(q.Get("q"), limit, offset)
 	if err != nil {
 		writeErrRedacted(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, companies)
+	writeJSON(w, 200, map[string]any{
+		"items":     companies,
+		"companies": companies,
+		"total":     total,
+		"page":      page,
+		"page_size": limit,
+		"has_more":  offset+len(companies) < total,
+	})
 }
 
 // =====================================================================

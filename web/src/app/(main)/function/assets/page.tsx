@@ -169,6 +169,9 @@ function AssetsContent() {
   const [rows, setRows] = React.useState<Asset[]>([]);
   const [total, setTotal] = React.useState(0);
   const [companies, setCompanies] = React.useState<Company[]>([]);
+  const [companyTotal, setCompanyTotal] = React.useState(0);
+  const [companyPage, setCompanyPage] = React.useState(0);
+  const [companySize, setCompanySize] = React.useState(50);
   const [counts, setCounts] = React.useState<Record<string, number>>({});
   const [view, setView] = React.useState<AssetView>("overview");
   const [tab, setTab] = React.useState("host");
@@ -206,8 +209,11 @@ function AssetsContent() {
   // Companies + per-type counts (tab badges) — loaded on demand, no background polling.
   const loadMeta = React.useCallback(() => {
     api
-      .companies()
-      .then(setCompanies)
+      .companiesPage({ page: companyPage + 1, limit: companySize })
+      .then((res) => {
+        setCompanies(res.companies);
+        setCompanyTotal(res.total);
+      })
       .catch(() => {
         /* Keep the last successful company snapshot on a transient failure. */
       });
@@ -217,7 +223,7 @@ function AssetsContent() {
       .catch(() => {
         /* Keep the last successful counters on a transient failure. */
       });
-  }, []);
+  }, [companyPage, companySize]);
 
   // Manual refresh: reload counts/companies and re-fetch the current page.
   const refresh = React.useCallback(() => {
@@ -439,7 +445,7 @@ function AssetsContent() {
 
   const companyName = (id?: number) => (id ? (companyById.get(id) ?? "") : "");
 
-  const tabCounts: Record<string, number> = { ...counts, company: companies.length };
+  const tabCounts: Record<string, number> = { ...counts, company: companyTotal };
   // 只累加资产类型；host 是聚合视图的计数，混进来会重复统计。
   const totalAssets = ["root_domain", "ip", "subdomain", "app", "service", "endpoint"].reduce(
     (sum, key) => sum + (counts[key] ?? 0),
@@ -512,7 +518,7 @@ function AssetsContent() {
     { key: "overview", label: "概览", icon: LayoutDashboardIcon },
     { key: "inventory", label: "资产清单", icon: ListTreeIcon, count: totalAssets },
     { key: "icons", label: "站点图标", icon: ImageIcon },
-    { key: "companies", label: "企业", icon: Building2Icon, count: companies.length },
+    { key: "companies", label: "企业", icon: Building2Icon, count: companyTotal },
   ];
 
   // 资产页没有标题行：视图切换就是页面第一行，操作条与它同一行右对齐。
@@ -757,6 +763,34 @@ function AssetsContent() {
                   </TableBody>
                 </Table>
               </div>
+              {companyTotal > 0 && (
+                <div className="flex shrink-0 items-center justify-end gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
+                  <span className="tabular-nums">
+                    {companyPage * companySize + 1}–{companyPage * companySize + companies.length} / {companyTotal}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7"
+                    disabled={companyPage <= 0}
+                    onClick={() => setCompanyPage((p) => Math.max(0, p - 1))}
+                  >
+                    上一页
+                  </Button>
+                  <span className="tabular-nums">
+                    {companyPage + 1} / {Math.max(1, Math.ceil(companyTotal / companySize))}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7"
+                    disabled={companyPage + 1 >= Math.ceil(companyTotal / companySize)}
+                    onClick={() => setCompanyPage((p) => p + 1)}
+                  >
+                    下一页
+                  </Button>
+                </div>
+              )}
             </Card>
           </TabsContent>
 

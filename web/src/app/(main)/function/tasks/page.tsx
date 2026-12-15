@@ -66,7 +66,7 @@ import { RefreshingBar } from "@/components/loading-indicator";
 // 【增强·P-TPL·U2】起
 import { PlannerTemplateControls, WorkerTemplateControls } from "@/components/prompt-template-controls";
 import { RemarkEditor } from "@/components/remark-editor";
-import { SelectAllControl, SelectAllToolbarButton } from "@/components/select-all-control";
+import { SelectAllControl } from "@/components/select-all-control";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
@@ -184,15 +184,31 @@ const UPLOAD_MARKER = "【上传文件（绝对路径）】";
 //   - 状态分布回答「平台当下负载如何」（多少在跑、多少暂停/完成/出错）
 //   - 产出对比回答「哪些任务真的挖到了东西」—— 这是判断是否需要止损/换方向的
 //     直接依据，比看每行的小字数字直观得多。
-function TasksViz({ tasks }: { tasks: Task[] }) {
+function TasksViz({ tasks, statusCounts }: { tasks: Task[]; statusCounts: Record<string, number> | null }) {
   const statusSegments = React.useMemo(() => {
-    const count = (pred: (t: Task) => boolean) => tasks.filter(pred).length;
-    const done = count((t) => t.status === "done");
-    const failed = count((t) => t.status === "failed" || t.status === "timeout");
-    const running = count((t) => t.status === "running" && t.paused !== true && t.queued !== true);
-    const paused = count((t) => t.paused === true || t.status === "paused");
-    const queued = count((t) => t.queued === true);
-    const other = tasks.length - done - failed - running - paused - queued;
+    let running = 0;
+    let paused = 0;
+    let queued = 0;
+    let done = 0;
+    let failed = 0;
+    let total = 0;
+    if (statusCounts) {
+      running = statusCounts.running ?? 0;
+      paused = statusCounts.paused ?? 0;
+      queued = statusCounts.queued ?? 0;
+      done = statusCounts.done ?? 0;
+      failed = (statusCounts.failed ?? 0) + (statusCounts.timeout ?? 0);
+      total = Object.values(statusCounts).reduce((sum, n) => sum + n, 0);
+    } else {
+      const count = (pred: (t: Task) => boolean) => tasks.filter(pred).length;
+      done = count((t) => t.status === "done");
+      failed = count((t) => t.status === "failed" || t.status === "timeout");
+      running = count((t) => t.status === "running" && t.paused !== true && t.queued !== true);
+      paused = count((t) => t.paused === true || t.status === "paused");
+      queued = count((t) => t.queued === true);
+      total = tasks.length;
+    }
+    const other = total - done - failed - running - paused - queued;
     return [
       { label: "运行中", value: running, tone: "blue" as VizTone },
       { label: "暂停", value: paused, tone: "amber" as VizTone },
@@ -201,7 +217,7 @@ function TasksViz({ tasks }: { tasks: Task[] }) {
       { label: "失败/超时", value: failed, tone: "red" as VizTone },
       { label: "其他", value: Math.max(0, other), tone: "slate" as VizTone },
     ];
-  }, [tasks]);
+  }, [tasks, statusCounts]);
 
   const findingsRank = React.useMemo(
     () =>
@@ -354,56 +370,8 @@ const DEFAULT_TASK_COLUMNS = Object.fromEntries(TASK_COLUMNS.map(({ key }) => [k
   boolean
 >;
 
-const TASK_STATUS_RANK = new Map(STATUS_OPTIONS.map((option, index) => [option.value, index]));
-
 function taskIsPinned(task: Task): boolean {
   return task.pinned ?? Boolean(task.pinned_at);
-}
-
-function compareTaskIDs(left: string, right: string): number {
-  return left.localeCompare(right, undefined, {
-    numeric: true,
-    sensitivity: "base",
-  });
-}
-
-function taskCreatedUnix(task: Task): number {
-  if (task.created_unix) return task.created_unix;
-  const parsed = Date.parse(task.created_at);
-  return Number.isNaN(parsed) ? 0 : Math.floor(parsed / 1000);
-}
-
-function compareTasks(
-  left: Task,
-  right: Task,
-  field: TaskSortField,
-  direction: SortDirection,
-  nowSec: number,
-  fetchedAtSec: number,
-): number {
-  const leftPinned = taskIsPinned(left);
-  const rightPinned = taskIsPinned(right);
-  if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
-  if (leftPinned && left.pinned_at !== right.pinned_at) {
-    return (right.pinned_at ?? "").localeCompare(left.pinned_at ?? "");
-  }
-
-  let compared = 0;
-  switch (field) {
-    case "created":
-      compared = taskCreatedUnix(left) - taskCreatedUnix(right);
-      break;
-    case "duration":
-      compared = taskDuration(left, nowSec, fetchedAtSec) - taskDuration(right, nowSec, fetchedAtSec);
-      break;
-    case "status":
-      compared = (TASK_STATUS_RANK.get(left.status) ?? 0) - (TASK_STATUS_RANK.get(right.status) ?? 0);
-      break;
-    default:
-      compared = compareTaskIDs(left.id, right.id);
-  }
-  if (compared !== 0) return direction === "asc" ? compared : -compared;
-  return -compareTaskIDs(left.id, right.id);
 }
 
 export default function TasksPage() {
@@ -491,34 +459,16 @@ export default function TasksPage() {
     setQuery("");
   }, []);
 
-  const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tasks.filter((t) => {
-      if (statusFilter !== "all" && t.status !== statusFilter) return false;
-      if (categoryFilter === UNCATEGORIZED_VALUE && t.category_id != null) return false;
-      if (
-        categoryFilter !== "all" &&
-        categoryFilter !== UNCATEGORIZED_VALUE &&
-        String(t.category_id) !== categoryFilter
-      )
-        return false;
-      if (!q) return true;
-      return (
-        (t.name ?? "").toLowerCase().includes(q) ||
-        (t.category_name ?? "").toLowerCase().includes(q) ||
-        t.description.toLowerCase().includes(q) ||
-        t.goal.toLowerCase().includes(q) ||
-        t.id.toLowerCase().includes(q)
-      );
-    });
-  }, [tasks, query, statusFilter, categoryFilter]);
-
-  const sortNowSec = sortField === "duration" ? nowSec : 0;
-  const ordered = React.useMemo(() => {
-    return [...filtered].sort((left, right) =>
-      compareTasks(left, right, sortField, sortDirection, sortNowSec, listFetchedAtSec.current),
-    );
-  }, [filtered, sortDirection, sortField, sortNowSec]);
+  // 任务列表改为服务端筛选/排序/分页：任务数多时不再全量下发。
+  const [total, setTotal] = React.useState(0);
+  const [allTotal, setAllTotal] = React.useState(0);
+  const [statusCounts, setStatusCounts] = React.useState<Record<string, number> | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = React.useState("");
+  const loadSeqRef = React.useRef(0);
+  React.useEffect(() => {
+    const tid = setTimeout(() => setDebouncedQuery(query), query.trim() ? 200 : 0);
+    return () => clearTimeout(tid);
+  }, [query]);
 
   const sortTasksBy = React.useCallback(
     (field: TaskSortField) => {
@@ -533,28 +483,21 @@ export default function TasksPage() {
     [setSortPreference],
   );
 
-  // reset to page 1 whenever filters or ordering change
-  // biome-ignore lint/correctness/useExhaustiveDependencies: both filters intentionally reset pagination.
+  // 筛选/排序/pag eSize 变化回到第一页
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filters intentionally reset pagination.
   React.useEffect(() => {
     setPage(1);
-  }, [query, statusFilter, categoryFilter, sortField, sortDirection]);
+  }, [debouncedQuery, statusFilter, categoryFilter, sortField, sortDirection, pageSize]);
 
-  const paginated = React.useMemo(
-    () => ordered.slice((page - 1) * pageSize, page * pageSize),
-    [ordered, page, pageSize],
-  );
+  const paginated = tasks;
 
-  // 多选删除:选择跨翻页/筛选保留,只在任务真的消失(被删或后端不再返回)时收敛。
+  // 服务端分页后只保留当前页的选择（跨页 id 无法对应行信息），换页/筛选时清空，
+  // 避免批量操作作用到界面上已看不到的任务。
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when the visible page changes.
   React.useEffect(() => {
-    setSelectedIds((prev) => {
-      if (prev.size === 0) return prev;
-      const live = new Set(tasks.map((t) => t.id));
-      const next = new Set([...prev].filter((id) => live.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [tasks]);
+    setSelectedIds(new Set());
+  }, [page, debouncedQuery, statusFilter, categoryFilter, sortField, sortDirection, pageSize]);
 
   const toggleSelected = React.useCallback((id: string, checked: boolean) => {
     setSelectedIds((prev) => {
@@ -581,13 +524,6 @@ export default function TasksPage() {
     [pageIds],
   );
 
-  // 「全选全部筛选结果」：任务列表是前端全量加载（api.tasks() 一次拿全量再分页），
-  // 所以 ordered 就是当前筛选命中的完整集合，不需要像服务端分页的列表那样再要
-  // 一个「取全量 id」的接口。跨页选中后批量操作（如批量归档、批量删除）才完整。
-  const allFilteredIds = React.useMemo(() => ordered.map((t) => t.id), [ordered]);
-  const selectAllMatching = React.useCallback(() => {
-    setSelectedIds(new Set(allFilteredIds));
-  }, [allFilteredIds]);
   const clearSelection = React.useCallback(() => setSelectedIds(new Set()), []);
 
   // lastRef holds the previous poll's serialized payload: the list is re-fetched every
@@ -608,15 +544,33 @@ export default function TasksPage() {
   // 闪来闪去）；用户主动触发的刷新（新建/归档/暂停等）才亮进度线。
   const load = React.useCallback((silent = false) => {
     if (!silent) setListLoading(true);
+    const seq = ++loadSeqRef.current;
     api
-      .tasks()
+      .tasksPage({
+        page,
+        limit: pageSize,
+        q: debouncedQuery,
+        status: statusFilter,
+        category: categoryFilter,
+        sort: sortField,
+        direction: sortDirection,
+      })
       .then((r) => {
+        if (seq !== loadSeqRef.current) return;
         const next = r.tasks.map((t) => (t.id === r.active ? { ...t, active: true } : t));
-        const sig = JSON.stringify(next);
+        if (page > 1 && next.length === 0 && r.total > 0) {
+          setPage(Math.max(1, Math.ceil(r.total / pageSize)));
+          return;
+        }
+        const sig = JSON.stringify({ tasks: next, total: r.total, all_total: r.all_total, page: r.page });
         if (sig === lastRef.current) return;
         lastRef.current = sig;
         listFetchedAtSec.current = Math.floor(Date.now() / 1000);
         setTasks(next);
+        setTotal(r.total);
+        setAllTotal(r.all_total);
+        setStatusCounts(r.status_counts ?? null);
+        setListError(null);
       })
       .catch((e: unknown) => {
         // 后台轮询失败不打扰用户（下一轮会重试）；但**首屏**失败必须留下痕迹，
@@ -627,7 +581,7 @@ export default function TasksPage() {
         setListLoaded(true);
         if (!silent) setListLoading(false);
       });
-  }, []);
+  }, [page, pageSize, debouncedQuery, statusFilter, categoryFilter, sortField, sortDirection]);
 
   const loadCategories = React.useCallback(() => {
     api
@@ -1042,15 +996,8 @@ export default function TasksPage() {
                 </SelectContent>
               </Select>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {filtered.length}/{tasks.length} 条
+                {total}/{allTotal} 条
               </span>
-              {/* 跨页全选：表头勾选框只管当前页，这里补齐「全部筛选结果」，
-                  否则大列表要逐页点才能批量操作。 */}
-              <SelectAllToolbarButton
-                onSelectAllMatching={selectAllMatching}
-                onClearSelection={clearSelection}
-                selectedCount={selectedIds.size}
-              />
               {selectedIds.size > 0 && (
                 <>
                   <span className="text-xs tabular-nums">已选 {selectedIds.size} 个</span>
@@ -1135,7 +1082,7 @@ export default function TasksPage() {
               <div className="mx-4 py-3 lg:mx-6">
                 <PageError message={listError} onRetry={() => { setListError(null); load(); }} />
               </div>
-            ) : tasks.length === 0 ? (
+            ) : allTotal === 0 ? (
               <div className="mx-4 lg:mx-6">
                 <PageEmpty
                   icon={<GlobeIcon className="size-4" />}
@@ -1143,14 +1090,14 @@ export default function TasksPage() {
                   hint="新建一个任务，或从右上角调整筛选条件；任务会在执行时自动产出资产与发现。"
                 />
               </div>
-            ) : filtered.length === 0 ? (
+            ) : tasks.length === 0 ? (
               /* 筛空后原来只有一句「没有匹配的任务。」，用户想恢复只能自己把
                  每个筛选条件改回去。这里给出统一空状态 + 一键清除。 */
               <div className="mx-4 lg:mx-6">
                 <FilteredEmptyState
                   title="没有匹配的任务"
                   description="当前筛选条件下没有任务，可以清除筛选条件后重新浏览。"
-                  total={tasks.length}
+                  total={allTotal}
                   hasFilters={hasAnyFilter}
                   onClearFilters={resetAllFilters}
                 />
@@ -1160,7 +1107,7 @@ export default function TasksPage() {
               {/* 业务可视化：状态分布 + 各任务漏洞产出对比。
                   表格回答「每个任务长什么样」，这两块回答「整体在什么状态」
                   和「哪些任务真的挖到了东西」—— 后者是判断投入是否值得的依据。 */}
-              <TasksViz tasks={tasks} />
+              <TasksViz tasks={tasks} statusCounts={statusCounts} />
               <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
                 <TableHeader className="[&_tr]:border-t">
                   <TableRow>
@@ -1169,9 +1116,9 @@ export default function TasksPage() {
                         pageIds={pageIds}
                         selectedIds={selectedIds}
                         onToggleSelectedPage={(_ids, checked) => toggleSelectedPage(checked)}
-                        onSelectAllMatching={selectAllMatching}
                         onClearSelection={clearSelection}
                         selectAllLabel="选择本页全部任务"
+                        showMenu={false}
                       />
                     </TableHead>
                     <SortableTaskHead
@@ -1268,7 +1215,7 @@ export default function TasksPage() {
             <TablePagination
               page={page}
               pageSize={pageSize}
-              total={filtered.length}
+              total={total}
               onPageChange={setPage}
               onPageSizeChange={(nextPageSize) => {
                 setPageSize(nextPageSize);

@@ -122,9 +122,14 @@ export function SearchDialog({ variant = "default" }: { variant?: "default" | "b
   React.useEffect(() => {
     if (!open || entitiesLoaded.current) return;
     let alive = true;
-    Promise.all([api.tasks(), api.findings(), api.conversations()])
-      .then(([tasksRes, findings, conversations]) => {
+    Promise.all([
+      api.tasksPage({ page: 1, limit: 200 }),
+      api.findings(),
+      api.conversationsPage({ page: 1, limit: 200 }),
+    ])
+      .then(([tasksRes, findings, convRes]) => {
         if (!alive) return;
+        const conversations = convRes.conversations;
         const taskItems: SearchItem[] = tasksRes.tasks.map((t) => {
           const label = t.name?.trim() || t.description?.trim() || `任务 #${t.id}`;
           return {

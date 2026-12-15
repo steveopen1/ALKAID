@@ -114,7 +114,7 @@ export default function ScreenPage() {
     const load = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       const [t, f] = await Promise.all([
-        api.tasks().catch(() => ({ tasks: [] as Task[] })),
+        api.tasksPage({ page: 1, limit: 200 }).catch(() => ({ tasks: [] as Task[] })),
         api.findings().catch(() => [] as Finding[]),
       ]);
       if (!alive) return;

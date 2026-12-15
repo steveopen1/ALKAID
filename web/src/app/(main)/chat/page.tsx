@@ -1225,6 +1225,8 @@ export default function ChatPage() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
   const [bulkDeleting, setBulkDeleting] = React.useState(false);
   const [visibleConversationCount, setVisibleConversationCount] = React.useState(CONVERSATION_LIST_PAGE);
+  const [convTotal, setConvTotal] = React.useState(0);
+  const [convHasMore, setConvHasMore] = React.useState(false);
   // Collapsed agent groups. Hydrated from localStorage after mount (not a lazy
   // useState init) so the server and client render the same first pass.
   const [collapsedAgents, setCollapsedAgents] = React.useState<Set<string>>(() => new Set());
@@ -1239,15 +1241,34 @@ export default function ChatPage() {
   const reloadConvs = React.useCallback(async () => {
     const seq = ++conversationListSeq.current;
     try {
-      const items = await api.conversations();
+      const target = Math.max(CONVERSATION_LIST_PAGE, visibleConversationCount);
+      const perPage = Math.min(200, target);
+      const pagesNeeded = Math.ceil(target / perPage);
+      const collected: Conversation[] = [];
+      let total = 0;
+      let hasMore = false;
+      for (let p = 1; p <= pagesNeeded; p++) {
+        const res = await api.conversationsPage({
+          page: p,
+          limit: perPage,
+          agent_key: agentFilter ?? undefined,
+        });
+        if (seq !== conversationListSeq.current) return;
+        collected.push(...res.conversations);
+        total = res.total;
+        hasMore = res.has_more;
+        if (!hasMore) break;
+      }
       if (seq === conversationListSeq.current) {
-        setConvs(items);
+        setConvs(collected);
+        setConvTotal(total);
+        setConvHasMore(hasMore);
         setConvsLoaded(true);
       }
     } catch {
       // Preserve the selected transcript and list on a transient poll failure.
     }
-  }, []);
+  }, [visibleConversationCount, agentFilter]);
   React.useEffect(() => {
     api
       .agents()
@@ -1373,11 +1394,9 @@ export default function ChatPage() {
       .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   }, [convs, chatAgents, agentByKey, agentFilter]);
   const conversationCountLabel =
-    hideAuto && filteredConversations.length !== convs.length
-      ? `显示 ${filteredConversations.length} / 共 ${convs.length} 个`
-      : agentFilter === null
-        ? `共 ${convs.length} 个`
-        : `${filteredConversations.length} / ${convs.length} 个`;
+    agentFilter === null
+      ? `共 ${convTotal} 个`
+      : `${filteredConversations.length} / ${convTotal} 个`;
 
   // 读取/保存「收起自动会话」偏好。首帧用默认值，避免静态导出时的 localStorage 访问。
   React.useEffect(() => {
@@ -1689,7 +1708,7 @@ export default function ChatPage() {
                   </React.Fragment>
                 );
               })}
-              {visibleConversationCount < filteredConversations.length && (
+              {(convHasMore || visibleConversationCount < filteredConversations.length) && (
                 <Button
                   type="button"
                   variant="ghost"

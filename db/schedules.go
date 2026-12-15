@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -246,6 +247,43 @@ func (d *DB) GetTaskSchedule(id int64) (*TaskSchedule, error) {
 	}
 	s.TaskIDs, err = d.scheduleTaskIDs(id)
 	return s, err
+}
+
+// ListTaskSchedulesPage returns one page of task schedules matching an optional
+// free-text filter (name/remark/id), ordered newest first, plus the total count.
+func (d *DB) ListTaskSchedulesPage(query string, limit, offset int) ([]*TaskSchedule, int, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where := " WHERE TRUE"
+	args := []any{}
+	if q := strings.TrimSpace(query); q != "" {
+		args = append(args, "%"+strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q)+"%")
+		where += " AND (name ILIKE $1 ESCAPE '\\' OR COALESCE(remark,'') ILIKE $1 ESCAPE '\\' OR CAST(id AS TEXT) LIKE $1 ESCAPE '\\')"
+	}
+	var total int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM task_schedules`+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	pageArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := d.Query(`SELECT `+scheduleCols+` FROM task_schedules`+where+
+		` ORDER BY id DESC LIMIT $`+strconv.Itoa(len(args)+1)+` OFFSET $`+strconv.Itoa(len(args)+2), pageArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []*TaskSchedule{}
+	for rows.Next() {
+		s, err := scanSchedule(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, s)
+	}
+	return out, total, rows.Err()
 }
 
 func (d *DB) ListTaskSchedules() ([]*TaskSchedule, error) {

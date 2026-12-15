@@ -446,6 +446,7 @@ function ScheduleForm({
 
 export default function SchedulesPage() {
   const [items, setItems] = React.useState<TaskSchedule[]>([]);
+  const [totalItems, setTotalItems] = React.useState(0);
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [loading, setLoading] = React.useState(true);
   // 首次加载与「改完计划后的后台刷新」要分开：首次用转圈占位，
@@ -454,6 +455,7 @@ export default function SchedulesPage() {
   const [editing, setEditing] = React.useState<{ id?: number; value: ScheduleInput } | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const [debouncedQuery, setDebouncedQuery] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState("10");
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
@@ -464,11 +466,19 @@ export default function SchedulesPage() {
   const [expandedId, setExpandedId] = React.useState<number | null>(null);
   const [timelineById, setTimelineById] = React.useState<Record<number, TaskSchedule>>({});
   const [timelineLoadingId, setTimelineLoadingId] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const tid = setTimeout(() => setDebouncedQuery(query), query.trim() ? 200 : 0);
+    return () => clearTimeout(tid);
+  }, [query]);
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [s, t] = await Promise.all([api.schedules(), api.tasks()]);
-      setItems(s);
+      const [s, t] = await Promise.all([
+        api.schedulesPage({ page, limit: Number(pageSize) || 10, q: debouncedQuery }),
+        api.tasksPage({ page: 1, limit: 200 }),
+      ]);
+      setItems(s.schedules);
+      setTotalItems(s.total);
       setTasks(t.tasks);
     } catch (e) {
       toast.error((e as Error).message);
@@ -476,23 +486,14 @@ export default function SchedulesPage() {
       setLoading(false);
       setLoaded(true);
     }
-  }, []);
+  }, [page, pageSize, debouncedQuery]);
   React.useEffect(() => {
     void load();
   }, [load]);
-  const filteredItems = React.useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return items;
-    return items.filter((item) =>
-      [item.name, String(item.id), periodLabel(item), windowLabel(item), ...item.task_ids.map(String)]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalized),
-    );
-  }, [items, query]);
-  const size = Number(pageSize);
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / size));
-  const visibleItems = filteredItems.slice((page - 1) * size, page * size);
+  const filteredItems = items;
+  const size = Number(pageSize) || 10;
+  const totalPages = Math.max(1, Math.ceil(totalItems / size));
+  const visibleItems = items;
   const visibleIds = visibleItems.map((item) => item.id);
   React.useEffect(() => {
     setPage((current) => Math.min(current, totalPages));
@@ -705,7 +706,7 @@ export default function SchedulesPage() {
                 <SelectItem value="50">50 条</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-muted-foreground">共 {filteredItems.length} 条</span>
+            <span className="text-muted-foreground">共 {totalItems} 条</span>
           </div>
         </div>
         {selectedIds.length ? (
@@ -777,7 +778,7 @@ export default function SchedulesPage() {
           </div>
         )}
 
-        {filteredItems.length === 0 ? (
+        {totalItems === 0 ? (
           <Card>
             <CardContent className="p-0">
               <FilteredEmptyState
@@ -982,7 +983,7 @@ export default function SchedulesPage() {
         <TablePagination
           page={page}
           pageSize={size}
-          total={filteredItems.length}
+          total={totalItems}
           onPageChange={setPage}
           onPageSizeChange={(value) => {
             setPageSize(String(value));

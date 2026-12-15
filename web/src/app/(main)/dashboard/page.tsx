@@ -184,6 +184,8 @@ function SectionTitle({
 export default function DashboardPage() {
   // data state
   const [tasks, setTasks] = React.useState<Task[]>([]);
+  const [taskTotal, setTaskTotal] = React.useState(0);
+  const [taskStatusCounts, setTaskStatusCounts] = React.useState<Record<string, number> | null>(null);
   // 单位发现成本：全实例 token 总消耗 ÷ 独立漏洞总数。
   // 为什么要有这张卡：token 用量和漏洞数是两块互不相干的数字，谁都能看，但
   // "花了多少才换到一个漏洞"才是判断"这个方向值不值得继续打"的依据。
@@ -250,12 +252,18 @@ export default function DashboardPage() {
       if (loading) return;
       loading = true;
       try {
-        const tr = await api.tasks();
+        const tr = await api.tasksPage({ page: 1, limit: 50, sort: "activity", direction: "desc" });
         if (!alive) return;
-        const nextSignature = JSON.stringify(tr.tasks);
+        const nextSignature = JSON.stringify({
+          tasks: tr.tasks,
+          all_total: tr.all_total,
+          status_counts: tr.status_counts ?? null,
+        });
         if (nextSignature !== signature) {
           signature = nextSignature;
           setTasks(tr.tasks);
+          setTaskTotal(tr.all_total);
+          setTaskStatusCounts(tr.status_counts ?? null);
         }
       } catch {
         /* transient errors — next poll retries */
@@ -344,10 +352,11 @@ export default function DashboardPage() {
   // ── derived ───────────────────────────────────────────────────────────────
 
   const tasksByStatus = React.useMemo(() => {
+    if (taskStatusCounts) return taskStatusCounts;
     const m: Record<string, number> = {};
     for (const t of tasks) m[t.status] = (m[t.status] ?? 0) + 1;
     return m;
-  }, [tasks]);
+  }, [tasks, taskStatusCounts]);
 
   const findingsBySev = React.useMemo(() => {
     const m = { critical: 0, high: 0, medium: 0, low: 0 };
@@ -593,7 +602,7 @@ export default function DashboardPage() {
       />
 
       {/* ── 首次使用引导：三步到第一份报告。全部完成后自动消失 ── */}
-      <OnboardingChecklist profiles={llmProfiles} taskCount={tasks.length} findingCount={findings.length} />
+      <OnboardingChecklist profiles={llmProfiles} taskCount={taskTotal} findingCount={findings.length} />
 
       {/* ── Row 1: 5 stat cards ── */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
@@ -605,14 +614,14 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-semibold tabular-nums">{tasksByStatus.running ?? 0}</span>
-              <span className="text-xs text-muted-foreground">/ {tasks.length}</span>
+              <span className="text-xs text-muted-foreground">/ {taskTotal}</span>
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs">
             {(tasksByStatus.running ?? 0) > 0 && <span className="text-blue-400">探索 {tasksByStatus.running}</span>}
             {(tasksByStatus.paused ?? 0) > 0 && <span className="text-amber-400">暂停 {tasksByStatus.paused}</span>}
             {(tasksByStatus.done ?? 0) > 0 && <span className="text-emerald-400">完成 {tasksByStatus.done}</span>}
-            {tasks.length === 0 && <span className="text-muted-foreground">暂无任务</span>}
+            {taskTotal === 0 && <span className="text-muted-foreground">暂无任务</span>}
           </CardContent>
         </Card>
 
@@ -1076,7 +1085,7 @@ export default function DashboardPage() {
             任务
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">{tasks.length} 个任务</span>
+            <span className="text-xs text-muted-foreground">{taskTotal} 个任务</span>
             <Link
               href="/function/tasks"
               className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"

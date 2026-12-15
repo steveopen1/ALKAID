@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -300,6 +301,59 @@ ORDER BY c.name`)
 		}
 	}
 	return out, nil
+}
+
+// ListCompaniesPage returns one page of companies matching an optional name
+// filter, ordered by name, plus the total matching row count.
+func (s *CompanyStore) ListCompaniesPage(query string, limit, offset int) ([]*CompanyWithScope, int, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where := ""
+	args := []any{}
+	if q := strings.TrimSpace(query); q != "" {
+		args = append(args, "%"+strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q)+"%")
+		where = ` WHERE c.name ILIKE $1 ESCAPE '\'`
+	}
+	var total int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM companies c`+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	pageArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := s.db.Query(`
+SELECT c.id, c.name, c.nkey, c.logo, c.created_at::text, c.updated_at::text,
+       COUNT(DISTINCT a.id) AS asset_count
+FROM companies c
+LEFT JOIN assets a ON a.company_id = c.id`+where+`
+GROUP BY c.id
+ORDER BY c.name
+LIMIT $`+strconv.Itoa(len(args)+1)+` OFFSET $`+strconv.Itoa(len(args)+2), pageArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	var out []*CompanyWithScope
+	for rows.Next() {
+		cws := &CompanyWithScope{}
+		if err := rows.Scan(&cws.ID, &cws.Name, &cws.NKey, &cws.Logo,
+			&cws.CreatedAt, &cws.UpdatedAt, &cws.AssetCount); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, cws)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	for _, cws := range out {
+		cws.Scope, err = s.GetScope(cws.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	return out, total, nil
 }
 
 // ListCompaniesForTask exposes only task-visible ownership and explicitly
