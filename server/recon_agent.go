@@ -91,3 +91,34 @@ VALUES ($1,1,$2,'内置默认','system') RETURNING id`, id, agent.ReconDefaultPr
 	}
 	return nil
 }
+
+// reseedReconPrompt 把 recon 的提示词刷成【当前代码默认】。
+//
+// seedReconAgent 是首插 only（settings flag 守卫），已有库里改了 prompts/recon.md
+// 不会自动生效——而这版提示词新增了「先看态势再动手」与「周期上报」两段，不刷新的话
+// 老库里这两条指引等于不存在。用版本管理追加一个新版本并切过去（旧版本留在历史里，
+// 用户自定义过可从版本记录找回），settings flag 守卫只做一次。
+// 与 reseedGoalsPrompt / reseedMainAgentPrompt 完全同构。
+func (s *Server) reseedReconPrompt() {
+	const flag = "recon_prompt_overview_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	a, err := s.m.pg.GetAgentByKey(ReconAgentKey)
+	if err != nil || a == nil {
+		return // 全新库由 seedReconAgent 直接写最新默认，无需迁移
+	}
+	tmpl := agent.ReconDefaultPrompt
+	if tmpl == "" {
+		return
+	}
+	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+		return // 已是代码默认，不必追加重复版本
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[recon] 提示词重刷失败: %v", err)
+		return
+	}
+	log.Printf("[recon] 提示词已追加新默认版本（加入态势指引与周期上报，一次性）")
+}

@@ -13,6 +13,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log" // 【增强·P-LOG·A2】INFO/WARN 级别直接用 log
 	"time"
@@ -48,6 +49,49 @@ type CustomExecutorConfig struct {
 	// Without it every re-run starts from zero context — the standing intent would
 	// re-derive what it already learned instead of continuing.
 	Transcript *transcript.Store
+}
+
+// intentIsStanding 判断这条意图是否为「信息收集常驻」（payload.standing=true）。
+func intentIsStanding(intent *db.Node) bool {
+	if intent == nil || len(intent.Payload) == 0 {
+		return false
+	}
+	var p struct {
+		Standing bool `json:"standing"`
+	}
+	if err := json.Unmarshal(intent.Payload, &p); err != nil {
+		return false
+	}
+	return p.Standing
+}
+
+// renderExecutorGraphOverview 是给自定义执行器（尤其信息收集常驻）的全局态势渲染。
+//
+// 为什么必须有：worker 每轮启动的 user 消息就是全局态势（renderWorkerGraphOverview），
+// 而自定义执行器此前拿到的只有一句「执行你领到的意图」——等于蒙眼干活。任何"自主决定
+// 这轮补什么"的设计都要求先看见现状：已经有哪些资产/事实/漏洞，别人做到哪了。
+//
+// 与 worker 版本的差异只在措辞：worker 的约束是"别动手做别人的意图"，而常驻侦察的
+// 约束是"别重复别人已经确认的结论"，所以这里换成后者的表述。
+func renderExecutorGraphOverview(tsx *ToolSet, agentKey string) string {
+	if tsx == nil {
+		return ""
+	}
+	data := tsx.graphOverviewData()
+	// coverage 是给规划者判断"哪类测得少"的信号；执行器只关心"我这一轮补什么"，
+	// 带着它反而容易诱导执行器去追覆盖度指标而不是补齐攻击面信息。
+	delete(data, "coverage")
+	b, err := json.Marshal(data)
+	if err != nil {
+		return ""
+	}
+	return "\n\n【全局探索态势（只读，用来判断这一轮该补什么）】：\n" +
+		"下面是整个任务当前的探索概况——已有资产、事实、漏洞，以及别的 worker 做到哪了。" +
+		"你自己的职责是补齐**攻击面基础信息**，所以这里最该看的是：哪些基础信息还缺（登录入口没梳理过？接口清单不全？没有客户端线索？），" +
+		"以及**哪些结论已经被别人确认过、不要重复查**。\n" +
+		"recent_facts 里每条的 from_intent 是产生它的意图；confidence=inferred 的是推断不是实证，别当成已知事实。" +
+		"发现可深入的方向就写成事实交规划者，不要自己去打。\n" +
+		string(b)
 }
 
 // RunCustomExecutor 用声明 executor_key 的自定义 agent 执行一条意图。
@@ -102,11 +146,17 @@ func RunCustomExecutor(ctx context.Context, cfg CustomExecutorConfig) (harness.T
 	opts.MaxDuration = time.Duration(cfg.Agent.RunSecs) * time.Second
 	opts.Settlement = wrapupSettlement(cfg.Agent.Key, []string{"Bash"})
 	if cfg.Hooks != nil { // typed-nil guard：只挂非空 hook（避免 harness panic）
-		opts.Hooks = cfg.Hooks
+		// 信息收集常驻意图额外套一层「周期状态上报」：侦察层主动把进展写成事实，
+		// planner 就不必靠翻 trace 来了解侦察到哪了（见 recon_report_hook.go）。
+		opts.Hooks = withReconReport(cfg.Hooks, intentIsStanding(cfg.Intent), cfg.TaskID, cfg.Intent.ID)
 	}
 	// emit 包装：打上执行器名与意图 id，活动流可追溯是哪个执行器跑的。
 	emitWrap := wrapIntentEmit(cfg.Emit, name, cfg.Intent.ID)
-	input := "执行你领到的意图。"
+	// 全局态势：与 worker 对齐（见 renderExecutorGraphOverview 的注释）。
+	// 追加在启动消息里而不是 system，是为了让它随每轮重排刷新——常驻意图重排后
+	// 需要看到上一轮期间别人新产出的东西。
+	overview := renderExecutorGraphOverview(tsx, cfg.Agent.Key)
+	input := "执行你领到的意图。" + overview
 	// 会话复用：同一条意图被重排多次时（信息收集常驻），续用上次的对话，
 	// 否则每轮都从零开始、重复推导已确认的结论。会话 id 与 worker 同构，
 	// 但带 exec: 前缀，避免两种执行路径共用同一份 transcript 互相污染。
@@ -118,7 +168,10 @@ func RunCustomExecutor(ctx context.Context, cfg CustomExecutorConfig) (harness.T
 		if resumeErr := s.Resume(opts.SessionID); resumeErr != nil {
 			log.Printf("[executor] task %d 意图 #%d 续跑会话读取失败（按全新会话继续）：%v", cfg.TaskID, cfg.Intent.ID, resumeErr)
 		} else if len(s.Messages()) > 0 {
-			input = "继续执行。"
+			// 续跑也要带态势：上一轮结束后到现在，别的 worker 可能已经把某些基础信息
+			// 补齐了。不带就等于拿着旧地图干活，会重复查已经确认过的内容——这恰恰是
+			// 常驻意图最该避免的浪费。
+			input = "继续执行。" + overview
 		}
 	} else {
 		s = agentcore.NewSession(opts)

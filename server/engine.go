@@ -325,6 +325,11 @@ func (e *Engine) StopTask(taskID string) {
 	e.inflight.Delete(taskID)
 	e.coordStarted.Delete(taskID)
 	e.slotPlans.Delete(taskID)
+	// 常驻意图的跨 run 上报计数：任务结束后没有再次重排的机会，留着就是一条
+	// 永不释放的 key（见 agent/recon_report_hook.go）。
+	if id, err := strconv.ParseInt(taskID, 10, 64); err == nil {
+		agent.ForgetStandingReportsForTask(id)
+	}
 	e.slotState.Range(func(key, _ any) bool {
 		keyText, ok := key.(string)
 		if ok && strings.HasPrefix(keyText, taskID+"/") {
