@@ -37,9 +37,12 @@ func upgradePlannerSlotPrompt(pg *db.DB) error {
 	}
 
 	// ② 库里的内置默认模板（外网渗透等 builtin 行）。只改与 seed 不同的，幂等。
+	// 只刷「默认模板」那一行：planner_templates 里还有 5 个领域模板（内网渗透/
+	// 权限提升/漏洞利用/漏洞挖掘/代码审计），它们正文各不相同，绝不能一律覆盖成
+	// 外网默认（曾误用 WHERE builtin AND body<>$1，把 5 个领域模板全刷成了默认）。
 	if _, err := pg.Exec(
 		`UPDATE planner_templates SET body=$1, updated_at=now()
-		  WHERE builtin AND body<>$1`, seed); err != nil {
+		  WHERE nkey=$2 AND body<>$1`, seed, db.ExternalPentestTemplateName); err != nil {
 		return fmt.Errorf("upgrade planner_templates: %w", err)
 	}
 
