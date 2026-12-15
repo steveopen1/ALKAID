@@ -39,6 +39,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // BuildVersion is the backend application version, injected from cmd/artex at
@@ -162,8 +163,8 @@ type Server struct {
 	proxyPoolTickMu   sync.Mutex
 	// proxyProbe is injectable for deterministic reconnect race tests. Production
 	// servers leave it nil and use probeEgress directly.
-	proxyProbe func(context.Context, string, string, []string, time.Duration) egressProbeResult
-	side       *sideQuestionState
+	proxyProbe  func(context.Context, string, string, []string, time.Duration) egressProbeResult
+	side        *sideQuestionState
 	annualMu    sync.Mutex
 	annualCache map[int]annualReportCacheEntry
 }
@@ -1058,6 +1059,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tasks/{id}/intent-assets", s.taskIntentAssets)
 
 	// 工作空间文件管理器（针对 workDir）
+	mux.HandleFunc("GET /api/tasks/{id}/files", s.taskFilesList)
+	mux.HandleFunc("GET /api/tasks/{id}/files/all", s.taskFilesAll)
+	mux.HandleFunc("GET /api/tasks/{id}/files/read", s.taskFilesServe)
+	mux.HandleFunc("GET /api/tasks/{id}/files/download", s.taskFilesServe)
+	mux.HandleFunc("GET /api/tasks/{id}/files/preview", s.taskFilesServe)
+	mux.HandleFunc("GET /api/tasks/{id}/files/archive", s.taskFilesArchive)
 	mux.HandleFunc("GET /api/workspace/list", s.wsList)
 	mux.HandleFunc("GET /api/workspace/read", s.wsRead)
 	mux.HandleFunc("POST /api/workspace/write", s.wsWrite)
@@ -1372,6 +1379,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/asset-intercept/rules/{id}/toggle", s.assetInterceptToggleRule)
 
 	mux.HandleFunc("GET /api/intercept/pending", s.interceptListPending)
+	mux.HandleFunc("GET /api/intercept/pending/summary", s.interceptPendingSummary)
 	mux.HandleFunc("GET /api/intercept/pending/{id}", s.interceptGetOne)
 	mux.HandleFunc("POST /api/intercept/pending/{id}/decide", s.interceptDecide)
 	mux.HandleFunc("GET /api/intercept/history", s.interceptHistory)
@@ -1994,6 +2002,9 @@ type createTaskReq struct {
 	SourceTaskIDs        []string         `json:"source_task_ids,omitempty"`   // 仅直接、只读继承的来源任务
 	CompanyIDs           []int64          `json:"company_ids,omitempty"`       // 关联企业范围并快照关联当前企业资产;不复制资产或强制生成意图
 	TimeoutSeconds       int              `json:"timeout_seconds"`             // 任务级超时(秒);0/省略=不限时
+	NoResultSeconds      int              `json:"no_result_seconds"`           // 无成果止损：累计实际运行秒数后检查一次；0=关闭
+	NoResultMinFindings  int              `json:"no_result_min_findings"`      // 无成果止损最低独立漏洞数；省略/0=1
+	NoResultMinSeverity  string           `json:"no_result_min_severity"`      // 计数的最低漏洞等级；空=不限
 	PlanHeartbeatSeconds int              `json:"plan_heartbeat_seconds"`      // planner 心跳触发间隔(秒);0/省略=默认60;可设范围 15–3600
 	SeedFirstIntent      *bool            `json:"seed_first_intent,omitempty"` // 创建时直接下发一条种子意图(内容=描述+目标),让 worker 免等首轮 planner 直接开跑。省略/null=默认开启；显式传 false 可关闭（走"先规划再执行"）。
 	// StandingIntel 开启「信息收集常驻」：额外下发 1 条常驻意图（登录入口/路径清单/OSINT
@@ -2223,6 +2234,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		Name: strings.TrimSpace(req.Name), CategoryID: req.CategoryID,
 		SourceTaskIDs: sourceIDs, CompanyIDs: req.CompanyIDs, LLMProfileIDs: req.LLMProfileIDs,
 		TimeoutSeconds: req.TimeoutSeconds, PlanHeartbeatSeconds: req.PlanHeartbeatSeconds,
+		NoResultSeconds: req.NoResultSeconds, NoResultMinFindings: req.NoResultMinFindings, NoResultMinSeverity: req.NoResultMinSeverity,
 		CoverageEnabled:   req.CoverageEnabled,
 		ScopeEnforcement:  req.ScopeEnforcement,
 		InterceptRules:    interceptRules,
@@ -2877,6 +2889,15 @@ func (s *Server) resolveAssetIDs(ids []int64) map[int64]*db.Asset {
 // findingStats serves the whole-table aggregates (stat cards + vuln-class filter)
 // for the paginated 发现 page.
 func (s *Server) findingStats(w http.ResponseWriter, r *http.Request) {
+	if q := r.URL.Query(); len(q) > 0 {
+		st, err := s.m.pg.FilteredFindingStats(findingFilterFromQuery(q))
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, 200, st)
+		return
+	}
 	st, err := s.m.pg.FindingStats()
 	if err != nil {
 		writeErrRedacted(w, 500, err.Error())
@@ -3127,23 +3148,37 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		Severity  *string `json:"severity"`
 		Name      *string `json:"name"`
 		VulnClass *string `json:"vulnclass"`
+		Summary   *string `json:"summary"`
+		Evidence  *string `json:"evidence"`
+		Report    *string `json:"report"`
+		Remark    *string `json:"remark"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeDecodeErr(w, err)
 		return
 	}
-	if body.Status == nil && body.Severity == nil && body.Name == nil && body.VulnClass == nil {
-		writeErr(w, 400, "没有要更新的字段，请至少提供 status、severity、name 或 vulnclass")
+	if body.Status == nil && body.Severity == nil && body.Name == nil && body.VulnClass == nil &&
+		body.Summary == nil && body.Evidence == nil && body.Report == nil && body.Remark == nil {
+		writeErr(w, 400, "没有要更新的字段，请至少提供 status、severity、name、vulnclass、summary、evidence、report 或 remark")
 		return
 	}
-	if body.Status != nil {
-		if !db.ValidFindingStatus(*body.Status) {
-			writeErr(w, 400, "状态无效："+*body.Status)
+	if body.Status != nil && !db.ValidFindingStatus(*body.Status) {
+		writeErr(w, 400, "状态无效："+*body.Status)
+		return
+	}
+	if body.Severity != nil && !db.ValidSeverity(*body.Severity) {
+		writeErr(w, 400, "风险级别无效："+*body.Severity)
+		return
+	}
+	var remark string
+	if body.Remark != nil {
+		remark = strings.TrimSpace(*body.Remark)
+		if utf8.RuneCountInString(remark) > db.MaxFindingRemarkRunes {
+			writeErr(w, 400, fmt.Sprintf("备注最多 %d 个字符", db.MaxFindingRemarkRunes))
 			return
 		}
-		// 走带通知的版本：状态更新与「状态变更推送事件」在同一事务里落库，
-		// 避免出现状态已改而推送事件丢失的窗口。事件登记失败不影响状态更新，
-		// 所以只记日志、不向调用方报错。
+	}
+	if body.Status != nil {
 		from, found, notified, err := s.m.pg.SetFindingStatusWithNotify(r.Context(), id, *body.Status)
 		if err != nil {
 			writeErrRedacted(w, 500, err.Error())
@@ -3158,10 +3193,6 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if body.Severity != nil {
-		if !db.ValidSeverity(*body.Severity) {
-			writeErr(w, 400, "风险级别无效："+*body.Severity)
-			return
-		}
 		n, err := s.m.pg.SetFindingSeverity(id, *body.Severity)
 		if err != nil {
 			writeErrRedacted(w, 500, err.Error())
@@ -3185,6 +3216,58 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.VulnClass != nil {
 		n, err := s.m.pg.SetFindingVulnClass(id, strings.TrimSpace(*body.VulnClass))
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		if n == 0 {
+			writeErr(w, 404, "漏洞不存在")
+			return
+		}
+	}
+	if body.Summary != nil {
+		n, err := s.m.pg.SetFindingSummary(id, strings.TrimSpace(*body.Summary))
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		if n == 0 {
+			writeErr(w, 404, "漏洞不存在")
+			return
+		}
+	}
+	if body.Evidence != nil {
+		ev := *body.Evidence
+		if strings.TrimSpace(ev) == "" {
+			ev = ""
+		}
+		n, err := s.m.pg.SetFindingEvidence(id, ev)
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		if n == 0 {
+			writeErr(w, 404, "漏洞不存在")
+			return
+		}
+	}
+	if body.Report != nil {
+		rep := *body.Report
+		if strings.TrimSpace(rep) == "" {
+			rep = ""
+		}
+		n, err := s.m.pg.SetFindingReport(id, rep)
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		if n == 0 {
+			writeErr(w, 404, "漏洞不存在")
+			return
+		}
+	}
+	if body.Remark != nil {
+		n, err := s.m.pg.SetFindingRemark(id, remark)
 		if err != nil {
 			writeErrRedacted(w, 500, err.Error())
 			return

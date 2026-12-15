@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // DBFinding is a row in the standalone findings table. It persists across task
@@ -42,6 +43,7 @@ type DBFinding struct {
 	Worker               string
 	AssetIDs             []int64
 	Status               string
+	Remark               string          // 人工备注
 	Report               string          // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
 	Reproduction         json.RawMessage `json:"reproduction,omitempty"` // 结构化复现过程( 证据驱动交付);仅 GetFinding 填充
 	ReportConversationID *int64          `json:"report_conversation_id,omitempty"`
@@ -62,6 +64,9 @@ const (
 	FindingDuplicate     = "duplicate"      // 重复
 	FindingRiskAccepted  = "risk_accepted"  // 风险接受
 )
+
+// MaxFindingRemarkRunes is the maximum rune count allowed for a finding remark.
+const MaxFindingRemarkRunes = 2000
 
 // ValidFindingStatus reports whether s is a known triage state.
 func ValidFindingStatus(s string) bool {
@@ -132,7 +137,7 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 // findingSelectCols is the column list (with task_description join) every finding
 // list query selects, so scanFinding stays in sync across callers.
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
-		f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
+		f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), COALESCE(f.remark, ''), f.created_at,
 	       COALESCE(t.description, '') AS task_description, COALESCE(t.name, '') AS task_name,
        f.evidence_version, f.report_evidence_version,
 	(SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id)`
@@ -148,7 +153,7 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.TaskName,
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.Remark, &f.CreatedAt, &f.TaskDescription, &f.TaskName,
 			&f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
 			return nil, err
 		}
@@ -307,8 +312,9 @@ func (f FindingFilter) where() (string, []any) {
 			f.vulnclass ILIKE %s ESCAPE '\' OR
 			f.summary ILIKE %s ESCAPE '\' OR
 			f.evidence ILIKE %s ESCAPE '\' OR
+			COALESCE(f.remark, '') ILIKE %s ESCAPE '\' OR
 			COALESCE(f.report, '') ILIKE %s ESCAPE '\'
-		)`, placeholder, placeholder, placeholder, placeholder, placeholder))
+		)`, placeholder, placeholder, placeholder, placeholder, placeholder, placeholder))
 	}
 	if len(conds) == 0 {
 		return "", args
@@ -622,7 +628,7 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 		f := &DBFinding{}
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.Remark, &f.CreatedAt,
 			&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report); err != nil {
 			return nil, err
 		}
@@ -850,6 +856,38 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 	return st, nil
 }
 
+// FilteredFindingStats 与发现列表使用同一套行筛选与资产筛选口径，只返回计数。
+func (d *DB) FilteredFindingStats(filter FindingFilter) (*FindingStats, error) {
+	st, err := d.FindingStats()
+	if err != nil {
+		return nil, err
+	}
+	filter, err = d.applyAssetScope(filter)
+	if err != nil {
+		return nil, err
+	}
+	where, args := filter.where()
+	st.Distinct = new(FindingDistinctStats)
+	err = d.QueryRow(`SELECT COUNT(*),
+		COUNT(*) FILTER (WHERE f.status='pending'),
+		COUNT(*) FILTER (WHERE f.severity='critical'),
+		COUNT(*) FILTER (WHERE f.severity='high'),
+		COUNT(*) FILTER (WHERE f.severity='medium'),
+		COUNT(*) FILTER (WHERE f.severity='low'),
+		COUNT(DISTINCT CASE WHEN m.case_id IS NULL THEN 'f:'||f.id ELSE 'c:'||m.case_id END)
+		FROM findings f LEFT JOIN tasks t ON t.id=f.task_id
+		LEFT JOIN finding_case_members m ON m.finding_id=f.id`+where, args...).Scan(
+		&st.Total, &st.Pending, &st.Critical, &st.High, &st.Medium, &st.Low, &st.Distinct.Total)
+	if err != nil {
+		return nil, err
+	}
+	st.Distinct.Reports = st.Total
+	st.Distinct.Critical, st.Distinct.High = st.Critical, st.High
+	st.Distinct.Medium, st.Distinct.Low = st.Medium, st.Low
+	st.Distinct.Unassessed = st.Total - st.Critical - st.High - st.Medium - st.Low
+	return st, nil
+}
+
 // GetFinding returns a single finding row (with task_description joined and the
 // full Markdown report), or nil when no row has that id. Unlike the list queries
 // it also selects `report` — that column is only needed on the detail page.
@@ -862,7 +900,7 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		LEFT JOIN tasks t ON f.task_id = t.id
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
+		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.Remark, &f.CreatedAt,
 		&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report, &reportConv)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -1015,6 +1053,44 @@ func (d *DB) SetFindingVulnClass(id int64, vulnclass string) (int64, error) {
 	return d.setFindingCol(id, "vulnclass", "vulnclass", vulnclass)
 }
 
+// SetFindingSummary updates one finding's summary (+ node payload sync).
+func (d *DB) SetFindingSummary(id int64, summary string) (int64, error) {
+	return d.setFindingCol(id, "summary", "summary", summary)
+}
+
+// SetFindingEvidence updates one finding's evidence text on the standalone findings row.
+func (d *DB) SetFindingEvidence(id int64, evidence string) (int64, error) {
+	res, err := d.Exec(`UPDATE findings SET evidence=$1 WHERE id=$2`, evidence, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// SetFindingReport updates one finding's Markdown report and aligns
+// report_evidence_version with the current evidence_version so manual edits
+// clear any stale-report warning.
+func (d *DB) SetFindingReport(id int64, report string) (int64, error) {
+	res, err := d.Exec(`UPDATE findings SET report=$1, report_evidence_version=evidence_version WHERE id=$2`, report, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// SetFindingRemark updates one finding's manual remark. Returns rows affected.
+func (d *DB) SetFindingRemark(id int64, remark string) (int64, error) {
+	remark = strings.TrimSpace(remark)
+	if utf8.RuneCountInString(remark) > MaxFindingRemarkRunes {
+		return 0, fmt.Errorf("备注最多 %d 个字符", MaxFindingRemarkRunes)
+	}
+	res, err := d.Exec(`UPDATE findings SET remark=$1 WHERE id=$2`, remark, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // FindingMeta is the standalone-row data (id, triage state, anchored assets) the
 // per-task view grafts onto its exploration-node findings.
 type FindingMeta struct {
@@ -1022,6 +1098,8 @@ type FindingMeta struct {
 
 	ID       int64
 	Status   string
+	Remark   string
+	Evidence string
 	AssetIDs []int64
 }
 
@@ -1040,7 +1118,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 	if taskID <= 0 {
 		return out, nil
 	}
-	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id) FROM findings
+	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), COALESCE(remark,''), COALESCE(evidence,''), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id) FROM findings
 		WHERE task_id=$1 AND node_id IS NOT NULL`, taskID)
 	if err != nil {
 		return out, err
@@ -1050,7 +1128,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 		var nid int64
 		var m FindingMeta
 		var aidsJSON string
-		if err := rows.Scan(&nid, &m.ID, &m.Status, &aidsJSON, &m.TrafficCount); err != nil {
+		if err := rows.Scan(&nid, &m.ID, &m.Status, &m.Remark, &m.Evidence, &aidsJSON, &m.TrafficCount); err != nil {
 			return out, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &m.AssetIDs)

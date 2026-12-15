@@ -44,9 +44,9 @@ function PendingApprovalBadge({ collapsed }: { collapsed: boolean }) {
     let alive = true;
     const load = () =>
       api
-        .interceptPending()
-        .then((list) => {
-          if (alive) setCount(Array.isArray(list) ? list.length : 0);
+        .interceptPendingSummary()
+        .then((summary) => {
+          if (alive) setCount(summary.count);
         })
         .catch(() => {
           // 失败保留上一次计数，下一轮重试。

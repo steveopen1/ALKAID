@@ -279,6 +279,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			"llm_profile_id":         map[string]any{"type": "integer", "description": "可选：指定本子任务 planner/worker 用的 LLM 配置 id(见 list_llm_profiles)；留空则继承父任务、再回退全局激活配置"},
 			"timeout_seconds":        map[string]any{"type": "integer", "description": "可选：任务级超时(秒)。到点后触发优雅收尾并进入 timeout 终态；留空或 0 = 不限时"},
 			"plan_heartbeat_seconds": map[string]any{"type": "integer", "description": "可选：planner 心跳触发间隔(秒)。距上轮规划结束/任务开始满该值且期间无触发 → 触发一轮规划(兜底死锁 + 唤醒去监督飞行中的 worker)。留空或 0 = 默认 60；可设范围 15–3600。"},
+			"no_result_seconds":      map[string]any{"type": "integer", "description": "可选：累计实际运行这些秒后仅检查一次，达标漏洞不足时停止。0=关闭，正数最低 60 秒；暂停与排队不计时"},
+			"no_result_min_findings": map[string]any{"type": "integer", "description": "无成果止损最少独立漏洞数，默认 1；误报不计"},
+			"no_result_min_severity": map[string]any{"type": "string", "enum": []string{"", "low", "medium", "high", "critical"}, "description": "计数的最低漏洞等级（含以上），空=不限"},
 			"seed_first_intent":      map[string]any{"type": "boolean", "description": "可选：创建时直接下发一条种子意图(内容=描述+目标)，worker 免等首轮 planner 直接开跑；默认 true。传 false 才走标准「先规划再执行」。"},
 			"standing_intel":         map[string]any{"type": "boolean", "description": "可选：开启「信息收集常驻」——额外下发 1 条常驻意图(登录入口/路径清单/OSINT 三向合并)，跑完自动重排、有次数上限。它占普通 worker 槽位、与 planner 派发的意图同池竞争，默认 false。"},
 			// 【增强·P-ORCH·S8】起
@@ -299,6 +302,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				ParentRef            string          `json:"parent_ref"`
 				LLMProfileID         json.RawMessage `json:"llm_profile_id"`
 				TimeoutSeconds       int             `json:"timeout_seconds"`
+				NoResultSeconds      int             `json:"no_result_seconds"`
+				NoResultMinFindings  int             `json:"no_result_min_findings"`
+				NoResultMinSeverity  string          `json:"no_result_min_severity"`
 				PlanHeartbeatSeconds int             `json:"plan_heartbeat_seconds"`
 				SeedFirstIntent      *bool           `json:"seed_first_intent"` // 省略/null=默认开启；显式 false 才走先规划再执行
 				StandingIntel        bool            `json:"standing_intel"`
@@ -508,6 +514,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				CopyFindingChain:     a.FindingID > 0,
 				LLMProfileIDs:        llmIDs,
 				TimeoutSeconds:       a.TimeoutSeconds,
+				NoResultSeconds:      a.NoResultSeconds,
+				NoResultMinFindings:  a.NoResultMinFindings,
+				NoResultMinSeverity:  a.NoResultMinSeverity,
 				PlanHeartbeatSeconds: a.PlanHeartbeatSeconds,
 				// 【增强·P-ORCH·S8】起
 				PreAgent:      a.PreAgent,    // 一次性透传（不落 tasks 列；01 册 S10 seedFirstIntent 消费）

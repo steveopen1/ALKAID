@@ -62,9 +62,9 @@ function NotificationMenu() {
     let alive = true;
     const load = () =>
       api
-        .interceptPending()
-        .then((list) => {
-          if (alive) setPending(Array.isArray(list) ? list.length : 0);
+        .interceptPendingSummary()
+        .then((summary) => {
+          if (alive) setPending(summary.count);
         })
         .catch(() => {
           // 失败保留上一次计数。

@@ -67,6 +67,7 @@ import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { InterceptTab } from "./_tabs/intercept-tab";
 import { EfficiencyTab } from "./_tabs/efficiency-tab";
+import { FilesTab } from "./_tabs/files-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
 import { PolicyViewTab } from "./_tabs/policy-view-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
@@ -126,6 +127,7 @@ const TAB_GROUPS: { label: string; tabs: TaskTab[] }[] = [
       { value: "intelligence", label: "情报" },
       { value: "traffic", label: "流量" },
       { value: "assets", label: "资产" },
+      { value: "files", label: "文件" },
       { value: "coverage", label: "覆盖图" },
       { value: "intercept", label: "拦截审批" },
     ],
@@ -349,20 +351,32 @@ function TaskDetailInner() {
   React.useEffect(() => {
     if (!id || gone) return;
     let alive = true;
-    const load = () =>
+    let inFlight = false;
+    const load = () => {
+      if (inFlight || document.hidden) return;
+      inFlight = true;
       api
-        .interceptTaskPage(id, 1, 1, { status: "pending" })
-        .then((page) => {
-          if (alive) setInterceptPendingCount(page.total);
+        .interceptPendingSummary(id)
+        .then((summary) => {
+          if (alive) setInterceptPendingCount(summary.count);
         })
         .catch(() => {
-          // Polling is best-effort; the next interval retries automatically.
+          // 轮询尽力而为，下一轮自动重试。
+        })
+        .finally(() => {
+          inFlight = false;
         });
-    void load();
+    };
+    load();
     const t = setInterval(load, 5000);
+    const onVisible = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [id, gone]);
 
@@ -719,7 +733,11 @@ function TaskDetailInner() {
           </code>
           <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
           <TaskLLMControl task={task} profiles={profiles} onUpdated={load} />
-          <StatusBadge domain={terminal ? "task" : "engine"} value={terminal ? task.status : engineMode} dot />
+          <StatusBadge
+            domain={terminal ? "task" : "engine"}
+            value={terminal ? (task.status === "timeout" && task.stop_reason === "no_result" ? "no_result" : task.status) : engineMode}
+            dot
+          />
           {canArchive ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>{archiveTrigger}</AlertDialogTrigger>
@@ -896,6 +914,9 @@ function TaskDetailInner() {
           ) : (
             <CoverageGraphTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
           )}
+        </TabsContent>
+        <TabsContent value="files" className="mt-0">
+          <FilesTab task={task} active={tab === "files"} />
         </TabsContent>
         <TabsContent value="intercept" className="mt-0">
           <InterceptTab taskId={id} />

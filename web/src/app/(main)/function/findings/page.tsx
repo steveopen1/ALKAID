@@ -452,6 +452,20 @@ export default function FindingsPage() {
     }
   }
 
+  const statsQuery = React.useCallback(
+    () => ({
+      severity,
+      status,
+      vulnclass,
+      task,
+      query,
+      sort,
+      ...dateRange,
+      assetScope: view === "asset" ? (assetScope ?? undefined) : undefined,
+    }),
+    [severity, status, vulnclass, task, query, sort, dateRange, view, assetScope],
+  );
+
   const flatRequest = React.useRef(0);
   const assetTreeRequest = React.useRef(0);
   const groupRequests = React.useRef<Record<string, number>>({});
@@ -779,7 +793,7 @@ export default function FindingsPage() {
     let alive = true;
     const load = () => {
       api
-        .findingStats()
+        .findingStats(statsQuery())
         .then((s) => {
           if (alive) {
             setStats(s);
@@ -796,7 +810,7 @@ export default function FindingsPage() {
       alive = false;
       runStatsPoll(null);
     };
-  }, [runStatsPoll]);
+  }, [runStatsPoll, statsQuery]);
 
   React.useEffect(() => {
     if (!statsLoaded) return;
@@ -821,7 +835,7 @@ export default function FindingsPage() {
         toast.success(`已标记为「${statusMeta("finding", next).label}」`);
         // refresh stat cards (pending count) and drop the row if it no longer matches the status filter
         api
-          .findingStats()
+          .findingStats(statsQuery())
           .then(setStats)
           .catch(() => {
             // The row update remains valid even if the aggregate refresh fails.
@@ -859,7 +873,7 @@ export default function FindingsPage() {
         setEdit(null);
         return;
       }
-      setEdit({ name: f.name ?? "", vulnclass: f.vulnclass, severity: f.severity });
+      setEdit({ name: f.name ?? "", vulnclass: f.vulnclass, severity: f.severity, remark: f.remark ?? "" });
       if (!f.finding_id || reports[key]) return;
       const fid = f.finding_id;
       setReports((r) => ({ ...r, [key]: { status: "loading", text: "" } }));
@@ -881,17 +895,24 @@ export default function FindingsPage() {
           name: edit.name.trim(),
           vulnclass: edit.vulnclass.trim(),
           severity: edit.severity,
+          remark: edit.remark.trim(),
         });
         setFindings((cur) =>
           cur.map((x) =>
             isSameFinding(x, f)
-              ? { ...x, name: updated.name, vulnclass: updated.vulnclass, severity: updated.severity }
+              ? {
+                  ...x,
+                  name: updated.name,
+                  vulnclass: updated.vulnclass,
+                  severity: updated.severity,
+                  remark: updated.remark,
+                }
               : x,
           ),
         );
         toast.success("已保存");
         api
-          .findingStats()
+          .findingStats(statsQuery())
           .then(setStats)
           .catch(() => {
             // The edit remains valid even if the aggregate refresh fails.
@@ -924,7 +945,7 @@ export default function FindingsPage() {
         setExpanded((cur) => (cur === rowKey ? null : cur));
         toast.success("已删除漏洞");
         api
-          .findingStats()
+          .findingStats(statsQuery())
           .then(setStats)
           .catch(() => {
             // The deletion remains valid even if the aggregate refresh fails.

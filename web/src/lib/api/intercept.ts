@@ -51,6 +51,10 @@ export const interceptApi = {
     get<{ pending: InterceptPending[] }>(
       `/intercept/pending${taskId ? `?task_id=${encodeURIComponent(taskId)}` : ""}`,
     ).then((r) => arr(r.pending)),
+  interceptPendingSummary: (taskId?: string) =>
+    get<import("@/lib/types").InterceptPendingSummary>(
+      `/intercept/pending/summary${taskId ? `?task_id=${encodeURIComponent(taskId)}` : ""}`,
+    ),
   interceptGetOne: (id: number) => get<InterceptPending>(`/intercept/pending/${id}`),
   interceptDecide: (id: number, decision: "allowed" | "denied") =>
     post<{ ok: boolean }>(`/intercept/pending/${id}/decide`, { decision }),

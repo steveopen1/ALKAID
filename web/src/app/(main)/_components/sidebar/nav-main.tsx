@@ -225,8 +225,8 @@ function InterceptPendingBadge() {
     let live = true;
     async function poll() {
       try {
-        const list = await api.interceptPending();
-        if (live) setCount(list.length);
+        const summary = await api.interceptPendingSummary();
+        if (live) setCount(summary.count);
       } catch {
         /* ignore */
       }
@@ -253,8 +253,8 @@ function SubItemPendingBadge() {
     let live = true;
     async function poll() {
       try {
-        const list = await api.interceptPending();
-        if (live) setCount(list.length);
+        const summary = await api.interceptPendingSummary();
+        if (live) setCount(summary.count);
       } catch {
         /* ignore */
       }

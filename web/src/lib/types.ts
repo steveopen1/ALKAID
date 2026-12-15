@@ -11,6 +11,7 @@ export type EngineMode = "exploring" | "paused" | "stalled" | "idle";
 
 // Keep these limits aligned with db.MaxTaskRemarkRunes and db.MaxTaskWorkerCount.
 export const MAX_TASK_REMARK_RUNES = 2000;
+export const MAX_FINDING_REMARK_RUNES = 2000;
 export const MAX_TASK_WORKER_COUNT = 50;
 
 // Parse the optional worker-count input without silently changing invalid values.
@@ -81,6 +82,10 @@ export interface Task {
   asset_mode?: string; // 【增强·P-REVIEW·D12】资产图模式标签（m04039：pentest/vuln_research/code_audit）
   standing_intel?: boolean; // 信息收集常驻：始终保持 1 条常驻意图在队列，占 1 个 worker 槽位
   standing_agent?: string; // 常驻意图执行器 executor_key；空/缺省=内置 recon agent
+  no_result_seconds?: number; // 无成果止损：累计实际运行秒数后检查一次；0=关闭
+  no_result_min_findings?: number; // 最低独立漏洞数
+  no_result_min_severity?: string; // 计数的最低漏洞等级；空=不限
+  stop_reason?: string; // timeout 终态原因：no_result=无成果止损
   // 【增强·P-INTENT·U5】止
 }
 
@@ -466,6 +471,21 @@ export interface WorkspaceEntry {
   size: number;
   mtime: number; // unix millis
 }
+export interface TaskFileEntry extends WorkspaceEntry {
+  symlink: boolean;
+  intent_id?: number;
+  intent_title?: string;
+  intent_state?: string;
+}
+export interface TaskFileListing {
+  path: string;
+  entries: TaskFileEntry[];
+  total: number;
+  size: number;
+  truncated: boolean;
+  missing: boolean;
+}
+
 export interface WorkspaceListing {
   path: string;
   entries: WorkspaceEntry[];
@@ -736,6 +756,7 @@ export interface Finding {
   status: FindingStatus;
   summary: string;
   evidence: string;
+  remark?: string; // 人工备注
   report?: string; // 详细报告(Markdown);仅详情接口返回,列表为空
   report_conversation_id?: number;
   intent_id?: string;
@@ -1839,6 +1860,11 @@ export interface InterceptRuleStat {
   pending: number;
   timedout: number;
   last_at: string;
+}
+
+export interface InterceptPendingSummary {
+  count: number;
+  agent_names?: string[];
 }
 
 export interface InterceptPending {

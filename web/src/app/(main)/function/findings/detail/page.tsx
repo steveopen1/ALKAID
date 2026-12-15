@@ -44,6 +44,7 @@ import { statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
 import { vulnClassLabel } from "@/lib/vulnclass";
 
+import { FindingEditDialog } from "./finding-edit-dialog";
 import { FindingLineageView } from "./lineage";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -85,6 +86,7 @@ function FindingDetailInner() {
   const contextTaskId = searchParams.get("context_task") ?? "";
   const backHref = contextTaskId ? `/function/tasks/detail?id=${contextTaskId}&tab=findings` : "/function/findings";
   const [finding, setFinding] = React.useState<Finding | null>(null);
+  const [editOpen, setEditOpen] = React.useState(false);
   const [forensicsOpen, setForensicsOpen] = React.useState(false);
   // 只用于按钮文案（有缓存 = 查看攻击链路）；实际数据由抽屉自己拉。
   const [forensicsReady, setForensicsReady] = React.useState(false);
@@ -266,6 +268,11 @@ function FindingDetailInner() {
             <Separator orientation="vertical" className="mx-1 h-4" />
             <StatusBadge domain="severity" value={finding.severity} dot />
             <StatusBadge domain="finding" value={finding.status} dot />
+            {!finding.inherited ? (
+              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} title="编辑漏洞内容与备注">
+                编辑
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               size="sm"
@@ -325,6 +332,20 @@ function FindingDetailInner() {
             <div className="grid gap-4 lg:grid-cols-3">
               {/* 左栏 */}
               <div className="flex flex-col gap-4 lg:col-span-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm">备注</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {finding.remark ? (
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{finding.remark}</p>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">
+                        {finding.inherited ? "（暂无备注）" : "暂无备注；点击右上角「编辑」可添加人工备注。"}
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-sm">摘要</CardTitle>
@@ -560,6 +581,15 @@ function FindingDetailInner() {
           </TabsContent>
         </div>
       </Tabs>
+      <FindingEditDialog
+        finding={finding}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        onSaved={(updated) => {
+          setFinding(updated);
+          toast.success("已保存");
+        }}
+      />
       <FindingForensicsPanel findingId={finding.id} open={forensicsOpen} onOpenChange={setForensicsOpen} />
       <FindingAutoChat findingId={finding.id} findingTitle={title} open={autoChatOpen} onOpenChange={setAutoChatOpen} />
       <FindingAutoChat

@@ -21,6 +21,7 @@ import {
   FolderOpenIcon,
   RotateCcwIcon,
   ShieldAlertIcon,
+  StickyNoteIcon,
   Trash2Icon,
 } from "lucide-react";
 
@@ -50,6 +51,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { cleanFindingText, cleanFindingTitle } from "@/lib/finding-text";
 import { statusMeta } from "@/lib/status";
 import { VULN_CLASS_LABELS, VULN_CLASS_OPTIONS, vulnClassLabel } from "@/lib/vulnclass";
@@ -87,6 +89,7 @@ export interface FindingEdit {
   name: string;
   vulnclass: string;
   severity: Severity;
+  remark: string;
 }
 
 export type FindingReport = { status: "loading" | "done" | "error"; text: string };
@@ -274,6 +277,7 @@ export function FindingsTable({
             (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类");
           // 标题已经用了摘要时不再在下面重复一遍。
           const summaryLine = f.name ? cleanFindingText(f.summary) : "";
+          const remarkLine = f.remark ? cleanFindingText(f.remark) : "";
           const rowKey = findingRowKey(f);
           const open = expandedKey === rowKey;
           const retest = f.finding_id ? activeRetests[f.finding_id] : undefined;
@@ -332,6 +336,15 @@ export function FindingsTable({
                       )}
                     </div>
                     {summaryLine ? <span className="truncate text-muted-foreground text-xs">{summaryLine}</span> : null}
+                    {remarkLine ? (
+                      <span
+                        className="inline-flex min-w-0 items-center gap-1 truncate text-amber-700 text-xs dark:text-amber-400"
+                        title={remarkLine}
+                      >
+                        <StickyNoteIcon className="size-3 shrink-0" />
+                        <span className="truncate">{remarkLine}</span>
+                      </span>
+                    ) : null}
                     {matchedIds && !matchedIds.includes(Number(f.finding_id)) ? (
                       <Badge variant="outline" className="w-fit">
                         未命中当前筛选
@@ -494,6 +507,15 @@ export function FindingsTable({
                                 ))}
                               </SelectContent>
                             </Select>
+                          </div>
+                          <div className="flex min-w-[16rem] flex-[2] flex-col gap-1">
+                            <Label className="text-xs text-muted-foreground">备注</Label>
+                            <Textarea
+                              rows={2}
+                              value={edit.remark}
+                              onChange={(e) => onEditChange((s) => (s ? { ...s, remark: e.target.value } : s))}
+                              placeholder="人工备注（可选）"
+                            />
                           </div>
                           <Button size="sm" disabled={saving} onClick={() => onSave(f)}>
                             {saving ? "保存中…" : "保存"}

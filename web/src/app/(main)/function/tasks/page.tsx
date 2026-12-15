@@ -1560,7 +1560,11 @@ const TaskRow = React.memo(function TaskRow({
         {task.goal}
       </TableCell>
       <TableCell className={cn(!visibleColumns.status && "hidden")}>
-        <StatusBadge domain="task" value={task.status} dot />
+        <StatusBadge
+          domain="task"
+          value={task.status === "timeout" && task.stop_reason === "no_result" ? "no_result" : task.status}
+          dot
+        />
       </TableCell>
       <TableCell
         className={cn("text-muted-foreground text-center text-xs tabular-nums", !visibleColumns.progress && "hidden")}
@@ -3774,6 +3778,10 @@ function CreateTaskSheet({
   const [llmProfileIDs, setLLMProfileIDs] = React.useState<string[]>([]);
   const [creating, setCreating] = React.useState(false);
   const [timeoutMin, setTimeoutMin] = React.useState(""); // 任务级超时(分钟);空/0 = 不限时
+  const [noResultEnabled, setNoResultEnabled] = React.useState(false); // 无成果止损开关
+  const [noResultMin, setNoResultMin] = React.useState("60"); // 累计实际运行分钟数
+  const [noResultMinFindings, setNoResultMinFindings] = React.useState("1"); // 最低独立漏洞数
+  const [noResultMinSeverity, setNoResultMinSeverity] = React.useState(""); // 计数的最低等级；空=不限
   const [heartbeatMin, setHeartbeatMin] = React.useState("1"); // planner 心跳(分钟);默认1(=60s),可设 0.25–60
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(true); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认开启（省掉一次规划往返），可取消勾选走标准先规划再执行
   const [standingIntel, setStandingIntel] = React.useState(false); // 信息收集常驻：额外下发 1 条常驻意图（占 worker 槽位、跑完自动重排、有次数上限）
@@ -3866,6 +3874,7 @@ function CreateTaskSheet({
     setCreating(true);
     try {
       const timeoutSec = Math.max(0, Math.floor(Number(timeoutMin) || 0)) * 60;
+      const noResultSec = noResultEnabled ? Math.max(60, Math.floor(Number(noResultMin) || 0) * 60) : 0;
       // 心跳(分钟) → 秒，夹到后端归一区间 15–3600s；留空/0 交给后端取默认 60s。
       const hbMin = Number(heartbeatMin);
       const heartbeatSec = heartbeatMin.trim() === "" || !Number.isFinite(hbMin) || hbMin <= 0
@@ -3882,6 +3891,9 @@ function CreateTaskSheet({
         sourceTaskIds: sourceTaskIDs,
         companyIds: companyIDs,
         timeoutSeconds: timeoutSec,
+        noResultSeconds: noResultSec,
+        noResultMinFindings: Math.max(1, Math.floor(Number(noResultMinFindings) || 1)),
+        noResultMinSeverity: noResultMinSeverity,
         seedFirstIntent,
         standingIntel,
         standingAgent,
@@ -4192,6 +4204,59 @@ function CreateTaskSheet({
                   />
                   <p className="text-muted-foreground text-xs">
                     到点后触发优雅收尾（各 agent 写回 + planner 终局判定），任务进入 timeout 终态。
+                  </p>
+                </div>
+                <div className="grid gap-3">
+                  <div className="flex items-center gap-3">
+                    <Switch id="no-result-enabled" checked={noResultEnabled} onCheckedChange={setNoResultEnabled} />
+                    <Label htmlFor="no-result-enabled">无成果止损</Label>
+                  </div>
+                  {noResultEnabled && (
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="grid gap-2">
+                        <Label htmlFor="no-result-min">运行满（分钟）</Label>
+                        <Input
+                          id="no-result-min"
+                          type="number"
+                          min={1}
+                          className="w-full"
+                          value={noResultMin}
+                          onChange={(e) => setNoResultMin(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="no-result-findings">最低漏洞数</Label>
+                        <Input
+                          id="no-result-findings"
+                          type="number"
+                          min={1}
+                          className="w-full"
+                          value={noResultMinFindings}
+                          onChange={(e) => setNoResultMinFindings(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="no-result-severity">最低等级</Label>
+                        <Select
+                          value={noResultMinSeverity || "any"}
+                          onValueChange={(v) => setNoResultMinSeverity(v === "any" ? "" : v)}
+                        >
+                          <SelectTrigger id="no-result-severity" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="any">不限</SelectItem>
+                            <SelectItem value="low">低危及以上</SelectItem>
+                            <SelectItem value="medium">中危及以上</SelectItem>
+                            <SelectItem value="high">高危及以上</SelectItem>
+                            <SelectItem value="critical">仅严重</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-muted-foreground text-xs">
+                    按实际运行时长（暂停、排队不计）只检查一次：达标漏洞不足时自动收尾并标记「无成果停止」。误报不计入。
                   </p>
                 </div>
                 <div className="grid gap-2">

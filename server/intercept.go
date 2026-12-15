@@ -333,6 +333,29 @@ func (s *Server) interceptListPending(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"pending": pending})
 }
 
+func (s *Server) interceptPendingSummary(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	taskID := strings.TrimSpace(r.URL.Query().Get("task_id"))
+	if taskID == "" {
+		count, err := pg.CountPendingIntercepts()
+		if err != nil {
+			writeErrRedacted(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, 200, map[string]any{"count": count})
+		return
+	}
+	summary, err := pg.TaskPendingInterceptSummary(taskID)
+	if err != nil {
+		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, summary)
+}
+
 func (s *Server) interceptGetOne(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {

@@ -46,52 +46,56 @@ func rawString(raw json.RawMessage) string {
 type TaskDTO struct {
 	DistinctFindings *db.FindingDistinctStats `json:"distinct_findings,omitempty"`
 
-	ID                 string             `json:"id"`
-	ExplorationID      int64              `json:"exploration_id"`
-	Name               string             `json:"name"` // 可选任务名称;空=未命名
-	Remark             string             `json:"remark"`
-	CategoryID         *int64             `json:"category_id,omitempty"`
-	CategoryName       string             `json:"category_name,omitempty"`
-	CategoryNKey       string             `json:"category_nkey,omitempty"`
-	Pinned             bool               `json:"pinned"`
-	PinnedAt           string             `json:"pinned_at,omitempty"`
-	Description        string             `json:"description"`
-	Goal               string             `json:"goal"`
-	Status             string             `json:"status"` // created | running | paused | done | failed
-	CreatedAt          string             `json:"created_at"`
-	CreatedUnix        int64              `json:"created_unix"`
-	CompletedAt        string             `json:"completed_at"`       // RFC3339 finish time (done/failed); "" if unfinished
-	CompletedUnix      int64              `json:"completed_unix"`     // completed_at as unix seconds (0 if unfinished)
-	LastActivity       int64              `json:"last_activity_unix"` // unix seconds of the last activity (0 if none)
-	RunSeconds         int64              `json:"run_seconds"`
-	ActiveRunSeconds   int64              `json:"active_run_seconds"`
-	RunSegmentStarted  int64              `json:"run_segment_started_unix"`
-	Paused             bool               `json:"paused"`
-	PauseReason        string             `json:"pause_reason,omitempty"`
-	Reconnect          *ProxyReconnectDTO `json:"reconnect,omitempty"`
-	Queued             bool               `json:"queued"`
-	Tokens             TokenTotalDTO      `json:"tokens"` // whole-task token consumption
-	GoalsTotal         int                `json:"goals_total"`
-	GoalsMet           int                `json:"goals_met"`
-	InFlight           int                `json:"in_flight"`                // 运行中 Worker 数（state=running 的意图）
-	Findings           FindingSeverityDTO `json:"findings"`                 // 该任务已登记的漏洞数（findings 表，按严重度分档）
-	LLMProfileID       *int64             `json:"llm_profile_id,omitempty"` // LLM profile used for this task; nil = default
-	LLMProfileIDs      []int64            `json:"llm_profile_ids"`
-	ActiveLLMProfileID *int64             `json:"active_llm_profile_id,omitempty"`
-	LLMFailoverState   string             `json:"llm_failover_state"`
-	LLMFailoverReason  string             `json:"llm_failover_reason,omitempty"`
-	SourceTaskIDs      []string           `json:"source_task_ids"`
-	ArchiveBlockedBy   string             `json:"archive_blocked_by_task_id,omitempty"`
-	CompanyIDs         []int64            `json:"company_ids"`
-	CoverageEnabled    bool               `json:"coverage_enabled"`         // 资产覆盖度功能开关(创建时定)
-	ReviewAuto         bool               `json:"review_auto"`              // 【增强·P-REVIEW·D2b】自动审核开关（审核面板 Switch 读写）
-	ReviewEnabled      bool               `json:"review_enabled"`           // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
-	AssetMode          string             `json:"asset_mode"`               // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
-	StandingIntel      bool               `json:"standing_intel"`           // 信息收集常驻开关（占 worker 槽位）
-	ScopeEnforcement   bool               `json:"scope_enforcement"`        // 授权范围校验开关（默认开；false=本任务跳过范围拦截）
-	StandingAgent      string             `json:"standing_agent,omitempty"` // 常驻意图执行器 executor_key（空=内置 recon）
-	ShareGlobalAssets  bool               `json:"share_global_assets"`
-	WorkerCount        int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
+	ID                  string             `json:"id"`
+	ExplorationID       int64              `json:"exploration_id"`
+	Name                string             `json:"name"` // 可选任务名称;空=未命名
+	Remark              string             `json:"remark"`
+	CategoryID          *int64             `json:"category_id,omitempty"`
+	CategoryName        string             `json:"category_name,omitempty"`
+	CategoryNKey        string             `json:"category_nkey,omitempty"`
+	Pinned              bool               `json:"pinned"`
+	PinnedAt            string             `json:"pinned_at,omitempty"`
+	Description         string             `json:"description"`
+	Goal                string             `json:"goal"`
+	Status              string             `json:"status"` // created | running | paused | done | failed
+	CreatedAt           string             `json:"created_at"`
+	CreatedUnix         int64              `json:"created_unix"`
+	CompletedAt         string             `json:"completed_at"`       // RFC3339 finish time (done/failed); "" if unfinished
+	CompletedUnix       int64              `json:"completed_unix"`     // completed_at as unix seconds (0 if unfinished)
+	LastActivity        int64              `json:"last_activity_unix"` // unix seconds of the last activity (0 if none)
+	RunSeconds          int64              `json:"run_seconds"`
+	ActiveRunSeconds    int64              `json:"active_run_seconds"`
+	RunSegmentStarted   int64              `json:"run_segment_started_unix"`
+	Paused              bool               `json:"paused"`
+	PauseReason         string             `json:"pause_reason,omitempty"`
+	Reconnect           *ProxyReconnectDTO `json:"reconnect,omitempty"`
+	Queued              bool               `json:"queued"`
+	Tokens              TokenTotalDTO      `json:"tokens"` // whole-task token consumption
+	GoalsTotal          int                `json:"goals_total"`
+	GoalsMet            int                `json:"goals_met"`
+	InFlight            int                `json:"in_flight"`                // 运行中 Worker 数（state=running 的意图）
+	Findings            FindingSeverityDTO `json:"findings"`                 // 该任务已登记的漏洞数（findings 表，按严重度分档）
+	LLMProfileID        *int64             `json:"llm_profile_id,omitempty"` // LLM profile used for this task; nil = default
+	LLMProfileIDs       []int64            `json:"llm_profile_ids"`
+	ActiveLLMProfileID  *int64             `json:"active_llm_profile_id,omitempty"`
+	LLMFailoverState    string             `json:"llm_failover_state"`
+	LLMFailoverReason   string             `json:"llm_failover_reason,omitempty"`
+	SourceTaskIDs       []string           `json:"source_task_ids"`
+	ArchiveBlockedBy    string             `json:"archive_blocked_by_task_id,omitempty"`
+	CompanyIDs          []int64            `json:"company_ids"`
+	CoverageEnabled     bool               `json:"coverage_enabled"`  // 资产覆盖度功能开关(创建时定)
+	ReviewAuto          bool               `json:"review_auto"`       // 【增强·P-REVIEW·D2b】自动审核开关（审核面板 Switch 读写）
+	ReviewEnabled       bool               `json:"review_enabled"`    // 【增强·P-REVIEW·D2c】任务级审核总开关（m03934）
+	AssetMode           string             `json:"asset_mode"`        // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
+	StandingIntel       bool               `json:"standing_intel"`    // 信息收集常驻开关（占 worker 槽位）
+	ScopeEnforcement    bool               `json:"scope_enforcement"` // 授权范围校验开关（默认开；false=本任务跳过范围拦截）
+	NoResultSeconds     int                `json:"no_result_seconds"`
+	NoResultMinFindings int                `json:"no_result_min_findings"`
+	NoResultMinSeverity string             `json:"no_result_min_severity"`
+	StopReason          string             `json:"stop_reason"`
+	StandingAgent       string             `json:"standing_agent,omitempty"` // 常驻意图执行器 executor_key（空=内置 recon）
+	ShareGlobalAssets   bool               `json:"share_global_assets"`
+	WorkerCount         int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
 	// PlanHeartbeatSeconds 是**实际生效**的 planner 心跳间隔（秒）：DB 层读出口已归一，
 	// 所以这里不会是 0/300 这类历史值，前端可直接展示，不必再猜默认。
 	PlanHeartbeatSeconds int `json:"plan_heartbeat_seconds"`
@@ -196,6 +200,10 @@ func taskDTO(t *Task, status string) TaskDTO {
 		ReviewEnabled:        t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
 		AssetMode:            t.AssetMode,     // 【增强·P-REVIEW·D12】
 		StandingIntel:        t.StandingIntel, // 信息收集常驻
+		NoResultSeconds:      t.NoResultSeconds,
+		NoResultMinFindings:  t.NoResultMinFindings,
+		NoResultMinSeverity:  t.NoResultMinSeverity,
+		StopReason:           t.StopReason,
 		ScopeEnforcement:     t.ScopeEnforcement,
 		StandingAgent:        t.StandingAgent,
 		PlanHeartbeatSeconds: t.PlanHeartbeatSeconds,
@@ -445,6 +453,7 @@ type FindingDTO struct {
 	Status               string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
 	Summary              string `json:"summary"`
 	Evidence             string `json:"evidence"`
+	Remark               string `json:"remark,omitempty"` // 人工备注
 	Report               string `json:"report,omitempty"` // 详细报告(Markdown);仅详情接口返回,列表为空
 	ReportConversationID *int64 `json:"report_conversation_id,omitempty"`
 
@@ -547,6 +556,8 @@ func findingDTOsForOwner(taskID, taskName, description string, in []*db.Node, me
 		if m, ok := meta[n.ID]; ok {
 			d.FindingID = i64s(m.ID)
 			d.Status = m.Status
+			d.Remark = m.Remark
+			d.Evidence = m.Evidence
 			d.TrafficCount = m.TrafficCount
 			d.Assets = findingAssetDTOs(m.AssetIDs, assets)
 		}
@@ -586,6 +597,7 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		Status:               status,
 		Summary:              f.Summary,
 		Evidence:             f.Evidence,
+		Remark:               f.Remark,
 		Report:               f.Report,
 		ReportConversationID: f.ReportConversationID,
 		TS:                   rfc3339(f.CreatedAt),
