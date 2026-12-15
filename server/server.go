@@ -1518,6 +1518,7 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	dtos := make([]TaskDTO, 0, len(list))
 	for _, t := range list {
 		dto := taskDTO(t, s.resolvedTaskStatus(t))
+		dto.WorkerActualCount, dto.WorkerTargetCount = s.engine.WorkerCounts(t)
 		applyTaskArchiveBlocker(&dto, archiveBlockers)
 		metric := metrics[t.ExpID]
 		dto.Tokens = tokenTotalDTO(metric.Tokens)
@@ -2563,6 +2564,7 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
+	dto.WorkerActualCount, dto.WorkerTargetCount = s.engine.WorkerCounts(t)
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
 	applyTaskArchiveBlocker(&dto, archiveBlockers)
 	// Tokens 必须与 listTasks 同源同口径（TaskListMetricsAll → kind='result' 的活动行聚合）。
@@ -4736,10 +4738,6 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	// synchronizes workers to its total. An empty list clears pools; when workers
 	// is also present it sets the legacy count for the newly restored legacy mode.
 	if req.WorkerPools != nil {
-		if len(*req.WorkerPools) == 0 && req.Workers != nil && *req.Workers <= 0 {
-			writeErr(w, 400, "workers 必须 >0")
-			return
-		}
 		legacyWorkers := []int(nil)
 		if req.Workers != nil {
 			legacyWorkers = []int{*req.Workers}

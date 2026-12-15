@@ -38,6 +38,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		StandingIntel         *bool   `json:"standing_intel"`          // 信息收集常驻开关（占 worker 槽位）
 		StandingAgent         *string `json:"standing_agent"`          // 常驻意图执行器 executor_key（''=内置 recon）
 		ScopeEnforcement      *bool   `json:"scope_enforcement"`       // 授权范围校验开关（默认开）
+		WorkerCount           *int    `json:"worker_count"`            // 任务级 Worker 并发（0=跟随全局，1..50）
 	}
 	if err := decode(r, &request); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -48,8 +49,12 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil && request.StandingAgent == nil && request.ScopeEnforcement == nil {
-		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval、standing_intel、standing_agent 或 scope_enforcement")
+	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil && request.StandingAgent == nil && request.ScopeEnforcement == nil && request.WorkerCount == nil {
+		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval、standing_intel、standing_agent、scope_enforcement 或 worker_count")
+		return
+	}
+	if request.WorkerCount != nil && (*request.WorkerCount < 0 || *request.WorkerCount > db.MaxTaskWorkerCount) {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("worker_count 必须在 0 到 %d 之间", db.MaxTaskWorkerCount))
 		return
 	}
 	if request.Name != nil {
@@ -124,7 +129,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		request.StandingAgent = &trimmed
 	}
-	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel, StandingAgent: request.StandingAgent, ScopeEnforcement: request.ScopeEnforcement})
+	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel, StandingAgent: request.StandingAgent, ScopeEnforcement: request.ScopeEnforcement, WorkerCount: request.WorkerCount})
 	if err != nil {
 		writeErrRedacted(w, http.StatusInternalServerError, err.Error())
 		return
@@ -152,5 +157,10 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 			task.Notify()
 		}
 	}
-	writeJSON(w, http.StatusOK, taskDTO(task, s.resolvedTaskStatus(task)))
+	if request.WorkerCount != nil {
+		s.engine.ReconcileWorkers(task)
+	}
+	dto := taskDTO(task, s.resolvedTaskStatus(task))
+	dto.WorkerActualCount, dto.WorkerTargetCount = s.engine.WorkerCounts(task)
+	writeJSON(w, http.StatusOK, dto)
 }

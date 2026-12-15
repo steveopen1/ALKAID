@@ -261,6 +261,9 @@ func normalizeWorkerCount(n int) int {
 }
 
 func validateWorkerCount(n int) error {
+	if n < 0 {
+		return fmt.Errorf("Worker 运行数量不能为负数")
+	}
 	if n > MaxTaskWorkerCount {
 		return fmt.Errorf("Worker 运行数量最多 %d", MaxTaskWorkerCount)
 	}
@@ -675,11 +678,18 @@ type TaskPatch struct {
 	StandingAgent *string
 	// ScopeEnforcement 任务级授权范围校验开关（PATCH /api/tasks/{id} 翻它）。
 	ScopeEnforcement *bool
+	// WorkerCount 任务级 Worker 并发数（0=跟随全局，上限 MaxTaskWorkerCount）。
+	WorkerCount *int
 }
 
 // UpdateTask applies a partial metadata/visibility mutation and returns the updated row.
 // Re-pinning an already pinned task preserves its original position.
 func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
+	if patch.WorkerCount != nil {
+		if err := validateWorkerCount(*patch.WorkerCount); err != nil {
+			return nil, err
+		}
+	}
 	// 指针参数不能直接交给驱动：*string 会被当成 unsupported 类型塞进占位符，
 	// PG 侧报 "syntax error at or near )"（实测）。先解引用成值再传。
 	standingAgent := ""
@@ -700,9 +710,10 @@ func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	standing_intel = CASE WHEN $14::boolean THEN $15 ELSE standing_intel END,
 	standing_agent = CASE WHEN $16::boolean THEN $17 ELSE standing_agent END,
 	scope_enforcement = CASE WHEN $18::boolean THEN $19 ELSE scope_enforcement END,
+	worker_count = COALESCE($20::integer, worker_count),
 	share_global_assets = COALESCE($7::boolean, share_global_assets)
 WHERE id=$1 AND deleted_at IS NULL
-RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval, patch.StandingIntel != nil, patch.StandingIntel, patch.StandingAgent != nil, standingAgent, patch.ScopeEnforcement != nil, patch.ScopeEnforcement))
+RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval, patch.StandingIntel != nil, patch.StandingIntel, patch.StandingAgent != nil, standingAgent, patch.ScopeEnforcement != nil, patch.ScopeEnforcement, patch.WorkerCount))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

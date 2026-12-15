@@ -30,7 +30,9 @@ export interface Task {
   distinct_findings?: FindingDistinctStats;
   id: string;
   remark?: string;
-  worker_count?: number; // 本任务 Worker 数;0/缺省=用全局默认;1~16=任务级专属池
+  worker_count?: number; // 本任务 Worker 数;0/缺省=用全局默认;1~50=任务级专属池
+  worker_actual_count?: number; // 存活 worker 循环数（含等待收尾的）
+  worker_target_count?: number; // 目标 worker 槽位数
   plan_heartbeat_seconds?: number; // 实际生效的 planner 心跳间隔(秒)；后端已归一，恒 >=15
   name?: string; // 可选任务名称;空/缺省=未命名,展示时回退到描述
   category_id?: number;

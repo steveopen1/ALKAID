@@ -43,6 +43,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Popover,
   PopoverContent,
@@ -58,6 +60,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/api/http";
 import { defaultTabFor } from "@/lib/task-detail-tab";
+import { MAX_TASK_WORKER_COUNT, parseWorkerCountInput } from "@/lib/types";
 import type { LLMProfile, Task, TaskTimer } from "@/lib/types";
 import { cn, fmtDuration } from "@/lib/utils";
 
@@ -278,6 +281,87 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function TaskWorkerControl({ task, onUpdated }: { task: Task; onUpdated: (task: Task) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [draft, setDraft] = React.useState(String(task.worker_count ?? 0));
+  const [saving, setSaving] = React.useState(false);
+  const actual = task.worker_actual_count;
+  const target = task.worker_target_count;
+  const draining = actual !== undefined && target !== undefined && actual > target;
+
+  const save = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const count = parseWorkerCountInput(draft);
+    if (count === null) {
+      toast.error(`Worker 运行数量必须是 0-${MAX_TASK_WORKER_COUNT} 的整数`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await api.updateTask(task.id, { worker_count: count });
+      onUpdated(updated);
+      setOpen(false);
+      toast.success("Worker 并发已更新");
+    } catch (error) {
+      toast.error(`更新失败：${(error as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <span className="tabular-nums" title="存活 worker 循环 / 目标槽位">
+        Worker {actual ?? "—"}/{target ?? "—"}
+      </span>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next) setDraft(String(task.worker_count ?? 0));
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button size="sm" variant="outline" className="h-7 text-xs">
+            调整并发
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-[min(25rem,calc(100vw-2rem))] gap-4 p-4">
+          <PopoverHeader>
+            <PopoverTitle>调整 Worker 并发</PopoverTitle>
+            <PopoverDescription>运行中修改即时生效：新增槽位立即开跑，缩减等待当前意图完成后退出。</PopoverDescription>
+          </PopoverHeader>
+          <form onSubmit={save} className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="task-worker-count">Worker 数量（0=跟随全局，1–{MAX_TASK_WORKER_COUNT}）</Label>
+              <Input
+                id="task-worker-count"
+                type="number"
+                min={0}
+                max={MAX_TASK_WORKER_COUNT}
+                step={1}
+                value={draft}
+                disabled={saving}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </div>
+            {draining && <p className="text-xs text-amber-600">有 Worker 正在等待当前意图收尾后退出。</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)} disabled={saving}>
+                取消
+              </Button>
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving && <Spinner data-icon="inline-start" />}
+                {saving ? "保存中…" : "保存"}
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }
 
@@ -733,6 +817,13 @@ function TaskDetailInner() {
           </code>
           <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
           <TaskLLMControl task={task} profiles={profiles} onUpdated={load} />
+          <TaskWorkerControl
+            key={task.id}
+            task={task}
+            onUpdated={(updated) => {
+              setTask(updated);
+            }}
+          />
           <StatusBadge
             domain={terminal ? "task" : "engine"}
             value={terminal ? (task.status === "timeout" && task.stop_reason === "no_result" ? "no_result" : task.status) : engineMode}

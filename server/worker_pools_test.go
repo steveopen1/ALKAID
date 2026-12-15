@@ -26,6 +26,7 @@ func TestExpandWorkerSlotsLegacy(t *testing.T) {
 		{"configured", 2, 2},
 		{"zero defaults", 0, defaultWorkers},
 		{"negative defaults", -1, defaultWorkers},
+		{"oversized caps", db.MaxTaskWorkerCount + 1, db.MaxTaskWorkerCount},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			slots, err := ExpandWorkerSlots(nil, tc.count)
@@ -280,7 +281,7 @@ func TestPinnedWorkerLoopDoesNotConsultTaskRouterAndReportsFailureOnce(t *testin
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		e.workerLoop(ctx, task, WorkerSlot{Name: "work#4", ProfileID: 12})
+		e.workerLoop(ctx, task, WorkerSlot{Name: "work#4", ProfileID: 12}, &workerSlotRuntime{idleCtx: ctx})
 		close(done)
 	}()
 	time.Sleep(100 * time.Millisecond)

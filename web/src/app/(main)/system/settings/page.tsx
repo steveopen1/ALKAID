@@ -208,14 +208,14 @@ export default function SystemSettingsPage() {
         })
         .then((s) => {
           apply(s);
-          toast.success("已保存多模型 Worker 池（对之后启动的任务生效）");
+          toast.success("已保存多模型 Worker 池（跟随全局的任务实时生效）");
         })
         .catch((e) => toast.error(`保存失败：${(e as Error).message}`))
         .finally(() => setSavingWorkers(false));
       return;
     }
-    if (!Number.isInteger(n) || n <= 0) {
-      toast.error("并发数必须是大于 0 的整数");
+    if (!Number.isInteger(n) || n <= 0 || n > 50) {
+      toast.error("并发数必须是 1 到 50 的整数");
       return;
     }
     setSavingWorkers(true);
@@ -223,7 +223,7 @@ export default function SystemSettingsPage() {
       .setSettings({ workers: n, worker_pools: [] })
       .then((s) => {
         apply(s);
-        toast.success("已保存并发工作 agent 数（对之后启动的任务生效）");
+        toast.success("已保存并发工作 agent 数（跟随全局的任务实时生效）");
       })
       .catch((e) => toast.error("保存失败：" + (e as Error).message))
       .finally(() => setSavingWorkers(false));

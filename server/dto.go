@@ -95,7 +95,9 @@ type TaskDTO struct {
 	StopReason          string             `json:"stop_reason"`
 	StandingAgent       string             `json:"standing_agent,omitempty"` // 常驻意图执行器 executor_key（空=内置 recon）
 	ShareGlobalAssets   bool               `json:"share_global_assets"`
-	WorkerCount         int                `json:"worker_count"` // 本任务 Worker 数;0=用全局默认
+	WorkerCount         int                `json:"worker_count"`        // 本任务 Worker 数;0=用全局默认
+	WorkerActualCount   int                `json:"worker_actual_count"` // 存活 worker 循环数（含等待收尾的）
+	WorkerTargetCount   int                `json:"worker_target_count"` // 目标 worker 槽位数
 	// PlanHeartbeatSeconds 是**实际生效**的 planner 心跳间隔（秒）：DB 层读出口已归一，
 	// 所以这里不会是 0/300 这类历史值，前端可直接展示，不必再猜默认。
 	PlanHeartbeatSeconds int `json:"plan_heartbeat_seconds"`
@@ -195,7 +197,7 @@ func taskDTO(t *Task, status string) TaskDTO {
 		CompanyIDs:           lifecycle.CompanyIDs,
 		CoverageEnabled:      t.CoverageEnabled,
 		ShareGlobalAssets:    lifecycle.ShareGlobalAssets,
-		WorkerCount:          t.WorkerCount,
+		WorkerCount:          lifecycle.WorkerCount,
 		ReviewAuto:           t.ReviewAuto,    // 【增强·P-REVIEW·D2b】
 		ReviewEnabled:        t.ReviewEnabled, // 【增强·P-REVIEW·D2c】
 		AssetMode:            t.AssetMode,     // 【增强·P-REVIEW·D12】

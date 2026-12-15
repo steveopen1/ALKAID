@@ -308,6 +308,7 @@ export const tasksApi = {
       standing_intel?: boolean; // 信息收集常驻（占 worker 槽位；关掉会撤销排队中的常驻意图）
       standing_agent?: string; // 常驻意图执行器 executor_key（''=内置 recon）
       scope_enforcement?: boolean; // 授权范围校验开关（默认开；false=本任务跳过范围拦截）
+      worker_count?: number; // 任务级 Worker 并发（0=跟随全局，1..50）；运行中修改实时生效
     },
   ) => patch<Task>(`/tasks/${id}`, input),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),
