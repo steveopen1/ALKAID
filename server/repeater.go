@@ -343,6 +343,47 @@ func repeaterCheckURL(u *url.URL) error {
 // 那是提权/自伤。控制在最小集合，避免误伤正常的本地靶机。
 var platformOwnPorts = map[string]bool{"8787": true, "8788": true, "5432": true}
 
+// RegisterPlatformOwnPorts 把当前进程实际监听的端口纳入「永不允许被重放命中」的集合。
+//
+// 默认集合里 8787/8788 是历史默认监听端口；部署时 -addr / -proxy 可以改（本部署就因
+// 端口被占用改成了 9787/9788）。不把实际端口登记进来的话，agent 能借重放打到平台
+// 自己的 API 或录制代理 —— 那不是测试目标，是自伤。
+// 只在启动时调用一次（main），之后只读，不需要锁。
+func RegisterPlatformOwnPorts(ports ...string) {
+	for _, p := range ports {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			platformOwnPorts[p] = true
+		}
+	}
+}
+
+// PortFromListenAddr 从 ":8787" / "0.0.0.0:8787" / "127.0.0.1:8788" 里取出端口。
+func PortFromListenAddr(addr string) string {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return ""
+	}
+	if _, port, err := net.SplitHostPort(addr); err == nil {
+		return port
+	}
+	if i := strings.LastIndexByte(addr, ':'); i >= 0 && i < len(addr)-1 {
+		return addr[i+1:]
+	}
+	// 裸端口写法（"9787"）：纯数字即视为端口。
+	allDigits := addr != ""
+	for _, r := range addr {
+		if r < '0' || r > '9' {
+			allDigits = false
+			break
+		}
+	}
+	if allDigits {
+		return addr
+	}
+	return ""
+}
+
 // repeaterCheckURLScoped 是 repeaterCheckURL 的"授权范围内放宽"版本：
 // allowLocal=true 时跳过回环/链路本地拒绝，但仍：
 //   - 拒绝无法解析的数字主机（避免交给代理自行解释）；

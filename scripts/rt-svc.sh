@@ -33,7 +33,7 @@ while true; do
     HOME=/root LANG=C.UTF-8 TZ=Asia/Shanghai \
     ARTEX_SKILL_DIR="$ARTEX_SKILL_DIR" \
     SVC_PG_DSN="$SVC_PG_DSN" \
-    "$BIN" -addr 0.0.0.0:8787 -proxy 127.0.0.1:8788 -data /tmp/demo-data >> "$LOG" 2>&1 &
+    "$BIN" -addr 0.0.0.0:9787 -proxy 127.0.0.1:9788 -data /tmp/demo-data >> "$LOG" 2>&1 &
   child=$!
   wait "$child"
   code=$?

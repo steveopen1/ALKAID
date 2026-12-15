@@ -64,6 +64,11 @@ func run() int {
 	)
 	flag.Parse()
 
+	// 把实际监听的端口登记为「平台自身端口」：agent 重放 / 仓库里一份硬编码的
+	// 8787/8788 只在默认部署下成立，改端口部署（如本部署 9787/9788）若不登记，
+	// agent 就能借重放打到平台自己的 API / 录制代理。
+	server.RegisterPlatformOwnPorts(server.PortFromListenAddr(*addr), server.PortFromListenAddr(*proxy))
+
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.
 	server.BuildVersion = version
