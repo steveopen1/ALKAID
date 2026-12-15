@@ -416,6 +416,8 @@ func (t *ToolSet) ListWorkerTracesTool() actool.CoreTool   { return t.listWorker
 func (t *ToolSet) SearchWorkerTracesTool() actool.CoreTool { return t.searchAllWorkerTraces() }
 func (t *ToolSet) NodeDetailTool() actool.CoreTool         { return t.nodeDetail() }
 func (t *ToolSet) AddHintTool() actool.CoreTool            { return t.addHint() }
+func (t *ToolSet) AddIntentTool() actool.CoreTool          { return t.addIntent() }
+func (t *ToolSet) SetGoalsTool() actool.CoreTool           { return t.setGoals() }
 
 // 【增强·P-INTENT·U22】起 —— 约束只读工具（跨任务只读委派：vuln_dispatcher 派发前读父任务约束）
 // ListConstraintsTool 只读列出本任务操作约束（allow/deny）。
