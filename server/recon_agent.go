@@ -100,7 +100,7 @@ VALUES ($1,1,$2,'内置默认','system') RETURNING id`, id, agent.ReconDefaultPr
 // 用户自定义过可从版本记录找回），settings flag 守卫只做一次。
 // 与 reseedGoalsPrompt / reseedMainAgentPrompt 完全同构。
 func (s *Server) reseedReconPrompt() {
-	const flag = "recon_prompt_overview_v1"
+	const flag = "recon_prompt_norepeat_v2"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -120,5 +120,5 @@ func (s *Server) reseedReconPrompt() {
 		log.Printf("[recon] 提示词重刷失败: %v", err)
 		return
 	}
-	log.Printf("[recon] 提示词已追加新默认版本（加入态势指引与周期上报，一次性）")
+	log.Printf("[recon] 提示词已追加新默认版本（上报只留引用与缺口、不复述结论，一次性）")
 }

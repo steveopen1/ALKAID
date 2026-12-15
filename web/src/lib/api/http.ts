@@ -23,6 +23,22 @@ function reportBackend(ok: boolean) {
   window.dispatchEvent(new Event(ok ? "alkaid:backend-up" : "alkaid:backend-down"));
 }
 
+/**
+ * HttpError 带 HTTP 状态码的请求错误。
+ *
+ * 为什么需要：调用点常常要区分「任务/资源已不存在（404）」和「瞬时网络/5xx 失败」——
+ * 前者应立刻清空本地态并停止轮询，后者保留上次渲染结果即可。此前一律是普通
+ * Error，只能靠匹配 message 文案，脆弱且中英文混用。
+ */
+export class HttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("alkaid_token") ?? localStorage.getItem("artex_token");
@@ -77,7 +93,7 @@ export async function authFetch(input: string, init?: RequestInit): Promise<Resp
     } catch {
       // 非 JSON 响应（如文件下载的 404 HTML）保留状态码兜底。
     }
-    throw new Error(message);
+    throw new HttpError(message, r.status);
   }
   return r;
 }
@@ -198,7 +214,7 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Keep the status-based fallback for empty or non-JSON error responses.
     }
-    throw new Error(message);
+    throw new HttpError(message, r.status);
   }
   if (r.status === 204) return undefined as T;
   return r.json();

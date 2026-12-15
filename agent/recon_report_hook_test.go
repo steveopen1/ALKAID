@@ -102,6 +102,10 @@ func TestReconReportHookInjectsOnStop(t *testing.T) {
 	if !strings.Contains(blocking[0], "【信息收集进展#") {
 		t.Errorf("缺少 summary 前缀要求: %q", blocking[0])
 	}
+	// 必须明确禁止复述结论 —— 这是避免 recent_facts 被同义重复塞满的关键约束。
+	if !strings.Contains(blocking[0], "不要复述结论") {
+		t.Errorf("注入文案缺少「不要复述结论」的约束: %q", blocking[0])
+	}
 
 	// 同一 run 内再 Stop 不重复注入
 	for i := 0; i < reconReportEvery; i++ {

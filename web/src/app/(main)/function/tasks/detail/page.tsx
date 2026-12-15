@@ -56,6 +56,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { HttpError } from "@/lib/api/http";
 import { defaultTabFor } from "@/lib/task-detail-tab";
 import type { LLMProfile, Task, TaskTimer } from "@/lib/types";
 import { cn, fmtDuration } from "@/lib/utils";
@@ -285,6 +286,11 @@ function TaskDetailInner() {
   const [task, setTask] = React.useState<Task | null>(null);
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
+  // gone：当前 id 的任务确实不存在（404），不是瞬时网络失败。
+  // 与「轮询失败保留上次渲染结果」区分开：任务被删后必须立刻清掉本地任务态、
+  // 停止轮询，否则页面还停在旧数据上、tab 可点，一点 tab 就带着已删 id 重新请求，
+  // 陷入 404 循环（实测删掉任务 54 后，页面上点任意 tab 都报"任务 54 已被删除"）。
+  const [gone, setGone] = React.useState(false);
   // 任务级定时开关的当前设定。倒计时在摘要行展示，仅设了定时时出现。
   const [taskTimer, setTaskTimer] = React.useState<TaskTimer | null>(null);
   const [continuing, setContinuing] = React.useState(false);
@@ -341,6 +347,7 @@ function TaskDetailInner() {
   }, []);
 
   React.useEffect(() => {
+    if (!id || gone) return;
     let alive = true;
     const load = () =>
       api
@@ -357,11 +364,11 @@ function TaskDetailInner() {
       alive = false;
       clearInterval(t);
     };
-  }, [id]);
+  }, [id, gone]);
 
   // 当前意图 + 覆盖度：8 秒一轮。页面隐藏时跳过，避免后台空转。
   React.useEffect(() => {
-    if (!id) return;
+    if (!id || gone) return;
     let alive = true;
     const loadDigest = async () => {
       if (document.hidden) return;
@@ -392,7 +399,7 @@ function TaskDetailInner() {
       alive = false;
       clearInterval(timer);
     };
-  }, [id]);
+  }, [id, gone]);
 
   // 运行中任务的时长要"走字"，每秒刷新一次（只在真的在跑时才起定时器）。
   React.useEffect(() => {
@@ -423,7 +430,16 @@ function TaskDetailInner() {
         runBaseFetchedAtSec.current = Math.floor(Date.now() / 1000);
         setPaused(at?.paused ?? base.paused ?? false);
       })
-      .catch(() => {
+      .catch((err) => {
+        // 任务不存在（404）是确定性结果，不是瞬时抖动：清掉本地任务态并停止轮询，
+        // 让页面回到「已删除/不存在」空态（早退渲染里有返回列表的按钮）。
+        if (err instanceof HttpError && err.status === 404) {
+          if (taskLoadInFlight.current !== id) return;
+          setTask(null);
+          setGone(true);
+          setLoaded(true);
+          return;
+        }
         // Keep the last rendered task state during a transient poll failure.
       })
       .finally(() => {
@@ -438,10 +454,15 @@ function TaskDetailInner() {
     setTask(null);
     setPaused(false);
     setLoaded(false);
+    setGone(false);
+  }, [id]);
+  React.useEffect(() => {
+    // gone 后不再轮询：任务已确定不存在，继续每 5s 打 404 只是噪声。
+    if (gone) return;
     load();
     const timer = setInterval(load, 5000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, gone]);
 
   // 任务数据到位后，若用户没指定过要看哪一页，就按任务状态替他选一个更合适的默认页。
   // 只跑一次（写在 tabPinnedRef 之外用一个独立 ref 控制），不能在每 5s 轮询后反复纠正：
