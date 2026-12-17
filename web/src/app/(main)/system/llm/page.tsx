@@ -964,7 +964,7 @@ export default function LLMPage() {
         />
 
         <TabsContent value="profiles" className="mt-0">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[repeat(auto-fit,minmax(360px,1fr))]">
             {profiles.map((p) => {
               const h = healthOf(p, health.get(p.id));
               return (

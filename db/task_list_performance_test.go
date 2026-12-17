@@ -115,3 +115,44 @@ VALUES ($1,'goal','{}','met'), ($1,'goal','{}','open')`, task.ExplorationID); er
 		t.Fatalf("unexpected goal metrics: %+v", metrics.Goals)
 	}
 }
+
+func TestTaskListMetricsForScopesByExploration(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	stamp := time.Now().UnixNano()
+	task, err := d.CreateTask(fmt.Sprintf("metrics-for-%d", stamp), "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	other, err := d.CreateTask(fmt.Sprintf("metrics-for-other-%d", stamp), "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(other.ID) })
+
+	if _, err := d.Exec(`
+INSERT INTO activity(exploration_id, kind, input_tokens, output_tokens)
+VALUES ($1,'result',5,3)`, task.ExplorationID); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := d.TaskListMetricsFor([]int64{task.ExplorationID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got[other.ExplorationID]; ok {
+		t.Fatalf("metrics leaked exploration %d", other.ExplorationID)
+	}
+	metrics, ok := got[task.ExplorationID]
+	if !ok {
+		t.Fatalf("metrics for exploration %d missing", task.ExplorationID)
+	}
+	if metrics.Tokens.InputTokens != 5 || metrics.Tokens.OutputTokens != 3 {
+		t.Fatalf("unexpected token metrics: %+v", metrics.Tokens)
+	}
+}

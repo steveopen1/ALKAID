@@ -212,7 +212,7 @@ export function TopNav({
       <Button
         variant="ghost"
         size="icon-sm"
-        className="md:hidden"
+        className="lg:hidden"
         onClick={onOpenMobileNav}
         aria-label="打开导航"
         title="打开导航"
@@ -224,7 +224,7 @@ export function TopNav({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="hidden md:inline-flex"
+          className="hidden lg:inline-flex"
           onClick={onExpandRail}
           aria-label="展开侧栏"
           title="展开侧栏"

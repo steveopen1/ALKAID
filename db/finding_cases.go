@@ -918,10 +918,6 @@ func (d *DB) DistinctFindingStatsByTasks(taskIDs []int64) (map[string]*FindingDi
 	if len(taskIDs) == 0 {
 		return out, nil
 	}
-	raw, err := json.Marshal(taskIDs)
-	if err != nil {
-		return nil, err
-	}
 	rows, err := d.Query(`WITH observations AS (
         SELECT f.task_id,CASE WHEN m.case_id IS NULL THEN 'f:'||f.id ELSE 'c:'||m.case_id END entity,
         CASE WHEN m.case_id IS NULL THEN f.severity ELSE c.severity END severity
@@ -929,7 +925,7 @@ func (d *DB) DistinctFindingStatsByTasks(taskIDs []int64) (map[string]*FindingDi
         SELECT task_id,count(DISTINCT entity),count(*),
           count(DISTINCT entity) FILTER(WHERE severity='critical'),count(DISTINCT entity) FILTER(WHERE severity='high'),
           count(DISTINCT entity) FILTER(WHERE severity='medium'),count(DISTINCT entity) FILTER(WHERE severity='low'),
-          count(DISTINCT entity) FILTER(WHERE severity='') FROM observations GROUP BY task_id`, raw)
+          count(DISTINCT entity) FILTER(WHERE severity='') FROM observations GROUP BY task_id`, taskIDs)
 	if err != nil {
 		return nil, err
 	}

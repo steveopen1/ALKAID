@@ -31,6 +31,10 @@ import type { UpdateCheck, UpdateProgress, UpdateSettings } from "@/lib/types";
  *  每次都是秒级，三分钟足够覆盖慢磁盘和 Docker 容器重建。 */
 const RESTART_TIMEOUT_MS = 180_000;
 
+function fmtVersion(v?: string): string {
+  return (v ?? "").replace(/^[vV](?=\d)/, "");
+}
+
 function humanSize(n?: number): string {
   if (!n || n <= 0) return "";
   const units = ["B", "KB", "MB", "GB"];
@@ -89,7 +93,7 @@ export function UpdateCard() {
         setInfo(r);
         if (!quiet) {
           if (r.error) toast.error("检查更新失败：" + r.error);
-          else if (r.has_update) toast.success(`发现新版本 ${r.latest}`);
+          else if (r.has_update) toast.success(`发现新版本 ${fmtVersion(r.latest)}`);
           else if (r.comparable) toast.success("当前已是最新版本");
         }
       })
@@ -190,7 +194,7 @@ export function UpdateCard() {
     // 文案是多行长文本（含工具链注意事项），原生弹窗对长文本的可读性更好，
     // 且系统级操作（重启程序、回滚数据库）用浏览器原生确认更符合直觉。
     const ok = window.confirm(
-      `确定更新到 ${info.latest}？\n\n` +
+      `确定更新到 ${fmtVersion(info.latest)}？\n\n` +
         "更新会重启程序，正在运行的任务会被中断。\n" +
         (info.mode === "docker"
           ? "\n注意：容器内更新只替换程序本身，不会更新镜像里的 playwright / nmap 等工具链；" +
@@ -296,7 +300,7 @@ export function UpdateCard() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">当前版本</span>
           <Badge variant="secondary" className="font-mono">
-            {info?.current ?? "…"}
+            {fmtVersion(info?.current) || "…"}
           </Badge>
           {info && (
             <>
@@ -310,7 +314,7 @@ export function UpdateCard() {
             <>
               <span className="text-muted-foreground">最新版本</span>
               <Badge variant={info.has_update ? "default" : "secondary"} className="font-mono">
-                {info.latest}
+                {fmtVersion(info.latest)}
               </Badge>
             </>
           )}
@@ -346,7 +350,7 @@ export function UpdateCard() {
         {info?.has_update && info.asset_available === false && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-            {info.latest} 没有提供 {info.os}/{info.arch} 的发布包（缺少 {info.asset}），无法自动更新。
+            {fmtVersion(info.latest)} 没有提供 {info.os}/{info.arch} 的发布包（缺少 {info.asset}），无法自动更新。
           </p>
         )}
 
@@ -414,7 +418,7 @@ export function UpdateCard() {
             }
           >
             <DownloadIcon className="size-4" />
-            {info?.has_update ? `更新到 ${info.latest}` : "立即更新"}
+            {info?.has_update ? `更新到 ${fmtVersion(info.latest)}` : "立即更新"}
           </Button>
           {info?.has_backup && (
             <Button variant="ghost" size="sm" onClick={doRollback} disabled={busy || restarting}>

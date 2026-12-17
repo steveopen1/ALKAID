@@ -223,8 +223,8 @@ function TasksViz({ tasks, statusCounts }: { tasks: Task[]; statusCounts: Record
     () =>
       tasks
         .map((t) => ({
-          label: (t.name || t.description || `#${t.id}`).slice(0, 24),
-          value: (t.findings?.critical ?? 0) + (t.findings?.high ?? 0) + (t.findings?.medium ?? 0) + (t.findings?.low ?? 0),
+          label: t.name || t.description || `#${t.id}`,
+          value: t.distinct_findings?.total ?? (t.findings?.critical ?? 0) + (t.findings?.high ?? 0) + (t.findings?.medium ?? 0) + (t.findings?.low ?? 0),
         }))
         .filter((r) => r.value > 0)
         .sort((a, b) => b.value - a.value),
@@ -234,7 +234,7 @@ function TasksViz({ tasks, statusCounts }: { tasks: Task[]; statusCounts: Record
   if (tasks.length === 0) return null;
 
   return (
-    <div className="mx-4 grid gap-4 lg:mx-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="mx-4 grid items-start gap-4 lg:mx-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Card className="py-3">
         <CardContent className="px-4">
           <DistributionBar segments={statusSegments} title="任务状态分布" />
@@ -1525,7 +1525,7 @@ const TaskRow = React.memo(function TaskRow({
       <TableCell className={cn("text-center text-xs tabular-nums", !visibleColumns.findings && "hidden")}>
         {(() => {
           // Keep report severity counts visible while a merged folder awaits its own assessment.
-          const f = task.findings ?? task.distinct_findings;
+          const f = task.distinct_findings ?? task.findings;
           const total = f ? f.critical + f.high + f.medium + f.low : 0;
           if (!f || (total === 0 && !task.distinct_findings?.total))
             return <span className="text-muted-foreground">0</span>;
@@ -1533,7 +1533,7 @@ const TaskRow = React.memo(function TaskRow({
           return (
             <span
               className="font-medium whitespace-nowrap"
-              title={`${task.findings ? "原始上报" : "独立漏洞"}：严重 / 高 / 中 / 低；上报 ${task.distinct_findings?.reports ?? total} 条；待评估 ${task.distinct_findings?.unassessed ?? 0} 个`}
+              title={`${task.distinct_findings ? "独立漏洞" : "原始上报"}：严重 / 高 / 中 / 低；上报 ${task.distinct_findings?.reports ?? total} 条；待评估 ${task.distinct_findings?.unassessed ?? 0} 个`}
             >
               {seg(f.critical, "text-rose-600 dark:text-rose-400")}
               <span className="text-muted-foreground">/</span>

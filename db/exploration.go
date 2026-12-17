@@ -1554,10 +1554,6 @@ func (d *DB) TaskListMetricsFor(expIDs []int64) (map[int64]TaskListMetrics, erro
 	if len(expIDs) == 0 {
 		return map[int64]TaskListMetrics{}, nil
 	}
-	raw, err := json.Marshal(expIDs)
-	if err != nil {
-		return nil, err
-	}
 	rows, err := d.Query(`
 		SELECT task.exploration_id,
 		       COALESCE(token_metrics.input_tokens,0),
@@ -1607,7 +1603,7 @@ func (d *DB) TaskListMetricsFor(expIDs []int64) (map[int64]TaskListMetrics, erro
 			FROM findings
 			WHERE task_id=task.id
 		) finding_metrics ON true
-		WHERE task.deleted_at IS NULL AND task.exploration_id = ANY($1::bigint[])`, raw)
+		WHERE task.deleted_at IS NULL AND task.exploration_id = ANY($1::bigint[])`, expIDs)
 	if err != nil {
 		return nil, err
 	}

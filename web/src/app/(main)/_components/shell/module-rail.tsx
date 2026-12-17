@@ -249,7 +249,7 @@ export function ModuleRail({
       <aside
         className={cn(
           "app-glass-rail shrink-0 flex-col overflow-hidden border border-border/70 bg-sidebar/45 backdrop-blur-xl transition-[width] duration-200 dark:border-white/[0.06]",
-          desktopHidden ? "hidden" : "hidden md:flex",
+          desktopHidden ? "hidden" : "hidden lg:flex",
           variant === "sidebar"
             ? "rounded-none border-y-0 border-l-0 shadow-none"
             : variant === "floating"

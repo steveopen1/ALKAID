@@ -507,6 +507,7 @@ export function FindingCaseList({
       {data ? (
         <p className="text-muted-foreground text-xs">
           {data.stats.total} 个独立漏洞 · {data.stats.reports} 条上报
+          <span className="ml-2">· 右侧严重度顺序：严 / 高 / 中 / 低</span>
         </p>
       ) : null}
       {data?.items.map((row) => {
@@ -664,7 +665,6 @@ export function FindingCaseFolder({
             ) : null}
           </div>
           <div className="flex shrink-0 flex-col gap-1">
-            <span className="text-muted-foreground text-xs">严 / 高 / 中 / 低</span>
             <FindingSeverityCounts counts={group} />
           </div>
         </div>

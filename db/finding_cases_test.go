@@ -598,3 +598,27 @@ func TestFindingCaseCandidatesScoreAndTier(t *testing.T) {
 		t.Fatalf("name candidate %+v", items[2])
 	}
 }
+
+func TestDistinctFindingStatsByTasksScopesIDs(t *testing.T) {
+	d, task, _ := caseTestDB(t)
+	other, err := d.CreateTask("distinct other task", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM findings WHERE task_id=$1`, other.ID); _ = d.DeleteTask(other.ID) })
+	if _, err := d.AddFinding(other.ID, 0, "XSS", "reflected", "critical", "GET /q", "poc", "worker", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := d.DistinctFindingStatsByTasks([]int64{task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got[fmt.Sprint(other.ID)]; ok {
+		t.Fatalf("stats leaked task %d", other.ID)
+	}
+	stats := got[fmt.Sprint(task.ID)]
+	if stats == nil || stats.Total != 4 || stats.Reports != 4 {
+		t.Fatalf("unexpected stats: %+v", stats)
+	}
+}

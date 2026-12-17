@@ -27,6 +27,7 @@ import { TablePagination } from "@/components/table-pagination";
 import { TimeSelect } from "@/components/time-select";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
+import { PageEmpty } from "@/components/page-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -672,11 +673,11 @@ export default function SchedulesPage() {
     );
   } else if (items.length === 0) {
     scheduleContent = (
-      <Card>
-        <CardContent className="py-10 text-center text-muted-foreground">
-          暂无计划任务，点击“新建计划”开始。
-        </CardContent>
-      </Card>
+      <PageEmpty
+        icon={<CalendarClock className="size-4" />}
+        title="还没有计划任务"
+        hint="新建计划后，系统会按时间自动开始、暂停或恢复扫描。"
+      />
     );
   } else {
     scheduleContent = (
