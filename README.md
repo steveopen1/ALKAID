@@ -946,6 +946,7 @@ ALKAID/
 | 安全加固实施报告 | [docs/安全加固实施报告.md](docs/安全加固实施报告.md) |
 | 漏洞多流量证据（绑定/版本/导出） | [docs/漏洞流量证据.md](docs/漏洞流量证据.md) |
 | 换环境迁移方案 | [docs/换环境迁移方案.md](docs/换环境迁移方案.md) |
+| 系统建模与四象限认知层设计（待实施） | [docs/system-modeling-epistemic-design.md](docs/system-modeling-epistemic-design.md) |
 | 使用手册（截图） | [docs/使用手册/使用手册.md](docs/使用手册/使用手册.md) |
 | 开发环境注意事项 | [docs/开发环境注意事项.md](docs/开发环境注意事项.md) |
 | Jev 集成评审 | [docs/jev-integration-review.md](docs/jev-integration-review.md) |
