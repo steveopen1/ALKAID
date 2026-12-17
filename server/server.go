@@ -358,6 +358,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go newScheduler(s).Run(s.ctx)     // P3 触发器调度(定时/finding/目标事件),仅自定义 agent
 		go s.runRetestDispatchLoop(s.ctx) // 批量复测队列：并发上限跟 worker 数走
 		go s.runFindingReportJobs(s.ctx)  // 报告作业调度：租约领取 + 有界重试 + 并发 2
+		go s.runReproJobPoller(s.ctx)     // 桌面复现作业：轮询网关兜底收敛（回调先到则幂等）
 		// Calendar scheduler starts after persisted tasks are restored.
 		// 【增强·P-REVIEW·S5】起 —— review 预审 runner（周期扫描待审意图，物理只读预审）
 		// 【增强·审核流 PR1/§2.6】server 持有句柄：送审/重送成功可经 wakeReviewRunner 即时唤醒
@@ -1168,6 +1169,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/retests/active", s.listActiveFindingRetests)
 	mux.HandleFunc("GET /api/exploration/findings/retests/overview", s.findingRetestOverview)
 	mux.HandleFunc("GET /api/findings/{id}/report-job", s.findingReportJob)
+	// 桌面复现（外挂 repro-platform）：发起/状态/录屏代理 + 免 JWT 的回调与实时视图代理。
+	mux.HandleFunc("POST /api/findings/{id}/repro", s.startFindingRepro)
+	mux.HandleFunc("GET /api/findings/{id}/repro", s.getFindingRepro)
+	mux.HandleFunc("GET /api/findings/{id}/repro/recording", s.serveReproRecording)
+	mux.HandleFunc("POST /api/repro/callback", s.reproCallback)
+	mux.HandleFunc("GET /api/repro/view/{token}", s.reproViewPage)
+	mux.HandleFunc("GET /api/repro/vnc/{token}/websockify", s.reproVncWS)
+	mux.HandleFunc("GET /api/repro/vnc/{token}/{rest...}", s.reproVncHTTP)
 	mux.HandleFunc("GET /api/finding-report-jobs", s.listFindingReportJobs)
 	mux.HandleFunc("GET /api/finding-report-jobs/counts", s.reportJobCounts)
 	mux.HandleFunc("POST /api/finding-report-jobs/{id}/retry", s.retryFindingReportJob)

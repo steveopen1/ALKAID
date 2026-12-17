@@ -2352,3 +2352,29 @@ CREATE TABLE IF NOT EXISTS finding_report_jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_report_jobs_claim ON finding_report_jobs(status, next_retry_at);
 CREATE INDEX IF NOT EXISTS idx_report_jobs_task ON finding_report_jobs(task_id, created_at DESC);
+
+
+-- 桌面复现作业（外挂 repro-platform）：记录 run_id 与回传结果，HMAC 回调 + 轮询兜底收敛。
+CREATE TABLE IF NOT EXISTS finding_repro_jobs (
+    id                   BIGSERIAL PRIMARY KEY,
+    finding_id           BIGINT NOT NULL,
+    run_id               TEXT NOT NULL DEFAULT '',
+    event_id             TEXT NOT NULL DEFAULT '',
+    status               TEXT NOT NULL DEFAULT 'queued',
+    verdict              TEXT NOT NULL DEFAULT '',
+    confidence           DOUBLE PRECISION,
+    summary              TEXT NOT NULL DEFAULT '',
+    result               JSONB,
+    recording_file       TEXT NOT NULL DEFAULT '',
+    recording_sha256     TEXT NOT NULL DEFAULT '',
+    recording_bytes      BIGINT NOT NULL DEFAULT 0,
+    recording_duration_s DOUBLE PRECISION,
+    error                TEXT NOT NULL DEFAULT '',
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at           TIMESTAMPTZ,
+    finished_at          TIMESTAMPTZ,
+    callback_at          TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_repro_jobs_run ON finding_repro_jobs(run_id) WHERE run_id <> '';
+CREATE INDEX IF NOT EXISTS idx_repro_jobs_finding ON finding_repro_jobs(finding_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_repro_jobs_active ON finding_repro_jobs(status) WHERE status IN ('queued','running');

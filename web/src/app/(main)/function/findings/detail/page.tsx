@@ -28,6 +28,7 @@ import { FindingAutoChat } from "@/components/finding-auto-chat";
 import { FindingDetail } from "@/components/finding-detail";
 import { FindingForensicsPanel } from "@/components/finding-forensics-panel";
 import { FindingReproductionPanel } from "@/components/finding-reproduction-panel";
+import { FindingReproPanel } from "@/components/finding-repro-panel";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
 import { Markdown } from "@/components/markdown";
@@ -535,6 +536,7 @@ function FindingDetailInner() {
                     </FieldRow>
                   </CardContent>
                 </Card>
+                <FindingReproPanel findingId={id} />
               </div>
             </div>
           </TabsContent>

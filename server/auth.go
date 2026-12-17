@@ -140,7 +140,10 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			strings.HasPrefix(p, "/api/share/reports/") ||
 			// 站点图标只能经 <img src> 加载，浏览器不会带 Authorization 头；
 			// 它们是公开的 favicon 位图，因此放行 GET 读图（/api/asset-icons/scan 仍要登录）。
-			(r.Method == http.MethodGet && strings.HasPrefix(p, "/api/asset-icons/")) {
+			(r.Method == http.MethodGet && strings.HasPrefix(p, "/api/asset-icons/")) ||
+			// 桌面复现：回调凭 HMAC 签名；实时视图/录屏代理凭网关短时效 token（iframe/ws 无法带 JWT）。
+			p == "/api/repro/callback" || strings.HasPrefix(p, "/api/repro/view/") ||
+			strings.HasPrefix(p, "/api/repro/vnc/") {
 			h.ServeHTTP(w, r)
 			return
 		}
