@@ -43,6 +43,7 @@ import type {
   Activity,
   ConvTokenSummary,
   Finding,
+  FindingStats,
   InterceptPending,
   LLMProfile,
   Settings,
@@ -123,32 +124,35 @@ function SystemResourceStatus({ metrics }: { metrics: SystemMetrics | null }) {
     );
   }
   const items = [
-    [CpuIcon, "CPU", metrics.cpu.percent],
-    [MemoryStickIcon, "内存", metrics.memory.percent],
-    [HardDriveIcon, "磁盘", metrics.data_disk.percent],
+    [CpuIcon, "CPU", metrics.cpu, true],
+    [MemoryStickIcon, "内存", metrics.memory, metrics.memory.total_bytes > 0],
+    [HardDriveIcon, "磁盘", metrics.data_disk, metrics.data_disk.total_bytes > 0],
   ] as const;
   return (
     <div
-      className="ml-auto flex min-w-0 items-center justify-end gap-3 text-xs text-muted-foreground"
+      className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-3 text-xs text-muted-foreground"
       role="status"
       aria-live="polite"
     >
       <span className="shrink-0 font-medium">容器资源</span>
-      {items.map(([Icon, label, value]) => (
-        <div key={label} className="w-24 min-w-0" title={`${label} ${value.toFixed(1)}%`}>
-          <div className="mb-1 flex items-center justify-between gap-1 text-xs">
-            <span className="inline-flex items-center gap-1">
-              <Icon className="size-3.5" aria-hidden="true" />
-              {label}
-            </span>
-            <span className="tabular-nums">{value.toFixed(1)}%</span>
+      {items.map(([Icon, label, value, available]) => {
+        const text = available ? `${value.percent.toFixed(1)}%` : "—";
+        return (
+          <div key={label} className="w-24 min-w-0" title={`${label} ${text}`}>
+            <div className="mb-1 flex items-center justify-between gap-1 text-xs">
+              <span className="inline-flex items-center gap-1">
+                <Icon className="size-3.5" aria-hidden="true" />
+                {label}
+              </span>
+              <span className="tabular-nums">{text}</span>
+            </div>
+            <Progress
+              value={available ? value.percent : 0}
+              className="h-2 bg-muted [&_[data-slot=progress-indicator]]:bg-slate-500 dark:[&_[data-slot=progress-indicator]]:bg-slate-400"
+            />
           </div>
-          <Progress
-            value={value}
-            className="h-2 bg-muted [&_[data-slot=progress-indicator]]:bg-slate-500 dark:[&_[data-slot=progress-indicator]]:bg-slate-400"
-          />
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -186,6 +190,23 @@ export default function DashboardPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [taskTotal, setTaskTotal] = React.useState(0);
   const [taskStatusCounts, setTaskStatusCounts] = React.useState<Record<string, number> | null>(null);
+
+  const [findings, setFindings] = React.useState<Finding[]>([]);
+  const [findingStats, setFindingStats] = React.useState<FindingStats | null>(null);
+  const [stats, setStats] = React.useState<Stats | null>(null);
+  const [settings, setSettings] = React.useState<Settings | null>(null);
+  const [pending, setPending] = React.useState<InterceptPending[]>([]);
+  const [activity, setActivity] = React.useState<Activity[]>([]);
+  const [convTokens, setConvTokens] = React.useState<ConvTokenSummary[]>([]);
+  const [usageStats, setUsageStats] = React.useState<UsageStats | null>(null);
+  const [assetCounts, setAssetCounts] = React.useState<Record<string, number>>({});
+  const [traffic, setTraffic] = React.useState<TrafficExchange[]>([]);
+  // Status-class distribution over the WHOLE recorded scope (server-computed).
+  // Deriving it from the 50 rows fetched above would only describe that page.
+  const [trafficBuckets, setTrafficBuckets] = React.useState<Record<string, number>>({});
+  const [llmProfiles, setLLMProfiles] = React.useState<LLMProfile[]>([]);
+  const [systemMetrics, setSystemMetrics] = React.useState<SystemMetrics | null>(null);
+
   // 单位发现成本：全实例 token 总消耗 ÷ 独立漏洞总数。
   // 为什么要有这张卡：token 用量和漏洞数是两块互不相干的数字，谁都能看，但
   // "花了多少才换到一个漏洞"才是判断"这个方向值不值得继续打"的依据。
@@ -202,23 +223,9 @@ export default function DashboardPage() {
       if (tk) tokens += (tk.input_tokens ?? 0) + (tk.output_tokens ?? 0);
       vulns += v;
     }
-    return { tokens, vulns, perVuln: vulns > 0 ? Math.round(tokens / vulns) : 0 };
-  }, [tasks]);
-
-  const [findings, setFindings] = React.useState<Finding[]>([]);
-  const [stats, setStats] = React.useState<Stats | null>(null);
-  const [settings, setSettings] = React.useState<Settings | null>(null);
-  const [pending, setPending] = React.useState<InterceptPending[]>([]);
-  const [activity, setActivity] = React.useState<Activity[]>([]);
-  const [convTokens, setConvTokens] = React.useState<ConvTokenSummary[]>([]);
-  const [usageStats, setUsageStats] = React.useState<UsageStats | null>(null);
-  const [assetCounts, setAssetCounts] = React.useState<Record<string, number>>({});
-  const [traffic, setTraffic] = React.useState<TrafficExchange[]>([]);
-  // Status-class distribution over the WHOLE recorded scope (server-computed).
-  // Deriving it from the 50 rows fetched above would only describe that page.
-  const [trafficBuckets, setTrafficBuckets] = React.useState<Record<string, number>>({});
-  const [llmProfiles, setLLMProfiles] = React.useState<LLMProfile[]>([]);
-  const [systemMetrics, setSystemMetrics] = React.useState<SystemMetrics | null>(null);
+    const totalVulns = findingStats?.distinct?.total ?? vulns;
+    return { tokens, vulns: totalVulns, perVuln: totalVulns > 0 ? Math.round(tokens / totalVulns) : 0 };
+  }, [tasks, findingStats]);
 
   React.useEffect(() => {
     let alive = true;
@@ -288,8 +295,9 @@ export default function DashboardPage() {
       if (loading) return;
       loading = true;
       try {
-        const [findings, stats, settings, pending, activity, conversationTokens] = await Promise.all([
+        const [findings, findingStats, stats, settings, pending, activity, conversationTokens] = await Promise.all([
           api.findings(),
+          api.findingStats(),
           api.stats(),
           api.settings(),
           api.interceptPending(),
@@ -298,6 +306,7 @@ export default function DashboardPage() {
         ]);
         if (!alive) return;
         setFindings(findings);
+        setFindingStats(findingStats);
         setStats(stats);
         setSettings(settings);
         setPending(pending);
@@ -359,12 +368,19 @@ export default function DashboardPage() {
   }, [tasks, taskStatusCounts]);
 
   const findingsBySev = React.useMemo(() => {
+    if (findingStats?.distinct) {
+      const d = findingStats.distinct;
+      return { critical: d.critical, high: d.high, medium: d.medium, low: d.low };
+    }
     const m = { critical: 0, high: 0, medium: 0, low: 0 };
     for (const f of findings) {
       if (f.severity in m) m[f.severity as keyof typeof m]++;
     }
     return m;
-  }, [findings]);
+  }, [findings, findingStats]);
+
+  const confirmedFindings = findingStats?.distinct?.total ?? findings.length;
+  const reportCount = findingStats?.total ?? findings.length;
 
   const sortedTasks = React.useMemo(
     () =>
@@ -589,7 +605,7 @@ export default function DashboardPage() {
         title="总览"
         description="系统全局状态 · 实时刷新"
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             <SystemResourceStatus metrics={systemMetrics} />
             <Button size="sm" variant="outline" asChild>
               <Link href="/screen/">
@@ -605,7 +621,7 @@ export default function DashboardPage() {
       <OnboardingChecklist profiles={llmProfiles} taskCount={taskTotal} findingCount={findings.length} />
 
       {/* ── Row 1: 5 stat cards ── */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-6">
         {/* 活跃任务 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
@@ -621,6 +637,9 @@ export default function DashboardPage() {
             {(tasksByStatus.running ?? 0) > 0 && <span className="text-blue-400">探索 {tasksByStatus.running}</span>}
             {(tasksByStatus.paused ?? 0) > 0 && <span className="text-amber-400">暂停 {tasksByStatus.paused}</span>}
             {(tasksByStatus.done ?? 0) > 0 && <span className="text-emerald-400">完成 {tasksByStatus.done}</span>}
+            {((tasksByStatus.failed ?? 0) + (tasksByStatus.timeout ?? 0)) > 0 && (
+              <span className="text-rose-400">失败/超时 {(tasksByStatus.failed ?? 0) + (tasksByStatus.timeout ?? 0)}</span>
+            )}
             {taskTotal === 0 && <span className="text-muted-foreground">暂无任务</span>}
           </CardContent>
         </Card>
@@ -632,7 +651,7 @@ export default function DashboardPage() {
               <BugIcon className="size-3.5" /> 确认发现
             </div>
             <div className="text-2xl font-semibold tabular-nums">
-              <AnimatedNumber value={findings.length} />
+              <AnimatedNumber value={confirmedFindings} />
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-xs">
@@ -640,6 +659,7 @@ export default function DashboardPage() {
             <span className="text-red-400">高危 {findingsBySev.high}</span>
             <span className="text-amber-400">中危 {findingsBySev.medium}</span>
             <span className="text-slate-400">低危 {findingsBySev.low}</span>
+            <span className="text-muted-foreground">{reportCount} 条上报</span>
           </CardContent>
         </Card>
 

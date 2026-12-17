@@ -84,7 +84,9 @@ function Row({
                 </Badge>
               )}
             </div>
-            <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
+            <span className="truncate text-xs text-muted-foreground" title={f.summary}>
+              {f.summary}
+            </span>
             {f.remark ? (
               <span
                 className="inline-flex min-w-0 items-center gap-1 truncate text-amber-700 text-xs dark:text-amber-400"

@@ -221,6 +221,11 @@ export default function LoginPage() {
               >
                 {loading ? "登录中…" : "登录"}
               </Button>
+              {!agreed && (
+                <p className="text-muted-foreground text-xs" role="note">
+                  请先勾选并同意《使用须知》
+                </p>
+              )}
             </form>
 
             <div className="mt-7 flex items-center justify-between gap-3 border-t border-border/60 pt-4 dark:border-white/[0.06] text-[11px] text-muted-foreground">

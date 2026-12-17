@@ -192,7 +192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-orientation="vertical"
               aria-label="调整侧栏宽度"
               onPointerDown={startRailResize}
-              className="hidden w-1.5 shrink-0 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/25 md:block"
+              className="hidden w-1.5 shrink-0 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/25 lg:block"
             />
           )}
           <div className={cn("relative flex min-w-0 flex-1 flex-col", !immersive && panelClass)}>

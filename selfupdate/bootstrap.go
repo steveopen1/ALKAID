@@ -167,11 +167,11 @@ const SettleDelay = 30 * time.Second
 func verifyStaged(p Paths) error {
 	want, err := os.ReadFile(p.Sum)
 	if err != nil {
-		return fmt.Errorf("读取校验和: %w", err)
+		return errors.New("更新包不完整：缺少校验文件")
 	}
 	got, err := fileSHA256(p.New)
 	if err != nil {
-		return fmt.Errorf("计算校验和: %w", err)
+		return errors.New("更新包不可读：无法计算校验和")
 	}
 	if !strings.EqualFold(strings.TrimSpace(string(want)), got) {
 		return errors.New("SHA256 不匹配（下载损坏或被篡改）")
