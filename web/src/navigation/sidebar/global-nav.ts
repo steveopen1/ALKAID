@@ -84,13 +84,10 @@ export const globalModules: GlobalModule[] = [
     label: "工作台",
     icon: LayoutDashboard,
     href: "/dashboard",
-    match: ["/dashboard", "/chat"],
+    match: ["/dashboard"],
     sections: [
       {
-        items: [
-          { id: "dashboard", title: "总览", url: "/dashboard", icon: LayoutDashboard },
-          { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
-        ],
+        items: [{ id: "dashboard", title: "总览", url: "/dashboard", icon: LayoutDashboard }],
       },
     ],
   },
@@ -99,11 +96,12 @@ export const globalModules: GlobalModule[] = [
     label: "任务管理",
     icon: Target,
     href: "/function/tasks",
-    match: ["/function/tasks", "/function/schedules"],
+    match: ["/function/tasks", "/function/schedules", "/chat"],
     sections: [
       {
         label: "执行",
         items: [
+          { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
           { id: "tasks", title: "任务", url: "/function/tasks", icon: Target },
           { id: "schedules", title: "计划任务", url: "/function/schedules", icon: CalendarClock },
         ],

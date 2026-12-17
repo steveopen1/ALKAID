@@ -1218,7 +1218,7 @@ export default function FindingsPage() {
               <SelectTrigger size="sm" className="w-48 shrink-0">
                 <SelectValue placeholder="任务" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper" align="start" className="w-[20rem]">
                 <SelectItem value="all">全部任务</SelectItem>
                 <SelectItem value={UNASSIGNED_TASK}>未关联 / 任务已删除</SelectItem>
                 {(stats.tasks ?? []).map((t) => {

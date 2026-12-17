@@ -586,11 +586,16 @@ export default function RetestsPage() {
           <SelectTrigger size="sm" className="w-40 shrink-0">
             <SelectValue placeholder="公司" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent position="popper" align="start" className="w-[18rem]">
             <SelectItem value="all">全部公司</SelectItem>
             {(stats?.companies ?? []).map((c) => (
               <SelectItem key={String(c.id)} value={String(c.id)}>
-                {c.name}（{c.count}）
+                <span className="flex w-full items-center gap-1">
+                  <span className="min-w-0 truncate" title={c.name}>
+                    {c.name}
+                  </span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">（{c.count}）</span>
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -599,7 +604,7 @@ export default function RetestsPage() {
           <SelectTrigger size="sm" className="w-56 shrink-0">
             <SelectValue placeholder="任务" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent position="popper" align="start" className="w-[20rem]">
             <SelectItem value="all">全部任务</SelectItem>
             <SelectItem value={UNASSIGNED_TASK}>未关联 / 任务已删除</SelectItem>
             {(stats?.tasks ?? []).map((t) => {
@@ -607,7 +612,12 @@ export default function RetestsPage() {
               const label = t.name || t.description || `任务 #${id}（已删除）`;
               return (
                 <SelectItem key={id} value={id}>
-                  {label}（{t.count}）
+                  <span className="flex w-full items-center gap-1">
+                    <span className="min-w-0 truncate" title={label}>
+                      {label}
+                    </span>
+                    <span className="shrink-0 text-muted-foreground tabular-nums">（{t.count}）</span>
+                  </span>
                 </SelectItem>
               );
             })}

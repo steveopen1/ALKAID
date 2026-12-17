@@ -888,7 +888,7 @@ function CustomToolDialog({
               <SelectTrigger className="w-56">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper" align="start" className="w-[18rem]">
                 <SelectItem value="shell">shell（bash 环境声明）</SelectItem>
                 <SelectItem value="command">command（shell 命令模板）</SelectItem>
                 <SelectItem value="script">script（Python 脚本）</SelectItem>

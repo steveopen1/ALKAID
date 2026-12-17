@@ -274,13 +274,19 @@ export function IntentReviewRecords({ taskId }: { taskId?: string }) {
             <SelectTrigger className="h-8 w-64 text-xs">
               <SelectValue placeholder="全部任务" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent position="popper" align="start" className="w-[20rem]">
               <SelectItem value="all">全部任务</SelectItem>
               {taskChoices
                 .filter((item) => item.task_id > 0)
                 .map((item) => (
                   <SelectItem key={item.task_id} value={String(item.task_id)}>
-                    #{item.task_id} {item.task_name} · {item.count} 条
+                    <span className="flex w-full items-center gap-1.5">
+                      <span className="shrink-0 font-mono text-muted-foreground">#{item.task_id}</span>
+                      <span className="min-w-0 truncate" title={item.task_name}>
+                        {item.task_name}
+                      </span>
+                      <span className="shrink-0 text-muted-foreground tabular-nums">· {item.count} 条</span>
+                    </span>
                   </SelectItem>
                 ))}
             </SelectContent>

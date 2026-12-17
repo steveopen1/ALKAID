@@ -385,7 +385,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                       <SelectTrigger id="llm-profile" className="h-8 w-72">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent position="popper" align="start" className="w-[22rem]">
                         <SelectItem value="__follow__">跟随任务 / 全局激活配置</SelectItem>
                         {llmProfiles.map((p) => (
                           <SelectItem key={p.id} value={String(p.id)}>

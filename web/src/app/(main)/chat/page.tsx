@@ -3,7 +3,7 @@
  * 主要函数/类型：
  *   - ChatPage：页面入口，管理会话列表与选中态（默认导出）
  *   - DraftChat / ChatView：新建会话草稿与完整对话视图（含历史分页、发送/停止、附件）
- *   - Composer / LLMProfileRow / LiveBadge / ConversationItem / AgentGroupHeader：输入框、模型切换行、运行徽标、会话项与分组头
+ *   - Composer / LLMProfileInline / LiveBadge / ConversationItem / AgentGroupHeader：输入框、模型切换行、运行徽标、会话项与分组头
  *   - conversationIsPinned / groupByAgent：置顶判断与会话按 Agent 分组
  */
 "use client";
@@ -14,6 +14,7 @@ import {
   ArrowUpIcon,
   Bot,
   Brain,
+  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   EyeIcon,
@@ -26,6 +27,8 @@ import {
   PinIcon,
   PinOffIcon,
   PlusIcon,
+  RadioIcon,
+  SearchIcon,
   Square,
   Trash2Icon,
   XIcon,
@@ -35,6 +38,7 @@ import { toast } from "sonner";
 
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
 import { MentionTextarea } from "@/components/mention-textarea";
+import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { useFileIntake } from "@/lib/use-file-intake";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { TodoPopover } from "@/components/todo-popover";
@@ -62,7 +66,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { useSideQuestions } from "@/hooks/use-side-questions";
 import { mergeActivities } from "@/lib/activity-merge";
@@ -135,8 +138,10 @@ function LiveBadge() {
   );
 }
 
-// Composer is the shared bottom input (textarea grows to a cap, Enter sends,
-// Shift+Enter newlines) — the same affordance across DraftChat and ChatView.
+// Composer 是三段式输入卡（与任务会话面的团队输入框同款）：
+//   上 = 上下文条（浅蓝底：Agent / 状态 / 待办 / 模型）
+//   中 = 输入区（无边框、随内容增高）
+//   下 = 工具行（附件在左、发送在右）
 function Composer({
   value,
   onChange,
@@ -144,6 +149,8 @@ function Composer({
   disabled,
   placeholder,
   leftSlot,
+  modelSlot,
+  rightSlot,
   running,
   onStop,
   stopDisabled,
@@ -152,7 +159,6 @@ function Composer({
   onRemoveAttachment,
   uploading,
   allowBtw,
-  footerSlot,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -160,26 +166,23 @@ function Composer({
   disabled: boolean;
   placeholder: string;
   leftSlot?: React.ReactNode;
+  modelSlot?: React.ReactNode;
+  rightSlot?: React.ReactNode;
   running?: boolean;
   onStop?: () => void;
   stopDisabled?: boolean;
-  // 方式1 文件上传:传了 onPickFiles 才显示回形针按钮 + 附件 chip 预览。
   attachments?: ChatAttachment[];
   onPickFiles?: (files: File[]) => void;
   onRemoveAttachment?: (path: string) => void;
   uploading?: boolean;
   allowBtw?: boolean;
-  // 卡片底部行（参考站把模型选择放在输入卡右下角）
-  footerSlot?: React.ReactNode;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const atts = attachments ?? [];
-  // 拖入 / 粘贴两种入口与回形针共用同一个 onPickFiles，避免出现「三套上传逻辑」。
   const { dragging, intakeProps } = useFileIntake({
     onFiles: (files) => onPickFiles?.(files),
     disabled: disabled || !!uploading || !onPickFiles,
   });
-  // 发送键位由系统设置决定（localStorage），默认 Enter 发送。
   const sendMode = useChatSendMode();
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (!shouldSubmitOnKey(e, sendMode)) return;
@@ -187,12 +190,6 @@ function Composer({
     onSend();
   }
   return (
-    // 三段式 composer（与任务会话面一致）：
-    //   上 = 上下文条（浅色底 + 分隔线，放 Agent/附件等选择器）
-    //   中 = 输入区（无边框，留白呼吸）
-    //   下 = 工具条（模型选择 + 发送键右对齐）
-    // 之前的形态是"边框卡里再套一个横条 + 输入框"，视觉上框套框、且底部模型行
-    // 被一条 border-t 切开显得零碎。
     <div className="px-4 pb-3" {...intakeProps}>
       <div
         data-composer
@@ -207,30 +204,27 @@ function Composer({
             <span className="text-xs font-medium text-link">松开即可添加附件</span>
           </div>
         )}
-        {/* 上下文条：与任务会话面的 composer 同款；ChatView 没传 leftSlot 时
-            用「对话 + 可交互」兜底，避免只剩一个孤零零的输入框。 */}
-        <div className="flex min-w-0 items-center gap-2 border-b border-border/50 bg-muted/25 px-3 py-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground text-xs">
+        <div className="flex min-w-0 items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
             {leftSlot ?? (
               <>
                 <Bot className="size-3.5 shrink-0" />
                 <span className="truncate">{running ? "Agent 正在回复" : "对话"}</span>
               </>
             )}
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-            {running ? (
-              <>
-                <Loader2Icon className="size-3 animate-spin" />
-                运行中
-              </>
-            ) : (
-              "可交互"
-            )}
+          </span>
+          <span className="h-4 w-px shrink-0 bg-border" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
+            <RadioIcon className="size-3.5" />
+            {running ? "运行中" : "可交互"}
+          </span>
+          <span className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5">
+            {rightSlot}
+            {modelSlot}
           </span>
         </div>
         {atts.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 px-3 pt-2">
+          <div className="flex flex-wrap gap-1.5 px-2.5 pt-2">
             {atts.map((a) => (
               <div
                 key={a.path}
@@ -254,97 +248,97 @@ function Composer({
             ))}
           </div>
         )}
-        <div className="flex items-end gap-1.5 px-2.5 pb-2 pt-1">
-          {onPickFiles && (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  // FileList 与 input 元素活绑定:必须先快照成数组,再清空 value,
-                  // 否则异步的 onPickFiles(比如草稿态要先建会话)恢复执行时会拿到空列表。
-                  const picked = Array.from(e.target.files ?? []);
-                  e.target.value = ""; // allow re-picking the same file
-                  if (picked.length > 0) onPickFiles(picked);
-                }}
-              />
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-9 shrink-0 rounded-full"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={disabled || uploading}
-                title="上传文件"
-                aria-label="上传附件"
-              >
-                {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
-              </Button>
-            </>
+        <InputGroup
+          className={cn(
+            "min-h-11 border-0 !bg-transparent px-2 shadow-none has-disabled:opacity-100 dark:!bg-transparent",
+            "has-[[data-slot=input-group-control]:focus-visible]:border-0",
+            "has-[[data-slot=input-group-control]:focus-visible]:ring-0",
           )}
+        >
           <MentionTextarea
-            className="max-h-40 min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-1.5 py-2 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+            inputGroup
             rows={1}
+            className="max-h-40 min-h-9 overflow-y-auto border-0 !bg-transparent px-1.5 py-2 text-[15px] shadow-none !outline-none focus-visible:border-0 focus-visible:!outline-none focus-visible:ring-0 dark:!bg-transparent"
             placeholder={placeholder}
             value={value}
             disabled={disabled && !(running && allowBtw)}
             onValueChange={onChange}
             onKeyDown={onKeyDown}
           />
-          {running && allowBtw && isBtwCommand(value) && (
-            <Button size="icon" onClick={onSend} aria-label="发送旁路问题" title="发送旁路问题">
-              <ArrowUpIcon />
-            </Button>
-          )}
-          {running ? (
-            // while a run is in flight the send button becomes a stop button —
-            // aborts just this session (the trigger queue keeps going).
-            <Button
-              size="icon"
-              variant="destructive"
-              className="size-10 shrink-0 rounded-full"
-              onClick={onStop}
-              disabled={stopDisabled}
-              title="停止本次运行"
-            >
-              <Square className="size-3.5 fill-current" />
-            </Button>
-          ) : (
-            <Button
-              size="icon"
-              className="size-10 shrink-0 rounded-full"
-              onClick={onSend}
-              disabled={disabled || (!value.trim() && atts.length === 0)}
-              title="发送消息"
-              aria-label="发送消息"
-            >
-              <ArrowUpIcon />
-            </Button>
-          )}
-        </div>
-        {footerSlot ? (
-          <div className="flex min-w-0 items-center border-t border-border/50 px-2.5 py-1.5">{footerSlot}</div>
-        ) : null}
+          <InputGroupAddon align="block-end">
+            {onPickFiles && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    if (picked.length > 0) onPickFiles(picked);
+                  }}
+                />
+                <InputGroupButton
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={disabled || uploading}
+                  title="上传文件"
+                  aria-label="上传附件"
+                >
+                  {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
+                </InputGroupButton>
+              </>
+            )}
+            {running && allowBtw && isBtwCommand(value) && (
+              <InputGroupButton size="icon-xs" onClick={onSend} aria-label="发送旁路问题" title="发送旁路问题">
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
+            {running ? (
+              <InputGroupButton
+                className="ml-auto size-9 rounded-full"
+                size="icon-sm"
+                variant="destructive"
+                onClick={onStop}
+                disabled={stopDisabled}
+                title="停止本次运行"
+                aria-label="停止本次运行"
+              >
+                <Square className="size-3.5 fill-current" />
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                className="ml-auto size-9 rounded-full"
+                size="icon-sm"
+                variant="default"
+                onClick={onSend}
+                disabled={disabled || (!value.trim() && atts.length === 0)}
+                title="发送消息"
+                aria-label="发送消息"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
+          </InputGroupAddon>
+        </InputGroup>
       </div>
     </div>
   );
 }
 
-// LLMProfileRow shows the active LLM config below the composer and lets the user
-// switch it via a Popover. `selected` is the profile id or null for default.
-function LLMProfileRow({
+// LLMProfileInline 把模型选择收进上下文条：图标 + 当前配置名 + 下拉箭头。
+function LLMProfileInline({
   profiles,
   selected,
   onChange,
   disabled,
-  rightSlot,
 }: {
   profiles: LLMProfile[];
   selected: number | null;
   onChange: (id: number | null) => void;
   disabled?: boolean;
-  rightSlot?: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
   const activeDefault = profiles.find((p) => p.is_default);
@@ -352,68 +346,297 @@ function LLMProfileRow({
   const label = current ? current.name : `默认${activeDefault ? `（${activeDefault.name}）` : ""}`;
 
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-1 px-1 pt-0.5 pb-1">
-      <ZapIcon className="text-muted-foreground/50 size-3 shrink-0" />
-      <span className="truncate text-muted-foreground/70 text-xs" title={label}>
-        {label}
-      </span>
-      <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={disabled}
-            className="flex shrink-0 items-center gap-0.5 text-link text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
-          >
-            更换
-            <ChevronDownIcon className="size-3" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-64 p-1">
-          <p className="text-muted-foreground px-2 py-1 text-xs font-medium">选择 LLM 配置</p>
-          {/* default option */}
-          <button
-            type="button"
-            onClick={() => {
-              onChange(null);
-              setOpen(false);
-            }}
-            className={cn(
-              "flex w-full flex-col rounded px-2 py-1.5 text-left hover:bg-accent",
-              selected == null && "bg-accent",
-            )}
-          >
-            <span className="text-sm">默认{activeDefault ? `（${activeDefault.name}）` : ""}</span>
-            {activeDefault && (
+    <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          title={`选择 LLM 配置：${label}`}
+          className="flex min-w-0 max-w-[200px] shrink items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-white/[0.06]"
+        >
+          <ZapIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{label}</span>
+          <ChevronDownIcon className="size-3 shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 p-1">
+        <p className="text-muted-foreground px-2 py-1 text-xs font-medium">选择 LLM 配置</p>
+        <button
+          type="button"
+          onClick={() => {
+            onChange(null);
+            setOpen(false);
+          }}
+          className={cn(
+            "flex w-full flex-col rounded px-2 py-1.5 text-left hover:bg-accent",
+            selected == null && "bg-accent",
+          )}
+        >
+          <span className="text-sm">默认{activeDefault ? `（${activeDefault.name}）` : ""}</span>
+          {activeDefault && (
+            <span className="text-muted-foreground text-xs">
+              {activeDefault.format} · {activeDefault.model}
+            </span>
+          )}
+        </button>
+        {profiles
+          .filter((p) => p.format !== "jev")
+          .map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                onChange(Number(p.id));
+                setOpen(false);
+              }}
+              className={cn(
+                "flex w-full flex-col rounded px-2 py-1.5 text-left hover:bg-accent",
+                selected === Number(p.id) && "bg-accent",
+              )}
+            >
+              <span className="text-sm">{p.name}</span>
               <span className="text-muted-foreground text-xs">
-                {activeDefault.format} · {activeDefault.model}
+                {p.format} · {p.model}
               </span>
-            )}
-          </button>
-          {profiles
-            .filter((p) => p.format !== "jev")
-            .map((p) => (
+            </button>
+          ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// AgentPicker 是对话输入条上的 Agent 选择器：下拉里展示名称、描述与「自定义」
+// 标记，支持搜索；打开方向朝上，避免盖住输入区。
+function AgentPicker({
+  agents,
+  value,
+  onChange,
+  disabled,
+}: {
+  agents: Agent[];
+  value: string;
+  onChange: (key: string) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const current = agents.find((a) => a.key === value);
+  const filtered = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return agents;
+    return agents.filter((a) => `${a.name} ${a.description ?? ""} ${a.key}`.toLowerCase().includes(q));
+  }, [agents, query]);
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          title={current?.description || "选择 Agent"}
+          className="flex min-w-0 max-w-[200px] shrink items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-white/[0.06]"
+        >
+          <Bot className="size-3.5 shrink-0" />
+          <span className="truncate">{current?.name ?? "选择 Agent…"}</span>
+          <ChevronDownIcon className="size-3 shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" sideOffset={8} className="w-[320px] p-1.5">
+        <div className="px-2 py-1 text-muted-foreground text-xs font-medium">选择 Agent</div>
+        {agents.length > 6 && (
+          <div className="mb-1 flex items-center gap-1.5 border-b px-2 pb-1.5">
+            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索 Agent 名称或描述"
+              aria-label="搜索 Agent"
+              className="h-6 w-full border-0 bg-transparent p-0 text-xs outline-none placeholder:text-muted-foreground/70"
+            />
+          </div>
+        )}
+        <div className="max-h-[300px] overflow-y-auto pt-1">
+          {filtered.length === 0 ? (
+            <p className="px-2 py-4 text-center text-muted-foreground text-xs">没有匹配的 Agent</p>
+          ) : (
+            filtered.map((a) => {
+              const selected = a.key === value;
+              return (
+                <button
+                  key={a.key}
+                  type="button"
+                  onClick={() => {
+                    onChange(a.key);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent",
+                    selected && "bg-accent",
+                  )}
+                >
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
+                    <Bot className="size-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-medium text-foreground text-sm">{a.name}</span>
+                      {!a.builtin && (
+                        <Badge variant="outline" className="shrink-0 px-1 py-0 text-[10px]">
+                          自定义
+                        </Badge>
+                      )}
+                    </span>
+                    {a.description ? (
+                      <span className="mt-0.5 line-clamp-2 block text-muted-foreground text-xs">{a.description}</span>
+                    ) : null}
+                  </span>
+                  {selected ? <CheckIcon className="mt-1 size-4 shrink-0 text-foreground" /> : null}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// AgentFilterPicker 是左侧会话列表的 Agent 筛选器：同样用可搜索的富列表，
+// 展示每个 Agent 的描述与对应会话数，选中项带对勾。
+function AgentFilterPicker({
+  value,
+  options,
+  total,
+  onChange,
+  disabled,
+}: {
+  value: string | null;
+  options: { key: string; name: string; count: number; description: string; builtin: boolean }[];
+  total: number;
+  onChange: (key: string | null) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const selected = value === null ? null : options.find((o) => o.key === value);
+  const label = value === null ? "全部 Agent" : `${selected?.name ?? value}（${selected?.count ?? 0}）`;
+  const filtered = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => `${o.name} ${o.description} ${o.key}`.toLowerCase().includes(q));
+  }, [options, query]);
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label="按 Agent 筛选对话"
+          className="flex h-8 w-full min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:pointer-events-none disabled:opacity-50 dark:bg-input/30 dark:hover:bg-input/50"
+        >
+          <Bot className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[300px] p-1.5">
+        <div className="px-2 py-1 text-muted-foreground text-xs font-medium">按 Agent 筛选</div>
+        {options.length > 6 && (
+          <div className="mb-1 flex items-center gap-1.5 border-b px-2 pb-1.5">
+            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索 Agent 名称或描述"
+              aria-label="搜索 Agent"
+              className="h-6 w-full border-0 bg-transparent p-0 text-xs outline-none placeholder:text-muted-foreground/70"
+            />
+          </div>
+        )}
+        <div className="max-h-[320px] overflow-y-auto pt-1">
+          {!query.trim() && (
+            <>
               <button
-                key={p.id}
                 type="button"
                 onClick={() => {
-                  onChange(Number(p.id));
+                  onChange(null);
                   setOpen(false);
                 }}
                 className={cn(
-                  "flex w-full flex-col rounded px-2 py-1.5 text-left hover:bg-accent",
-                  selected === Number(p.id) && "bg-accent",
+                  "flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent",
+                  value === null && "bg-accent",
                 )}
               >
-                <span className="text-sm">{p.name}</span>
-                <span className="text-muted-foreground text-xs">
-                  {p.format} · {p.model}
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
+                  <Bot className="size-3.5" />
                 </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-foreground text-sm">全部 Agent</span>
+                  <span className="mt-0.5 block text-muted-foreground text-xs">不筛选，显示全部会话</span>
+                </span>
+                <span className="shrink-0 font-mono text-muted-foreground text-xs tabular-nums">{total}</span>
+                {value === null ? <CheckIcon className="size-4 shrink-0 text-foreground" /> : null}
               </button>
-            ))}
-        </PopoverContent>
-      </Popover>
-      {rightSlot ? <span className="ml-auto flex shrink-0 items-center">{rightSlot}</span> : null}
-    </div>
+            </>
+          )}
+          {filtered.length === 0 ? (
+            <p className="px-2 py-4 text-center text-muted-foreground text-xs">没有匹配的 Agent</p>
+          ) : (
+            filtered.map((o) => {
+              const on = value === o.key;
+              return (
+                <button
+                  key={o.key}
+                  type="button"
+                  onClick={() => {
+                    onChange(o.key);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent",
+                    on && "bg-accent",
+                  )}
+                >
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground">
+                    <Bot className="size-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-medium text-foreground text-sm">{o.name}</span>
+                      {!o.builtin && (
+                        <Badge variant="outline" className="shrink-0 px-1 py-0 text-[10px]">
+                          自定义
+                        </Badge>
+                      )}
+                    </span>
+                    {o.description ? (
+                      <span className="mt-0.5 line-clamp-2 block text-muted-foreground text-xs">{o.description}</span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 shrink-0 font-mono text-muted-foreground text-xs tabular-nums">
+                    {o.count}
+                  </span>
+                  {on ? <CheckIcon className="mt-1 size-4 shrink-0 text-foreground" /> : null}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -479,33 +702,7 @@ function DraftChat({
   // 双图标根因：SelectTrigger 里放了一个 <Bot>，SelectItem 里又放了一个，
   // 而 SelectValue 会把**选中项的整段内容**（含图标）渲染到 Trigger 里 —— 于是
   // 触发区出现两个 Bot。修法：图标只由 Trigger 提供，Item 内不再放图标。
-  const agentPicker = (
-    <Select value={agentKey} onValueChange={setAgentKey}>
-      <SelectTrigger
-        size="sm"
-        className="h-6 w-auto gap-1.5 rounded-md border-0 bg-transparent px-1 text-xs shadow-none hover:bg-muted/60 dark:bg-transparent dark:hover:bg-muted/60"
-      >
-        <Bot className="size-3.5 shrink-0" />
-        <SelectValue placeholder="选择 Agent…" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {agents.map((a) => (
-            <SelectItem key={a.key} value={a.key}>
-              <span className="flex items-center gap-2">
-                {a.name}
-                {!a.builtin && (
-                  <Badge variant="outline" className="px-1 py-0 text-[10px]">
-                    自定义
-                  </Badge>
-                )}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
+  const agentPicker = <AgentPicker agents={agents} value={agentKey} onChange={setAgentKey} disabled={sending || uploading} />;
 
   return (
     <>
@@ -544,16 +741,16 @@ function DraftChat({
         disabled={sending || uploading || !agentKey}
         placeholder="输入测试目标或命令…"
         leftSlot={agentPicker}
-        onPickFiles={pickFiles}
-        uploading={uploading}
-        footerSlot={
-          <LLMProfileRow
+        modelSlot={
+          <LLMProfileInline
             profiles={profiles}
             selected={llmProfileId}
             onChange={setLlmProfileId}
             disabled={sending || uploading}
           />
         }
+        onPickFiles={pickFiles}
+        uploading={uploading}
       />
     </>
   );
@@ -971,13 +1168,13 @@ function ChatView({
         onPickFiles={pickFiles}
         onRemoveAttachment={(path) => setAttachments((p) => p.filter((x) => x.path !== path))}
         uploading={uploading}
-        footerSlot={
-          <LLMProfileRow
+        rightSlot={<TodoPopover seq={latestTodoSeq} fetchDetail={fetchDetail} />}
+        modelSlot={
+          <LLMProfileInline
             profiles={profiles}
             selected={currentProfileId}
             onChange={changeProfile}
             disabled={running || sending}
-            rightSlot={<TodoPopover seq={latestTodoSeq} fetchDetail={fetchDetail} />}
           />
         }
       />
@@ -1390,7 +1587,13 @@ export default function ChatPage() {
     const keys = new Set([...chatAgents.map((agent) => agent.key), ...counts.keys()]);
     if (agentFilter !== null) keys.add(agentFilter);
     return [...keys]
-      .map((key) => ({ key, name: agentByKey.get(key)?.name || key, count: counts.get(key) ?? 0 }))
+      .map((key) => ({
+        key,
+        name: agentByKey.get(key)?.name || key,
+        count: counts.get(key) ?? 0,
+        description: agentByKey.get(key)?.description ?? "",
+        builtin: agentByKey.get(key)?.builtin ?? true,
+      }))
       .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   }, [convs, chatAgents, agentByKey, agentFilter]);
   const conversationCountLabel =
@@ -1567,26 +1770,13 @@ export default function ChatPage() {
             <Button size="sm" className="w-full" onClick={() => selectConversation(null)}>
               <PlusIcon /> 新建对话
             </Button>
-            <Select
-              value={agentFilter === null ? "all" : `agent:${agentFilter}`}
-              onValueChange={(value) => changeAgentFilter(value === "all" ? null : value.slice(6))}
+            <AgentFilterPicker
+              value={agentFilter}
+              options={agentFilterOptions}
+              total={convTotal}
+              onChange={changeAgentFilter}
               disabled={bulkDeleting}
-            >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label="按 Agent 筛选对话">
-                <Bot />
-                <SelectValue placeholder="全部 Agent" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="all">全部 Agent</SelectItem>
-                  {agentFilterOptions.map((agent) => (
-                    <SelectItem key={agent.key} value={`agent:${agent.key}`}>
-                      {agent.name}（{agent.count}）
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            />
             {convs.length > 0 &&
               (selectionMode ? (
                 <div className="flex items-center gap-2 px-1">

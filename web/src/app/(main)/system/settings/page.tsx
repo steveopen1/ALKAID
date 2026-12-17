@@ -1574,7 +1574,7 @@ export default function SystemSettingsPage() {
                       <SelectTrigger className="w-48 shrink-0">
                         <SelectValue placeholder="选择来源" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent position="popper" align="end" className="w-[19rem]">
                         <SelectItem value="ddgs">DuckDuckGo（ddgs · 免费无 Key）</SelectItem>
                         <SelectItem value="brave-free">Brave（免费版 · 需 Key）</SelectItem>
                         <SelectItem value="tavily">Tavily（需 Key）</SelectItem>

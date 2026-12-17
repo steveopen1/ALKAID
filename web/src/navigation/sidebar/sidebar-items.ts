@@ -105,16 +105,14 @@ export const sidebarItems: NavGroup[] = [
         id: "workbench-group",
         title: "工作台",
         icon: LayoutDashboard,
-        subItems: [
-          { id: "dashboard", title: "总览", url: "/dashboard", icon: LayoutDashboard },
-          { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
-        ],
+        subItems: [{ id: "dashboard", title: "总览", url: "/dashboard", icon: LayoutDashboard }],
       },
       {
         id: "task-group",
         title: "任务管理",
         icon: Target,
         subItems: [
+          { id: "chat", title: "对话", url: "/chat", icon: MessageSquare },
           { id: "tasks", title: "任务", url: "/function/tasks", icon: Target },
           { id: "schedules", title: "计划任务", url: "/function/schedules", icon: CalendarClock },
         ],
