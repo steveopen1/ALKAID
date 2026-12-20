@@ -273,7 +273,7 @@ export function FindingReproductionPanel({ finding, contextTask }: { finding: Fi
         {steps.map((step, index) => {
           const binding = traffic?.find((item) => item.position === index) ?? traffic?.[index];
           return (
-            <div key={`${step.number}-${step.title}`} className="relative rounded-lg border bg-background p-4">
+            <div key={`${step.number}-${step.title}`} className="relative rounded-none border bg-transparent p-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">

@@ -108,7 +108,7 @@ function AgentGridCard({
     }
   }
   return (
-    <div className="hover:border-primary/50 group relative flex flex-col gap-2 rounded-lg border p-4 transition-colors">
+    <div className="hover:border-primary/50 group relative flex flex-col gap-2 rounded-none border p-4 transition-colors">
       <button type="button" onClick={onOpen} className="flex flex-col gap-2 text-left">
         <div className="flex flex-wrap items-center gap-2">
           <EngineerAvatar

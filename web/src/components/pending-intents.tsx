@@ -143,7 +143,7 @@ export function PendingIntents() {
         return (
           <div
             key={row.intent_id}
-            className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
+            className="relative overflow-hidden rounded-none border border-border bg-transparent transition-shadow hover:shadow-md"
           >
             <span className={cn("absolute inset-y-0 left-0 w-1", accent)} aria-hidden />
             <div className="flex flex-col gap-2 py-2.5 pr-3 pl-4">

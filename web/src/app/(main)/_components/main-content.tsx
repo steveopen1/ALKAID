@@ -25,7 +25,7 @@ function isFullBleed(pathname: string) {
     }
   })();
   const normalized = p.replace(/\/+$/, "");
-  return normalized === "/function/tasks/detail";
+  return normalized === "/function/tasks/detail" || normalized === "/function/sandbox-pts";
 }
 
 export function MainContent({ children }: { children: ReactNode }) {

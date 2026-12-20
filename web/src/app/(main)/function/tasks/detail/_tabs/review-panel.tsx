@@ -541,7 +541,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
             }
             return (
               <div key={m.id} className="flex max-w-[82%] items-start gap-2">
-                <div className="whitespace-pre-wrap rounded-lg border bg-card px-3 py-2 text-sm leading-6">
+                <div className="whitespace-pre-wrap rounded-none border bg-transparent px-3 py-2 text-sm leading-6">
                   {m.detail || m.summary}
                   <span className="mt-1 block text-[10px] text-muted-foreground">
                     review agent · {fmtTime(m.created_at)}
@@ -582,7 +582,7 @@ export function ReviewPanel({ taskId }: { taskId: string }) {
           {pending.map((p) => (
             <div
               key={p.id}
-              className="mb-2.5 rounded-xl border border-amber-300/70 bg-card shadow-sm dark:border-amber-900/60"
+              className="mb-2.5 rounded-none border border-amber-300/70 bg-transparent dark:border-amber-900/60"
             >
               <div className="flex items-center gap-1.5 px-3.5 pt-2.5 text-xs font-bold text-amber-700 dark:text-amber-400">
                 <TriangleAlertIcon className="h-3.5 w-3.5" />

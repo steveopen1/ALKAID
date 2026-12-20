@@ -68,8 +68,26 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
   const [realTarget, setRealTarget] = React.useState("");
   const [realGoal, setRealGoal] = React.useState("");
   const [realAuthorized, setRealAuthorized] = React.useState(false);
+  const [templates, setTemplates] = React.useState<{ name: string; image: string; description: string }[]>([]);
+  const [tpl, setTpl] = React.useState("default");
   const blobRef = React.useRef<string>("");
   const shotBlobsRef = React.useRef<string[]>([]);
+
+  // 沙箱模板（管理端「模板 / 镜像」维护）：随复现事件 policy.template 下发，决定沙箱镜像。
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const d = await get<{ default: string; templates: { name: string; image: string; description: string }[] }>(
+          "/findings/repro/templates",
+        );
+        const list = d.templates || [];
+        setTemplates(list);
+        setTpl((prev) => (prev && list.some((t) => t.name === prev) ? prev : d.default || "default"));
+      } catch {
+        /* 模板列表不可用时按网关默认模板 */
+      }
+    })();
+  }, []);
 
   const load = React.useCallback(async () => {
     try {
@@ -163,7 +181,7 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
   const startReplica = async () => {
     setStarting(true);
     try {
-      await post(`/findings/${findingId}/repro`, {});
+      await post(`/findings/${findingId}/repro`, tpl ? { template: tpl } : {});
       toast.success("已发起桌面复现");
       await load();
     } catch (e) {
@@ -185,6 +203,7 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
         target_url: realTarget.trim(),
         goal: realGoal.trim() || undefined,
         authorized: true,
+        template: tpl || undefined,
       });
       toast.success("已发起真实目标复现");
       setRealOpen(false);
@@ -306,6 +325,27 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
                   <p className="truncate text-[11px] text-muted-foreground" title={state.target_url}>
                     复现目标：{state.target_url}
                   </p>
+                ) : null}
+                {templates.length > 0 ? (
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span>沙箱模板</span>
+                    <select
+                      value={tpl}
+                      onChange={(e) => setTpl(e.target.value)}
+                      className="rounded-md border bg-background px-1.5 py-1 text-xs text-foreground outline-none focus:border-primary"
+                      title={templates.find((t) => t.name === tpl)?.image}
+                    >
+                      {templates.map((t) => (
+                        <option key={t.name} value={t.name}>
+                          {t.name}
+                          {t.description ? ` · ${t.description}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="truncate font-mono text-[10px] opacity-70">
+                      {templates.find((t) => t.name === tpl)?.image}
+                    </span>
+                  </label>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
                   {state.can_start ?? state.harness_available ? (

@@ -11,9 +11,12 @@ package server
 // 日期：2026-10-25
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
+	"net"
 	"net/http"
 	"time"
 
@@ -45,6 +48,16 @@ func (w *statusWriter) Flush() {
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}
+}
+
+// Hijack 透传 http.Hijacker——WebSocket 端点（/api/repro/vnc/{token}/websockify 实时桌面）
+// 依赖 gorilla/websocket 升级连接，升级内部做 w.(http.Hijacker) 断言；statusWriter 若不实现
+// Hijack，断言失败 → 升级返回 500，实时画面经 ALKAID 反代时永远连不上（直连网关正常）。
+func (w *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if hj, ok := w.ResponseWriter.(http.Hijacker); ok {
+		return hj.Hijack()
+	}
+	return nil, nil, fmt.Errorf("accesslog: underlying ResponseWriter does not implement http.Hijacker")
 }
 
 // accessLog 包装 /api 处理器：4xx/5xx 与慢请求（>2s）各记一行。

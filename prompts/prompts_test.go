@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-var want = []string{"planner", "worker", "goals", "mainagent", "auto", "asset_mapper", "pentest", "review", "vuln_dispatcher", "reporter", "retester", "tool_keeper", "forensics", "trace_cleaner", "assistant", "compression_system", "stall_review", "opsec_block", "finding_title_block", "historical_finding_review", "goals_scope_tail"}
+var want = []string{"planner", "worker", "goals", "mainagent", "auto", "asset_mapper", "pentest", "review", "vuln_dispatcher", "reporter", "retester", "reproducer", "tool_keeper", "forensics", "trace_cleaner", "assistant", "compression_system", "stall_review", "opsec_block", "finding_title_block", "historical_finding_review", "goals_scope_tail"}
 
 func TestEmbeddedPromptsPresent(t *testing.T) {
 	for _, k := range want {

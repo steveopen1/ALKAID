@@ -731,7 +731,7 @@ export default function SystemSettingsPage() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-start">
         <aside className="shrink-0 lg:sticky lg:top-4 lg:w-64">
-          <div className="rounded-xl border bg-card/60 p-2 shadow-sm">
+          <div className="rounded-none border bg-transparent p-2">
             <div className="px-3 pb-2 pt-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               配置目录
             </div>
@@ -789,7 +789,7 @@ export default function SystemSettingsPage() {
             ) : null}
           </div>
 
-          <div className="flex flex-col divide-y rounded-xl border bg-card/30 px-3 [&>[data-slot=card]]:mb-0 [&>[data-slot=card]]:rounded-none [&>[data-slot=card]]:bg-transparent [&>[data-slot=card]]:py-4 [&>[data-slot=card]]:ring-0">
+          <div className="flex flex-col gap-3 [&>[data-slot=card]]:mb-0 [&>[data-slot=card]]:rounded-none [&>[data-slot=card]]:bg-transparent [&>[data-slot=card]]:py-4 [&>[data-slot=card]]:ring-0">
             {isSettingVisible("system", "更新 版本 升级") ? <UpdateCard /> : null}
             {isSettingVisible("system", "基础认证 登录 用户名 密码") ? <BasicAuthCard /> : null}
 

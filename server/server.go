@@ -349,6 +349,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
 		}
+		if err := s.seedFindingReproducer(); err != nil {
+			log.Printf("[reproducer] seed: %v", err)
+		}
 		if err := s.seedReconAgent(); err != nil {
 			log.Printf("[recon] seed: %v", err)
 		}
@@ -1170,6 +1173,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/retests/overview", s.findingRetestOverview)
 	mux.HandleFunc("GET /api/findings/{id}/report-job", s.findingReportJob)
 	// 桌面复现（外挂 repro-platform）：发起/状态/录屏代理 + 免 JWT 的回调与实时视图代理。
+	mux.HandleFunc("GET /api/findings/repro/templates", s.reproTemplateList)
 	mux.HandleFunc("POST /api/findings/{id}/repro", s.startFindingRepro)
 	mux.HandleFunc("GET /api/findings/{id}/repro", s.getFindingRepro)
 	mux.HandleFunc("GET /api/findings/{id}/repro/recording", s.serveReproRecording)
@@ -1413,6 +1417,9 @@ func (s *Server) Handler() http.Handler {
 	api := accessLog(cors(s.requireAuth(limitRequestBody(mux))))
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
+	// Sandbox-PTS 管理台同源套壳：ALKAID JWT 鉴权后反代到复现网关（网关 Key 由反代注入）。
+	root.Handle("/sandbox-pts/", accessLog(s.requireAuth(s.sandboxPtsProxy())))
+	root.Handle("/vnc/", accessLog(s.requireAuth(s.sandboxPtsProxy())))
 	root.Handle("/", s.webuiHandler())
 	return s.requireBasicAuth(root)
 }

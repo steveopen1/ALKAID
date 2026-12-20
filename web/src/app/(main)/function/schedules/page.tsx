@@ -685,7 +685,7 @@ export default function SchedulesPage() {
         {/* 改完计划后的后台刷新指示：列表保持可见（不闪成「加载计划中…」），
             顶部一条进度线告诉用户「在更新」。 */}
         <RefreshingBar active={loading && loaded} />
-        <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-none border bg-transparent p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -792,7 +792,7 @@ export default function SchedulesPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-none border bg-transparent">
             <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
               <TableHeader className="bg-muted/40">
                 <TableRow>

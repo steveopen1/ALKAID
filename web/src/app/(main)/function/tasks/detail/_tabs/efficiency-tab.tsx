@@ -423,7 +423,7 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
           </GlowPanel>
 
           {/* 仪表台：把效率读数做成发动机工况（时速/转速/水温/压力） */}
-          <div className="relative overflow-hidden rounded-xl border border-border bg-card p-4">
+          <div className="relative overflow-hidden rounded-none border border-border bg-transparent p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
                 <span className="text-sm font-medium">发动机工况</span>

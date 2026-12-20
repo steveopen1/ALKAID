@@ -202,6 +202,9 @@ func Open(dsn string) (*DB, error) {
 		if err := migrateExternalPentestDefaultTemplates(context.Background(), conn); err != nil {
 			return err
 		}
+		if err := migrateFindingReproAgent(context.Background(), conn); err != nil {
+			return fmt.Errorf("migrate repro agent: %w", err)
+		}
 		if err := d.seedBuiltins(); err != nil {
 			return fmt.Errorf("seed builtins: %w", err)
 		}

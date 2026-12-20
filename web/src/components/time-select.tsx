@@ -65,7 +65,7 @@ function TimePart({
       }}
     >
       <ComboboxInput
-        className="h-10 w-16 min-w-16 shrink-0"
+        className="h-10 w-20 min-w-20 shrink-0"
         placeholder={placeholder}
         aria-label={ariaLabel}
         inputMode="numeric"
@@ -108,7 +108,7 @@ export function TimeSelect({
 
   return (
     <div
-      className="flex w-[9.25rem] min-w-0 items-center gap-1.5"
+      className="flex w-[11rem] min-w-0 items-center gap-1.5"
       title={optional && !hasValue ? placeholder : undefined}
     >
       <TimePart

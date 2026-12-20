@@ -44,7 +44,7 @@ function Kpi({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-xl border bg-card/60 px-3 py-3 text-left",
+        "flex min-w-0 flex-col gap-2 rounded-none border bg-transparent px-3 py-3 text-left",
         onClick && "transition-colors hover:border-primary/40 hover:bg-accent/40",
       )}
     >

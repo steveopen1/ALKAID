@@ -208,7 +208,7 @@ export function TopNav({
   }, []);
 
   return (
-    <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2 border-b border-border/70 bg-background/45 px-3 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[rgba(10,16,27,0.40)] lg:px-4">
+    <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2 border-b border-border/70 bg-background/45 px-3 backdrop-blur-xl dark:bg-[rgba(10,16,27,0.40)] lg:px-4">
       <Button
         variant="ghost"
         size="icon-sm"

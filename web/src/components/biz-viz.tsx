@@ -55,7 +55,7 @@ export function VizStat({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border bg-card px-3 py-2">
+    <div className="rounded-none border bg-transparent px-3 py-2">
       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
         {icon}
         <span className="truncate">{label}</span>
@@ -492,7 +492,7 @@ export function GlowPanel({
 }) {
   const color = VIZ_TONE[tone].fill;
   return (
-    <div className={cn("relative overflow-hidden rounded-xl border bg-card p-4", className)}>
+    <div className={cn("relative overflow-hidden rounded-none border bg-transparent p-4", className)}>
       <div
         aria-hidden
         className="pointer-events-none absolute -top-20 -right-16 size-52 rounded-full opacity-20 blur-3xl"

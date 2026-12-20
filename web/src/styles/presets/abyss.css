@@ -201,30 +201,31 @@ value: abyss
      alkaid 的卡片也是实打实的一层（0.80 叠在不透明 app-main 上），网格只留在
      卡片之间的缝隙与面板留白里。取 #232c3c：比面板 #1a2131 亮 14 阶，
      有层次但不至于成为"灰板"。 */
-  --card: #232c3c;
+  --card: #1e2a3e;
   --card-foreground: #edeef0;
-  --popover: #283142;             /* 弹层再亮一点点（浮得更高） */
+  --popover: #212d42;             /* 弹层再亮一点点（浮得更高） */
   --popover-foreground: #edeef0;
 
   /* 次级面：表头/工具条/悬停。alkaid: --alkaid-card-bg-deep rgba(10,14,24,.30)
      叠在卡片上 ≈ #202838。这里取它与面板之间的中值。 */
-  --secondary: #1b2433;
+  --secondary: #162032;
   --secondary-foreground: #dce0e6;
   /* 表头/工具条/空态用**凹陷面**：alkaid 的 --alkaid-card-bg-deep rgba(10,14,24,.30)
      叠在卡片上 ≈ #202838 —— 比卡片**暗**一档。之前给 #212a3a 时，它落在 0.55 的面板
      上反而比面板亮，于是表头成了一块突兀的亮带（用户圈的就是这个）。 */
-  --muted: #1b2433;
+  --muted: #162032;
   --muted-foreground: #949baa;    /* --text-tertiary（2026-11-16 对比度巡检后的值） */
 
   /* 悬停/选中底：alkaid 用品牌蓝的极淡染色做"选中"，用 5% 白做"悬停"。
      shadcn 的 --accent 是"悬停面"，所以取白系；蓝色染色留给具体组件。 */
-  --accent: rgba(255, 255, 255, 0.06);
+  --accent: rgba(129, 167, 255, 0.10);
   --accent-foreground: #e8eefc;
   --destructive: #e06a62;         /* --alkaid-danger */
 
-  /* 描边：alkaid 三档 —— 容器 10% / 行 16% / 强调 20% */
-  --border: rgba(255, 255, 255, 0.10);
-  --input: rgba(255, 255, 255, 0.15);
+  /* 描边：冷蓝调半透明（原白色 10%/15% 在深色底上发灰显脏）；
+     容器 12% / 输入框 16%，与外壳蓝黑同色相。 */
+  --border: rgba(129, 167, 255, 0.12);
+  --input: rgba(129, 167, 255, 0.16);
 
   /* 焦点环 = 品牌蓝（alkaid 的 --accent #81a7ff，2026-11-25 去蓝紫后的值） */
   --ring: #81a7ff;
@@ -236,9 +237,9 @@ value: abyss
 
   --sidebar: #1b2231;
   --sidebar-foreground: #edeef0;
-  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar-accent: rgba(129, 167, 255, 0.10);
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgba(255, 255, 255, 0.10);
+  --sidebar-border: rgba(129, 167, 255, 0.12);
 
   /* 语义色：alkaid 暗色档（柔和档，不是荧光色） */
   --severity-critical: #e06a62;
@@ -263,6 +264,20 @@ value: abyss
   --radius-2xl: 16px;
   --radius-3xl: 16px;
   --radius-4xl: 16px;
+}
+
+/* 暗色卡片/面板描边：去掉默认的近白灰 ring，改成冷蓝调细边 + 顶部受光。
+   Bento 卡片、表格卡、KPI 卡共用 [data-slot="card"]，一处覆盖全站生效。 */
+.dark[data-theme-preset="abyss"] [data-slot="card"] {
+  box-shadow:
+    0 0 0 1px rgba(129, 167, 255, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* 外壳面板与局部侧栏：同样用冷蓝调细边替代近白 6%。 */
+.dark[data-theme-preset="abyss"] .app-glass-panel,
+.dark[data-theme-preset="abyss"] .app-glass-rail {
+  border-color: rgba(129, 167, 255, 0.10);
 }
 
 /* 侧栏：与地面同色 + 半透，让点阵与光池从下面透上来（参考的 shell-sidebar 就是同值）。
@@ -353,8 +368,8 @@ value: abyss
    表格区变成"网格纸上摆文字"。这里改成实心的 #1c2434（≈ alkaid 表格区的
    #1a2131），既贴近参考的观感，又挡掉网格。 */
 .dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) {
-  background-color: #1c2434;
-  border-color: rgba(255, 255, 255, 0.07);
+  background-color: #192437;
+  border-color: rgba(129, 167, 255, 0.10);
 }
 
 /* ═══ 侧边栏可拖拽调整宽度 ═══
@@ -432,7 +447,7 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
    冻结列 #232c3c）。必须与表格卡严格同色，否则冻结列就是一块补丁。
    用 --table-sticky 统一，改表格底色时只需要改这一处。 */
 [data-theme-preset="abyss"] {
-  --table-sticky: #1c2434;
+  --table-sticky: #192437;
 }
 .dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) th.sticky,
 .dark[data-theme-preset="abyss"] [data-slot="card"]:has([data-slot="table"]) td.sticky {
@@ -457,13 +472,13 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
 .dark[data-theme-preset="abyss"] textarea,
 .dark[data-theme-preset="abyss"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 .dark[data-theme-preset="abyss"] [data-slot="select-trigger"] {
-  background-color: rgba(255, 255, 255, 0.05) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background-color: rgba(129, 167, 255, 0.07) !important;
+  border-color: rgba(129, 167, 255, 0.16) !important;
 }
 .dark[data-theme-preset="abyss"] textarea:hover,
 .dark[data-theme-preset="abyss"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover,
 .dark[data-theme-preset="abyss"] [data-slot="select-trigger"]:hover {
-  background-color: rgba(255, 255, 255, 0.07) !important;
+  background-color: rgba(129, 167, 255, 0.10) !important;
 }
 
 /* composer 例外：上面那条「表单控件一律提亮」是为了让独立控件可被识别，
@@ -506,7 +521,7 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
 /* 悬停：极淡白叠加（与 alkaid 的 control-bg 同口径） */
 .dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-button"]:hover,
 .dark[data-theme-preset="abyss"] [data-slot="collapsible-trigger"]:hover {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: rgba(129, 167, 255, 0.08) !important;
   color: #e6ebf2;
 }
 
@@ -550,7 +565,7 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   color: #98a3b4;
 }
 .dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"]:hover {
-  background: rgba(255, 255, 255, 0.045) !important;
+  background: rgba(129, 167, 255, 0.07) !important;
   color: #dfe6f0;
 }
 .dark[data-theme-preset="abyss"] [data-slot="sidebar-menu-sub-button"][data-active="true"] {
@@ -780,4 +795,18 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
 }
 .dark[data-theme-preset="abyss"] .app-glass-rail {
   background-color: rgba(34, 43, 61, 0.32);
+}
+
+/* 主内容区扁平化：不画卡片盒子（覆盖上面的暗色卡片 ring/表格卡底色）。 */
+.dark[data-theme-preset="abyss"] #main-content [data-slot="card"],
+.dark[data-theme-preset="abyss"] #main-content [data-slot="card"]:has([data-slot="table"]) {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+}
+/* 冻结列/吸顶列在透明卡片上改为面板同级深色 + 模糊。 */
+.dark[data-theme-preset="abyss"] #main-content [data-slot="card"] th.sticky,
+.dark[data-theme-preset="abyss"] #main-content [data-slot="card"] td.sticky {
+  background-color: #131a28 !important;
 }

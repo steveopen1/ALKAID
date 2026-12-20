@@ -158,8 +158,22 @@ func trimReproReport(rep string) string {
 	return joined
 }
 
+// 复现上下文预算（2026-12-19 放宽：证据通道 + 更长步骤/报告）。
+const (
+	reproCtxStepsLimit   = 12
+	reproCtxStepReqCap   = 1500
+	reproCtxStepExpCap   = 500
+	reproCtxPrereqCap    = 1000
+	reproCtxSummaryCap   = 1000
+	reproCtxReportCap    = 12000
+	reproCtxEvidenceCap  = 2500 // step_index 绑定的证据图注总预算
+	reproCtxTrafficCap   = 4500 // 关联流量报文摘录总预算
+	reproCtxTrafficItems = 3    // 最多带几条关联流量
+)
+
 // reproReportContext 把漏洞自身的复现要点汇总成一段文本，作为 LLM 规划器的复现上下文：
-// 结构化复现步骤（entry_point / prerequisites / 每步 request+expected）+ 报告摘要摘录。
+// 结构化复现步骤（entry_point / prerequisites / 每步 request+expected）+ 报告摘要摘录
+// + 「复现与证据」Tab 的证据（step_index 绑定的截图图注 + 关联原始流量报文摘录）。
 func (s *Server) reproReportContext(f *db.DBFinding) string {
 	if f == nil {
 		return ""
@@ -170,7 +184,7 @@ func (s *Server) reproReportContext(f *db.DBFinding) string {
 		b.WriteString("Title: " + f.Name + "\n")
 	}
 	if f.Summary != "" {
-		b.WriteString("Summary: " + trunc(f.Summary, 600) + "\n")
+		b.WriteString("Summary: " + trunc(f.Summary, reproCtxSummaryCap) + "\n")
 	}
 	raw := f.Reproduction
 	if len(raw) == 0 && f.NodeID != nil && s.m != nil && s.m.pg != nil {
@@ -193,28 +207,98 @@ func (s *Server) reproReportContext(f *db.DBFinding) string {
 				b.WriteString("Entry point: " + rp.EntryPoint + "\n")
 			}
 			if len(rp.Prerequisites) > 0 {
-				b.WriteString("Prerequisites: " + trunc(strings.Join(rp.Prerequisites, "; "), 600) + "\n")
+				b.WriteString("Prerequisites: " + trunc(strings.Join(rp.Prerequisites, "; "), reproCtxPrereqCap) + "\n")
 			}
 			for i, st := range rp.Steps {
-				if i >= 6 {
+				if i >= reproCtxStepsLimit {
+					b.WriteString(fmt.Sprintf("(%d more steps omitted)\n", len(rp.Steps)-reproCtxStepsLimit))
 					break
 				}
 				if strings.TrimSpace(st.Proves) != "" {
 					b.WriteString(fmt.Sprintf("Step %d: %s\n", i+1, strings.TrimSpace(st.Proves)))
 				}
 				if strings.TrimSpace(st.Request) != "" {
-					b.WriteString("  Request: " + trunc(strings.TrimSpace(st.Request), 700) + "\n")
+					b.WriteString("  Request: " + trunc(strings.TrimSpace(st.Request), reproCtxStepReqCap) + "\n")
 				}
 				if strings.TrimSpace(st.Expected) != "" {
-					b.WriteString("  Expected: " + trunc(strings.TrimSpace(st.Expected), 300) + "\n")
+					b.WriteString("  Expected: " + trunc(strings.TrimSpace(st.Expected), reproCtxStepExpCap) + "\n")
+				}
+			}
+		}
+	}
+	// 证据→上下文通道：finding 自身（node）上绑定的证据与关联流量。
+	if f.NodeID != nil && s.m != nil && s.m.pg != nil {
+		if evs, err := s.m.pg.ListFindingEvidence(*f.NodeID); err == nil && len(evs) > 0 {
+			var eb strings.Builder
+			for _, e := range evs {
+				cap := strings.TrimSpace(e.Caption)
+				if cap == "" {
+					continue
+				}
+				line := fmt.Sprintf("  step %d screenshot evidence: %s\n", e.StepIndex, trunc(cap, 300))
+				if eb.Len()+len(line) > reproCtxEvidenceCap {
+					break
+				}
+				eb.WriteString(line)
+			}
+			b.WriteString(fmt.Sprintf("Evidence screenshots attached to the finding: %d (images are not shown to the planner; captions follow)\n", len(evs)))
+			b.WriteString(eb.String())
+		}
+		if tr := s.m.Traffic(); tr != nil {
+			if ids, err := s.m.pg.ListFindingTrafficIDs(*f.NodeID); err == nil && len(ids) > 0 {
+				var tb strings.Builder
+				shown := 0
+				for _, id := range ids {
+					if shown >= reproCtxTrafficItems {
+						break
+					}
+					req, resp, gerr := tr.Get(id)
+					if gerr != nil || (strings.TrimSpace(req) == "" && strings.TrimSpace(resp) == "") {
+						continue
+					}
+					blk := fmt.Sprintf("--- traffic %s ---\nRequest:\n%s\nResponse:\n%s\n", id,
+						trunc(strings.TrimSpace(req), 1500), trunc(strings.TrimSpace(resp), 800))
+					if tb.Len()+len(blk) > reproCtxTrafficCap {
+						break
+					}
+					tb.WriteString(blk)
+					shown++
+				}
+				if tb.Len() > 0 {
+					b.WriteString("Linked traffic exchanges captured for this finding (exact request/response; prefer the endpoint and payload shown here):\n")
+					b.WriteString(tb.String())
 				}
 			}
 		}
 	}
 	if rep := strings.TrimSpace(f.Report); rep != "" {
-		b.WriteString("Report excerpt:\n" + trunc(trimReproReport(rep), 6000) + "\n")
+		b.WriteString("Report excerpt:\n" + trunc(trimReproReport(rep), reproCtxReportCap) + "\n")
 	}
 	return b.String()
+}
+
+// applySessionSetup 把「会话初始化脚本」并入事件 bootstrap.commands：
+// 规划器动手前先在沙箱里执行（如登录取 cookie、建测试账号），用于需要登录态的复现。
+func applySessionSetup(event map[string]any, cmds []string) {
+	clean := make([]string, 0, len(cmds))
+	for _, c := range cmds {
+		if c = strings.TrimSpace(c); c != "" {
+			clean = append(clean, c)
+		}
+	}
+	if len(clean) == 0 {
+		return
+	}
+	bs, _ := event["bootstrap"].(map[string]any)
+	if bs == nil {
+		bs = map[string]any{}
+	}
+	old, _ := bs["commands"].([]string)
+	bs["commands"] = append(old, clean...)
+	if _, ok := bs["command_timeout_s"]; !ok {
+		bs["command_timeout_s"] = 30
+	}
+	event["bootstrap"] = bs
 }
 
 func reproClassCWE(class string) string {
@@ -245,9 +329,22 @@ func reproClassCWE(class string) string {
 	}
 }
 
-// genericReproGoal 生成通用复现指引（非破坏性）：要求按报告上下文在 Kali 桌面自主复现，
-// 优先可见的桌面操作（Chromium / Burp Suite / 终端），只在截图能清楚证明时判 reproduced。
-func genericReproGoal(f *db.DBFinding, target, customGoal string) (goal string, criteria []string, cwe string) {
+// reproGoalStyle 读取 settings.repro.goal_style：
+//   - "legacy"：旧的按漏洞类别模板（每类固定提示 Chromium/终端动作）；
+//   - 其它或缺省："general" 通用数据包复现提示词（Burp / 终端脚本 / 浏览器按步骤所需自选，需可视化漏洞危害）。
+func (s *Server) reproGoalStyle() string {
+	if s != nil && s.m != nil && s.m.pg != nil {
+		if v, ok, _ := s.m.pg.GetSetting("repro.goal_style"); ok && strings.EqualFold(strings.TrimSpace(v), "legacy") {
+			return "legacy"
+		}
+	}
+	return "general"
+}
+
+// genericReproGoal 生成通用复现指引（非破坏性）：要求按报告上下文在沙箱桌面自主复现。
+// style=general（默认）：「对 xxx 进行漏洞复现，可通过 Burp/终端（编写脚本后在终端运行）/浏览器等其他工具，
+// 具体看漏洞步骤所需；需可视化显示出漏洞危害」；style=legacy：旧的按类别模板。
+func genericReproGoal(f *db.DBFinding, target, customGoal, style string) (goal string, criteria []string, cwe string) {
 	class := strings.ToLower(f.VulnClass)
 	cwe = reproClassCWE(class)
 	if customGoal != "" {
@@ -271,6 +368,14 @@ func genericReproGoal(f *db.DBFinding, target, customGoal string) (goal string, 
 		hint = "Follow the report's reproduction steps and visibly demonstrate the reported issue."
 		criteria = []string{"the final screenshot visibly demonstrates the reported vulnerability"}
 	}
+	if style != "legacy" {
+		// 通用提示词：数据包类复现为主，工具按漏洞步骤自选，必须把危害可视化留在最终截图上。
+		goal = "对「" + f.Name + "」进行漏洞复现，目标 " + target + "。复现过程以数据包类操作为主：按下方复现上下文（漏洞报告中的端点、请求数据包、payload 与预期证据）操作，可通过 Burp Suite、终端（编写脚本后在终端运行）、浏览器或其他工具，具体看漏洞步骤所需，选最短路径。\n" +
+			"需可视化显示出漏洞危害：把能证明危害的响应/数据（例如泄露的敏感数据、命令回显、越权读到的记录、脚本执行效果等）清楚留在最终截图里。\n" +
+			"非破坏性：只读观察优先；不得修改或删除数据，不得写入 webshell 或可执行文件，不得撞库、批量尝试账号或大规模探测。\n" +
+			"仅在最终截图清楚展示了漏洞危害时才报告 verdict=reproduced；否则报告 not_reproduced 或 inconclusive 并说明原因。"
+		return goal, criteria, cwe
+	}
 	goal = "Reproduce the reported vulnerability (" + f.Name + ") against " + target + " inside the Kali Linux desktop, using the reproduction context below (the finding report: vulnerable endpoint, exact request/payload, expected evidence). " +
 		"Pick the shortest sequence that visibly demonstrates the issue and prefer visible desktop actions so a human watching the live stream can follow: launch Chromium / Burp Suite / a terminal on the desktop. " + hint + " " +
 		"Non-destructive only: read-only observation is preferred; never modify or delete data, never lock or mass-probe accounts, never write webshells or executable files. " +
@@ -279,12 +384,12 @@ func genericReproGoal(f *db.DBFinding, target, customGoal string) (goal string, 
 }
 
 // buildGenericReproEvent 为任意漏洞构造通用复现事件。
-func (s *Server) buildGenericReproEvent(f *db.DBFinding, tg findingTarget, customGoal, eventID, callbackURL string) (map[string]any, error) {
+func (s *Server) buildGenericReproEvent(f *db.DBFinding, tg findingTarget, customGoal, eventID, callbackURL, template string) (map[string]any, error) {
 	u, err := url.Parse(tg.Origin)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("无法从该漏洞推导有效目标 URL，请用「真实目标复现」手动填写目标")
 	}
-	goal, criteria, cwe := genericReproGoal(f, tg.Origin, customGoal)
+	goal, criteria, cwe := genericReproGoal(f, tg.Origin, customGoal, s.reproGoalStyle())
 	severity := strings.ToLower(f.Severity)
 	switch severity {
 	case "info", "low", "medium", "high", "critical":
@@ -335,7 +440,7 @@ func (s *Server) buildGenericReproEvent(f *db.DBFinding, tg findingTarget, custo
 			// 因此步数预算给到 60（约 2×），超时 1200s。
 			"max_steps": 60, "timeout_s": 1200, "require_approval": false,
 			"allow_egress": egress, "keep_sandbox_s": 0, "viewers": []string{"user:demo"},
-			"template": "default", "record": true, "record_fps": 8,
+			"template": reproTemplateName(template), "record": true, "record_fps": 8,
 		},
 	}, nil
 }

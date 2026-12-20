@@ -1962,7 +1962,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
           // 高度改为自适应父容器：以前用 calc(100svh-13rem) 硬编码预留头部高度，
           // 头部新增「意图」行后预留就不准了，composer 被裁到底部看不见。
           // 父级是 flex 列布局，这里 flex-1 + min-h-0 让它吃满剩余空间。
-          "grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-hidden rounded-lg border bg-card",
+          "grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-hidden rounded-none border bg-transparent",
           listOpen ? "grid-rows-[minmax(0,40svh)_minmax(0,1fr)]" : "grid-rows-[auto_minmax(0,1fr)]",
           "lg:grid-cols-[18rem_1fr] lg:grid-rows-[minmax(0,1fr)]",
         )}
@@ -2541,7 +2541,7 @@ export function SessionsTab({ taskId, requestedSession = "" }: { taskId: string;
                         <span className="text-xs font-medium text-link">松开即可添加附件</span>
                       </div>
                     )}
-                    <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
+                    <div className="flex items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-[rgba(129,167,255,0.08)]">
                       <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
                         <Bot className="size-3.5" />
                             {isTeam ? "任务协派" : isMain ? "主 Agent" : "工程师"}

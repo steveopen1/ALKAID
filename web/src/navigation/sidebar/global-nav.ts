@@ -18,6 +18,7 @@ import {
   Ban,
   BellRing,
   Bot,
+  Boxes,
   Brain,
   Bug,
   CalendarClock,
@@ -142,6 +143,7 @@ export const globalModules: GlobalModule[] = [
       "/system/mcp",
       "/system/tools",
       "/function/workspace",
+      "/function/sandbox-pts",
     ],
     sections: [
       {
@@ -160,6 +162,7 @@ export const globalModules: GlobalModule[] = [
           { id: "mcp", title: "MCP 服务", url: "/system/mcp", icon: Plug },
           { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
           { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
+          { id: "sandbox-pts", title: "沙箱平台", url: "/function/sandbox-pts", icon: Boxes },
         ],
       },
     ],

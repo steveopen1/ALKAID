@@ -612,7 +612,7 @@ function AssetsContent() {
       </Dialog>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/20 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-none border bg-transparent p-1">
           {viewTabs.map((item) => {
             const Icon = item.icon;
             const active = view === item.key;

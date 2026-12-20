@@ -152,7 +152,7 @@ export function EgressIpNavbar({ compact = false }: { compact?: boolean } = {}) 
           </span>
         ) : (
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="text-muted-foreground">直达</span>
+            <span className="text-muted-foreground">出口 IP</span>
             <span className="max-w-36 truncate font-mono text-foreground/85">{checkMessage(direct)}</span>
           </span>
         )}

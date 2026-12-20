@@ -625,7 +625,10 @@ export default function DashboardPage() {
         {/* 活跃任务 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title="运行中的任务数 / 全部任务数；下方按暂停、完成、失败/超时分类"
+            >
               <TargetIcon className="size-3.5" /> 活跃任务
             </div>
             <div className="flex items-baseline gap-1.5">
@@ -647,7 +650,10 @@ export default function DashboardPage() {
         {/* 确认发现 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title="独立漏洞数（同一漏洞的多条上报合并计 1 个）；下方为严重度分布与上报条数"
+            >
               <BugIcon className="size-3.5" /> 确认发现
             </div>
             <div className="text-2xl font-semibold tabular-nums">
@@ -666,7 +672,10 @@ export default function DashboardPage() {
         {/* 单位发现成本：把 token 用量与漏洞产出放在一起看 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title="有漏洞产出任务的 Token 总消耗 ÷ 独立漏洞总数（每发现一个漏洞花多少 token）"
+            >
               <ZapIcon className="size-3.5" /> 单位发现成本
             </div>
             <div className="text-2xl font-semibold tabular-nums">{cost.vulns > 0 ? fmtTokens(cost.perVuln) : "—"}</div>
@@ -681,7 +690,10 @@ export default function DashboardPage() {
         {/* 资产节点 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title="所有任务跨任务共享的资产总数（接口 / 服务 / IP / 域名 / 应用）"
+            >
               <NetworkIcon className="size-3.5" /> 资产节点
             </div>
             <div className="text-2xl font-semibold tabular-nums">
@@ -694,7 +706,10 @@ export default function DashboardPage() {
         {/* 流量交互 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title="已录制的 HTTP 请求总数；开启流量捕获后自动记录"
+            >
               <ActivityIcon className="size-3.5" /> 流量交互
             </div>
             <div className="text-2xl font-semibold tabular-nums">{traffic.length}</div>
@@ -714,7 +729,10 @@ export default function DashboardPage() {
         {/* LLM 用量 */}
         <Card className="gap-1 py-4">
           <CardHeader className="pb-0">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title="近 30 天模型 Token 消耗；输入含缓存读，缓存命中率高表示重复上下文被复用"
+            >
               <ZapIcon className="size-3.5" /> Token 用量
             </div>
             <div className="text-2xl font-semibold tabular-nums">
@@ -877,7 +895,7 @@ export default function DashboardPage() {
               const denominator = displayedTokens.input;
               const hitPct = denominator > 0 ? Math.round((displayedTokens.cacheRead / denominator) * 100) : 0;
               return (
-                <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between border-t px-1 pt-2 text-xs">
                   <span className="text-muted-foreground">缓存命中率</span>
                   <span
                     className={cn("font-semibold tabular-nums", hitPct > 50 ? "text-emerald-400" : "text-amber-400")}
@@ -1282,7 +1300,7 @@ export default function DashboardPage() {
           <SectionTitle icon={ShieldCheckIcon}>系统状态</SectionTitle>
 
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
+            <div className="flex items-center justify-between border-b border-border/60 px-0 py-2">
               <div className="text-xs text-muted-foreground">LLM 配置</div>
               <Badge
                 variant="outline"
@@ -1297,7 +1315,7 @@ export default function DashboardPage() {
               </Badge>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
+            <div className="flex items-center justify-between border-b border-border/60 px-0 py-2">
               <div className="text-xs text-muted-foreground">流量捕获</div>
               <Badge
                 variant="outline"
@@ -1313,7 +1331,7 @@ export default function DashboardPage() {
             </div>
 
             {activeProfile && (
-              <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
+              <div className="flex items-center justify-between border-b border-border/60 px-0 py-2">
                 <div className="text-xs text-muted-foreground">激活模型</div>
                 <span className="font-mono text-xs">{activeProfile.model}</span>
               </div>

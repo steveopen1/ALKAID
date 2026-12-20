@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -33,6 +34,8 @@ const (
 	reproSettingGatewayURL = "repro.gateway_url"
 	reproSettingAPIKey     = "repro.api_key"
 	reproSettingCallbackSecret = "repro.callback_secret"
+	// reproSettingWriteEvidence 置 "1"/"true" 时，复现截图回写为漏洞原生证据（默认关闭）。
+	reproSettingWriteEvidence = "repro.write_evidence"
 	reproDefaultGatewayURL = "http://127.0.0.1:18080"
 	reproPollTick          = 4 * time.Second
 )
@@ -125,7 +128,7 @@ func reproHarness(f *db.DBFinding) (bootstrap map[string]any, goal string, crite
 	return nil, "", nil, false
 }
 
-func (s *Server) buildReproEvent(f *db.DBFinding, eventID, callbackURL string) (map[string]any, error) {
+func (s *Server) buildReproEvent(f *db.DBFinding, eventID, callbackURL, template string) (map[string]any, error) {
 	bootstrap, goal, criteria, ok := reproHarness(f)
 	if !ok {
 		return nil, fmt.Errorf("该漏洞类别暂无等价靶场 harness，无法发起桌面复现")
@@ -165,9 +168,24 @@ func (s *Server) buildReproEvent(f *db.DBFinding, eventID, callbackURL string) (
 		"policy": map[string]any{
 			"max_steps": 16, "timeout_s": 480, "require_approval": false,
 			"allow_egress": []string{}, "keep_sandbox_s": 0, "viewers": []string{"user:demo"},
-			"template": "default", "record": true, "record_fps": 8,
+			"template": reproTemplateName(template), "record": true, "record_fps": 8,
 		},
 	}, nil
+}
+
+// reproTemplateName sanitises the operator-selected sandbox template (see the admin console
+// "模板 / 镜像" page); empty or malformed names fall back to the gateway default "default".
+func reproTemplateName(raw string) string {
+	t := strings.TrimSpace(raw)
+	if t == "" || len(t) > 64 {
+		return "default"
+	}
+	for _, r := range t {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' || r == '.') {
+			return "default"
+		}
+	}
+	return t
 }
 
 // --------------------------------------------------------------------------- real-target mode (显式授权门 + 非破坏性 PoC)
@@ -181,6 +199,11 @@ type realTargetRequest struct {
 	PayloadURL string `json:"payload_url"` // 可选：含 payload 的完整 URL（XSS）或漏洞端点
 	Goal       string `json:"goal"`        // 可选：自定义复现目标文案（覆盖按类别默认）
 	Authorized bool   `json:"authorized"`  // 必须显式确认已获授权
+	Template   string `json:"template"`    // 可选：沙箱模板名（管理端「模板 / 镜像」），空 = default
+	// SessionSetup 可选：会话初始化脚本（沙箱内 shell 命令，规划器动手前执行，如先登录拿 cookie）。
+	SessionSetup []string `json:"session_setup"`
+	// Trigger 可选：触发来源（缺省 "manual"；未来自动触发器可传 "auto:finding_recorded" 等）。
+	Trigger string `json:"trigger"`
 }
 
 // realTargetGoal 按漏洞类别给出非破坏性复现目标与判据。file_write 仅写良性标记
@@ -266,7 +289,7 @@ func (s *Server) buildRealTargetEvent(f *db.DBFinding, rt realTargetRequest, eve
 			// ComputerAgent 每个 step 约一个动作，预算 40 步 / 900s（与通用复现一致的口径）。
 			"max_steps": 40, "timeout_s": 900, "require_approval": false,
 			"allow_egress": []string{u.Hostname()}, "keep_sandbox_s": 0, "viewers": []string{"user:demo"},
-			"template": "default", "record": true, "record_fps": 8,
+			"template": reproTemplateName(rt.Template), "record": true, "record_fps": 8,
 		},
 	}, nil
 }
@@ -274,6 +297,11 @@ func (s *Server) buildRealTargetEvent(f *db.DBFinding, rt realTargetRequest, eve
 // --------------------------------------------------------------------------- HTTP handlers
 
 // startFindingRepro POST /api/findings/{id}/repro
+//
+// 2026-12-19 起：本接口不再直接组事件发网关，而是「触发漏洞复现 Agent（reproducer）」——
+// 校验并解析请求参数后交给 StartFindingRepro（创建 reproducer 会话 + 作业行，返回 202 排队）。
+// Agent 会在独立会话里调 start_finding_repro_run 启动隔离桌面复现、等终态并记录结论；
+// run_id / 状态 / 录屏仍写回同一 finding_repro_jobs 行，面板轮询接口不变。
 func (s *Server) startFindingRepro(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -297,46 +325,54 @@ func (s *Server) startFindingRepro(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "漏洞不存在")
 		return
 	}
-	cfg := s.reproConfig()
-	callbackURL := fmt.Sprintf("http://%s/api/repro/callback", r.Host)
-	// r.Host 可能是浏览器侧地址；回调须从网关容器可达宿主，用固定宿主地址更稳。
-	if cb, ok, _ := pg.GetSetting("repro.callback_url"); ok && cb != "" {
-		callbackURL = cb
-	}
 	var rt realTargetRequest
 	if r.Body != nil {
 		rawBody, _ := io.ReadAll(io.LimitReader(r.Body, 1<<16))
 		_ = json.Unmarshal(rawBody, &rt)
 	}
-	eventID := fmt.Sprintf("alkaid-repro-%d-%d", id, time.Now().UnixNano())
-	var event map[string]any
-	switch strings.ToLower(strings.TrimSpace(rt.Mode)) {
-	case "real":
-		if !rt.Authorized || rt.TargetURL == "" {
-			writeErr(w, 400, "真实目标复现需显式授权（authorized=true）并提供 target_url")
-			return
-		}
-		event, err = s.buildRealTargetEvent(f, rt, eventID, callbackURL)
-	case "replica":
-		// 显式要求等价靶场（离线/演示）
-		event, err = s.buildReproEvent(f, eventID, callbackURL)
-	default:
-		// 通用复现：从漏洞自身推导目标；推导不出时回退等价靶场（若有）
-		tg := s.deriveFindingTarget(f)
-		if tg.Origin != "" {
-			event, err = s.buildGenericReproEvent(f, tg, rt.Goal, eventID, callbackURL)
-		} else if _, _, _, ok := reproHarness(f); ok {
-			event, err = s.buildReproEvent(f, eventID, callbackURL)
-		} else {
-			err = fmt.Errorf("未能从该漏洞推导目标 URL（资产与报告均无 URL）；请用「真实目标复现」手动填写目标")
-		}
-	}
-	if err != nil {
-		writeErr(w, 409, err.Error())
+	mode := strings.ToLower(strings.TrimSpace(rt.Mode))
+	if mode != "" && mode != "real" && mode != "replica" && mode != "generic" {
+		writeErr(w, 400, "mode 必须为 generic / real / replica")
 		return
 	}
-	job, created, err := pg.CreateFindingReproJob(r.Context(), id, eventID)
+	if mode == "real" && (!rt.Authorized || strings.TrimSpace(rt.TargetURL) == "") {
+		writeErr(w, 400, "真实目标复现需显式授权（authorized=true）并提供 target_url")
+		return
+	}
+	// 请求参数原样交给复现 Agent 作为工具入参（空值不下发）。
+	opts := map[string]any{}
+	if mode != "" {
+		opts["mode"] = mode
+	}
+	if v := strings.TrimSpace(rt.TargetURL); v != "" {
+		opts["target_url"] = v
+	}
+	if v := strings.TrimSpace(rt.PayloadURL); v != "" {
+		opts["payload_url"] = v
+	}
+	if v := strings.TrimSpace(rt.Goal); v != "" {
+		opts["goal"] = v
+	}
+	if v := strings.TrimSpace(rt.Template); v != "" {
+		opts["template"] = v
+	}
+	if rt.Authorized {
+		opts["authorized"] = true
+	}
+	if len(rt.SessionSetup) > 0 {
+		opts["session_setup"] = rt.SessionSetup
+	}
+	trigger := strings.TrimSpace(rt.Trigger)
+	if trigger == "" {
+		trigger = "manual"
+	}
+	job, created, err := s.StartFindingRepro(id, trigger, opts)
 	if err != nil {
+		var se *reproStartError
+		if errors.As(err, &se) {
+			writeErr(w, se.code, se.msg)
+			return
+		}
 		writeErrRedacted(w, 500, err.Error())
 		return
 	}
@@ -344,39 +380,33 @@ func (s *Server) startFindingRepro(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"job": job, "dedup": true})
 		return
 	}
-	body, _ := json.Marshal(event)
-	req, _ := http.NewRequestWithContext(r.Context(), "POST", cfg.GatewayURL+"/api/v1/vulns", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	writeJSON(w, 202, map[string]any{"job": job})
+}
+
+// reproTemplateList GET /api/findings/repro/templates — 代理复现网关的沙箱模板列表
+// （模板名 → 镜像，来自管理端「模板 / 镜像」页），供面板在发起复现前选择模板。
+func (s *Server) reproTemplateList(w http.ResponseWriter, r *http.Request) {
+	if !s.reproEnabled() {
+		writeJSON(w, 200, map[string]any{"default": "default", "templates": []any{}})
+		return
+	}
+	cfg := s.reproConfig()
+	req, _ := http.NewRequestWithContext(r.Context(), "GET", cfg.GatewayURL+"/api/admin/templates", nil)
 	req.Header.Set("X-API-Key", cfg.APIKey)
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{Timeout: 8 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		_ = pg.MarkReproJobError(r.Context(), job.ID, "网关不可达: "+err.Error())
 		writeErr(w, 502, "复现网关不可达")
 		return
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode != 200 && resp.StatusCode != 202 {
-		_ = pg.MarkReproJobError(r.Context(), job.ID, fmt.Sprintf("网关拒绝 HTTP %d: %s", resp.StatusCode, trunc(string(raw), 200)))
-		writeErr(w, 502, "复现网关拒绝事件")
+	if resp.StatusCode != 200 {
+		writeErr(w, 502, fmt.Sprintf("复现网关拒绝模板列表请求 HTTP %d", resp.StatusCode))
 		return
 	}
-	var accepted struct {
-		RunID string `json:"run_id"`
-	}
-	_ = json.Unmarshal(raw, &accepted)
-	if accepted.RunID == "" {
-		_ = pg.MarkReproJobError(r.Context(), job.ID, "网关未返回 run_id")
-		writeErr(w, 502, "复现网关未返回 run_id")
-		return
-	}
-	if err := pg.SetReproJobRun(r.Context(), job.ID, accepted.RunID); err != nil {
-		writeErrRedacted(w, 500, err.Error())
-		return
-	}
-	job, _ = pg.GetFindingReproJob(r.Context(), job.ID)
-	writeJSON(w, 202, map[string]any{"job": job})
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(raw)
 }
 
 // getFindingRepro GET /api/findings/{id}/repro — 最近作业 + 实时观看令牌（活跃时）。
@@ -552,8 +582,14 @@ func recordingMeta(payload map[string]any) (file, sha string, bytes int64, dur *
 
 // writeReproEvidence 把复现截图回写为漏洞原生证据并提升证据版本（触发既有报告作业）。
 // 仅当 finding 有探索节点时写证据表；录屏 bytes 不经图片端点（只收图片），存网关由代理播放。
+//
+// 2026-12-19 按需默认关闭：桌面复现的步骤截图暂不写入漏洞「复现与证据」Tab（先把主干完善）。
+// 需要恢复时置 settings.repro.write_evidence=1（或 true），无需改代码。
 func (s *Server) writeReproEvidence(ctx context.Context, job *db.FindingReproJob, payload map[string]any) {
 	pg := s.m.pg
+	if v, ok, _ := pg.GetSetting(reproSettingWriteEvidence); !ok || (v != "1" && !strings.EqualFold(v, "true")) {
+		return
+	}
 	f, err := pg.GetFinding(job.FindingID)
 	if err != nil || f == nil || f.NodeID == nil {
 		return
@@ -651,6 +687,9 @@ var reproWSUpgrader = websocket.Upgrader{
 	ReadBufferSize:  32 * 1024,
 	WriteBufferSize: 32 * 1024,
 	CheckOrigin:     func(_ *http.Request) bool { return true },
+	// noVNC/websockify 协商 "binary" 子协议；ALKAID 这一跳也须回选它，
+	// 否则浏览器侧 ws.protocol 为空、noVNC 可能拒绝连接（网关跳已回选 binary）。
+	Subprotocols: []string{"binary"},
 }
 
 // reproVncWS GET /api/repro/vnc/{token}/websockify — WebSocket 反代到网关 noVNC 流。

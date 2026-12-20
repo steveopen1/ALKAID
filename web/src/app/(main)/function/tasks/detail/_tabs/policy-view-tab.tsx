@@ -377,7 +377,7 @@ function Column({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-xl border bg-card/40 p-2.5">
+    <div className="flex min-w-0 flex-col rounded-none border bg-transparent p-2.5">
       <div className="mb-2 flex items-center gap-1.5">
         {icon}
         <span className="font-medium text-sm">{title}</span>
@@ -509,7 +509,7 @@ function FlowView({ data }: { data: PolicyView }) {
   return (
     <div className="flex flex-col gap-3">
       {/* 产出 vs 空转 的条形对比 —— 比列表更直观 */}
-      <div className="rounded-xl border bg-card p-3">
+      <div className="rounded-none border bg-transparent p-3">
         <div className="mb-2 flex items-baseline justify-between text-xs">
           <span className="font-medium">已结束意图的产出分布</span>
           <span className="text-muted-foreground tabular-nums">
@@ -537,7 +537,7 @@ function FlowView({ data }: { data: PolicyView }) {
       </div>
 
       {/* 产出流向：意图 → 产出节点 */}
-      <div className="rounded-xl border bg-card p-3">
+      <div className="rounded-none border bg-transparent p-3">
         <div className="mb-2 font-medium text-xs">有产出的意图（意图 → 产出）</div>
         {productive.length === 0 ? (
           <Empty text="没有产生任何事实或发现的意图" />

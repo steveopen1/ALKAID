@@ -437,3 +437,19 @@ html {
     animation: none;
   }
 }
+
+/* 主内容区页面（总览 / 任务 / 资产 / 交付 / 系统等）：去掉卡片盒子嵌套。
+   卡片不再画自己的底色/阴影/圆角，统一为 1px 细边 + 透明底 + 直角；
+   弹层/抽屉/对话框（挂在 body 下）保持原样。 */
+#main-content [data-slot="card"] {
+  background-color: transparent;
+  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+/* 表格冻结列/吸顶操作列：卡片透明后不能再用 bg-card 实色，改为近透明的
+   面板底色 + 背景模糊，滚动时既不透字也与面板同色。 */
+#main-content [data-slot="card"] th.sticky,
+#main-content [data-slot="card"] td.sticky {
+  background-color: var(--card);
+}

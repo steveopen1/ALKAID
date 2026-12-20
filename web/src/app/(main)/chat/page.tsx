@@ -64,6 +64,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
@@ -204,7 +205,7 @@ function Composer({
             <span className="text-xs font-medium text-link">松开即可添加附件</span>
           </div>
         )}
-        <div className="flex min-w-0 items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-white/[0.035]">
+        <div className="flex min-w-0 items-center gap-1 border-b border-border/50 bg-[#f3f6ff] px-2.5 py-1.5 dark:border-border/40 dark:bg-[rgba(129,167,255,0.08)]">
           <span className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
             {leftSlot ?? (
               <>
@@ -214,7 +215,10 @@ function Composer({
             )}
           </span>
           <span className="h-4 w-px shrink-0 bg-border" />
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground">
+          <span
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground"
+            title={running ? "Agent 正在回复，可等待或点击停止" : "可直接输入消息开始对话"}
+          >
             <RadioIcon className="size-3.5" />
             {running ? "运行中" : "可交互"}
           </span>
@@ -352,7 +356,7 @@ function LLMProfileInline({
           type="button"
           disabled={disabled}
           title={`选择 LLM 配置：${label}`}
-          className="flex min-w-0 max-w-[200px] shrink items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-white/[0.06]"
+          className="flex min-w-0 max-w-[200px] shrink items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-[rgba(129,167,255,0.10)]"
         >
           <ZapIcon className="size-3.5 shrink-0" />
           <span className="truncate">{label}</span>
@@ -440,7 +444,7 @@ function AgentPicker({
           type="button"
           disabled={disabled}
           title={current?.description || "选择 Agent"}
-          className="flex min-w-0 max-w-[200px] shrink items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-white/[0.06]"
+          className="flex min-w-0 max-w-[200px] shrink items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-[rgba(129,167,255,0.10)]"
         >
           <Bot className="size-3.5 shrink-0" />
           <span className="truncate">{current?.name ?? "选择 Agent…"}</span>
@@ -713,7 +717,11 @@ function DraftChat({
         <p className="text-muted-foreground max-w-xl text-[15px] sm:text-[17px]">
           写下测试目标或要查的问题，系统会自动执行相应的安全测试。
         </p>
-        {agent?.description && <p className="text-muted-foreground/70 max-w-md text-xs">当前 Agent：{agent.name}</p>}
+        {agent?.description && (
+          <p className="text-muted-foreground/70 max-w-xl text-xs" title={agent.description}>
+            当前 Agent：{agent.name} · {agent.description}
+          </p>
+        )}
         {/* 起步建议：空态最容易卡在"不知道能问什么"，给四个任务原型，
             点一下直接填进输入框，用户改两个字就能发。 */}
         <div className="mt-2 flex max-w-2xl flex-wrap items-center justify-center gap-2">
@@ -1270,7 +1278,7 @@ const ConversationItem = React.memo(function ConversationItem({
           type="button"
           onClick={() => onSelect(conv.id)}
           onDoubleClick={() => onStartRename(conv)}
-          title="双击重命名"
+          title={`${formatConversationTitle(conv.title)}（双击重命名）`}
           className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left"
         >
           <div className="flex min-w-0 items-center gap-1.5">
@@ -1393,6 +1401,12 @@ export default function ChatPage() {
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [convs, setConvs] = React.useState<Conversation[]>([]);
   const [agentFilter, setAgentFilter] = React.useState<string | null>(null);
+  const [convQuery, setConvQuery] = React.useState("");
+  const [debouncedConvQuery, setDebouncedConvQuery] = React.useState("");
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedConvQuery(convQuery.trim()), 250);
+    return () => clearTimeout(t);
+  }, [convQuery]);
   // 自动会话（工具触发/自动上报）默认收起：一个任务能产生几十条同名会话，
   // 混在手动对话里会把真正要找的那条淹掉。偏好持久化。
   const [hideAuto, setHideAuto] = React.useState(true);
@@ -1449,6 +1463,7 @@ export default function ChatPage() {
           page: p,
           limit: perPage,
           agent_key: agentFilter ?? undefined,
+          q: debouncedConvQuery || undefined,
         });
         if (seq !== conversationListSeq.current) return;
         collected.push(...res.conversations);
@@ -1465,7 +1480,7 @@ export default function ChatPage() {
     } catch {
       // Preserve the selected transcript and list on a transient poll failure.
     }
-  }, [visibleConversationCount, agentFilter]);
+  }, [visibleConversationCount, agentFilter, debouncedConvQuery]);
   React.useEffect(() => {
     api
       .agents()
@@ -1596,8 +1611,9 @@ export default function ChatPage() {
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   }, [convs, chatAgents, agentByKey, agentFilter]);
-  const conversationCountLabel =
-    agentFilter === null
+  const conversationCountLabel = debouncedConvQuery
+    ? `匹配 ${convTotal} 个`
+    : agentFilter === null
       ? `共 ${convTotal} 个`
       : `${filteredConversations.length} / ${convTotal} 个`;
 
@@ -1630,6 +1646,10 @@ export default function ChatPage() {
     setBulkDeleteOpen(false);
     setRenamingId(null);
   }
+
+  React.useEffect(() => {
+    setVisibleConversationCount(CONVERSATION_LIST_PAGE);
+  }, [debouncedConvQuery]);
 
   const selectedConversationCount = selectedConversationIds.size;
   // 删除确认弹窗要列出将被删的对话标题（对话在前端全量，能直接取到）。
@@ -1777,6 +1797,27 @@ export default function ChatPage() {
               onChange={changeAgentFilter}
               disabled={bulkDeleting}
             />
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={convQuery}
+                onChange={(e) => setConvQuery(e.target.value)}
+                placeholder="搜索对话标题或 #ID"
+                aria-label="搜索对话"
+                className="h-8 pr-8 pl-8 text-xs"
+              />
+              {convQuery && (
+                <button
+                  type="button"
+                  onClick={() => setConvQuery("")}
+                  aria-label="清除搜索"
+                  title="清除搜索"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <XIcon className="size-3.5" />
+                </button>
+              )}
+            </div>
             {convs.length > 0 &&
               (selectionMode ? (
                 <div className="flex items-center gap-2 px-1">
@@ -1833,14 +1874,18 @@ export default function ChatPage() {
               ))}
           </div>
           <ScrollArea
-            key={agentFilter === null ? "all" : `agent:${agentFilter}`}
+            key={`${agentFilter === null ? "all" : `agent:${agentFilter}`}:${debouncedConvQuery}`}
             type="auto"
             className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!"
           >
             <div className="flex min-w-0 flex-col gap-0.5 p-2">
               {filteredConversations.length === 0 && (
                 <p className="text-muted-foreground px-2 py-6 text-center text-xs">
-                  {agentFilter === null ? "暂无对话" : "该 Agent 暂无对话"}
+                  {debouncedConvQuery
+                    ? `没有匹配「${debouncedConvQuery}」的对话`
+                    : agentFilter === null
+                      ? "暂无对话"
+                      : "该 Agent 暂无对话"}
                 </p>
               )}
               {pinnedConversations.map((c) => (

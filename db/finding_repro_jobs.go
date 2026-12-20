@@ -27,14 +27,23 @@ type FindingReproJob struct {
 	RecordingBytes     int64           `json:"recording_bytes"`
 	RecordingDurationS *float64        `json:"recording_duration_s"`
 	Error              string          `json:"error"`
-	CreatedAt          time.Time       `json:"created_at"`
-	StartedAt          *time.Time      `json:"started_at"`
-	FinishedAt         *time.Time      `json:"finished_at"`
-	CallbackAt         *time.Time      `json:"callback_at"`
+	// 复现 Agent（reproducer）化之后的作业字段（2026-12-19）。
+	Trigger        string          `json:"trigger"`                    // 触发来源：manual / auto:<source> …
+	ConversationID *int64          `json:"conversation_id,omitempty"`  // reproducer 会话 id
+	Mode           string          `json:"mode"`                      // 实际启动的复现模式：generic / real / replica
+	Options        json.RawMessage `json:"options,omitempty"`          // 触发方传入的请求参数（mode/target_url/goal/template/session_setup…）
+	AgentVerdict   string          `json:"agent_verdict"`              // reproducer 记录的结论
+	AgentSummary   string          `json:"agent_summary"`
+	AgentNotes     string          `json:"agent_notes"`
+	CreatedAt      time.Time       `json:"created_at"`
+	StartedAt      *time.Time      `json:"started_at"`
+	FinishedAt     *time.Time      `json:"finished_at"`
+	CallbackAt     *time.Time      `json:"callback_at"`
 }
 
 const reproJobCols = `id, finding_id, run_id, event_id, status, verdict, confidence, summary,
 	result, recording_file, recording_sha256, recording_bytes, recording_duration_s, error,
+	trigger_source, conversation_id, mode, options, agent_verdict, agent_summary, agent_notes,
 	created_at, started_at, finished_at, callback_at`
 
 func scanReproJob(row interface{ Scan(...any) error }) (*FindingReproJob, error) {
@@ -43,8 +52,11 @@ func scanReproJob(row interface{ Scan(...any) error }) (*FindingReproJob, error)
 	var conf sql.NullFloat64
 	var dur sql.NullFloat64
 	var started, finished, callback sql.NullTime
+	var convID sql.NullInt64
+	var opts sql.NullString
 	err := row.Scan(&j.ID, &j.FindingID, &j.RunID, &j.EventID, &j.Status, &j.Verdict, &conf, &j.Summary,
 		&result, &j.RecordingFile, &j.RecordingSHA256, &j.RecordingBytes, &dur, &j.Error,
+		&j.Trigger, &convID, &j.Mode, &opts, &j.AgentVerdict, &j.AgentSummary, &j.AgentNotes,
 		&j.CreatedAt, &started, &finished, &callback)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -60,6 +72,12 @@ func scanReproJob(row interface{ Scan(...any) error }) (*FindingReproJob, error)
 	}
 	if dur.Valid {
 		j.RecordingDurationS = &dur.Float64
+	}
+	if convID.Valid {
+		j.ConversationID = &convID.Int64
+	}
+	if opts.Valid {
+		j.Options = json.RawMessage(opts.String)
 	}
 	if started.Valid {
 		j.StartedAt = &started.Time

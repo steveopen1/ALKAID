@@ -565,7 +565,7 @@ function FindingDetailInner() {
             <div className="flex flex-col gap-3">
               {/* 攻击现场还原的入口：链路图是简化版，这里给"完整复盘"。
                   已有缓存时文案变成「查看攻击链路」，点开就是报告。 */}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2 rounded-none border bg-transparent px-3 py-2">
                 <BrainIcon className="size-4 shrink-0 text-link" />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-xs">攻击现场还原</p>

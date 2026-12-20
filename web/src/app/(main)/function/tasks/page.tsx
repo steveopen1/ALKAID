@@ -1142,11 +1142,19 @@ export default function TasksPage() {
                       direction={sortDirection}
                       onSort={sortTasksBy}
                     />
-                    <TableHead className={cn("text-center", !visibleColumns.progress && "hidden")}>目标进度</TableHead>
+                    <TableHead
+                      className={cn("text-center", !visibleColumns.progress && "hidden")}
+                      title="已达成目标数 / 目标总数"
+                    >
+                      目标进度
+                    </TableHead>
                     <TableHead className="text-center" title="独立漏洞：严重 / 高 / 中 / 低">
                       漏洞 <span className="text-muted-foreground font-normal">严/高/中/低</span>
                     </TableHead>
-                    <TableHead className={cn("text-center", !visibleColumns.inFlight && "hidden")}>
+                    <TableHead
+                      className={cn("text-center", !visibleColumns.inFlight && "hidden")}
+                      title="当前正在执行意图的 Worker 数；0 表示空闲"
+                    >
                       运行中 Worker
                     </TableHead>
                     <SortableTaskHead
@@ -1310,7 +1318,7 @@ function TaskColumnsSettingsDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" aria-label="列表显示设置">
+        <Button size="sm" variant="outline" aria-label="列表显示设置" title="选择任务列表要显示的列，设置保存在当前浏览器">
           <TablePropertiesIcon /> 列表显示
         </Button>
       </DialogTrigger>
@@ -1392,7 +1400,7 @@ function ConcurrencySettingsDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="ml-auto" aria-label="任务并发设置">
+        <Button size="sm" variant="outline" className="ml-auto" aria-label="任务并发设置" title="设置全局同时运行的 Worker 数与并发上限">
           <SlidersHorizontalIcon /> 并发设置
         </Button>
       </DialogTrigger>
@@ -3429,7 +3437,7 @@ function CategoryManagementSheet({
     <>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <Button size="sm" variant="outline">
+          <Button size="sm" variant="outline" title="管理任务场景预设（分类、模板、默认意图）">
             <TagsIcon data-icon="inline-start" />
             场景管理
           </Button>

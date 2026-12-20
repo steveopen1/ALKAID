@@ -984,12 +984,47 @@ export default function FindingsPage() {
   }
 
   const statCards = [
-    { label: "独立漏洞", value: stats.distinct?.total ?? stats.total, icon: BugIcon },
-    { label: "上报记录", value: stats.total, tone: "text-amber-500", icon: ClockIcon },
-    { label: "严重", value: stats.distinct?.critical ?? stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
-    { label: "高危", value: stats.distinct?.high ?? stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
-    { label: "中危", value: stats.distinct?.medium ?? stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
-    { label: "低危", value: stats.distinct?.low ?? stats.low, tone: "text-slate-500", icon: InfoIcon },
+    {
+      label: "独立漏洞",
+      hint: "同一漏洞多次上报合并后的数量（按去重口径）",
+      value: stats.distinct?.total ?? stats.total,
+      icon: BugIcon,
+    },
+    {
+      label: "上报记录",
+      hint: "原始上报条数；同一漏洞可能被多个任务/Agent 多次上报",
+      value: stats.total,
+      tone: "text-amber-500",
+      icon: ClockIcon,
+    },
+    {
+      label: "严重",
+      hint: "独立漏洞按严重度分布",
+      value: stats.distinct?.critical ?? stats.critical,
+      tone: "text-rose-600",
+      icon: ShieldAlertIcon,
+    },
+    {
+      label: "高危",
+      hint: "独立漏洞按严重度分布",
+      value: stats.distinct?.high ?? stats.high,
+      tone: "text-red-500",
+      icon: TriangleAlertIcon,
+    },
+    {
+      label: "中危",
+      hint: "独立漏洞按严重度分布",
+      value: stats.distinct?.medium ?? stats.medium,
+      tone: "text-amber-500",
+      icon: TriangleAlertIcon,
+    },
+    {
+      label: "低危",
+      hint: "独立漏洞按严重度分布",
+      value: stats.distinct?.low ?? stats.low,
+      tone: "text-slate-500",
+      icon: InfoIcon,
+    },
   ];
 
   // 导出弹窗里「当前筛选」的条数:两个视图的筛选一致,只是统计口径来源不同。
@@ -1112,7 +1147,7 @@ export default function FindingsPage() {
           {statCards.map((stat) => {
             const StatIcon = stat.icon;
             return (
-              <Card key={stat.label} className="gap-1 py-4">
+              <Card key={stat.label} className="gap-1 py-4" title={stat.hint}>
                 <CardHeader className="px-4">
                   <CardDescription>{stat.label}</CardDescription>
                   <CardTitle className={cn("flex items-center gap-2 text-2xl tabular-nums", stat.tone)}>

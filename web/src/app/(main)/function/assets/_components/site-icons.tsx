@@ -162,7 +162,7 @@ export function SiteIcons({ onOpenHost }: { onOpenHost: (host: string) => void }
                 key={item.host}
                 type="button"
                 onClick={() => onOpenHost(item.host)}
-                className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card/60 px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/40"
+                className="group flex min-w-0 items-center gap-3 rounded-none border bg-transparent px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/40"
                 title={item.error || item.page_url || item.host}
               >
                 <SiteFavicon item={item} />

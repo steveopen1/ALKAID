@@ -405,7 +405,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
         {/* 泳道主体 */}
-        <div className="min-w-0 rounded-xl border bg-card">
+        <div className="min-w-0 rounded-none border bg-transparent">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-xs font-medium">执行者 × 时间</span>
             <span className="text-xs text-muted-foreground">
@@ -539,7 +539,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
 
         {/* 右侧：选中详情 + 类型分布 */}
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3">
+          <div className="flex min-w-0 flex-col rounded-none border bg-transparent p-3">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-medium">
               <MousePointerClickIcon className="size-3.5 text-muted-foreground" />
               选中事件
@@ -556,7 +556,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
             )}
           </div>
 
-          <div className="rounded-xl border bg-card p-3">
+          <div className="rounded-none border bg-transparent p-3">
             <div className="mb-2 flex items-center justify-between text-xs font-medium">
               <span>类型分布</span>
               <span className="text-muted-foreground tabular-nums">{totalCount}</span>
@@ -581,7 +581,7 @@ export function BroadcastTimeline({ taskId }: { taskId: string }) {
             </div>
           </div>
 
-          <div className="rounded-xl border bg-muted/30 p-2.5 text-xs leading-relaxed text-muted-foreground">
+          <div className="rounded-none border bg-transparent p-2.5 text-xs leading-relaxed text-muted-foreground">
             <p className="flex gap-1.5">
               <InfoIcon className="mt-0.5 size-3 shrink-0" />
               <span>
