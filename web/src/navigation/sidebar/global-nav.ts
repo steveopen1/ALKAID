@@ -51,6 +51,12 @@ export type LocalNavLink = {
   title: string;
   url: string;
   icon?: LucideIcon;
+  /**
+   * 独立站外/独立页入口：渲染为 <a target="_blank" rel="noopener noreferrer">，
+   * 点击在新标签页整页打开（不经过 Next 路由，也不做当前模块的高亮判断）。
+   * 目前用于「沙箱平台」——它是自带顶栏与模块导航的独立控制台（/sandbox-pts/）。
+   */
+  external?: boolean;
 };
 
 export type LocalNavParent = {
@@ -162,7 +168,7 @@ export const globalModules: GlobalModule[] = [
           { id: "mcp", title: "MCP 服务", url: "/system/mcp", icon: Plug },
           { id: "tools", title: "工具", url: "/system/tools", icon: Wrench },
           { id: "workspace", title: "工作空间", url: "/function/workspace", icon: FolderOpen },
-          { id: "sandbox-pts", title: "沙箱平台", url: "/function/sandbox-pts", icon: Boxes },
+          { id: "sandbox-pts", title: "沙箱平台", url: "/sandbox-pts/", icon: Boxes, external: true },
         ],
       },
     ],

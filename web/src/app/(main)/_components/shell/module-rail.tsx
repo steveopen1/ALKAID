@@ -11,7 +11,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { BellRingIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon, Settings2Icon } from "lucide-react";
+import { BellRingIcon, ExternalLinkIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon, Settings2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -102,7 +102,43 @@ function LocalLinks({
           {section.items.map((item) => {
             if (isLink(item)) {
               const Icon = item.icon;
-              const on = isNavActive(pathname, item.url);
+              const external = Boolean(item.external);
+              // 外部/独立页入口不在 ALKAID 路由内，不做当前页高亮。
+              const on = !external && isNavActive(pathname, item.url);
+              const cls = cn(
+                "flex h-9 items-center gap-2.5 rounded-md text-sm transition-colors",
+                collapsed ? "justify-center px-0" : "px-2.5",
+                on
+                  ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground relative before:absolute before:left-0.5 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-ring before:shadow-[0_0_8px_rgba(129,167,255,0.65)]"
+                  : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              );
+              const content = (
+                <>
+                  {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : <span className="size-4" />}
+                  {!collapsed && <span className="min-w-0 flex-1 truncate">{item.title}</span>}
+                  {!collapsed && external && (
+                    <ExternalLinkIcon className="size-3 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  )}
+                  {item.id === "approvals" && <PendingApprovalBadge collapsed={collapsed} />}
+                </>
+              );
+              if (external) {
+                // 独立控制台（如沙箱平台）：新标签页整页打开，不影响 ALKAID 当前页面状态。
+                return (
+                  <a
+                    key={item.id}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={onNavigate}
+                    title={collapsed ? `${item.title}（新标签页打开）` : "在新标签页打开独立控制台"}
+                    aria-label={`${item.title}（新标签页打开）`}
+                    className={cls}
+                  >
+                    {content}
+                  </a>
+                );
+              }
               return (
                 <Link
                   key={item.id}
@@ -111,17 +147,9 @@ function LocalLinks({
                   onClick={onNavigate}
                   title={collapsed ? item.title : undefined}
                   aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "flex h-9 items-center gap-2.5 rounded-md text-sm transition-colors",
-                    collapsed ? "justify-center px-0" : "px-2.5",
-                    on
-                      ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground relative before:absolute before:left-0.5 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-ring before:shadow-[0_0_8px_rgba(129,167,255,0.65)]"
-                      : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                  )}
+                  className={cls}
                 >
-                  {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : <span className="size-4" />}
-                  {!collapsed && <span className="min-w-0 flex-1 truncate">{item.title}</span>}
-                  {item.id === "approvals" && <PendingApprovalBadge collapsed={collapsed} />}
+                  {content}
                 </Link>
               );
             }
