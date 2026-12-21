@@ -4,6 +4,7 @@
 // 复现进行中 → 实时桌面 iframe（noVNC，经 ALKAID 同源代理）；复现完成 → 录屏回放＋复现截图画廊。
 // 支持放大。低耦合：直接用 http 助手，不改 api facade/types 锚定。
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { ImagesIcon, Loader2Icon, Maximize2Icon, MonitorIcon, PlayIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -43,6 +44,42 @@ type Shot = { url: string; caption: string; step: number };
 
 const ACTIVE = new Set(["queued", "running"]);
 
+// 录屏回放倍速：桌面复现的操作节奏偏慢，默认 1.5 倍速；可选 1 / 1.5 / 2 / 2.5 / 3（上限 3 倍速）。
+// 选过的倍速记在 localStorage，下次打开沿用；没选过一律 1.5。
+const PLAYBACK_RATES = [1, 1.5, 2, 2.5, 3];
+const DEFAULT_PLAYBACK_RATE = 1.5;
+const RATE_STORAGE_KEY = "alkaid_repro_playback_rate";
+
+function loadPlaybackRate(): number {
+  try {
+    const v = Number(localStorage.getItem(RATE_STORAGE_KEY));
+    if (PLAYBACK_RATES.includes(v)) return v;
+  } catch {
+    /* 隐私模式/禁用存储：用默认倍速 */
+  }
+  return DEFAULT_PLAYBACK_RATE;
+}
+
+/** 带倍速的录屏 <video>：rate 变化与元数据就绪时都重设 playbackRate（换源/重载会把速率重置回 1）。 */
+function RecordingVideo({ src, rate, className }: { src: string; rate: number; className?: string }) {
+  const ref = React.useRef<HTMLVideoElement | null>(null);
+  React.useEffect(() => {
+    if (ref.current) ref.current.playbackRate = rate;
+  }, [rate, src]);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      controls
+      playsInline
+      className={className}
+      onLoadedMetadata={(e) => {
+        e.currentTarget.playbackRate = rate;
+      }}
+    />
+  );
+}
+
 function verdictMeta(verdict: string): { label: string; className: string } {
   switch (verdict) {
     case "reproduced":
@@ -70,8 +107,22 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
   const [realAuthorized, setRealAuthorized] = React.useState(false);
   const [templates, setTemplates] = React.useState<{ name: string; image: string; description: string }[]>([]);
   const [tpl, setTpl] = React.useState("default");
+  const [rate, setRate] = React.useState<number>(DEFAULT_PLAYBACK_RATE);
   const blobRef = React.useRef<string>("");
   const shotBlobsRef = React.useRef<string[]>([]);
+
+  // 录屏倍速：默认 1.5，挂载后读回上次选择（放在 effect 里，避免静态导出水合不一致）。
+  React.useEffect(() => {
+    setRate(loadPlaybackRate());
+  }, []);
+  const changeRate = (r: number) => {
+    setRate(r);
+    try {
+      localStorage.setItem(RATE_STORAGE_KEY, String(r));
+    } catch {
+      /* ignore */
+    }
+  };
 
   // 沙箱模板（管理端「模板 / 镜像」维护）：随复现事件 policy.template 下发，决定沙箱镜像。
   React.useEffect(() => {
@@ -219,6 +270,27 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
   const liveView = active && state?.view_url ? state.view_url : "";
   const canEnlarge = Boolean(liveView || videoUrl);
 
+  // 倍速切换条：只对录屏回放显示（实时画面没有倍速概念）。
+  const rateBar = (
+    <div className="inline-flex items-center gap-0.5 rounded-md border bg-background p-0.5 shadow-sm" role="group" aria-label="录屏回放倍速">
+      <span className="px-1 text-[11px] text-muted-foreground">倍速</span>
+      {PLAYBACK_RATES.map((r) => (
+        <button
+          key={r}
+          type="button"
+          onClick={() => changeRate(r)}
+          aria-pressed={rate === r}
+          title={`${r} 倍速`}
+          className={`rounded px-1.5 py-0.5 text-[11px] tabular-nums transition-colors ${
+            rate === r ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          {r}x
+        </button>
+      ))}
+    </div>
+  );
+
   const media = (big: boolean) => {
     if (liveView) {
       return (
@@ -232,9 +304,9 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
     }
     if (videoUrl) {
       return (
-        <video
+        <RecordingVideo
           src={videoUrl}
-          controls
+          rate={rate}
           className={big ? "h-full w-full bg-black" : "aspect-video w-full rounded-md border bg-black"}
         />
       );
@@ -287,6 +359,7 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
                   {job.recording_duration_s.toFixed(1)}s · {(job.recording_bytes / 1024).toFixed(0)} KB
                 </span>
               ) : null}
+              {videoUrl && !liveView ? <span className="ml-auto">{rateBar}</span> : null}
             </div>
             {done && job?.summary ? (
               <p className="line-clamp-3 text-muted-foreground text-xs leading-relaxed">{job.summary}</p>
@@ -408,18 +481,26 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
         </div>
       ) : null}
 
-      {enlarged ? (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4" role="dialog" aria-modal="true">
-          <div className="mb-2 flex items-center justify-between text-white">
-            <span className="text-sm">桌面复现 · {liveView ? "实时画面" : "录屏回放"}</span>
-            <Button variant="ghost" size="sm" className="text-white hover:bg-white/10" onClick={() => setEnlarged(false)}>
-              <XIcon className="size-4" />
-              关闭
-            </Button>
-          </div>
-          <div className="min-h-0 flex-1">{media(true)}</div>
-        </div>
-      ) : null}
+      {enlarged
+        ? createPortal(
+            // 挂到 document.body：面板所在列有祖先创建了 fixed 包含块，直接 fixed inset-0 只能盖住右栏，
+            // 顶部栏还会挡住遮罩里的按钮（倍速/关闭点不到）。
+            <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4" role="dialog" aria-modal="true">
+              <div className="mb-2 flex items-center justify-between gap-2 text-white">
+                <span className="text-sm">桌面复现 · {liveView ? "实时画面" : "录屏回放"}</span>
+                <div className="flex items-center gap-2">
+                  {videoUrl && !liveView ? rateBar : null}
+                  <Button variant="ghost" size="sm" className="text-white hover:bg-white/10" onClick={() => setEnlarged(false)}>
+                    <XIcon className="size-4" />
+                    关闭
+                  </Button>
+                </div>
+              </div>
+              <div className="min-h-0 flex-1">{media(true)}</div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {lightbox ? (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" onClick={() => setLightbox("")}>
