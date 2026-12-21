@@ -4,10 +4,10 @@
 //   - Agent 身份：agents 表里一条自定义 agent（key=reproducer），提示词正文在 prompts/reproducer.md；
 //   - 会话即一次复现：CreateFindingReproConversation 建会话+作业行，runConversation 驱动；
 //   - 工具（绑定到 reproducer）：
-//       get_finding_repro_context     读取本会话关联漏洞、推导目标、复现上下文与请求参数
-//       start_finding_repro_run       组事件→POST 网关→回填 run_id（一会话只允许一次）
-//       get_finding_repro_run_status  等待/读取 run 终态
-//       record_finding_repro_result   保存 Agent 结论（verdict/summary/notes）
+//     get_finding_repro_context     读取本会话关联漏洞、推导目标、复现上下文与请求参数
+//     start_finding_repro_run       组事件→POST 网关→回填 run_id（一会话只允许一次）
+//     get_finding_repro_run_status  等待/读取 run 终态
+//     record_finding_repro_result   保存 Agent 结论（verdict/summary/notes）
 //   - 触发：StartFindingRepro(findingID, trigger, opts) 是唯一入口。当前手动触发是
 //     POST /api/findings/{id}/repro（trigger=manual）；未来接入自动触发器（finding 入库/确认、
 //     定时、外部 webhook 等）只需在同一入口传不同的 trigger 字符串与 opts，不必改执行面。
@@ -176,6 +176,10 @@ func (s *Server) seedFindingReproducer() error {
 	return tx.Commit()
 }
 
+// findingReproStartDesc 是 start_finding_repro_run 的工具说明（同时用于存量库描述刷新迁移）。
+// 只描述 generic（默认）与显式传入 mode=real 的透传，不再提 replica。
+const findingReproStartDesc = "为当前复现会话启动一次隔离桌面复现（一个会话只允许一次）。默认用 generic：对漏洞自身目标做通用复现，服务端从漏洞资产与报告推导目标；仅当请求参数显式给出 mode=real、target_url 且 authorized=true 时，把 mode=real 原样传入，不要自行编造 target_url。可把请求参数里的 template、goal、session_setup（沙箱内先于规划器执行的 shell 命令，如登录取 cookie）原样传入。返回 run_id。"
+
 // --------------------------------------------------------------------------- 工具集
 
 func (s *Server) findingReproTools() []actool.CoreTool {
@@ -232,7 +236,7 @@ func (s *Server) findingReproTools() []actool.CoreTool {
 			}),
 
 		wrTool("start_finding_repro_run",
-			"为当前复现会话启动一次隔离桌面复现（一个会话只允许一次）。mode: generic（默认，对漏洞自身目标通用复现）/ replica（等价靶场）/ real（需 target_url 且请求参数含 authorized=true）。可把请求参数里的 template、goal、session_setup（沙箱内先于规划器执行的 shell 命令，如登录取 cookie）原样传入。返回 run_id。",
+			findingReproStartDesc,
 			objSchema(map[string]any{
 				"mode":          map[string]any{"type": "string", "enum": []string{"generic", "real", "replica"}},
 				"target_url":    strParam("real 模式的目标基础 URL（带授权时必填）"),
@@ -314,10 +318,10 @@ func (s *Server) findingReproTools() []actool.CoreTool {
 				switch mode {
 				case "real":
 					if rt.TargetURL == "" {
-						return actool.Errorf("real 模式需要 target_url；没有授权目标时请改用 generic 或 replica"), nil
+						return actool.Errorf("real 模式需要 target_url；没有明确目标时请用 generic"), nil
 					}
 					if !auth {
-						return actool.Errorf("real 模式需要请求参数中的显式授权（authorized=true）；没有授权请改用 generic 或 replica"), nil
+						return actool.Errorf("real 模式需要请求参数中的显式授权（authorized=true）；没有授权请用 generic"), nil
 					}
 					rt.Authorized = true
 					event, err = s.buildRealTargetEvent(f, rt, eventID, callbackURL)
@@ -336,7 +340,7 @@ func (s *Server) findingReproTools() []actool.CoreTool {
 						event, err = s.buildGenericReproEvent(f, tg, rt.Goal, eventID, callbackURL, rt.Template)
 					}
 				default:
-					return actool.Errorf("mode 必须为 generic / real / replica"), nil
+					return actool.Errorf("mode 必须为 generic / real"), nil
 				}
 				if err != nil {
 					return actool.Errorf(err.Error()), nil

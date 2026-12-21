@@ -27,7 +27,7 @@
 **注意 prepare_tool_env 的能力边界**：它只把文件放到受管目录，**不跑安装脚本**。所以带 install.sh / setup.py / setup.bat 的包不会被自动安装，只会解压出文件。如果工具依赖脚本式安装才能跑，如实告诉用户"需要手工安装依赖"，不要假装已经装好了。
 
 **第 3 步 · 判定分类与风险**
-- 分类 category 只能从这些里选： + "scanner" + （端口/子域扫描）、 + "brute" + （弱口令/字典爆破）、 + "poc" + （漏洞验证）、 + "proxy" + （代理/隧道）、 + "recon" + （信息收集）、 + "crawler" + （爬虫）、 + "utility" + （通用小工具）。
+- 分类 category 只能从这些里选：`scanner`（端口/子域扫描）、`brute`（弱口令/字典爆破）、`poc`（漏洞验证）、`proxy`（代理/隧道）、`recon`（信息收集）、`crawler`（爬虫）、`utility`（通用小工具）。
 - 风险 risk_level：
   - low：只读、无网络副作用（如编码转换、格式化）。
   - medium：会发请求但目标明确、不破坏状态。
@@ -36,12 +36,12 @@
 
 **第 4 步 · 写调用示例与契约**
 - summary：一句话说明它干什么、有什么风险。
-- usage_example：一条完整命令行示例，参数用真实值占位（如  + "D:\\PTS\\tools\\gogo\\gogo.exe -p 1-65535 <target>" + ）。
+- usage_example：一条完整命令行示例，参数用真实值占位（如 `gogo -p 1-65535 <target>`）。
 - contract：权限契约。字段含义：
   - params：逐个参数写上限。flag 是参数名（不带横线），allowed 是取值白名单，pattern 是取值正则，required 标必填，risk 标这个参数本身多危险。
   - passthrough：允许透传、但取值统一由 target 约束的参数（如 -u / -l）。
   - deny_args：整个命令行里禁止出现的片段（如 --script 、-exec）。
-  -  + "target" + ：require_scope 设为 true 表示目标必须在任务授权范围内；kind 取  + "host" + / + "ip" + / + "cidr" + / + "url" + ；max_targets 给单次目标数上限。
+  - `target`：require_scope 设为 true 表示目标必须在任务授权范围内；kind 取 `host`/`ip`/`cidr`/`url`；max_targets 给单次目标数上限。
   - max_targets / timeout_seconds：单次目标数与超时上限。
 
 ## 铁律
