@@ -391,7 +391,7 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
             ) : null}
 
             {active ? (
-              <p className="text-muted-foreground text-xs">复现进行中，上方为实时桌面（只读）。</p>
+              <p className="text-muted-foreground text-xs">复现进行中，上方为实时桌面（点击画面即可操作；分享链接仍只读）。</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {state.target_url ? (

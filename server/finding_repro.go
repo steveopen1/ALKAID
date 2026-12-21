@@ -1,7 +1,9 @@
 // finding_repro.go：漏洞桌面复现的外挂式接入（路线 C/A 混合的最小垂直切片）。
 // 执行面在外部 repro-platform（Cua 桌面沙箱 + LLM 规划器 + 录屏），本文件只做：
-//   发起（组事件 → POST 网关）/ 状态查询 / HMAC 回调收敛 / 轮询兜底 /
-//   录屏与实时桌面的同源代理（浏览器经 ALKAID :9787 访问，网关 :18080 不对外）。
+//
+//	发起（组事件 → POST 网关）/ 状态查询 / HMAC 回调收敛 / 轮询兜底 /
+//	录屏与实时桌面的同源代理（浏览器经 ALKAID :9787 访问，网关 :18080 不对外）。
+//
 // 低耦合：跨栈只认 JSON 契约 + HMAC；配置存 settings 表，不改 svc.sh 环境白名单。
 package server
 
@@ -23,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"artex/db"
@@ -31,13 +34,13 @@ import (
 )
 
 const (
-	reproSettingGatewayURL = "repro.gateway_url"
-	reproSettingAPIKey     = "repro.api_key"
+	reproSettingGatewayURL     = "repro.gateway_url"
+	reproSettingAPIKey         = "repro.api_key"
 	reproSettingCallbackSecret = "repro.callback_secret"
 	// reproSettingWriteEvidence 置 "1"/"true" 时，复现截图回写为漏洞原生证据（默认关闭）。
 	reproSettingWriteEvidence = "repro.write_evidence"
-	reproDefaultGatewayURL = "http://127.0.0.1:18080"
-	reproPollTick          = 4 * time.Second
+	reproDefaultGatewayURL    = "http://127.0.0.1:18080"
+	reproPollTick             = 4 * time.Second
 )
 
 type reproConfig struct {
@@ -113,7 +116,7 @@ func reproHarness(f *db.DBFinding) (bootstrap map[string]any, goal string, crite
 				"path":        "/tmp/replica_vdphone.py",
 				"content_b64": base64.StdEncoding.EncodeToString([]byte(vdphoneXSSReplica)),
 			}},
-			"commands":         []string{"setsid -f python3 /tmp/replica_vdphone.py > /tmp/replica_vdphone.log 2>&1 < /dev/null"},
+			"commands":          []string{"setsid -f python3 /tmp/replica_vdphone.py > /tmp/replica_vdphone.log 2>&1 < /dev/null"},
 			"command_timeout_s": 20,
 			"ready_cmd":         "python3 -c 'import urllib.request,sys; sys.exit(0 if urllib.request.urlopen(\"http://127.0.0.1:8899/login/index.jsp\", timeout=3).status == 200 else 1)'",
 			"ready_timeout_s":   15,
@@ -266,7 +269,7 @@ func (s *Server) buildRealTargetEvent(f *db.DBFinding, rt realTargetRequest, eve
 		"trace_id":    fmt.Sprintf("alkaid-finding-%d-real", f.ID),
 		"target": map[string]any{
 			"asset_id": fmt.Sprintf("alkaid-finding-%d", f.ID),
-			"url": rt.TargetURL, "ip": u.Hostname(), "port": port,
+			"url":      rt.TargetURL, "ip": u.Hostname(), "port": port,
 			"protocol": u.Scheme, "scope_id": "authorized-controlled",
 		},
 		"vulnerability": map[string]any{
@@ -431,7 +434,7 @@ func (s *Server) getFindingRepro(w http.ResponseWriter, r *http.Request) {
 	enabled := s.reproEnabled()
 	out := map[string]any{
 		"job": job, "enabled": enabled, "harness_available": harnessOK,
-		"can_start": enabled && (tg.Origin != "" || harnessOK),
+		"can_start":  enabled && (tg.Origin != "" || harnessOK),
 		"target_url": tg.Origin,
 	}
 	if job != nil && (job.Status == "queued" || job.Status == "running") && job.RunID != "" {
@@ -445,9 +448,28 @@ func (s *Server) getFindingRepro(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+// reproViewTokCache 缓存漏洞页实时桌面的控制令牌：前端每 3 秒轮询 /repro，
+// 若每次重签令牌，iframe src 变化会反复重挂 noVNC 连接（§13.45）。
+var reproViewTokCache = struct {
+	mu sync.Mutex
+	m  map[string]reproViewTokEntry
+}{m: map[string]reproViewTokEntry{}}
+
+type reproViewTokEntry struct {
+	token string
+	exp   time.Time
+}
+
 func (s *Server) reproViewToken(ctx context.Context, runID string) (string, error) {
+	reproViewTokCache.mu.Lock()
+	e, ok := reproViewTokCache.m[runID]
+	reproViewTokCache.mu.Unlock()
+	if ok && time.Until(e.exp) > 2*time.Minute {
+		return e.token, nil
+	}
 	cfg := s.reproConfig()
-	body, _ := json.Marshal(map[string]any{"mode": "view", "ttl_s": 900})
+	// control：登录用户的漏洞页实时桌面可点击画面操作（§13.45）；分享链接仍用网关 view 令牌。
+	body, _ := json.Marshal(map[string]any{"mode": "control", "ttl_s": 3600})
 	req, _ := http.NewRequestWithContext(ctx, "POST", cfg.GatewayURL+"/api/v1/runs/"+runID+"/view-token", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-API-Key", cfg.APIKey)
@@ -460,10 +482,21 @@ func (s *Server) reproViewToken(ctx context.Context, runID string) (string, erro
 		return "", fmt.Errorf("view-token HTTP %d", resp.StatusCode)
 	}
 	var out struct {
-		Token string `json:"token"`
+		Token     string `json:"token"`
+		ExpiresIn int    `json:"expires_in"`
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	_ = json.Unmarshal(raw, &out)
+	if out.Token == "" {
+		return "", fmt.Errorf("empty view token")
+	}
+	ttl := out.ExpiresIn
+	if ttl <= 0 {
+		ttl = 900
+	}
+	reproViewTokCache.mu.Lock()
+	reproViewTokCache.m[runID] = reproViewTokEntry{token: out.Token, exp: time.Now().Add(time.Duration(ttl) * time.Second)}
+	reproViewTokCache.mu.Unlock()
 	return out.Token, nil
 }
 
@@ -660,7 +693,9 @@ func (s *Server) reproViewPage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, resp.StatusCode, "观看令牌无效或沙箱已关闭")
 		return
 	}
-	html := strings.ReplaceAll(string(raw), "/vnc/", "/api/repro/vnc/")
+	// 网关观看页自行按 location.pathname 推导前缀（/api/repro → /api/repro/vnc/…），
+	// 这里再做 "/vnc/" → "/api/repro/vnc/" 的字符串替换会把已带前缀的路径二次前缀化（/api/repro/api/repro/vnc/… → 401）。
+	html := string(raw)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(html))
