@@ -93,6 +93,104 @@ function verdictMeta(verdict: string): { label: string; className: string } {
   }
 }
 
+/**
+ * 实时桌面 iframe（§13.46）：控制令牌下鼠标移入 noVNC 画布即聚焦（无需点击），移出则失焦、
+ * 触发 iframe window blur 让 noVNC Keyboard._allKeysUp() 释放按键，并把焦点还给本页；
+ * 本地输入框/拖拽/非鼠标指针不抢焦点。iframe 与页面同源（/api/repro/view/<token>）。
+ */
+function LiveViewFrame({ src, className }: { src: string; className: string }) {
+  const ref = React.useRef<HTMLIFrameElement | null>(null);
+  React.useEffect(() => {
+    const iframe = ref.current;
+    if (!iframe) return;
+    let canvas: HTMLElement | null = null;
+    let dwell = 0;
+    let inside = false;
+    const editable = (el: Element | null) =>
+      !!el && ((el as HTMLElement).isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+    const onEnter = (ev: PointerEvent) => {
+      if (ev.pointerType && ev.pointerType !== "mouse") return;
+      if (editable(document.activeElement)) return;
+      const d = iframe.contentDocument;
+      if (!d || editable(d.activeElement) || ev.buttons) return;
+      inside = true;
+      window.clearTimeout(dwell);
+      dwell = window.setTimeout(() => {
+        if (!inside || !canvas) return;
+        const dd = iframe.contentDocument;
+        if (editable(document.activeElement) || (dd && editable(dd.activeElement))) return;
+        try {
+          canvas.focus({ preventScroll: true });
+        } catch {
+          canvas.focus();
+        }
+      }, 140);
+    };
+    const onLeave = () => {
+      inside = false;
+      window.clearTimeout(dwell);
+      const d = iframe.contentDocument;
+      if (!d || d.activeElement !== canvas) return;
+      try {
+        canvas?.blur();
+      } catch {
+        /* ignore */
+      }
+      try {
+        iframe.contentWindow?.dispatchEvent(new Event("blur")); // noVNC Keyboard._allKeysUp()
+      } catch {
+        /* ignore */
+      }
+      try {
+        iframe.blur(); // 焦点还给 ALKAID 页面
+      } catch {
+        /* ignore */
+      }
+    };
+    const attach = () => {
+      const d = iframe.contentDocument;
+      const c = (d?.querySelector("canvas") as HTMLElement | null) || null;
+      if (!c || c === canvas) return;
+      if (canvas) {
+        canvas.removeEventListener("pointerenter", onEnter as EventListener);
+        canvas.removeEventListener("pointerleave", onLeave);
+      }
+      canvas = c;
+      canvas.addEventListener("pointerenter", onEnter as EventListener);
+      canvas.addEventListener("pointerleave", onLeave);
+    };
+    attach();
+    const timer = window.setInterval(attach, 400); // noVNC 连接后创建 canvas / iframe 重挂后重绑
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(dwell);
+      if (canvas) {
+        canvas.removeEventListener("pointerenter", onEnter as EventListener);
+        canvas.removeEventListener("pointerleave", onLeave);
+        const d = iframe.contentDocument;
+        if (d && d.activeElement === canvas) {
+          try {
+            canvas.blur();
+            iframe.contentWindow?.dispatchEvent(new Event("blur"));
+            iframe.blur();
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    };
+  }, [src]);
+  return (
+    <iframe
+      ref={ref}
+      src={src}
+      title="桌面复现实时画面"
+      className={className}
+      allow="clipboard-read; clipboard-write"
+    />
+  );
+}
+
 export function FindingReproPanel({ findingId }: { findingId: string }) {
   const [state, setState] = React.useState<ReproState | null>(null);
   const [starting, setStarting] = React.useState(false);
@@ -294,11 +392,9 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
   const media = (big: boolean) => {
     if (liveView) {
       return (
-        <iframe
+        <LiveViewFrame
           src={liveView}
-          title="桌面复现实时画面"
           className={big ? "h-full w-full border-0" : "aspect-video w-full rounded-md border bg-black"}
-          allow="clipboard-read; clipboard-write"
         />
       );
     }
@@ -391,7 +487,7 @@ export function FindingReproPanel({ findingId }: { findingId: string }) {
             ) : null}
 
             {active ? (
-              <p className="text-muted-foreground text-xs">复现进行中，上方为实时桌面（点击画面即可操作；分享链接仍只读）。</p>
+              <p className="text-muted-foreground text-xs">复现进行中，上方为实时桌面（鼠标移入即可键入，移出归还；分享链接仍只读）。</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {state.target_url ? (
