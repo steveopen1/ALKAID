@@ -1,6 +1,7 @@
 package server
 
-// sandbox_pts_proxy.go：Sandbox-PTS 管理台的 ALKAID 同源套壳代理（鉴权完全沿用 ALKAID JWT）。
+// sandbox_pts_proxy.go：Sandbox-PTS 管理台的 ALKAID 同源套壳代理（控制台页面与 /api/ 沿用
+// ALKAID JWT；/view/{token} 与 /vnc/{token}/... 只凭网关的观看令牌，见 auth.go 豁免）。
 //
 //   - 浏览器只与 ALKAID 同源（:9787 或反代域名）交互，登录态是 ALKAID 的 cookie/Bearer JWT，
 //     不需要再在管理台里输入任何 API Key；
@@ -60,7 +61,11 @@ func (s *Server) sandboxPtsProxy() http.Handler {
 				req.URL.Host = gw.Host
 				req.URL.Path = p
 				req.Host = gw.Host
-				req.Header.Set("X-API-Key", key)
+				// /view/{token} 与 /vnc/{token}/... 由网关的观看令牌鉴权（分享链接没有 ALKAID 登录），
+				// 不注入网关管理 Key：拿链接的人即使拼别的路径也换不到管理接口；/api/ 与控制台照旧注入。
+				if !strings.HasPrefix(p, "/view/") && !strings.HasPrefix(p, "/vnc/") {
+					req.Header.Set("X-API-Key", key)
+				}
 				req.Header.Del("Cookie")
 				req.Header.Del("Authorization")
 			},

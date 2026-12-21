@@ -143,7 +143,14 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			(r.Method == http.MethodGet && strings.HasPrefix(p, "/api/asset-icons/")) ||
 			// 桌面复现：回调凭 HMAC 签名；实时视图/录屏代理凭网关短时效 token（iframe/ws 无法带 JWT）。
 			p == "/api/repro/callback" || strings.HasPrefix(p, "/api/repro/view/") ||
-			strings.HasPrefix(p, "/api/repro/vnc/") {
+			strings.HasPrefix(p, "/api/repro/vnc/") ||
+			// 沙箱平台（Sandbox-PTS）实时桌面分享链接：/sandbox-pts/view/{token}、
+			// /sandbox-pts/vnc/{token}/...（含 websockify 的 WebSocket 升级）与 /vnc/{token}/...
+			// 只凭网关签发的观看令牌访问（HMAC 签名，到期时间随沙箱寿命），不要求 ALKAID 登录，
+			// 分享给没有账号的同事可直接打开；只读由沙箱端 x11vnc -viewonly 强制。
+			// 控制台页面、assets 与 /sandbox-pts/api/ 不在豁免范围，仍需登录。
+			(r.Method == http.MethodGet && (strings.HasPrefix(p, "/sandbox-pts/view/") ||
+				strings.HasPrefix(p, "/sandbox-pts/vnc/") || strings.HasPrefix(p, "/vnc/"))) {
 			h.ServeHTTP(w, r)
 			return
 		}
