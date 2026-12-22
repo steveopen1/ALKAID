@@ -59,7 +59,7 @@ memory 是经验补充，不是测试边界。理解这两者的关系决定 age
 │  第三阶段：接口发现                                              │
 │  ├─ JS 文件分析（提取 API 端点、参数、密钥）                    │
 │  ├─ 路径 fuzz（基于框架特征的目录探测）                         │
-│  └─ [调用 api-tester]                                          │
+│  └─ [调用 api-security-testing]                                          │
 └─────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
@@ -70,7 +70,7 @@ memory 是经验补充，不是测试边界。理解这两者的关系决定 age
 │  ├─ 信息泄露获取（从响应、JS 中提取凭据）                       │
 │  ├─ 逻辑漏洞利用（越权、权限提升）                              │
 │  ├─ 响应篡改绕过（登录伪造、验证码劫持）                        │
-│  └─ [调用 api-tester + response-modifier]                     │
+│  └─ [调用 api-security-testing + response-modifier]                     │
 └─────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
@@ -79,7 +79,7 @@ memory 是经验补充，不是测试边界。理解这两者的关系决定 age
 │  ├─ SQL 注入测试（联合查询、盲注、报错注入）                    │
 │  ├─ 越权漏洞测试（水平越权、垂直越权）                          │
 │  ├─ 逻辑漏洞测试（业务逻辑、参数逻辑、流程逻辑）                 │
-│  └─ [调用 sqli-tester + api-tester]                             │
+│  └─ [调用 sqli-tester + api-security-testing]                             │
 └─────────────────────────────────────────────────────────────────┘
                                 │
                                 ▼
@@ -94,9 +94,9 @@ memory 是经验补充，不是测试边界。理解这两者的关系决定 age
                                 ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  ⭐ 关键：敏感信息综合利用                                        │
-│  ├─ [sensitive-info-leak] → [api-tester]：API 密钥直接调用接口    │
-│  ├─ [sensitive-info-leak] → [api-tester]：数据库字符串连 DB      │
-│  ├─ [sensitive-info-leak] → [api-tester]：JWT 密钥伪造任意 Token  │
+│  ├─ [sensitive-info-leak] → [api-security-testing]：API 密钥直接调用接口    │
+│  ├─ [sensitive-info-leak] → [api-security-testing]：数据库字符串连 DB      │
+│  ├─ [sensitive-info-leak] → [api-security-testing]：JWT 密钥伪造任意 Token  │
 │  ├─ [sensitive-info-leak] → [response-modifier]：凭据绕过登录   │
 │  └─ [sensitive-info-leak] → [sqli-tester]：管理员密码高权限注入 │
 └─────────────────────────────────────────────────────────────────┘
@@ -104,7 +104,7 @@ memory 是经验补充，不是测试边界。理解这两者的关系决定 age
                                 ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  ⭐ 子目标发现检查点（贯穿第三至第六阶段）                        │
-│  ├─ api-tester 接口发现 / sensitive-info-leak JS 分析中        │
+│  ├─ api-security-testing 接口发现 / sensitive-info-leak JS 分析中        │
 │  │   若发现不同技术栈 / 独立认证入口的新路径                     │
 │  ├─ 触发 fingerprint-finder 重扫新路径                          │
 │  ├─ 获得新系统的 A/B/C/D/E 分类                                 │

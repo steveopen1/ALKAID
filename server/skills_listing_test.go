@@ -28,7 +28,7 @@ func TestWorkerSkillListingKeepsDescriptions(t *testing.T) {
 	}
 	// The ported skills must appear with a description in the listing.
 	for _, name := range []string{
-		"fingerprint-finder", "api-tester", "sensitive-info-leak",
+		"fingerprint-finder", "sensitive-info-leak",
 		"route-guard-bypass", "response-modifier", "tool-arsenal",
 	} {
 		idx := strings.Index(listing, "- "+name+":")

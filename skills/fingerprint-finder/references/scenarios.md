@@ -29,15 +29,15 @@
    ├─ 【A 类（成熟商业产品）】
    │  2. [poc-scan] ⭐ 硬钩子 → 多角度匹配 POC
    │  3. [sensitive-info-leak] → 扫描 JS / 配置文件提取敏感信息
-   │  4. [api-tester] → 仅凭据获取环节（跳过深度测试）
+   │  4. [api-security-testing] → 仅凭据获取环节（跳过深度测试）
    │  5. 轻量业务逻辑兜底（用户列表/数据导出/密码重置/支付/管理后台）
    │  6. 综合报告生成
    │
    ├─ 【B 类（自研含组件）】
    │  2. [sensitive-info-leak] → 扫描 JS / 配置文件提取敏感信息
-   │  3. [api-tester] → 接口发现 + 自研认证矩阵 a-i + 凭据获取
+   │  3. [api-security-testing] → 接口发现 + 自研认证矩阵 a-i + 凭据获取
    │  4. [poc-scan] ⭐ 软触发 → 仅嵌入组件识别后触发硬钩子
-   │  5. [api-tester] → 越权和逻辑漏洞测试
+   │  5. [api-security-testing] → 越权和逻辑漏洞测试
    │  6. [sqli-tester] → 数据库接口时触发
    │  7. [response-modifier] → 响应篡改（登录绕过/验证码劫持等）
    │  8. 综合报告生成
@@ -45,13 +45,13 @@
    ├─ 【C 类（开源增强）】
    │  2. [poc-scan] ⭐ 硬钩子 → 原项目 CVE POC 匹配
    │  3. [sensitive-info-leak] → 扫描敏感信息
-   │  4. [api-tester] → 聚焦增强代码业务逻辑 + 凭据获取
+   │  4. [api-security-testing] → 聚焦增强代码业务逻辑 + 凭据获取
    │  5. [sqli-tester] + [response-modifier] → 视情况
    │  6. 综合报告生成
    │
    ├─ 【D 类（纯自研无组件）】
    │  2. [sensitive-info-leak] → 扫描 JS / 配置文件提取敏感信息
-   │  3. [api-tester] → 全流程：模块穷举 + 鉴权 + 越权 + 逻辑漏洞
+   │  3. [api-security-testing] → 全流程：模块穷举 + 鉴权 + 越权 + 逻辑漏洞
    │  4. [sqli-tester] → 数据库接口时触发
    │  5. [response-modifier] → 响应篡改
    │  6. 综合报告生成
@@ -60,7 +60,7 @@
       按主导部分归入对应分支，附属部分轻量执行（≤30 分钟）
 
 【子目标发现检查点】→ 贯穿所有分支，测试过程中若发现独立子系统入口：
-   ↳ api-tester 接口发现 / sensitive-info-leak JS 分析时触发
+   ↳ api-security-testing 接口发现 / sensitive-info-leak JS 分析时触发
    ↳ 判断标准：不同技术栈 / 不同响应头 / 独立认证入口（≥2 项）
    ↳ 触发后走 [system-category-routing.md §子目标发现与路由](system-category-routing.md#子目标发现与路由)
 ```
@@ -85,17 +85,17 @@
    ├─ 【A 类 / C 类】
    │  2. [poc-scan] ⭐ 硬钩子 → 快速匹配指纹对应的已知漏洞 POC
    │  3. [sqli-tester] → SQL 注入快速检测
-   │  4. [api-tester] → 关键接口测试（A类仅凭据获取）
+   │  4. [api-security-testing] → 关键接口测试（A类仅凭据获取）
    │  5. 生成漏洞报告（含 POC 命中清单）
    │
    ├─ 【B 类】
    │  2. [poc-scan] ⭐ 软触发 → 仅组件识别后触发
-   │  3. [api-tester] → 接口快速发现 + 凭据获取
+   │  3. [api-security-testing] → 接口快速发现 + 凭据获取
    │  4. [sqli-tester] → SQL 注入快速检测
    │  5. 生成漏洞报告
    │
    └─ 【D 类】
-      2. [api-tester] → 接口快速发现 + 凭据获取（跳过 poc-scan）
+      2. [api-security-testing] → 接口快速发现 + 凭据获取（跳过 poc-scan）
       3. [sqli-tester] → SQL 注入快速检测
       4. 生成漏洞报告
 ```
@@ -138,7 +138,7 @@
 
 **触发条件**：
 - **用户输入关键词**：API 接口测试 / 接口安全 / API 安全 / 接口测试
-- **fingerprint 输出驱动**：D 类（纯自研无组件）→ 默认推荐场景 4；B 类（自研含组件）→ api-tester 作为并行线之一
+- **fingerprint 输出驱动**：D 类（纯自研无组件）→ 默认推荐场景 4；B 类（自研含组件）→ api-security-testing 作为并行线之一
 - **子目标发现**：接口发现过程中若发现独立子系统入口 → 走子目标路由
 
 ```
@@ -150,14 +150,14 @@
 【分类检查点】→ 按 A/B/C/D/E 分支：
    │
    ├─ 【A 类】
-   │  2. [api-tester] → 仅凭据获取（注册流程利用）
+   │  2. [api-security-testing] → 仅凭据获取（注册流程利用）
    │  3. 生成 API 安全报告
    │
    ├─ 【B 类 / D 类】
-   │  2. [api-tester] → 接口发现
-   │  3. [api-tester] → JS 逆向分析
-   │  4. [api-tester] → 凭据获取
-   │  5. [api-tester] → 越权和逻辑漏洞测试
+   │  2. [api-security-testing] → 接口发现
+   │  3. [api-security-testing] → JS 逆向分析
+   │  4. [api-security-testing] → 凭据获取
+   │  5. [api-security-testing] → 越权和逻辑漏洞测试
    │     ↳ 触发 memory_get_methodology(category="07_auth" / "08_logic")
    │  6. 【子目标发现检查点】→ 接口发现 / JS 分析中若发现独立子系统入口
    │     ↳ 不同 API 路径前缀 / 不同认证入口 / 不同技术栈
@@ -165,10 +165,10 @@
    │  7. 生成 API 安全报告
    │
    └─ 【C 类】
-      2. [api-tester] → 接口发现
-      3. [api-tester] → JS 逆向分析
-      4. [api-tester] → 凭据获取
-      5. [api-tester] → 聚焦增强代码业务逻辑
+      2. [api-security-testing] → 接口发现
+      3. [api-security-testing] → JS 逆向分析
+      4. [api-security-testing] → 凭据获取
+      5. [api-security-testing] → 聚焦增强代码业务逻辑
       6. 【子目标发现检查点】→ 接口发现 / JS 分析中若发现独立子系统入口
          ↳ 触发后走 [system-category-routing.md §子目标发现与路由](system-category-routing.md#子目标发现与路由)
       7. 生成 API 安全报告
@@ -191,14 +191,14 @@
 【分类检查点】→ 按 A/B/C/D/E 分支：
    │
    ├─ 【A 类 / C 类】
-   │  2. [api-tester] → JS 文件分析
+   │  2. [api-security-testing] → JS 文件分析
    │  3. [fingerprint-finder] → 基于框架特征的深度 Fuzz
    │  4. [fingerprint-finder] → 接口指纹挖掘
    │  5. [poc-scan] ⭐ 硬钩子 → 根据深度指纹匹配 POC
    │  6. 生成深度指纹 + POC 命中报告
    │
    └─ 【B 类 / D 类】
-      2. [api-tester] → JS 文件分析
+      2. [api-security-testing] → JS 文件分析
       3. [fingerprint-finder] → 基于框架特征的深度 Fuzz
       4. [fingerprint-finder] → 接口指纹挖掘
       5. [poc-scan] ⭐ → 仅 B 类组件识别后触发（D 类跳过）
@@ -229,7 +229,7 @@
 3. 若有 WAF（阿里云等）→ waf-adapt.md 改造 payload
 4. [yakit MCP http_fuzzer] → 执行 POC（走 127.0.0.1:8080 MITM）
 5. 命中 → work-space/<target>/findings/<system>-<cve>.md
-6. [sqli-tester / api-tester] → 后续深度利用
+6. [sqli-tester / api-security-testing] → 后续深度利用
 ```
 
 ---
@@ -241,7 +241,7 @@
 | 1. 完整渗透测试 | "完整 / 全量 / 综合测试 xxx.com" | **默认回退**：B类/C类/无法判定时自动回退；A类中间件时走POC主路径 | 全部 | fingerprint → **分类检查点** → A类(poc-scan主路径) / B类(双线并行) / C类(poc-scan硬钩子) / D类(业务逻辑主路径) / E类(按主导归并) | 是（贯穿全程） |
 | 2. 快速漏洞扫描 | "快速扫一下常见漏洞" | A类/C类 → 快速POC；D类 → 跳过POC；B类 → 仅组件POC | fingerprint + poc-scan + sqli + api | fingerprint → **分类检查点** → A/C类(poc-scan硬钩子) / B类(软触发) / D类(跳过poc-scan) | 低概率 |
 | 3. 定向漏洞测试 | "测一下 SQL 注入 / XXE / SSRF" | fingerprint识别出已知漏洞组件(struts2/log4j)→自动定向 | sqli-tester（专项）| fingerprint → **分类检查点** → A/C类(poc-scan+sqli) / B类(软触发+sqli) / D类(直接sqli) | 低概率 |
-| 4. API 安全测试 | "API 接口测试 / 接口安全" | **D类（纯自研）→ 默认推荐**；B类 → api-tester并行线 | api-tester | fingerprint → **分类检查点** → A类(仅凭据获取) / B/D类(全流程) / C类(聚焦增强逻辑) | **是**（接口发现时触发） |
+| 4. API 安全测试 | "API 接口测试 / 接口安全" | **D类（纯自研）→ 默认推荐**；B类 → api-security-testing并行线 | api-security-testing | fingerprint → **分类检查点** → A类(仅凭据获取) / B/D类(全流程) / C类(聚焦增强逻辑) | **是**（接口发现时触发） |
 | 5. 深度指纹 + 商业系统 | "深度探测 / 增强系统指纹" | A类产品名模糊 → 深度确认；首次fingerprint证据不足 → 自动升级 | fingerprint 深度 + poc-scan | fingerprint → **分类检查点** → A/C类(深度指纹+poc-scan) / B/D类(深度指纹，仅B类组件命中时poc-scan) | **是**（深度Fuzz时触发） |
 | 6. 商业 OA 定向 | "用友 / 致远 / 泛微 / 通达 定向测试" | **指纹命中商业OA产品名 → 自动切换**（即使输入是场景1） | poc-scan 主战场 | 用户已指定 → 隐含 A 类，直接走 poc-scan 主路径 | 低概率 |
 

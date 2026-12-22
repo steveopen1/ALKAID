@@ -30,7 +30,7 @@
 
 ---
 
-## 2. 🌐 API 测试 (api-tester) ⚠️ 每次必须调用
+## 2. 🌐 API 测试 (api-security-testing) ⚠️ 每次必须调用
 
 - **功能**：深度测试 API 接口，包括接口发现、fuzz 测试、凭据获取
 - **适用场景**：
@@ -95,7 +95,7 @@
   - 增强框架（人人权限框架 / JeecgBoot / 若依 RuoYi / CAS 单点登录）历史 nday + Shiro 反序列化
   - 通用组件（Struts2 / Shiro / Weblogic / Spring / Solr / Log4j / Fastjson 等）CVE POC
   - 开源 CMS（WordPress / Drupal / Joomla / DedeCMS / Discuz 等）历史漏洞
-  - 短链接系统 / 表单系统（手动测试无通用 POC → api-tester 联动）
+  - 短链接系统 / 表单系统（手动测试无通用 POC → api-security-testing 联动）
   - 命中 POC 后通过 WAF 适配做绕过测试
 - **支持的 POC 格式**：
   - nuclei YAML 模板（13,000+）
@@ -155,7 +155,7 @@
    - **WebSearch**：`"<系统名> exploit-db"` / `site:github.com "<系统名> 漏洞"`
    - **yakit mcp `query_cve`**：按系统名查 yakit 内置漏洞库
    - 命中信息 → 写入 `POC/custom/<系统名>-web-found-<日期>.md` + `work-space/<target>/findings/poc-search-result.md`（标注"网络补充"来源）
-4. **落库完毕 → 跳到下游 skill**（sqli-tester / api-tester / response-modifier 视命中 POC 类型）
+4. **落库完毕 → 跳到下游 skill**（sqli-tester / api-security-testing / response-modifier 视命中 POC 类型）
 
 > ⚠️ **语料已冻结后互联网兜底权重上升**：本地语料不再有新 CVE 进入，第 3 步从"兜底"变成**主路径**，不得因为第 1 步命中就跳过。
 
@@ -167,7 +167,7 @@
 
 **硬钩子豁免情况**：
 
-- `fingerprint-finder` 输出"未识别"或"自研系统" → 跳过硬钩子，改走 `api-tester` 做接口发现
+- `fingerprint-finder` 输出"未识别"或"自研系统" → 跳过硬钩子，改走 `api-security-testing` 做接口发现
 - 目标为纯 API / 纯前端 SPA，无业务系统特征 → 跳过硬钩子
 
 ---
@@ -183,9 +183,9 @@
   - **密钥泄露检测**：发现 AWS 密钥、GitHub Token、地图 API 密钥（高德、百度、腾讯、Google Maps）
   - **Git 历史扫描**：从 Git 历史记录中挖掘历史泄露的敏感信息
 - **综合利用率**：⭐⭐⭐⭐⭐（极高）
-  - 获取的 API 密钥可提供给 [api-tester] 直接调用 API 接口
-  - 获取的数据库连接字符串可用于 [api-tester] 直接连接数据库
-  - 获取的 JWT 密钥可用于 [api-tester] 伪造任意用户 Token
+  - 获取的 API 密钥可提供给 [api-security-testing] 直接调用 API 接口
+  - 获取的数据库连接字符串可用于 [api-security-testing] 直接连接数据库
+  - 获取的 JWT 密钥可用于 [api-security-testing] 伪造任意用户 Token
   - 获取的凭据可提供给 [response-modifier] 进行登录绕过测试
   - 获取的管理员账号密码可用于 [sqli-tester] 进行高权限数据库操作
   - 识别的系统指纹可触发 [poc-scan] 匹配已知漏洞 POC
@@ -240,7 +240,7 @@
   - 盲注无回显，需要 DNSLog 截图
   - 截图失败 / 模糊 / 缺要素，需重做或补证
 - **综合利用率**：⭐⭐⭐⭐⭐
-  - 内置 sqli-tester / api-tester / sensitive-info-leak / poc-scan / response-modifier 等所有漏洞验证 skill 出图时 → 全部交由本 skill 处理
+  - 内置 sqli-tester / api-security-testing / sensitive-info-leak / poc-scan / response-modifier 等所有漏洞验证 skill 出图时 → 全部交由本 skill 处理
   - 加密场景下，与 decryption-strategies + complex-scenarios 协同
   - 与 MCP `evidence-screenshot-mcp` `take_evidence` 强绑定（最终截图）
 - **与 MCP 协同**：

@@ -2,7 +2,7 @@
 
 > 自研系统通常没有可识别的版本号和路径指纹，**唯一可靠的指纹就是认证流本身**。
 > 一旦识别出认证结构，对应的绕过测试入口就出来了。
-> 本文件只负责**识别信号采集**，**验证执行**归 `api-tester`。
+> 本文件只负责**识别信号采集**，**验证执行**归 `api-security-testing`。
 > 本文件是 SKILL.md 中"系统类别视角 → 1. 自研系统"的可执行展开。
 
 ---
@@ -21,7 +21,7 @@ GET /api/admin/list              → 200 + 明文数据
 GET /api/order/detail?id=1001    → 200 + 订单详情
 ```
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §a](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §a](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -46,7 +46,7 @@ HTML / JS 源码中暴露：
 "isDebug" "DEBUG_MODE"
 ```
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §b](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §b](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -61,7 +61,7 @@ HTML / JS 源码中暴露：
 访问 https://target.com/admin → 前端弹登录 → 直接请求 https://target.com/api/admin → 200
 ```
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §c](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §c](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -72,7 +72,7 @@ HTML / JS 源码中暴露：
 - 存在 `/api/sendSmsCode`、`/api/sendEmailCode`
 - 注册流程不需要邀请码 / 实名 / 公司授权
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §d](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §d](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -93,7 +93,7 @@ HTML / JS 源码中暴露：
 | 切换租户/身份 | /switchTenant /impersonate /sudo |
 | 开发/调试发 token | /dev/token /test/login /mock/auth |
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §e](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §e](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -105,7 +105,7 @@ HTML / JS 源码中暴露：
 - `X-User-Role`、`X-Admin`、`X-Tenant-Id`（请求头形式）
 - Body 参数：`{"role":0,"username":"test"}`
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §f](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §f](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -129,7 +129,7 @@ JS 文件中搜索：
 **路由**：
 - 识别 OAuth2 → 走 [oauth2-fingerprint.md](oauth2-fingerprint.md)（识别信号细化）
 - 识别 SSO → 走 [sso-fingerprint.md](sso-fingerprint.md)（识别信号细化）
-- 识别 JWT → 走 `api-tester` 矩阵 [§g](../../api-tester/references/06-self-dev-auth-matrix.md#g-认证结构sso--oauth2密钥与方式)
+- 识别 JWT → 走 `api-security-testing` 矩阵 [§g](../../api-security-testing/references/06-self-dev-auth-matrix.md#g-认证结构sso--oauth2密钥与方式)
 
 ---
 
@@ -143,7 +143,7 @@ JS 文件中搜索：
 
 **关键判定**：很多系统把鉴权字段 **AES / DES 加密后** 写入 Cookie，看上去是乱码，但解密后字段名就是 `userid`、`uid`。**字段名就是攻击面**。
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §h](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §h](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -174,7 +174,7 @@ GET /api/list?page=1&ts=1710000000&sign=md5(sorted_params+secret)
 2. 在 JS 中定位签名函数：进入签名的字段集合、是否含 raw body、时间窗字段名
 3. 记录密钥来源：硬编码 / 配置接口下发 / 登录响应 / 与 appKey 拼接
 4. 记录算法：MD5 / SHA* / HMAC / RSA / SM3 — **禁止停在"发现有 sign"**
-5. 输出到 `work-space/[target]/recon/auth.md` 的 `crypto.sign` 段后，**强制调度 api-tester 矩阵 i**
+5. 输出到 `work-space/[target]/recon/auth.md` 的 `crypto.sign` 段后，**强制调度 api-security-testing 矩阵 i**
 
 **与 h 的区别**
 | | h 鉴权字段 | i 签名字段 |
@@ -183,7 +183,7 @@ GET /api/list?page=1&ts=1710000000&sign=md5(sorted_params+secret)
 | 伪造方式 | 换 userid / 置空 / 重加密身份 | 还原算法后重算 sign，或删签绕过 |
 | 组合 | 伪身份后访问他人数据 | 伪签后改 amount/role/userid 仍通过校验 |
 
-**验证执行**：见 `api-tester` → [06-self-dev-auth-matrix.md §i](../../api-tester/references/06-self-dev-auth-matrix.md)
+**验证执行**：见 `api-security-testing` → [06-self-dev-auth-matrix.md §i](../../api-security-testing/references/06-self-dev-auth-matrix.md)
 
 ---
 
@@ -224,10 +224,10 @@ test_entries:
   - userid 字段替换 + 重加密
   - client_secret 弱口令
   - reset token 越权重置
-  - 签名字段逆向伪造（api-tester §i）
-  - 异常鉴权请求头绕过（api-tester §h）
+  - 签名字段逆向伪造（api-security-testing §i）
+  - 异常鉴权请求头绕过（api-security-testing §h）
 handoff:
-  skill: api-tester
+  skill: api-security-testing
   doc: references/06-self-dev-auth-matrix.md
   checklist: work-space/[target]/findings/self-dev-auth-matrix.md
 ```

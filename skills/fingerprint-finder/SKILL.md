@@ -38,7 +38,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
    - 系统形态=自研/增强，即使命中CVE也走B/C类
 
 3. **版本是多少？**（决定打哪个 CVE/联网搜索方向）
-4. **下一步调哪个 skill？**（api-tester / poc-scan / sqli-tester）
+4. **下一步调哪个 skill？**（api-security-testing / poc-scan / sqli-tester）
 5. 用到了哪些组件？
 6. **推荐走哪个场景？**（输出 recommended_scenario，详见 [references/system-categories.md §2.5](references/system-categories.md#25-测试策略--推荐场景映射)）
 
@@ -61,7 +61,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 │ ① 自研系统？                                   │
 │  - 无 meta generator / JS 高度业务化           │
 │  - API 路径完全自定义                          │
-│  → 调度 api-tester 执行 a-i 认证矩阵           │
+│  → 调度 api-security-testing 执行 a-i 认证矩阵           │
 │  → 重点：注册拿 token / 鉴权字段绕过 / 签名伪造 │
 └───────────────────────────────────────────────┘
         ↓ 否
@@ -152,8 +152,8 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 | `/jeecg-boot/` + `Ant Design Vue` | **JeecgBoot** | `/jmreport/list`、`/qurest/` → 调 poc-scan |
 | `JEPaaS` + `j_spring_security_check` | **JEPaaS 低代码** | `/document/`、`/module/` → 调 poc-scan |
 | 302 重定向到 `/login?service=xxx` | **CAS 单点登录** | `/serviceValidate` → 调 poc-scan |
-| `/s/` + 短码 + 302 重定向 | **短链接系统** | 枚举短码、`/admin` → api-tester 手动测试 |
-| `/form/` + JSON POST 含 `fieldName` | **表单系统** | `/form/list`、`/form/export` → api-tester 手动测 |
+| `/s/` + 短码 + 302 重定向 | **短链接系统** | 枚举短码、`/admin` → api-security-testing 手动测试 |
+| `/form/` + JSON POST 含 `fieldName` | **表单系统** | `/form/list`、`/form/export` → api-security-testing 手动测 |
 | `/actuator/` + `Whitelabel Error Page` | **Spring Boot** | `/actuator/env`、`/heapdump` → 调 poc-scan |
 | `app="jeecg-boot"` / `Ant Design Vue` | **Spring Boot + JeecgBoot** | 同上，版本探测优先 |
 
@@ -196,7 +196,7 @@ description: "Web指纹识别工具，用于识别目标网站使用的框架、
 - **认证结构指纹识别**：自研系统的接口未授权 / 前端硬编码 / 路由守卫 / 注册功能 / token 接口 / 权限提升 / 鉴权字段绕过 / **签名字段逆向伪造**
 - **OAuth2 绕过指纹**：client_secret / userid / passwd 三类攻击面
 - **SSO 绕过指纹**：加密字段置空 / 跨域跳转 / callback 越权 / cookie 复制
-- **自研 → api-tester handoff**：判定自研后必须调度 `api-tester` 的 [06-self-dev-auth-matrix.md](../api-tester/references/06-self-dev-auth-matrix.md) 完成 a–i 验证（禁止只识别不测试）
+- **自研 → api-security-testing handoff**：判定自研后必须调度 `api-security-testing` 的 [06-self-dev-auth-matrix.md](../api-security-testing/references/06-self-dev-auth-matrix.md) 完成 a–i 验证（禁止只识别不测试）
 - **后端语言与操作系统判断**： 根据目标系统，组件特征，系统特性，等综合判断目标站点后端语言构成+目标服务器的操作系统(windows/linux/other)
 
 ## 指纹识别方法论
@@ -389,7 +389,7 @@ ThinkPHP:
 
 | 类别 | 测试入口偏好 | 详见 |
 |---|---|---|
-| **自研系统** | 鉴权结构 a–i / 注册·发 token / 鉴权字段 / **签名伪造** → 交 `api-tester` 矩阵验证 | [auth-fingerprint.md](references/auth-fingerprint.md) + [api-tester 06 矩阵](../api-tester/references/06-self-dev-auth-matrix.md) |
+| **自研系统** | 鉴权结构 a–i / 注册·发 token / 鉴权字段 / **签名伪造** → 交 `api-security-testing` 矩阵验证 | [auth-fingerprint.md](references/auth-fingerprint.md) + [api-security-testing 06 矩阵](../api-security-testing/references/06-self-dev-auth-matrix.md) |
 | **增强系统** | 框架组件关联路径 + 版本探测 + 历史 nday + **Shiro rememberMe 高危** | [deep-discovery.md](references/deep-discovery.md) + [system-categories.md](references/system-categories.md) |
 | **通用系统** | nday / 0day 直接打（调 `poc-scan` 系列） | [system-categories.md §4](references/system-categories.md#4-通用系统--nday--0day) |
 
@@ -405,8 +405,8 @@ JS 中识别出对应关键字后立即跳转：
 
 | 识别到 | 跳转 |
 |---|---|
-| `OAuth` / `OAuth2` / `access_token` / `client_secret` | [references/oauth2-fingerprint.md](references/oauth2-fingerprint.md) → 识别后交 `api-tester` 验证 |
-| `SSO` / `CAS` / `saml` / `SAML` | [references/sso-fingerprint.md](references/sso-fingerprint.md) → 识别后交 `api-tester` 验证 |
+| `OAuth` / `OAuth2` / `access_token` / `client_secret` | [references/oauth2-fingerprint.md](references/oauth2-fingerprint.md) → 识别后交 `api-security-testing` 验证 |
+| `SSO` / `CAS` / `saml` / `SAML` | [references/sso-fingerprint.md](references/sso-fingerprint.md) → 识别后交 `api-security-testing` 验证 |
 
 详细分类见对应文档。
 
@@ -489,9 +489,9 @@ Web 服务器：nginx 1.18.0
 
 ### 认证结构层（本轮新增）
 - [**认证结构指纹库**](references/auth-fingerprint.md) - 自研系统专项：接口未授权 / 前端硬编码 / 路由守卫 / 注册功能 / token 接口 / 权限提升 / SSO OAuth2 / 鉴权字段绕过 / **签名字段逆向伪造 (i)**
-- [**api-tester 自研测试矩阵**](../api-tester/references/06-self-dev-auth-matrix.md) - 判定自研后的强制验证 SOP（识别在本 skill，利用在 api-tester）
-- [**OAuth2 指纹识别**](references/oauth2-fingerprint.md) - OAuth2 识别信号采集（验证归 api-tester）
-- [**SSO 指纹识别**](references/sso-fingerprint.md) - SSO 识别信号采集（验证归 api-tester）
+- [**api-security-testing 自研测试矩阵**](../api-security-testing/references/06-self-dev-auth-matrix.md) - 判定自研后的强制验证 SOP（识别在本 skill，利用在 api-security-testing）
+- [**OAuth2 指纹识别**](references/oauth2-fingerprint.md) - OAuth2 识别信号采集（验证归 api-security-testing）
+- [**SSO 指纹识别**](references/sso-fingerprint.md) - SSO 识别信号采集（验证归 api-security-testing）
 
 ### 方法论层（本轮新增，从 SKILL.md 抽出）
 - [**JS 指纹识别**](references/js-fingerprint.md) - JS 加解密关键字识别 + 小程序关键字命中后的路由指引 + 识别结果 → 测试动作映射表

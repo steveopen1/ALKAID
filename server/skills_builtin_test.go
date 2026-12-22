@@ -27,7 +27,6 @@ func builtinSkillDir(t *testing.T) string {
 // portedSkills 是本次移植进来的 skill。
 var portedSkills = []string{
 	"fingerprint-finder",
-	"api-tester",
 	"sensitive-info-leak",
 	"route-guard-bypass",
 	"response-modifier",

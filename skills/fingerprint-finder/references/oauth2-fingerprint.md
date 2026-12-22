@@ -1,7 +1,7 @@
 # OAuth2 指纹识别（精简版）
 
 > 本文件是 SKILL.md 中"四、OAuth2 绕过指纹"的识别信号展开。
-> **职责边界**：只负责识别信号采集。**验证执行**归 `api-tester` → [07-oauth2-bypass.md](../../api-tester/references/07-oauth2-bypass.md)
+> **职责边界**：只负责识别信号采集。**验证执行**归 `api-security-testing` → [07-oauth2-bypass.md](../../api-security-testing/references/07-oauth2-bypass.md)
 
 ---
 
@@ -53,7 +53,7 @@
 识别到 OAuth2 指纹后：
 
 1. 采集到的信号详情（client_id、endpoint、redirect_uri 等）写入识别报告
-2. **调度 `api-tester`** 加载 [07-oauth2-bypass.md](../../api-tester/references/07-oauth2-bypass.md) 执行接口级验证
+2. **调度 `api-security-testing`** 加载 [07-oauth2-bypass.md](../../api-security-testing/references/07-oauth2-bypass.md) 执行接口级验证
 3. 验证结果回写到 `06-self-dev-auth-matrix.md §g`
 
 **禁止**：在识别阶段做任何测试 / fuzz / 凭据验证。
@@ -74,5 +74,5 @@ oauth2_fingerprint:
     authorize: /oauth/authorize
     token: /oauth/token
     callback: /oauth/callback
-  next_step: api-tester/references/07-oauth2-bypass.md
+  next_step: api-security-testing/references/07-oauth2-bypass.md
 ```

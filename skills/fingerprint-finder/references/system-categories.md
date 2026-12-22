@@ -186,7 +186,7 @@ fingerprint-finder 完成 A/B/C/D/E 判定后，必须同时输出**推荐场景
 - **h. 鉴权字段绕过**：识别请求头中的 `X-User-Id`、Cookie 中的加密 `userid=` → 替换 / 置空
 - **i. 签名字段逆向伪造**：`sign` / `X-Sign` + 前端 secret → 删签 / 重放 / 重签名篡改
 
-> ⚠️ **识别后强制 handoff**：`system_type=自研` 一经判定，必须调度 **`api-tester`** 执行完整 a–i 矩阵（[06-self-dev-auth-matrix.md](../../api-tester/references/06-self-dev-auth-matrix.md)），禁止只写指纹报告结束。
+> ⚠️ **识别后强制 handoff**：`system_type=自研` 一经判定，必须调度 **`api-security-testing`** 执行完整 a–i 矩阵（[06-self-dev-auth-matrix.md](../../api-security-testing/references/06-self-dev-auth-matrix.md)），禁止只写指纹报告结束。
 
 **自研系统识别 Checklist**：
 

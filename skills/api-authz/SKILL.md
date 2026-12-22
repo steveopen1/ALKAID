@@ -94,6 +94,6 @@ B 访问 A 的资源  →  反向确认，排除"服务端按最新登录用户�
 - 只测对象 id 可预测性 → `idor-testing`（本技能的超集，含更多编码变体）。
 - 需要先摸清接口与指纹 → `api-recon` / `fingerprint-finder`。
 - 需要判断鉴权绕过（401/403 绕过、路径大小写、双写头） → `route-guard-bypass`。
-- 需要批量对比参数/响应差异 → `api-tester`。
+- 需要批量对比参数/响应差异 → `api-security-testing`。
 
 CWE 到技能的完整映射见 `references/cwe-skill-index.md`。

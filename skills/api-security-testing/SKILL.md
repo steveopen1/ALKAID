@@ -285,3 +285,10 @@ rest-attacker scan openapi.yaml
 - 避免对API造成影响
 - 注意不同API版本的差异
 - 测试时注意请求频率
+
+## 进阶参考资料
+
+- [API 深度测试完整手册](api-testing-playbook.md)：接口发现、认证结构矩阵 a–i、OAuth2/SSO、参数行为与结果归因。
+- [JS 资源分析](references/01-js-analysis.md) · [JSON Fuzz](references/02-json-fuzz.md) · [多步骤参数逻辑](references/03-parameter-logic-skip.md)
+- [测试场景](references/04-test-scenarios.md) · [输出格式](references/05-output-format.md) · [自研认证矩阵](references/06-self-dev-auth-matrix.md)
+- [OAuth2 绕过](references/07-oauth2-bypass.md) · [SSO 绕过](references/08-sso-bypass.md)

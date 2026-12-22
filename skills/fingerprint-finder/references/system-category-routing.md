@@ -47,7 +47,7 @@ fingerprint-finder 判定证据不足时，统一按 **B 类**（双线并行）
   ├─ 用户列表 / 数据导出 / 密码重置 / 支付 / 管理后台
   └─ 发现漏洞则深入，否则跳过
   ↓
-skill('api-tester')（仅凭据获取环节）+ skill('sensitive-info-leak')（全程伴随）
+skill('api-security-testing')（仅凭据获取环节）+ skill('sensitive-info-leak')（全程伴随）
   ↑ memory-search-mcp 在此阶段根据漏洞模式动态加载
   ↓
 报告生成
@@ -61,13 +61,13 @@ skill('api-tester')（仅凭据获取环节）+ skill('sensitive-info-leak')（�
 分类判定 B 类
   ↓
 【双线并行启动】
-  ├─ 业务逻辑线：skill('api-tester')（接口发现 + 自研认证矩阵 a-i）
+  ├─ 业务逻辑线：skill('api-security-testing')（接口发现 + 自研认证矩阵 a-i）
   └─ POC 库线：skill('poc-scan') ⭐（仅嵌入组件识别后触发）
   ↑ memory-search-mcp 同步加载
   ↓
 skill('sqli-tester')（数据库接口时触发）+ skill('sensitive-info-leak')（全程伴随）
   ↓
-skill('api-tester')（越权 + 逻辑漏洞测试）+ skill('sensitive-info-leak')（全程伴随）
+skill('api-security-testing')（越权 + 逻辑漏洞测试）+ skill('sensitive-info-leak')（全程伴随）
   ↓
 【中期重新评估检查点】（POC 耗尽 + 业务逻辑均 0 命中才触发）
   ↓
@@ -86,7 +86,7 @@ skill('response-modifier')（响应篡改）+ skill('sensitive-info-leak')（全
 【POC 主路径 - 立即触发】skill('poc-scan') ⭐（原项目 CVE POC）
   ↑ memory-search-mcp 加载 POC 维度经验
   ↓
-skill('api-tester')（增强代码业务逻辑 + 凭据获取）+ skill('sensitive-info-leak')（全程伴随）
+skill('api-security-testing')（增强代码业务逻辑 + 凭据获取）+ skill('sensitive-info-leak')（全程伴随）
   ↓
 skill('sqli-tester') + skill('response-modifier')（视情况）
   ↓
@@ -102,7 +102,7 @@ skill('sqli-tester') + skill('response-modifier')（视情况）
 ```
 分类判定 D 类
   ↓
-skill('api-tester')（全流程：模块穷举 + 鉴权 + 越权 + 逻辑漏洞）+ skill('sensitive-info-leak')（全程伴随）
+skill('api-security-testing')（全流程：模块穷举 + 鉴权 + 越权 + 逻辑漏洞）+ skill('sensitive-info-leak')（全程伴随）
   ↑ memory-search-mcp 加载自研认证方法论
   ↓
 skill('sqli-tester')（数据库接口）+ skill('response-modifier')（响应篡改）
@@ -131,9 +131,9 @@ skill('sqli-tester')（数据库接口）+ skill('response-modifier')（响应�
 
 ## 关键约束
 
-- **A/C 类：poc-scan 作为第一步立即触发**（POC 主路径原则），不再先走 api-tester
+- **A/C 类：poc-scan 作为第一步立即触发**（POC 主路径原则），不再先走 api-security-testing
 - **B 类：双线并行**（业务逻辑 + POC 同步）
-- **D 类：api-tester 全流程**（业务逻辑主路径）
+- **D 类：api-security-testing 全流程**（业务逻辑主路径）
 - **中期评估**：所有类别都必须等"对应主路径资源耗尽"才触发，不因几次失败就切换
 - **轻量业务逻辑兜底**：即使 A 类也必须执行用户列表 / 数据导出 / 密码重置 / 支付 / 管理后台五项
 
@@ -210,12 +210,12 @@ pentest-workflow 场景二次确认：
 
 ## 子目标发现与路由
 
-> 测试过程中，api-tester / sensitive-info-leak 等 skill 可能发现与主目标技术栈完全不同的新入口（如前端 JS 中挖出 `/admin/login` 指向独立的 Spring Boot 后端系统）。
+> 测试过程中，api-security-testing / sensitive-info-leak 等 skill 可能发现与主目标技术栈完全不同的新入口（如前端 JS 中挖出 `/admin/login` 指向独立的 Spring Boot 后端系统）。
 
 ### 触发条件
 
 ```
-api-tester 接口发现 / sensitive-info-leak JS 分析
+api-security-testing 接口发现 / sensitive-info-leak JS 分析
   ↓
 发现新入口（如 /#/admin → 加载新 JS bundle、/manage/ → 不同响应头、/api2/ → 不同技术栈）
   ↓

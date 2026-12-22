@@ -1,6 +1,6 @@
 # JS bundle 路由与 API 端点提取 SOP
 
-> 适用技能:route-guard-bypass / api-tester
+> 适用技能:route-guard-bypass / api-security-testing
 > 适用场景:从 main-index.js / app.js / main.js 等主入口 JS 中提取所有 HTML 路由 + API 端点 + 鉴权关键字
 
 ---

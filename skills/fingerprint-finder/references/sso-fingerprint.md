@@ -1,7 +1,7 @@
 # SSO 指纹识别（精简版）
 
 > 本文件是 SKILL.md 中"五、SSO 绕过指纹"的识别信号展开。
-> **职责边界**：只负责识别信号采集。**验证执行**归 `api-tester` → [08-sso-bypass.md](../../api-tester/references/08-sso-bypass.md)
+> **职责边界**：只负责识别信号采集。**验证执行**归 `api-security-testing` → [08-sso-bypass.md](../../api-security-testing/references/08-sso-bypass.md)
 
 ---
 
@@ -60,7 +60,7 @@ u, _u, _sso_user, _sso_token, sso_token, token, uid, _uid, _token_user
 识别到 SSO 指纹后：
 
 1. 采集到的信号详情（Cookie 字段名、加密特征、endpoint 等）写入识别报告
-2. **调度 `api-tester`** 加载 [08-sso-bypass.md](../../api-tester/references/08-sso-bypass.md) 执行接口级验证
+2. **调度 `api-security-testing`** 加载 [08-sso-bypass.md](../../api-security-testing/references/08-sso-bypass.md) 执行接口级验证
 3. 验证结果回写到 `06-self-dev-auth-matrix.md §g`
 
 **禁止**：在识别阶段做任何测试 / 字段篡改 / 凭据验证。
@@ -80,10 +80,10 @@ sso_fingerprint:
   cookie_fields:
     - name: _sso_user
       encrypted: yes / no
-      algo: 未知 (需 api-tester 解码确认)
+      algo: 未知 (需 api-security-testing 解码确认)
   endpoints:
     login: /login?service=xxx
     callback: /sso/callback
     validate: /cas/serviceValidate
-  next_step: api-tester/references/08-sso-bypass.md
+  next_step: api-security-testing/references/08-sso-bypass.md
 ```

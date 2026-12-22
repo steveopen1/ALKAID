@@ -1,8 +1,8 @@
-# OAuth2 绕过测试执行矩阵（api-tester 专用）
+# OAuth2 绕过测试执行矩阵（api-security-testing 专用）
 
 > 本文件是 `06-self-dev-auth-matrix.md §g` 的 OAuth2 专项展开。
-> **触发条件**：`fingerprint-finder` 识别到 OAuth2 指纹（见 [`oauth2-fingerprint.md`](../../fingerprint-finder/references/oauth2-fingerprint.md)）后，由 `api-tester` 加载本文件执行接口级验证。
-> **职责边界**：指纹识别 → `fingerprint-finder`；**可执行测试 / fuzz / 凭据验证** → 本文件（api-tester）。
+> **触发条件**：`fingerprint-finder` 识别到 OAuth2 指纹（见 [`oauth2-fingerprint.md`](../../fingerprint-finder/references/oauth2-fingerprint.md)）后，由 `api-security-testing` 加载本文件执行接口级验证。
+> **职责边界**：指纹识别 → `fingerprint-finder`；**可执行测试 / fuzz / 凭据验证** → 本文件（api-security-testing）。
 
 ---
 
@@ -119,7 +119,7 @@ GET /api/oauth/login?code=xxx&userId=admin
 
 ## 4. 与 06-self-dev-auth-matrix.md 的衔接
 
-本文件是 `06-self-dev-auth-matrix.md §g 认证结构` 的 OAuth2 专项展开。当 api-tester 执行自研矩阵 §g 时：
+本文件是 `06-self-dev-auth-matrix.md §g 认证结构` 的 OAuth2 专项展开。当 api-security-testing 执行自研矩阵 §g 时：
 
 ```
 1. 读取 fingerprint-finder 的 oauth2-fingerprint.md 确认识别信号
@@ -135,7 +135,7 @@ GET /api/oauth/login?code=xxx&userId=admin
 ## 5. Agent 调度 Prompt 模板
 
 ```
-目标已判定 OAuth2 认证结构。按 api-tester/references/07-oauth2-bypass.md 执行：
+目标已判定 OAuth2 认证结构。按 api-security-testing/references/07-oauth2-bypass.md 执行：
 1. 确认 fingerprint-finder 的识别信号（client_id / redirect_uri / response_type=code）
 2. 用 平台工具 MITM 走完整 OAuth 登录，抓 callback
 3. 测试 callback userid 替换 / 置空 / 越权

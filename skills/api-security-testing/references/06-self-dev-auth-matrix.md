@@ -4,7 +4,7 @@
 > **触发条件**：`fingerprint-finder` 判定 `system_type=自研`，或目标无 CMS/通用组件指纹、认证流高度业务化。
 > **职责边界**：
 > - 指纹识别 / 信号采集 → `fingerprint-finder`（[auth-fingerprint.md](../../fingerprint-finder/references/auth-fingerprint.md)）
-> - **可执行测试 / fuzz / 凭据组合 / 签名伪造** → 本文件（api-tester）
+> - **可执行测试 / fuzz / 凭据组合 / 签名伪造** → 本文件（api-security-testing）
 > - OAuth2 / SSO 专项测试执行 → `07-oauth2-bypass.md` / `08-sso-bypass.md`（fingerprint-finder 识别后回本 skill 做接口级验证）
 >
 > ⚠️ **禁止**：识别出自研后只做端点枚举或 JSON fuzz，跳过本矩阵 a–i。
@@ -17,7 +17,7 @@
 fingerprint-finder 判定自研
         │
         ▼
-api-tester 加载本矩阵，按优先级执行：
+api-security-testing 加载本矩阵，按优先级执行：
   P0  d 注册拿 token  +  e 一切可拿 token 的接口
   P0  a 接口未授权（去 Cookie 复测全量接口）
   P1  c 路由守卫绕过（直打后端 API）
@@ -419,7 +419,7 @@ forged_example:
 ## Agent 调度 Prompt 模板
 
 ```
-目标已判定为自研系统。按 api-tester/references/06-self-dev-auth-matrix.md 执行：
+目标已判定为自研系统。按 api-security-testing/references/06-self-dev-auth-matrix.md 执行：
 1. P0：注册/发 token 接口（d/e）→ 拿到 token
 2. P0：全量接口去鉴权复测（a）+ 路由直打（c）
 3. P1：硬编码验证（b）、role 提权（f）、鉴权字段（h）、签名伪造（i）

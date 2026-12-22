@@ -18,8 +18,8 @@
 | `RSA`、`JSEncrypt`、`encryptlong` | RSA 非对称加密 | 找公钥 → 加密任意 userid 替换身份 |
 | `AES`、`CryptoJS.AES`、`SM4` | 对称加密 | 替换明文 → 用前端 key 重新加密 |
 | `signature`、`sign=`、`hmac` | HMAC 签名 | 算法识别 → key 提取 → 重放 / 越权 |
-| `OAuth`、`OAuth2`、`access_token` | OAuth2 认证 | 走 [OAuth2 指纹识别](oauth2-fingerprint.md) → 交 `api-tester` 验证 |
-| `SSO`、`CAS`、`saml`、`SAML` | 单点登录 | 走 [SSO 指纹识别](sso-fingerprint.md) → 交 `api-tester` 验证 |
+| `OAuth`、`OAuth2`、`access_token` | OAuth2 认证 | 走 [OAuth2 指纹识别](oauth2-fingerprint.md) → 交 `api-security-testing` 验证 |
+| `SSO`、`CAS`、`saml`、`SAML` | 单点登录 | 走 [SSO 指纹识别](sso-fingerprint.md) → 交 `api-security-testing` 验证 |
 | `jwt`、`Bearer ` | JWT 认证 | alg=none / 弱密钥破解 |
 
 ### 1.3 提取 SOP

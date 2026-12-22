@@ -1,8 +1,3 @@
----
-name: "api-tester"
-description: "API 接口发现、认证结构分析、访问控制验证、参数行为测试与结果归因。"
----
-
 # API 深度测试技能
 
 此技能帮助你深度测试和探索 API 接口，包括接口发现、fuzz 测试、凭据获取和数据提取。
@@ -57,7 +52,7 @@ description: "API 接口发现、认证结构分析、访问控制验证、参�
 - ⚠️ **获取凭据后立即进行组合测试**
 - 口令测试要「有判据」：先测默认口令/常见弱口令组合与业务相关口令（工号、域名、年份、默认密码），再决定是否扩展字典；避免长时间无差别撞库
 
-**详细文档**：[api-tester/SKILL.md](references/../SKILL.md)
+**详细文档**：[api-security-testing/SKILL.md](references/../SKILL.md)
 
 
 

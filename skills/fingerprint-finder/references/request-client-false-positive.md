@@ -161,7 +161,7 @@ fetch 工具 返回 400
 | --- | --- |
 | `poc-scan` | POC payload 返回 400，怀疑 该客户端问题 |
 | `sqli-tester` | 注入 payload 返回 400，怀疑 该客户端问题 |
-| `api-tester` | 认证矩阵 a-i 测试中端点全 400 |
+| `api-security-testing` | 认证矩阵 a-i 测试中端点全 400 |
 | `sensitive-info-leak` | 用泄露凭据登录测试时返回 400 |
 | `fingerprint-finder` | 指纹识别探测路径返回 400 |
 
@@ -171,7 +171,7 @@ fetch 工具 返回 400
 | --- | --- |
 | `poc-scan` | 命中 POC 后执行前：raw socket 验证目标可达 |
 | `sqli-tester` | 注入 payload 给 400：立即 raw socket 二次确认 |
-| `api-tester` | a-i 矩阵任一维度全 400：先 raw socket 排除 该客户端 bug |
+| `api-security-testing` | a-i 矩阵任一维度全 400：先 raw socket 排除 该客户端 bug |
 | `sensitive-info-leak` | 凭据"测试失败"前：raw socket 二次确认 |
 | `fingerprint-finder` | 路径探测 400：raw socket 二次确认 |
 

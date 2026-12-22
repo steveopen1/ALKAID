@@ -144,7 +144,7 @@ func (s *Server) seedToolKeeperTools() {
 // The planner is the decision maker: it reads the exploration graph and
 // decides what to dispatch next. Without any skill in its tool set it cannot
 // even load a skill, so it has no idea the platform ships method skills like
-// fingerprint-finder or api-tester — and therefore never dispatches work
+// fingerprint-finder or api-security-testing — and therefore never dispatches work
 // that would use them.
 //
 // Only a few are bound: the planner's context budget goes to the graph, not
@@ -163,7 +163,7 @@ func (s *Server) seedPlannerSkillVisibility() {
 	// would wipe whatever the user configured for the planner in the UI.
 	// ToggleSkillVisibility only flips one row, so the user's own picks
 	// survive.
-	for _, name := range []string{"fingerprint-finder", "api-tester", "sensitive-info-leak",
+	for _, name := range []string{"fingerprint-finder", "api-security-testing", "sensitive-info-leak",
 		"route-guard-bypass", "tool-arsenal", "api-authz"} {
 		if err := pg.ToggleSkillVisibility(planner.ID, name, true); err != nil {
 			log.Printf("[planner-skill] 绑定 %s 失败: %v", name, err)

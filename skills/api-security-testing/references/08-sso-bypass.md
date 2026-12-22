@@ -1,8 +1,8 @@
-# SSO 绕过测试执行矩阵（api-tester 专用）
+# SSO 绕过测试执行矩阵（api-security-testing 专用）
 
 > 本文件是 `06-self-dev-auth-matrix.md §g` 的 SSO 专项展开。
-> **触发条件**：`fingerprint-finder` 识别到 SSO 指纹（见 [`sso-fingerprint.md`](../../fingerprint-finder/references/sso-fingerprint.md)）后，由 `api-tester` 加载本文件执行接口级验证。
-> **职责边界**：指纹识别 → `fingerprint-finder`；**可执行测试 / fuzz / 凭据验证** → 本文件（api-tester）。
+> **触发条件**：`fingerprint-finder` 识别到 SSO 指纹（见 [`sso-fingerprint.md`](../../fingerprint-finder/references/sso-fingerprint.md)）后，由 `api-security-testing` 加载本文件执行接口级验证。
+> **职责边界**：指纹识别 → `fingerprint-finder`；**可执行测试 / fuzz / 凭据验证** → 本文件（api-security-testing）。
 
 ---
 
@@ -113,7 +113,7 @@ SSO 既把 userid 加密，又用加密字段做鉴权，但加密算法本身�
 
 ## 6. 与 06-self-dev-auth-matrix.md 的衔接
 
-本文件是 `06-self-dev-auth-matrix.md §g 认证结构` 的 SSO 专项展开。当 api-tester 执行自研矩阵 §g 时：
+本文件是 `06-self-dev-auth-matrix.md §g 认证结构` 的 SSO 专项展开。当 api-security-testing 执行自研矩阵 §g 时：
 
 ```
 1. 读取 fingerprint-finder 的 sso-fingerprint.md 确认识别信号
@@ -130,7 +130,7 @@ SSO 既把 userid 加密，又用加密字段做鉴权，但加密算法本身�
 ## 7. Agent 调度 Prompt 模板
 
 ```
-目标已判定 SSO 认证结构。按 api-tester/references/08-sso-bypass.md 执行：
+目标已判定 SSO 认证结构。按 api-security-testing/references/08-sso-bypass.md 执行：
 1. 确认 fingerprint-finder 的识别信号（Cookie 加密字段 _sso_user=xxx）
 2. 用 平台工具 MITM 走完整 SSO 登录，抓 Cookie
 3. 测试加密字段置空 / null / 0 / 解码后替换 userid
