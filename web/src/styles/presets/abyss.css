@@ -30,16 +30,11 @@ value: abyss
    加上 :not(.dark) 后本块只作用于亮色，暗色由 globals 的 `.dark` 接管。
    Abyss 的暗色端覆盖则由后文 `.dark[data-theme-preset="abyss"]` 单独给。 */
 :root:not(.dark)[data-theme-preset="abyss"] {
-  /* 亮色端配色 = 对参考亮色截图（docs/screenshots/02-settings-light.png, 1920×1080）
-     做像素采样的实测值：
-       外壳缝隙 #fefeff / 侧栏 #ffffff / 画布 #fdfeff（微蓝）/ 控件 #ffffff
-       内容区亮度 p5=248 p25=252 p50=254 p75=255 p95=255
-     即**几乎纯白**，只有极淡的蓝调（不是灰蓝）。
-
-     此前我把亮色侧栏做成冷灰蓝(#7f8794 那档视觉)、画布纯白 —— 与参考正好相反：
-     参考是"侧栏和画布都接近纯白，靠 1px 描边与极淡蓝底纹分层"。
-
-     语义色保持与默认一致（白底上要够深才可读）。 */
+  /* 亮色端配色：对齐 Sandbox-PTS 亮色主题的冷灰蓝底（2026-12-22）：
+       页面底 #f4f7fb / 面板 #fbfdff / 侧栏与卡片 #ffffff
+       描边 #d6e5f6 / 输入框边 #c7dbee / 焦点蓝 #1677ff
+     不再是原来的 #fdfeff 近白纸色；文字也由中性黑调整为偏冷的藏蓝。
+     语义色保持与默认一致（浅底上要够深才可读）。 */
   --severity-critical: #e11d48;
   --severity-high: #dc2626;
   --severity-medium: #b45309;
@@ -56,31 +51,31 @@ value: abyss
   --radius-4xl: 0px;
 
   /* 画布：实测 #fdfeff（几乎白，带 1 点蓝） */
-  --background: #fdfeff;
-  --foreground: #1b2026;
+  --background: #f4f7fb;
+  --foreground: #182d46;
 
   /* 卡片/弹层：纯白 —— 从几乎白的画布上靠 1px 描边与极轻阴影浮起 */
   --card: #ffffff;
-  --card-foreground: #1b2026;
+  --card-foreground: #182d46;
   --popover: #ffffff;
-  --popover-foreground: #1b2026;
+  --popover-foreground: #182d46;
 
   /* 主按钮：亮色同样是**中性浅灰底 + 深字**（与暗色口径一致，参考全站按钮皆中性色） */
   --primary: #e8eaee;
   --primary-foreground: #15181d;
 
-  --secondary: #f4f6f9;
-  --secondary-foreground: #24292f;
-  --muted: #f4f6f9;
-  --muted-foreground: #5f6773;
-  --accent: #eef4fb;
-  --accent-foreground: #1f3d5c;
+  --secondary: #eef4fb;
+  --secondary-foreground: #263f5a;
+  --muted: #eef4fb;
+  --muted-foreground: #5f7691;
+  --accent: #e3f1ff;
+  --accent-foreground: #174f88;
   --destructive: #c4342b;
 
   /* 描边：亮色靠它分层，取略深的冷灰（参考的行分隔线清晰但不重） */
-  --border: #e3e8ef;
-  --input: #e8ecf2;
-  --ring: #8b93a1;
+  --border: #d6e5f6;
+  --input: #c7dbee;
+  --ring: #1677ff;
 
   /* 图表：参考折线为 #5a89c3 系 */
   --chart-1: #5a89c3;
@@ -91,13 +86,13 @@ value: abyss
 
   /* 侧栏：实测 #ffffff —— 与画布几乎同色，靠右缘 1px 描边分开 */
   --sidebar: #ffffff;
-  --sidebar-foreground: #1b2026;
+  --sidebar-foreground: #182d46;
   --sidebar-primary: #5ca6ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5fa;
-  --sidebar-accent-foreground: #1f3d5c;
-  --sidebar-border: #e3e8ef;
-  --sidebar-ring: #8b93a1;
+  --sidebar-accent: #eaf4ff;
+  --sidebar-accent-foreground: #174f88;
+  --sidebar-border: #dbe8f7;
+  --sidebar-ring: #1677ff;
 
   --shadow-2xs: 0 1px 2px 0 hsl(220 20% 40% / 0.04);
   --shadow-xs: 0 1px 2px 0 hsl(220 20% 40% / 0.05);
@@ -718,7 +713,7 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
    以及侧栏/画布都接近纯白、靠 1px 描边分层。
    暗色的"玻璃叠在外壳上"在这里同样成立：外壳 #fefeff 上叠 30% 白玻璃。 */
 
-/* 亮色背板：只放点阵，不铺色（底色由 html 承担） */
+/* 亮色背板：沿用 Sandbox-PTS 的冷灰蓝底，只叠极淡点阵。 */
 :root:not(.dark)[data-theme-preset="abyss"] .abyss-backdrop {
   display: block;
   position: fixed;
@@ -726,7 +721,7 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background-color: #fdfeff;
+  background-color: #f4f7fb;
 }
 
 :root:not(.dark)[data-theme-preset="abyss"] .abyss-backdrop {
@@ -736,7 +731,7 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
 :root:not(.dark) .abyss-backdrop__layer {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle at 1px 1px, rgba(90, 137, 195, 0.085) 1px, transparent 0);
+  background-image: radial-gradient(circle at 1px 1px, rgba(70, 124, 188, 0.045) 1px, transparent 0);
   background-size: 26px 26px;
   will-change: transform;
   transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -757,9 +752,15 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   pointer-events: none;
 }
 
-/* 亮色外壳/玻璃：与暗色同构 —— html 铺外壳白，两块面板叠 30% 白玻璃 */
+/* 亮色外壳/玻璃：html 铺冷灰蓝底，面板用近白纯色，不再依赖半透明白叠在纸色上。 */
 :root:not(.dark)[data-theme-preset="abyss"] {
-  background-color: #fefeff;
+  background-color: #f4f7fb;
+}
+:root:not(.dark)[data-theme-preset="abyss"] .app-glass-panel {
+  background-color: #fbfdff;
+}
+:root:not(.dark)[data-theme-preset="abyss"] .app-glass-rail {
+  background-color: #ffffff;
 }
 :root:not(.dark)[data-theme-preset="abyss"] [data-slot="sidebar-inner"] {
   background: rgba(255, 255, 255, 0.72);
