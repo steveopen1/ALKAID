@@ -1351,7 +1351,9 @@ export default function DashboardPage() {
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-medium">{p.tool_name}</div>
-                      <div className="text-[10px] text-muted-foreground">{p.agent_name}</div>
+                      <div className="text-[10px] text-muted-foreground">
+                        {(p.agent_name || "").replace(/^work#\d+\s*·\s*#\d+$/i, "工程师") || "未知执行者"}
+                      </div>
                     </div>
                     <ArrowUpRightIcon className="size-3 shrink-0 text-amber-400" />
                   </Link>

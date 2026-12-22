@@ -151,6 +151,12 @@ export default function LLMRecordsPage() {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [reloadTick, setReloadTick] = React.useState(0); // manual refetch trigger
+  // Internal task IDs are only keys. The records page has no task names, so use
+  // a stable ordinal within this picker instead of exposing "#56" to the user.
+  const taskDisplayLabel = (taskID: string) => {
+    const index = tasks.findIndex((task) => task.task_id === taskID);
+    return index >= 0 ? `任务 ${index + 1}` : "该任务";
+  };
 
   // Load recording toggle state on mount.
   React.useEffect(() => {
@@ -357,9 +363,9 @@ export default function LLMRecordsPage() {
                 暂无任务记录
               </SelectItem>
             ) : (
-              tasks.map((t) => (
+              tasks.map((t, index) => (
                 <SelectItem key={t.task_id} value={t.task_id}>
-                  <span className="font-mono">#{t.task_id}</span>
+                  <span>任务 {index + 1}</span>
                   <span className="ml-2 text-muted-foreground">（{t.count}）</span>
                 </SelectItem>
               ))
@@ -500,7 +506,7 @@ export default function LLMRecordsPage() {
                     >
                       <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtTime(rec.ts)}</TableCell>
                       <TableCell className="text-xs font-mono text-muted-foreground">
-                        {rec.task_id ? `#${rec.task_id}` : "-"}
+                        {rec.task_id ? taskDisplayLabel(rec.task_id) : "-"}
                       </TableCell>
                       <TableCell>
                         <WorkerBadge worker={rec.worker} />
@@ -658,7 +664,7 @@ export default function LLMRecordsPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除任务「{pickedTask}」的全部 LLM 对话？</AlertDialogTitle>
+            <AlertDialogTitle>删除「{taskDisplayLabel(pickedTask)}」的全部 LLM 对话？</AlertDialogTitle>
             <AlertDialogDescription>
               将永久删除该任务的所有 LLM 调用记录（含请求/响应原文），此操作不可撤销。
             </AlertDialogDescription>

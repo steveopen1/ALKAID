@@ -66,7 +66,7 @@ These serve as the fallback; there is no separate default.css file. */
 :root {
   --severity-critical: #e11d48;
   --severity-high: #dc2626;
-  --severity-medium: #d97706;
+  --severity-medium: #8b5a3c;
   --severity-low: #475569;
   --radius: 0.625rem;
   --card: oklch(1 0 0);
@@ -110,7 +110,7 @@ These serve as the fallback; there is no separate default.css file. */
 .dark {
   --severity-critical: #fb7185;
   --severity-high: #f87171;
-  --severity-medium: #fbbf24;
+  --severity-medium: #d9a27a;
   --severity-low: #94a3b8;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -521,4 +521,24 @@ html {
     scrollbar-width: thin;
     scrollbar-color: var(--scroll-thumb) transparent;
   }
+}
+
+/* ── Semantic warning: muted terracotta instead of neon amber/yellow ──────
+   现有大量暂停/排队/超时/中危/待处理/提醒共用 Tailwind amber。保留暖色
+   "需要注意"的识别度，但压低饱和度与亮度，避免整页被亮黄抢走视线。
+   Tailwind v4 utilities resolve these --color-amber-* variables, so one
+   palette override keeps every component and chart consistent.
+   对比度：暗底上的 amber-400 文字约 5.6:1；亮底上的 amber-600 约 4.7:1。 */
+:root {
+  --color-amber-50: #fbf5ef;
+  --color-amber-100: #f8eadc;
+  --color-amber-200: #f0d5bb;
+  --color-amber-300: #e4ba98;
+  --color-amber-400: #d9a27a;
+  --color-amber-500: #c88e64;
+  --color-amber-600: #8b5a3c;
+  --color-amber-700: #73482f;
+  --color-amber-800: #553728;
+  --color-amber-900: #39271e;
+  --color-amber-950: #221813;
 }

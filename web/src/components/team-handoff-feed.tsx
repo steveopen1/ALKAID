@@ -124,7 +124,7 @@ function agentOf(a: Activity): TeamAgentKey {
 }
 
 const agentLabel = (agent: TeamAgentKey, intentId?: string) =>
-  agent === "worker" && intentId ? `工程师 #${intentId}` : AGENTS[agent].name;
+  agent === "worker" && intentId ? "工程师" : AGENTS[agent].name;
 
 /** 头像 seed：角色固定一张脸，Worker 按 intent id 稳定分配不同工程师。 */
 export function teamAvatarSeed(agent: TeamAgentKey, intentId?: string): string {
@@ -562,7 +562,7 @@ function HandoffCard({
           seed={teamAvatarSeed("worker", entry.intentId)}
           role="worker"
           size={22}
-          title={`工程师 #${entry.intentId}`}
+          title="工程师"
         />
         <ArrowLeftRightIcon
           className={cn(
@@ -578,7 +578,7 @@ function HandoffCard({
         >
           工作交接{!entry.ok && "（中断）"}
         </span>
-        <span className="text-[10px] text-muted-foreground">工程师 #{entry.intentId} → 规划 Planner</span>
+        <span className="text-[10px] text-muted-foreground">工程师 → 规划 Planner</span>
         <span className="ml-auto text-[10px] text-muted-foreground">{fmtClock(entry.ts)}</span>
       </div>
       {intentTitle && (
@@ -594,7 +594,7 @@ function HandoffCard({
           onClick={() => onOpenSession(`intent:${entry.intentId}`)}
           className="rounded-md border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-primary/40 hover:text-foreground"
         >
-          关联工作 #{entry.intentId}
+          查看工作会话
         </button>
         <span className={cn("text-[10px]", st.tone)}>{st.label}</span>
         <button
@@ -739,7 +739,7 @@ function UserEntry({
     <div ref={ref} className="flex w-full min-w-0 justify-end gap-2">
       <div className="flex min-w-0 max-w-[86%] flex-col items-end gap-1">
         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          {entry.intentId && <span>→ 工程师 #{entry.intentId}</span>}
+          {entry.intentId && <span>→ 工程师</span>}
           <span>你</span>
           <span title={fmtFullTime(entry.ts)}>{fmtClock(entry.ts)}</span>
         </div>
@@ -819,7 +819,7 @@ function InterceptEntry({
         <CircleAlertIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
         <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">请求确认</span>
         <span className="text-[10px] text-muted-foreground">
-          {entry.intentId ? `工程师 #${entry.intentId}` : "主 Agent"}
+          {entry.intentId ? "工程师" : "主 Agent"}
         </span>
         <span className="ml-auto text-[10px] text-muted-foreground">{fmtClock(entry.ts)}</span>
       </div>

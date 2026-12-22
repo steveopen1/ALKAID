@@ -24,7 +24,7 @@ const severityText: Record<Severity, string> = { critical: "严重", high: "高�
 const severityClass: Record<Severity, string> = {
   critical: "bg-red-600 text-white",
   high: "bg-orange-500 text-white",
-  medium: "bg-yellow-500 text-black",
+  medium: "bg-amber-500 text-black",
   low: "bg-slate-500 text-white",
 };
 

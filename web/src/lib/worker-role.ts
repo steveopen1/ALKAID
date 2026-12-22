@@ -9,7 +9,7 @@ import type { EngineerRole } from "@/components/engineer-avatar";
 
 export type WorkerRoleInfo = {
   role: EngineerRole;
-  /** 人类可读名称：规划 Planner / 主 Agent / 审核 Review / 工程师 #N。 */
+  /** 人类可读名称：规划 Planner / 主 Agent / 审核 Review / 工程师。 */
   label: string;
   /** 头像 seed：与 sessions/team feed 共用。 */
   seed: string;
@@ -42,18 +42,18 @@ export function workerRoleInfo(worker: string, intentId?: string | number | null
   const laneMatch = worker.match(/^(?:work#|worker#?)(\d+)$/);
   if (laneMatch) {
     const lane = laneMatch[1];
-    // 有意图 id 时优先用它：与会话列表/团队交接里的「工程师 #2038」保持一致。
+    // intent id 只用于稳定分配头像，不再把内部编号拼进用户可见名称。
     if (intentId != null && intentId !== "") {
       return {
         role: "worker",
-        label: `工程师 #${intentId}`,
+        label: "工程师",
         seed: `worker-${intentId}`,
         lane,
       };
     }
     return {
       role: "worker",
-      label: `工程师 #${lane}`,
+      label: "工程师",
       seed: `worker-lane-${lane}`,
       lane,
     };

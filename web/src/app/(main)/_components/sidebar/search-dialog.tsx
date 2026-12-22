@@ -131,7 +131,7 @@ export function SearchDialog({ variant = "default" }: { variant?: "default" | "b
         if (!alive) return;
         const conversations = convRes.conversations;
         const taskItems: SearchItem[] = tasksRes.tasks.map((t) => {
-          const label = t.name?.trim() || t.description?.trim() || `任务 #${t.id}`;
+          const label = t.name?.trim() || t.description?.trim() || "未命名任务";
           return {
             id: `task-${t.id}`,
             group: "任务",
@@ -146,7 +146,7 @@ export function SearchDialog({ variant = "default" }: { variant?: "default" | "b
             cleanFindingTitle(f.name) ||
             (f.vulnclass ? vulnClassLabel(f.vulnclass) : "") ||
             cleanFindingTitle(f.summary) ||
-            `漏洞 #${f.finding_id ?? f.id}`;
+            "未命名漏洞";
           return {
             id: `finding-${f.finding_id ?? f.id}`,
             group: "漏洞",
@@ -225,7 +225,7 @@ export function SearchDialog({ variant = "default" }: { variant?: "default" | "b
             r.assets.map((a) => ({
               id: `asset-${a.id}`,
               group: "资产",
-              label: a.domain || a.url || a.ip || a.app_name || a.bundle_id || `资产 #${a.id}`,
+              label: a.domain || a.url || a.ip || a.app_name || a.bundle_id || "未命名资产",
               url: `/function/assets/?asset=${a.id}`,
               icon: Network,
               keywords: `${a.type ?? ""} ${a.root_domain ?? ""} ${a.url ?? ""} ${a.ip ?? ""}`,

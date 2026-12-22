@@ -42,7 +42,7 @@ value: abyss
      语义色保持与默认一致（白底上要够深才可读）。 */
   --severity-critical: #e11d48;
   --severity-high: #dc2626;
-  --severity-medium: #b45309;
+  --severity-medium: #8b5a3c;
   --severity-low: #475569;
 
   /* 直角：项目统一禁用圆角卡片/按钮。 */
@@ -244,7 +244,7 @@ value: abyss
   /* 语义色：alkaid 暗色档（柔和档，不是荧光色） */
   --severity-critical: #e06a62;
   --severity-high: #e08a55;
-  --severity-medium: #d9b96a;
+  --severity-medium: #d9a27a;
   --severity-low: #949baa;
 
   /* 图表色板：跟随品牌蓝族 */
