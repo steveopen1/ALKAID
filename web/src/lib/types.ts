@@ -1422,7 +1422,7 @@ export interface Settings {
   show_egress_ip?: boolean; // 在顶栏显示直连 / 全局代理出口 IP；默认开启
   egress_probe_url?: string; // 自定义 IP 探测服务；空=默认公共回显服务
   python_interpreter?: string; // 自定义脚本工具的 python 解释器路径(空=运行时检测)
-  workers?: number; // 并发工作 agent 数(默认3)；对之后启动的任务生效
+  workers?: number; // 并发工作 agent 数(默认4)；对之后启动的任务生效
   // 【P-LOG·M0】日志级别热切换：debug/info/warn/error；选择后立即生效、无需重启。
   log_level?: string;
   worker_pools: WorkerPool[];

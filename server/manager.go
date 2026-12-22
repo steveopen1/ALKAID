@@ -458,8 +458,13 @@ const (
 	// 与喀秋莎 MAX_WORKERS=8 相比 4 仍保守（那边还要 4 路常驻层）；
 	// 用户可用 settings.workers 覆盖，任务级 tasks.worker_count 优先。
 	defaultWorkers = 4
+	// defaultConcurrencyEnabled is the shipped state of the global running-task
+	// cap. The console currently stores enabled=false / limit=5; new databases
+	// must behave identically without requiring a manual settings save.
+	defaultConcurrencyEnabled = false
 	// defaultConcurrencyLimit is the simultaneous-running-task cap when the feature
-	// is enabled but no explicit limit was saved.
+	// is enabled but no explicit limit was saved. The console keeps 5 as the
+	// default shown even while the cap is off.
 	defaultConcurrencyLimit = 5
 )
 
@@ -565,8 +570,7 @@ func ExpandWorkerSlots(pools []WorkerPool, legacy int) ([]WorkerSlot, error) {
 // ConcurrencyLimit returns whether the simultaneous-running-task cap is enabled and
 // its limit (default 5 when enabled but unset). limit is always >=1 when enabled.
 func (m *Manager) ConcurrencyLimit() (enabled bool, limit int) {
-	on, _, _ := m.pg.GetSetting(settingConcurrencyOn)
-	if strings.TrimSpace(on) != "true" {
+	if !m.pg.GetBool(settingConcurrencyOn, defaultConcurrencyEnabled) {
 		return false, 0
 	}
 	limit = defaultConcurrencyLimit
@@ -589,7 +593,7 @@ func (m *Manager) SetConcurrency(enabled bool, limit int) error {
 	return m.pg.SetSetting(settingConcurrencyOn, strconv.FormatBool(enabled))
 }
 
-// Workers returns the configured concurrent work-agent count (default 3). Read
+// Workers returns the configured concurrent work-agent count (default 4). Read
 // per-task at engine.Run, so a change applies to tasks started afterwards.
 func (m *Manager) Workers() int {
 	v, ok, err := m.pg.GetSetting(settingWorkers)

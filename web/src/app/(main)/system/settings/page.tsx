@@ -98,7 +98,7 @@ export default function SystemSettingsPage() {
   const [saving, setSaving] = React.useState(false);
   const [savingKey, setSavingKey] = React.useState(false);
   const [pyInterp, setPyInterp] = React.useState("");
-  const [workers, setWorkers] = React.useState("3");
+  const [workers, setWorkers] = React.useState("4");
   const [savingWorkers, setSavingWorkers] = React.useState(false);
   const [workerPools, setWorkerPools] = React.useState<WorkerPool[]>([]);
   // 【P-LOG·M0】日志级别（debug/info/warn/error）：热切换，选择后立即生效。
@@ -151,7 +151,7 @@ export default function SystemSettingsPage() {
     setProxyReconnectInterval(String(s.proxy_reconnect_interval_seconds ?? 30));
     setEgressProbeUrl(s.egress_probe_url ?? "");
     setPyInterp(s.python_interpreter ?? "");
-    setWorkers(String(s.workers ?? 3));
+    setWorkers(String(s.workers ?? 4));
     setWorkerPools(s.worker_pools ?? []);
     setLogLevel(s.log_level || "info");
     setInjectPlanner(s.constraints_inject_planner !== false);
@@ -1769,7 +1769,7 @@ export default function SystemSettingsPage() {
                   工作并发 · Work Agent 数
                 </CardTitle>
                 <CardDescription>
-                  每个任务并发运行的工作 agent 数量（默认 3）。数值越大并发探测越多、消耗也越高。修改后
+                  每个任务并发运行的工作 agent 数量（默认 4）。数值越大并发探测越多、消耗也越高。修改后
                   <b>对之后启动的任务生效</b>，正在运行的任务不受影响。
                 </CardDescription>
               </CardHeader>
@@ -1858,7 +1858,7 @@ export default function SystemSettingsPage() {
                     type="number"
                     min={1}
                     className="w-32 font-mono text-sm"
-                    placeholder="3"
+                    placeholder="4"
                     value={workers}
                     disabled={!loaded || !settingsLoaded || savingWorkers || workerPools.length > 0}
                     onChange={(e) => setWorkers(e.target.value)}
