@@ -92,6 +92,27 @@
   `repro.callback_secret`（可选 `repro.write_evidence`）后即可联调。
 - **版本配套**：ALKAID **v0.4.0+** 与 Sandbox-PTS **v0.1.0+** 配套。
 
+#### 价值证明：漏洞页内的桌面复现证据链
+
+桌面复现组件的价值不是“多一个沙箱”，而是把漏洞结论变成**客户或审核人可以直接核验的桌面证据**：
+
+1. 在漏洞详情点击「桌面复现」，reproducer Agent 自动创建复现任务；
+2. Sandbox-PTS 启动隔离 Kali 桌面，CUA ComputerAgent 的真实鼠标/键盘/终端动作被记录；
+3. 执行结束后，ALKAID 漏洞页直接提供**录屏回放、已复现结论、耗时/体积、倍速、复现摘要与步骤截图画廊**，无需切到另一套系统找证据；
+4. 关键截图可受控回写为漏洞原生证据，随报告一起交付，复测与审计可追溯。
+
+<p align="center">
+  <a href="docs/images/demo-repro-evidence.png"><img src="docs/images/demo-repro-evidence.png" alt="ALKAID 漏洞详情页：桌面复现面板提供录屏回放、已复现结论、倍速控制与复现截图" width="100%"></a>
+</p>
+
+同一次演示会话第9步回传的真实 Kali 桌面截图——不是简单文字日志，而是终端命令与 `SANDBOX-PTS DEMO READY` 回显同时可见的证据：
+
+<p align="center">
+  <a href="docs/images/demo-repro-step.png"><img src="docs/images/demo-repro-step.png" alt="真实临时 Kali 会话第9步回传截图：终端显示 SANDBOX-PTS DEMO READY" width="74%"></a>
+</p>
+
+> **演示数据说明**：漏洞名称、`demo.internal`、报告与数值均为 ALKAID `NEXT_PUBLIC_MOCK=1` 合成 finding，在隔离演示前端渲染，不连接生产 ALKAID、不含真实目标/客户数据。演示录屏由同一次真实 CUA 临时 Kali 会话的步骤截图合成，仅用于 README；正式部署使用沙箱内 ffmpeg 的真实录屏。临时会话已清理。
+
 ### 界面速览（暗色 Abyss 预设）
 
 > **演示数据声明**：以下图片由仓库内置 `NEXT_PUBLIC_MOCK=1` 合成数据集渲染（虚构的 Acme 演示环境），
