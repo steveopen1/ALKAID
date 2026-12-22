@@ -453,3 +453,18 @@ html {
 #main-content [data-slot="card"] td.sticky {
   background-color: var(--card);
 }
+
+/* 任务管理：整页只有外层玻璃面板这一框。
+   MainContent 对 /function/tasks 已做全出血；这里再去掉列表最外层 Card 的
+   重复边线/圆角/底色和内边距，让工具条从面板上沿开始，而不是悬浮在第二层盒子里。
+   顶部「状态分布 / 漏洞产出」已改为同一摘要带的左右两栏，不再各自套 Card。 */
+#main-content [data-slot="card"].ak-tasks-board,
+.dark[data-theme-preset="abyss"] #main-content [data-slot="card"].ak-tasks-board {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+}

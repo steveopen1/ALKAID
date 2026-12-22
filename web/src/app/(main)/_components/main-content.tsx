@@ -15,7 +15,8 @@ import { usePathname } from "next/navigation";
 import { BackendStatusBanner } from "@/components/backend-status-banner";
 import { cn } from "@/lib/utils";
 
-// 任务详情页保持全出血：它自带头部/Tabs 与内边距，这里不再叠加一层 padding。
+// 任务详情页与任务列表页保持全出血：它们自带工具条/面板边界，这里不再叠加
+// 一层 padding；否则任务列表会在外层玻璃面板内又缩进一圈，形成空白和盒中盒。
 function isFullBleed(pathname: string) {
   const p = (() => {
     try {
@@ -25,7 +26,7 @@ function isFullBleed(pathname: string) {
     }
   })();
   const normalized = p.replace(/\/+$/, "");
-  return normalized === "/function/tasks/detail" || normalized === "/function/sandbox-pts";
+  return normalized === "/function/tasks" || normalized === "/function/tasks/detail" || normalized === "/function/sandbox-pts";
 }
 
 export function MainContent({ children }: { children: ReactNode }) {

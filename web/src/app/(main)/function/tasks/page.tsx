@@ -234,17 +234,13 @@ function TasksViz({ tasks, statusCounts }: { tasks: Task[]; statusCounts: Record
   if (tasks.length === 0) return null;
 
   return (
-    <div className="mx-4 grid items-start gap-4 lg:mx-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <Card className="py-3">
-        <CardContent className="px-4">
-          <DistributionBar segments={statusSegments} title="任务状态分布" />
-        </CardContent>
-      </Card>
-      <Card className="py-3">
-        <CardContent className="px-4">
-          <RankBars rows={findingsRank} title="漏洞产出 Top 6" limit={6} valueSuffix=" 个" />
-        </CardContent>
-      </Card>
+    <div className="grid items-start border-y border-border/60 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="px-4 py-4 lg:px-6 lg:py-5">
+        <DistributionBar segments={statusSegments} title="任务状态分布" />
+      </div>
+      <div className="border-t border-border/60 px-4 py-4 lg:border-t-0 lg:border-l lg:px-6 lg:py-5">
+        <RankBars rows={findingsRank} title="漏洞产出 Top 6" limit={6} valueSuffix=" 个" />
+      </div>
     </div>
   );
 }
@@ -936,12 +932,12 @@ export default function TasksPage() {
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-2">
       <TabsContent value="current">
-        <Card className="relative">
+        <Card className="ak-tasks-board relative">
           {/* 用户操作后的后台刷新指示：表格保持可见（不闪成空表），
               顶部一条进度线告诉用户「在更新」。 */}
           <RefreshingBar active={listLoading && listLoaded} />
-          <CardContent className="flex flex-col gap-4 px-0 pt-6">
-            <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
+          <CardContent className="flex flex-col gap-4 px-0 pt-0">
+            <div className="flex flex-wrap items-center gap-2 px-4 pt-3 lg:px-6">
               {/* 「当前任务 / 已归档」统一放在工具条最左：与搜索、筛选同一条视觉带，
                   不再单独占一行悬在卡片之上。两个面板的位置保持一致。 */}
               <TaskScopeTabs />
@@ -2220,12 +2216,12 @@ function TaskArchivesPanel({ onChanged, scopeTabs }: { onChanged: () => void; sc
   }
 
   return (
-    <Card className="relative">
+    <Card className="ak-tasks-board relative">
       {/* 切筛选条件后的后台刷新指示：表格保持可见（不闪成转圈占位），
           顶部一条进度线告诉用户「在更新」。 */}
       <RefreshingBar active={loading && loaded} />
-      <CardContent className="flex flex-col gap-4 px-0 pt-6">
-        <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
+      <CardContent className="flex flex-col gap-4 px-0 pt-0">
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3 lg:px-6">
           {scopeTabs}
           <div className="relative w-full sm:max-w-xs">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
