@@ -2,15 +2,16 @@
  * appearance-controls.tsx：顶栏「外观」设置（原 LayoutControls 的完整版）。
  *
  * 新导航换成顶部全局栏 + 模块局部栏后，这些偏好仍然按原语义驱动新的外壳：
- *   - 字体 / 主题模式 / 内容宽度：与旧版一致；
+ *   - 字体 / 内容宽度：与旧版一致；
  *   - 顶栏行为：吸顶，或下滚隐藏、上滚出现；
  *   - 侧栏样式：内嵌 / 贴边 / 浮动；
  *   - 侧栏折叠方式：仅图标 / 抽屉（offcanvas）。
+ *   - 主题模式已收敛到顶栏显式的 ThemeSwitcher，本浮层不再保留第二个入口。
  * 选项与原 LayoutControls 保持一一对应，避免"功能变少"。
  */
 "use client";
 
-import { MonitorIcon, MoonIcon, SettingsIcon, SunIcon } from "lucide-react";
+import { SettingsIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -28,14 +29,11 @@ import {
 } from "@/lib/preferences/layout-utils";
 import { PREFERENCE_DEFAULTS } from "@/lib/preferences/preferences-config";
 import { persistPreference } from "@/lib/preferences/preferences-storage";
-import type { ThemeMode } from "@/lib/preferences/theme";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 const toggleClass = "w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs";
 
 export function AppearanceControls() {
-  const themeMode = usePreferencesStore((s) => s.themeMode);
-  const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
   const contentLayout = usePreferencesStore((s) => s.contentLayout);
   const setContentLayout = usePreferencesStore((s) => s.setContentLayout);
   const navbarStyle = usePreferencesStore((s) => s.navbarStyle);
@@ -46,12 +44,6 @@ export function AppearanceControls() {
   const setSidebarCollapsible = usePreferencesStore((s) => s.setSidebarCollapsible);
   const font = usePreferencesStore((s) => s.font);
   const setFont = usePreferencesStore((s) => s.setFont);
-
-  const onThemeModeChange = (mode: ThemeMode | "") => {
-    if (!mode) return;
-    setThemeMode(mode);
-    void persistPreference("theme_mode", mode);
-  };
 
   const onContentLayoutChange = (layout: ContentLayout | "") => {
     if (!layout) return;
@@ -89,7 +81,6 @@ export function AppearanceControls() {
   };
 
   const restore = () => {
-    onThemeModeChange(PREFERENCE_DEFAULTS.theme_mode);
     onContentLayoutChange(PREFERENCE_DEFAULTS.content_layout);
     onNavbarStyleChange(PREFERENCE_DEFAULTS.navbar_style);
     onSidebarStyleChange(PREFERENCE_DEFAULTS.sidebar_variant);
@@ -127,29 +118,6 @@ export function AppearanceControls() {
                 </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-1">
-            <Label className="font-medium text-xs">主题模式</Label>
-            <ToggleGroup
-              size="sm"
-              spacing={0}
-              variant="outline"
-              type="single"
-              value={themeMode}
-              onValueChange={onThemeModeChange}
-              className={toggleClass}
-            >
-              <ToggleGroupItem value="light" aria-label="切换浅色主题">
-                <SunIcon className="size-3.5" />
-              </ToggleGroupItem>
-              <ToggleGroupItem value="dark" aria-label="切换深色主题">
-                <MoonIcon className="size-3.5" />
-              </ToggleGroupItem>
-              <ToggleGroupItem value="system" aria-label="跟随系统主题">
-                <MonitorIcon className="size-3.5" />
-              </ToggleGroupItem>
-            </ToggleGroup>
           </div>
 
           <div className="space-y-1">
