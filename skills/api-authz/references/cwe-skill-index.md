@@ -17,22 +17,22 @@
 
 | CWE | 名称 | 技能 |
 | --- | --- | --- |
-| CWE-89 | SQL Injection | `sql-injection-testing` |
-| CWE-79 | Cross-site Scripting | `xss-testing` |
-| CWE-78 / CWE-77 | OS Command Injection | `vulnerability-assessment` |
+| CWE-89 | SQL Injection | `api-security-testing` |
+| CWE-79 | Cross-site Scripting | `api-security-testing` |
+| CWE-78 / CWE-77 | OS Command Injection | `api-security-testing` |
 | CWE-90 | LDAP Injection | `ldap-injection-testing` |
-| CWE-91 | XML Injection / XPath | `xpath-injection-testing` |
-| CWE-611 | XML External Entity (XXE) | `xxe-testing` |
-| CWE-502 | Deserialization of Untrusted Data | `vulnerability-assessment` |
-| CWE-918 | Server-Side Request Forgery (SSRF) | `ssrf-testing` |
-| CWE-943 | Improper Neutralization in NoSQL | `sql-injection-testing`、`api-security-testing` |
+| CWE-91 | XML Injection / XPath | `api-security-testing` |
+| CWE-611 | XML External Entity (XXE) | `api-security-testing` |
+| CWE-502 | Deserialization of Untrusted Data | `api-security-testing` |
+| CWE-918 | Server-Side Request Forgery (SSRF) | `api-security-testing` |
+| CWE-943 | Improper Neutralization in NoSQL | `api-security-testing` |
 
 ## 文件与上传
 
 | CWE | 名称 | 技能 |
 | --- | --- | --- |
-| CWE-434 | Unrestricted Upload of File with Dangerous Type | `vulnerability-assessment` |
-| CWE-22 | Path Traversal | `vulnerability-assessment`、`sensitive-info-leak` |
+| CWE-434 | Unrestricted Upload of File with Dangerous Type | `api-security-testing` |
+| CWE-22 | Path Traversal | `api-security-testing`、`sensitive-info-leak` |
 | CWE-538 | File and Directory Information Exposure | `sensitive-info-leak` |
 
 ## 信息泄露与配置
@@ -41,8 +41,8 @@
 | --- | --- | --- |
 | CWE-200 | Exposure of Sensitive Information | `sensitive-info-leak` |
 | CWE-532 | Insertion of Sensitive Information into Log | `sensitive-info-leak`、`incident-response` |
-| CWE-16 / CWE-2 | Configuration | `vulnerability-assessment`、`vulnerability-assessment` |
-| CWE-1104 | Use of Unmaintained Third Party Components | `fingerprint-finder`、`vulnerability-assessment` |
+| CWE-16 / CWE-2 | Configuration | `api-security-testing` |
+| CWE-1104 | Use of Unmaintained Third Party Components | `fingerprint-finder`、`api-security-testing` |
 
 ## 会话与凭据
 
@@ -50,31 +50,31 @@
 | --- | --- | --- |
 | CWE-287 | Improper Authentication | `api-authz`、`route-guard-bypass` |
 | CWE-384 | Session Fixation | `api-authz` |
-| CWE-352 | Cross-Site Request Forgery | `vulnerability-assessment` |
+| CWE-352 | Cross-Site Request Forgery | `api-security-testing` |
 | CWE-798 | Use of Hard-coded Credentials | `sensitive-info-leak` |
-| CWE-521 | Weak Password Requirements | `vulnerability-assessment` |
+| CWE-521 | Weak Password Requirements | `api-security-testing` |
 
 ## 逻辑与业务
 
 | CWE | 名称 | 技能 |
 | --- | --- | --- |
-| CWE-840 | Business Logic Errors | `vulnerability-assessment` |
-| CWE-841 | Improper Enforcement of Behavioral Workflow | `vulnerability-assessment` |
-| CWE-770 | Allocation of Resources Without Limits (DoS 风险) | `vulnerability-assessment`（注意：仅记录，不主动打 DoS） |
+| CWE-840 | Business Logic Errors | `api-security-testing` |
+| CWE-841 | Improper Enforcement of Behavioral Workflow | `api-security-testing` |
+| CWE-770 | Allocation of Resources Without Limits (DoS 风险) | `api-security-testing`（注意：仅记录，不主动打 DoS） |
 
 ## 移动端 / 云 / 容器
 
 | 范围 | 技能 |
 | --- | --- |
 | Android / iOS 客户端、越狱检测、本地存储 | `mobile-app-security-testing` |
-| 云 IAM、对象存储、元数据服务 | `vulnerability-assessment` |
-| 容器逃逸、K8s RBAC、镜像 | `vulnerability-assessment` |
+| 云 IAM、对象存储、元数据服务 | `api-security-testing` |
+| 容器逃逸、K8s RBAC、镜像 | `api-security-testing` |
 | 内网横向、域渗透、隧道 | `network-penetration-testing` |
 
 ## 使用方法
 
 1. 拿到 finding 的 `vulnclass` 或证据关键词，先在表中找 CWE；
 2. 命中后调用对应技能（`Skill` 工具），按其方法论补测，避免凭记忆猜；
-3. 表里没有的类别，退回 `vulnerability-assessment` 做通用评估，并在结论里写明"未匹配到专用方法论"。
+3. 表里没有的类别，退回 `api-security-testing` 做通用复核，并在结论里写明"未匹配到专用方法论"。
 
 > 这张表只解决"该用哪个方法"，不改变证据标准：结论仍必须满足对应技能的复现与证据要求。
