@@ -373,29 +373,30 @@ ON CONFLICT DO NOTHING`, r.kind, r.pattern, r.note); err != nil {
 // builtinSkillVisibility maps a shipped skill's directory name → the built-in
 // agent keys that should see it by default. The skill FILES themselves live on the
 // filesystem (SkillDir, loaded by norma at runtime); DB only carries this visibility
-// binding. Skills omitted here (e.g. playwright-cli, scopesentry) ship invisible by
-// default — the user turns them on per-agent when needed. scopesentry additionally
-// declares `mcps: ScopeSentry`, which only takes effect once it's made visible and
-// that MCP is enabled/configured.
+// binding. This is the snapshot confirmed in the live console on 2026-12-22, after
+// the built-in catalogue was trimmed to the remaining 15 skills:
+//   - worker / pentest: the same 12 methodology skills;
+//   - mainagent: idor-testing only;
+//   - auto and all other agents: none.
+//
+// planner is seeded separately in server.seedPlannerSkillVisibility (4 skills).
+// Skills omitted here (ldap-injection-testing, network-penetration-testing,
+// scopesentry) stay invisible until the user enables them per agent.
+// scopesentry additionally declares `mcps: ScopeSentry`, which only takes effect once
+// made visible and that MCP is enabled/configured.
 var builtinSkillVisibility = map[string][]string{
-	"api-recon": {"auto", "pentest", "worker"},
-	// api-authz：越权（BOLA/BFLA）双身份差分方法论。越权是渗透里命中率最高的
-	// 一类，worker/pentest 默认要有；planner 也绑（见 server.seedPlannerSkillVisibility），
-	// 否则它不知道"可以派一条双身份差分意图"。
-	"api-authz": {"pentest", "worker"},
-
-	// 下列 5 个 PTS 方法论 skill 随仓库一起交付（skills/<name>/*.md）。它们必须
-	// 在全新部署时默认绑定到真正执行任务的 worker / pentest，否则文件在磁盘上
-	// 却永远不出现在 agent 的工具集里 —— 等价于没装。auto 是触发式入口，只保留
-	// api-recon 这类轻量侦察能力，不绑方法论大件，避免每轮都塞满上下文预算。
-	//
-	// planner 的绑定不走这张表，见 server.seedPlannerSkillVisibility：planner 的
-	// 上下文预算优先给探索图，只挑其中 5 个（不含 response-modifier）。
-	"fingerprint-finder":  {"pentest", "worker"},
-	"sensitive-info-leak": {"pentest", "worker"},
-	"route-guard-bypass":  {"pentest", "worker"},
-	"response-modifier":   {"pentest", "worker"},
-	"tool-arsenal":        {"pentest", "worker"},
+	"api-recon":                   {"pentest", "worker"},
+	"api-authz":                   {"pentest", "worker"},
+	"api-security-testing":        {"pentest", "worker"},
+	"fingerprint-finder":          {"pentest", "worker"},
+	"idor-testing":                {"mainagent", "pentest", "worker"},
+	"incident-response":           {"pentest", "worker"},
+	"mobile-app-security-testing": {"pentest", "worker"},
+	"playwright-cli":              {"pentest", "worker"},
+	"response-modifier":           {"pentest", "worker"},
+	"route-guard-bypass":          {"pentest", "worker"},
+	"sensitive-info-leak":         {"pentest", "worker"},
+	"tool-arsenal":                {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
