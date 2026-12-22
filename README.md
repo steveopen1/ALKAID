@@ -94,33 +94,30 @@
 
 ### 界面速览（暗色 Abyss 预设）
 
-**仪表盘 / 任务列表 / 资产**
+> **演示数据声明**：以下图片由仓库内置 `NEXT_PUBLIC_MOCK=1` 合成数据集渲染（虚构的 Acme 演示环境），
+> 所有任务、域名、IP、漏洞、账号与统计数字均为虚构，不包含真实客户、目标、凭据或运行记录。
+
+**总览：任务、发现、流量、Token 与容器资源**
 
 <p align="center">
-    </p>
-<p align="center">
-    </p>
+  <a href="docs/images/demo-dashboard.png"><img src="docs/images/demo-dashboard.png" alt="ALKAID 暗色总览（合成演示数据）" width="100%"></a>
+</p>
 
-**调度核心：深度优先 vs 广度覆盖的仲裁**
-
-<p align="center">
-    </p>
-<p align="center">
-    </p>
-
-**探索过程可视化**
+**任务管理 / 漏洞发现与交付**
 
 <p align="center">
-    </p>
+  <a href="docs/images/demo-tasks.png"><img src="docs/images/demo-tasks.png" alt="ALKAID 任务管理（合成演示数据）" width="49%"></a>
+  <a href="docs/images/demo-findings.png"><img src="docs/images/demo-findings.png" alt="ALKAID 漏洞发现（合成演示数据）" width="49%"></a>
+</p>
+
+**对话工作台 / Sandbox-PTS 配套桌面复现平台**
+
 <p align="center">
-    </p>
+  <a href="docs/images/demo-chat.png"><img src="docs/images/demo-chat.png" alt="ALKAID 对话工作台（合成演示数据）" width="49%"></a>
+  <a href="docs/images/demo-sandbox-pts.png"><img src="docs/images/demo-sandbox-pts.png" alt="Sandbox-PTS 配套控制台（合成演示数据）" width="49%"></a>
+</p>
 
-**其余页面**
-
-<p align="center">
-    </p>
-
-> 截图为演示数据（`` 目录），不代表真实目标。
+> 右下图是配套 [Sandbox-PTS](https://github.com/steveopen1/Sandbox-PTS) 的合成演示截图。
 
 ---
 
