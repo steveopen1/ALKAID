@@ -7,7 +7,7 @@
 以目标与事实驱动的 planner–worker 双图引擎为核心，叠加场景编排、意图审核、
 自定义执行者、漏洞交付流水线与完整运维面。
 
-当前版本 **0.3.9** · Git Tag **v0.3.9**
+当前版本 **0.4.0** · Git Tag **v0.4.0**
 
 > **设计重点**：探索调度仲裁（治理「单点突破后资产漏测 + 反复组合烧 token」）、
 > 策略视图三视图、漏洞上报规范化（受控词表 / 标题规范 / 去重修复）、任务级定时开关、
@@ -15,6 +15,7 @@
 > 详见 [4.2.1 探索调度](#421-探索调度解决单点突破后其他资产漏测) 与 [4.2.5 报告作业与复测闭环](#425-报告作业与复测闭环)。
 
 [![Release](https://img.shields.io/github/v/release/steveopen1/ALKAID?display_name=tag&sort=semver)](https://github.com/steveopen1/ALKAID/releases)
+[![Sandbox-PTS](https://img.shields.io/badge/companion-Sandbox--PTS-1f6feb)](https://github.com/steveopen1/Sandbox-PTS)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.26.10%2B-00ADD8?logo=go)](go.mod)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql)](docker-compose.yml)
@@ -29,20 +30,20 @@
 
 ---
 
-## 最近更新（v0.3.9）
+## 最近更新（v0.4.0）
 
 > 为保护测试数据，公开仓库**不包含任何界面截图**；本地运行时界面会展示你自己任务的数据。
 
 | 变更 | 说明 |
 | --- | --- |
-| **思考开关下放** | planner / worker / mainagent 可按角色覆盖「跟随 / 强制开启 / 强制关闭」；关闭时显式发送 `disabled`；`add_intent` 支持 `complexity` |
-| **调度增强** | 态势加入 `work_slots` 槽位水位与空槽优先；常驻信息收集可配置独立 `recon` agent；意图多时按维度合并；心跳静置守卫 |
-| **任务级 Worker 并发热更新** | 修改并发数实时对账：新增槽位立即启动，缩减等待当前意图结束后退出 |
-| **原地恢复与文件/漏洞编辑** | 暂停或终态任务可原地继续并追加目标/意图；任务详情只读文件浏览；漏洞支持备注与完整编辑 |
-| **列表服务端分页** | 任务、对话、计划任务、企业列表接入服务端筛选/排序/分页，任务统计随分页口径返回 |
-| **年度总结** | 2026 年度回顾：纯计数聚合 + 8 屏弹窗与本地 PNG/Markdown 分享卡 |
-| **出站随机 UA** | 20 条桌面浏览器 UA 随机池，`ARTEX_HTTP_USER_AGENT` 可覆盖；采集脚本同步 |
-| **默认开关收敛** | 截图、情报、流量捕获、LLM 录制、联网搜索、自动标题、凭据绑定与出口 IP 等未显式设置时默认开启 |
+| **Sandbox-PTS 配套平台** | 新增独立项目 [steveopen1/Sandbox-PTS](https://github.com/steveopen1/Sandbox-PTS)：隔离桌面沙箱、Cua ComputerAgent、实时观看、录屏、证据回传、对话调试台与多模型切换 |
+| **漏洞桌面复现** | 漏洞详情新增「桌面复现」面板；reproducer Agent 可发起桌面复现、实时查看/停止、查看步骤与录屏回放；支持受控截图回写原生证据 |
+| **同源沙箱控制台** | 导航新增「沙箱平台」，`/sandbox-pts/` 经 ALKAID 登录态同源反代；实时桌面支持控制令牌、悬停接管键盘、分享观看令牌；旧路由兼容重定向 |
+| **复现证据体验** | 录屏默认 1.5×，可选 1/1.5/2/2.5/3×；“桌面复现”与原生漏洞证据、报告链路打通 |
+| **提示词迁移加固** | reproducer 只讲通用方法；修复 reporter/tool_keeper 的旧拼接残渣；新增幂等迁移避免覆盖用户定制 |
+
+> v0.3.9 的能力（探索调度、策略视图、任务并发、报告作业与复测闭环）继续保留，
+> 详细历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 目录
 
@@ -73,9 +74,23 @@
 调用工具执行、记录事实、确认漏洞、沉淀证据，最后产出可交付的报告。它不是"一个聊天框套几个扫描器"，
 而是一台带**全局资产图 + 任务探索图**双图状态机、可中断可审批可复盘的自主执行引擎。
 
-`ALKAID` 从 0.1.x 迭代到 0.3.9，围绕「可自托管、可审批、可编排、可交付」持续演进：
+`ALKAID` 从 0.1.x 迭代到 0.4.0，围绕「可自托管、可审批、可编排、可交付」持续演进：
 以双图引擎为底座，补齐场景编排、意图审核、自定义执行者、证据驱动交付、报告作业化与复测闭环，
 形成一条从目标输入到交付物产出的完整链路。
+
+### 配套平台：Sandbox-PTS
+
+[Sandbox-PTS](https://github.com/steveopen1/Sandbox-PTS) 是 ALKAID 的**隔离桌面复现平台**：
+接收漏洞复现任务，在 Docker 桌面沙箱内用 Cua ComputerAgent 执行，通过 noVNC 实时观看、
+保留截图与 MP4 录屏，并将结论与证据回传 ALKAID。它自带管理台（模板/镜像、工具库、会话、
+运行、审计、对话调试与按会话模型切换），与 ALKAID 独立部署、独立升级。
+
+- **ALKAID 侧**：本版本已内置「沙箱平台」入口 `/sandbox-pts/` 同源反代、漏洞详情「桌面复现」面板、
+  reproducer Agent、受控证据回写与观看令牌。
+- **Sandbox-PTS 侧**：按该仓库 README 启动网关/沙箱服务并挂载同一份 ALKAID `jwt.key`；
+  在 ALKAID 的 settings 配置 `repro.gateway_url`、`repro.api_key`、`repro.admin_key`、
+  `repro.callback_secret`（可选 `repro.write_evidence`）后即可联调。
+- **版本配套**：ALKAID **v0.4.0+** 与 Sandbox-PTS **v0.1.0+** 配套。
 
 ### 界面速览（暗色 Abyss 预设）
 
@@ -115,9 +130,9 @@
 
 ```bash
 mkdir artex && cd artex
-wget https://github.com/steveopen1/ALKAID/releases/download/v0.3.9/artex-0.3.9-linux-amd64.deploy.tar.gz
-tar xzf artex-0.3.9-linux-amd64.deploy.tar.gz
-sudo bash install.sh --server artex-0.3.9-linux-amd64.deploy.tar.gz
+wget https://github.com/steveopen1/ALKAID/releases/download/v0.4.0/artex-0.4.0-linux-amd64.deploy.tar.gz
+tar xzf artex-0.4.0-linux-amd64.deploy.tar.gz
+sudo bash install.sh --server artex-0.4.0-linux-amd64.deploy.tar.gz
 ```
 
 `install.sh --server` 会：安装 PostgreSQL 与运行依赖 → 幂等创建 `artex` 库/账号（密码随机生成，
@@ -161,12 +176,12 @@ Releases 提供 5 个平台的 zip，以及 linux-amd64 一键部署包：
 
 | 产物 | 平台 | 说明 |
 | --- | --- | --- |
-| `artex-0.3.9-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
-| `artex-0.3.9-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
-| `artex-0.3.9-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
-| `artex-0.3.9-darwin-amd64.zip` | macOS Intel | 免安装 |
-| `artex-0.3.9-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
-| `artex-0.3.9-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
+| `artex-0.4.0-linux-amd64.deploy.tar.gz` | linux/amd64 | 服务器一键部署包（含 `install.sh`、`start.sh`、`skills/`、`config.example.json`） |
+| `artex-0.4.0-linux-amd64.zip` | linux/amd64 | 免安装压缩包（`artex` + `start.sh` + `skills/` + `config.example.json`） |
+| `artex-0.4.0-linux-arm64.zip` | linux/arm64 | 免安装（ARM64 服务器 / ARM64 Kali） |
+| `artex-0.4.0-darwin-amd64.zip` | macOS Intel | 免安装 |
+| `artex-0.4.0-darwin-arm64.zip` | macOS Apple Silicon | 免安装 |
+| `artex-0.4.0-windows-amd64.zip` | Windows x64 | 含 `start.bat` |
 | `SHA256SUMS` | — | 覆盖全部 zip 与 linux-amd64 部署包 |
 
 Linux / macOS 解压后：
@@ -204,6 +219,29 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ---
 
+### 2.7 配套部署 Sandbox-PTS（桌面复现）
+
+桌面复现由独立配套仓库 [steveopen1/Sandbox-PTS](https://github.com/steveopen1/Sandbox-PTS) 提供，
+不随 ALKAID 主进程打包。需要漏洞详情中的隔离桌面执行、实时观看与录屏时：
+
+1. 按 [Sandbox-PTS README](https://github.com/steveopen1/Sandbox-PTS#快速开始) 构建沙箱镜像并启动服务。
+2. 将 ALKAID 实例的 `jwt.key` 提供给 Sandbox-PTS（`secrets/alkaid_jwt.key`），
+   两边共享后即可在 ALKAID 内免二次登录打开 `/sandbox-pts/`。
+3. 在 ALKAID settings 配置复现网关：
+
+| 设置键 | 说明 |
+| --- | --- |
+| `repro.gateway_url` | Sandbox-PTS 网关地址（代码默认 `http://127.0.0.1:18080`） |
+| `repro.api_key` | Sandbox-PTS `GATEWAY_API_KEY` |
+| `repro.admin_key` | 建议填 Sandbox-PTS `ADMIN_API_KEY`；不填则回退 `repro.api_key` |
+| `repro.callback_secret` | Sandbox-PTS `CALLBACK_SECRET` |
+| `repro.write_evidence` | `1`/`true` 时复现截图回写为漏洞原生证据（默认关闭） |
+
+启动后侧栏出现「沙箱平台」，漏洞详情右栏出现「桌面复现」。未配置网关 Key 时该面板保持不可用，
+不影响 ALKAID 其它能力。
+
+---
+
 ## 3. 能力总览
 
 > 下表只列**代码中真实存在且已接线**的能力，并标注依赖类型。
@@ -227,6 +265,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 | | 任务情报与凭据整理（凭据/线索/敏感数据，带证据与置信度） | `db/intelligence.go`、`server/intelligence.go` | 内置 |
 | **证据交付** | 复现过程就地落库：入口点/前置条件/有序步骤/来源 | `db/finding_evidence.go`、`server/finding_evidence.go` | 内置 |
 | | 每步自动绑定当次真实 MITM 报文（method+path 定位，逐级收窄） | `server/finding_traffic.go`、`db/finding_traffic.go` | 内置 |
+| | 漏洞桌面复现：隔离沙箱执行、实时观看、录屏回放、受控证据回写 | `server/finding_repro*.go`、`server/sandbox_pts_proxy.go`、`agent/reproducer.go` | 配套 Sandbox-PTS |
 | | 确认即富化：描述/风险/修复建议/CVSS 3.1，可人工编辑 | `enrich/`、`server/findings_enrich.go`、`db/finding_enrichment.go` | 内置 |
 | | 证据截图按步骤序号挂载；报告与发现页可跳原始流量 | `evidence/`、`server/finding_evidence.go` | 内置 |
 | | 单漏洞交付包：Markdown + 证据截图打包；真实流量可回跳 | `report/`、`server/finding_traffic_export.go` | 内置 |
@@ -941,6 +980,7 @@ ALKAID/
 | 内容 | 链接 |
 | --- | --- |
 | 架构树与逐文件职责 | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| 配套隔离桌面复现平台 | [Sandbox-PTS](https://github.com/steveopen1/Sandbox-PTS) |
 | 全流程代码链（任务/审核/执行者/触发器/Skill/MCP） | [docs/全流程代码链文档.md](docs/全流程代码链文档.md) |
 | 部署手册（依赖 / 离线构建 / 升级 / 反代） | [docs/部署手册.md](docs/部署手册.md) |
 | 安全加固实施报告 | [docs/安全加固实施报告.md](docs/安全加固实施报告.md) |
@@ -968,4 +1008,3 @@ ALKAID/
 
 许可：[AGPL v3](LICENSE)。分发本项目或其衍生作品时，请保留版权声明与许可文本；
 通过网络提供服务时，按 AGPL 要求向使用者提供对应源码。
-

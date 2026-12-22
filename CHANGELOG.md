@@ -4,6 +4,35 @@
 
 版本命名：**ALKAID <主版本>.<次版本>.<修订号>**，Git Tag 为 **v<同版本号>**。
 
+## [0.4.0] - 2026-12-22
+
+本版新增 **Sandbox-PTS 配套隔离桌面复现平台**，将 AI 自主测试从「发现漏洞」延伸到可观察、可回放、可留证的桌面级复现。
+
+### Added
+
+- **Sandbox-PTS 配套仓库**：独立仓库 [steveopen1/Sandbox-PTS](https://github.com/steveopen1/Sandbox-PTS)（v0.1.0 配套），提供 Debian/Kali Docker 桌面、Cua ComputerAgent、noVNC 实时观看、录屏、证据回调、模板/工具库/审计与对话调试台。
+- **漏洞桌面复现**：漏洞详情右栏新增「桌面复现」面板；reproducer Agent 可创建/查询/停止复现任务，展示实时桌面、步骤、录屏回放（默认 1.5×，可选 1/1.5/2/2.5/3×）与终态；支持受控的截图证据回写。
+- **同源沙箱控制台**：新增 `/sandbox-pts/` 与 `/vnc/` 反向代理，沿用 ALKAID JWT 登录态并由服务端注入网关 Key；侧栏「沙箱平台」以新标签页打开独立控制台。
+- **观看与控制令牌**：实时桌面支持观看令牌/分享链接免 ALKAID 登录，以及控制令牌操作；`/api/repro/view` 等前缀二次改写兼容。
+- **桌面交互增强**：实时桌面支持悬停接管键盘（移入即可键入、移出归还）、点击操作与令牌缓存。
+- **复现任务建模与迁移**：新增 finding reproducer agent 配置/任务表与提示词；reproducer 仅保留通用方法论，新增幂等迁移清理旧版 reporter/tool_keeper 提示词拼接残渣。
+
+### Changed
+
+- 复现工作流从「仅后端规划/结果」升级为「ALKAID 找漏洞 → Sandbox-PTS 隔离桌面执行 → 实时观看/录屏 → 证据与结论回传」。
+- Sandbox-PTS 独立升级、独立端口；ALKAID 通过 `repro.gateway_url`、`repro.api_key`、`repro.admin_key`、`repro.callback_secret`、`repro.write_evidence` 配置联调。
+- 配套文档：[README §1 配套平台](README.md#配套平台sandbox-pts)、[README §2.7 配套部署 Sandbox-PTS](README.md#27-配套部署-sandbox-pts桌面复现)。
+
+### Fixed
+
+- 修复复现桌面 iframe 的观看令牌/控制令牌鉴权边界与路径前缀改写。
+- 清理 reporter/tool_keeper 提示词中的旧拼接残渣，避免重复/失效指令污染复现与报告。
+
+### 验证
+
+- 前端 `npm` 静态构建、Go 后端测试/构建由 `v0.4.0` Release 流水线执行；联调侧验证覆盖实时桌面、令牌、桌面复现面板与多模型对话。
+- 详细配套部署与接口以 [Sandbox-PTS README](https://github.com/steveopen1/Sandbox-PTS) 为准。
+
 ## [0.3.9] - 2026-12-15
 
 本版集中在三块：**调度可调与可观测**（思考开关下放、常驻信息收集、槽位态势、任务级并发与恢复）、**数据面能力**（年度总结、任务文件浏览、漏洞备注、服务端分页、流量/审批优化）以及**默认开关收敛**（证据与流量相关能力默认开启）。
@@ -2525,4 +2554,3 @@ Docker 部署（应用在容器里、PG 在另一个容器）不可见。
 
 - `.dockerignore` 收紧构建上下文：`Dockerfile.source` 的 `COPY . .` 不再收进 `*.key`、`*.pem`、`config-export/`、`backup/` 与 `/dev/`，避免密钥和业务数据进入镜像构建层。
 - `config-export/` 导出快照含密钥明文，改由 `.gitignore` 忽略、不再入库（配置种子已内置源码，见上文幂等 seed）；仓库同步移除该示例目录。
-
