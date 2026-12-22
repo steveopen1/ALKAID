@@ -468,3 +468,57 @@ html {
   --tw-ring-shadow: 0 0 #0000 !important;
   --tw-ring-offset-shadow: 0 0 #0000 !important;
 }
+
+/* ── Scrollbars: slim, rounded, quiet ─────────────────────────────────────
+   原生 Windows 滚动条的粗轨道与箭头和 Abyss 面板不搭。这里统一改为透明轨道 +
+   细窄圆角滑块，悬停/拖动时略微加宽、变亮；滚动逻辑完全不变。 */
+:root {
+  --scroll-thumb: rgba(86, 112, 145, 0.30);
+  --scroll-thumb-hover: rgba(68, 103, 148, 0.48);
+  --scroll-thumb-active: rgba(48, 91, 148, 0.64);
+}
+.dark[data-theme-preset="abyss"] {
+  --scroll-thumb: rgba(129, 167, 255, 0.26);
+  --scroll-thumb-hover: rgba(145, 184, 255, 0.48);
+  --scroll-thumb-active: rgba(159, 199, 255, 0.66);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scroll-thumb);
+  background-clip: padding-box;
+  transition: background-color 0.16s ease, border-width 0.16s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: var(--scroll-thumb-hover);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: var(--scroll-thumb-active);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
