@@ -1307,7 +1307,6 @@ const ConversationItem = React.memo(function ConversationItem({
                 minute: "2-digit",
               })}
             </span>
-            <span className="shrink-0 opacity-60">#{conv.id}</span>
           </div>
         </button>
       )}
@@ -1655,7 +1654,9 @@ export default function ChatPage() {
   // 删除确认弹窗要列出将被删的对话标题（对话在前端全量，能直接取到）。
   const selectedConversationTitles = React.useMemo(
     () =>
-      convs.filter((c) => selectedConversationIds.has(c.id)).map((c) => ({ id: c.id, title: c.title || `#${c.id}` })),
+      convs
+        .filter((c) => selectedConversationIds.has(c.id))
+        .map((c) => ({ id: c.id, title: formatConversationTitle(c.title) })),
     [convs, selectedConversationIds],
   );
   const allConversationsSelected =
@@ -1726,9 +1727,12 @@ export default function ChatPage() {
       });
       if (deleted.size > 0) toast.success(`已删除 ${deleted.size} 个对话`);
       if (failed.length > 0) {
+        const titleByID = new Map(
+          convs.map((conversation) => [conversation.id, formatConversationTitle(conversation.title)]),
+        );
         const details = failed
           .slice(0, 3)
-          .map((item) => `#${item.id}（${item.error}）`)
+          .map((item) => `${titleByID.get(item.id) ?? "未命名对话"}（${item.error}）`)
           .join("；");
         toast.error(`${failed.length} 个对话删除失败：${details}${failed.length > 3 ? " 等" : ""}`);
       }
@@ -1760,7 +1764,7 @@ export default function ChatPage() {
 
   const startRename = React.useCallback((c: Conversation) => {
     setRenamingId(c.id);
-    setRenameText(c.title || "");
+    setRenameText(formatConversationTitle(c.title));
   }, []);
   const commitRename = React.useCallback(
     async (id: number, value: string) => {
@@ -1802,7 +1806,7 @@ export default function ChatPage() {
               <Input
                 value={convQuery}
                 onChange={(e) => setConvQuery(e.target.value)}
-                placeholder="搜索对话标题或 #ID"
+                placeholder="搜索对话标题"
                 aria-label="搜索对话"
                 className="h-8 pr-8 pl-8 text-xs"
               />
