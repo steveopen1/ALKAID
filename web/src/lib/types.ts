@@ -853,6 +853,31 @@ export interface RetestSeverityRow extends RetestOverviewRow {
 export interface RetestTaskRow extends RetestOverviewRow {
   task_id: number;
   task_name: string;
+  never: number;
+  reproduced: number;
+  inconclusive: number;
+  failed: number;
+  active: number;
+}
+
+export type RetestOutcome = "fixed" | "reproduced" | "inconclusive" | "never" | "pending" | "running" | "failed";
+
+/** 单漏洞最新复测状态：项目 → 漏洞明细用。 */
+export interface RetestFindingRow {
+  finding_id: number;
+  task_id: number;
+  task_name: string;
+  name: string;
+  vulnclass: string;
+  severity: Severity;
+  finding_status: string;
+  retest_count: number;
+  retest_status: "never" | "pending" | "running" | "completed" | "failed" | "stopped";
+  outcome: RetestOutcome;
+  summary: string;
+  error: string;
+  latest_retest_id: number;
+  latest_at: string;
 }
 
 export interface RetestTrendPoint {
@@ -922,6 +947,7 @@ export interface FindingRetestOverview {
   verdicts: RetestOverviewVerdicts;
   by_severity: RetestSeverityRow[];
   by_task: RetestTaskRow[];
+  findings: RetestFindingRow[];
   trend: RetestTrendPoint[];
 }
 

@@ -35,7 +35,7 @@ import {
   TargetIcon,
 } from "lucide-react";
 
-import { DistributionBar, GlowPanel, GradientStat, RankBars, type VizTone } from "@/components/biz-viz";
+import { DistributionBar, GlowPanel, GradientStat, type VizTone } from "@/components/biz-viz";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { PageHeader } from "@/components/page-header";
 import { SelectAllToolbarButton } from "@/components/select-all-control";
@@ -48,6 +48,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -60,6 +61,8 @@ import type {
   FindingRetestOverview,
   FindingStats,
   FindingsPage,
+  RetestFindingRow,
+  RetestOutcome,
   Severity,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -83,6 +86,52 @@ const trendConfig = {
   fixed: { label: "确认修复", color: "hsl(160 84% 45%)" },
   reproduced: { label: "仍可复现", color: "hsl(0 84% 60%)" },
 } satisfies ChartConfig;
+
+const OUTCOME_META: Record<RetestOutcome, { label: string; detail: string; badge: string }> = {
+  fixed: {
+    label: "已修复",
+    detail: "复测未复现",
+    badge: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  reproduced: {
+    label: "仍可复现",
+    detail: "尚未修复",
+    badge: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  },
+  inconclusive: {
+    label: "无法确认",
+    detail: "证据不足 / 环境阻塞",
+    badge: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  },
+  never: {
+    label: "未复测",
+    detail: "尚无复测结论",
+    badge: "border-border bg-muted text-muted-foreground",
+  },
+  pending: { label: "排队中", detail: "等待执行复测", badge: "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400" },
+  running: { label: "复测中", detail: "正在验证当前状态", badge: "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400" },
+  failed: { label: "复测失败", detail: "未取得结论，需重新发起", badge: "border-slate-500/30 bg-slate-500/10 text-muted-foreground" },
+};
+
+type OutcomeFilter = "all" | "reproduced" | "fixed" | "inconclusive" | "never" | "active";
+const DETAIL_PAGE_SIZE = 12;
+
+function outcomeMeta(outcome: string) {
+  return OUTCOME_META[outcome as RetestOutcome] ?? OUTCOME_META.failed;
+}
+
+function projectDisplayName(row: Pick<RetestFindingRow, "task_id" | "task_name">) {
+  return row.task_name?.trim() || (row.task_id ? "未命名项目" : "未关联项目");
+}
+
+function OutcomeBadge({ outcome }: { outcome: string }) {
+  const meta = outcomeMeta(outcome);
+  return (
+    <span className={cn("inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium", meta.badge)}>
+      {meta.label}
+    </span>
+  );
+}
 
 function findingLabel(finding: Finding) {
   return finding.name?.trim() || finding.vulnclass.trim() || "未分类";
@@ -159,8 +208,16 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
   const [data, setData] = React.useState<FindingRetestOverview | null>(null);
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(true);
+  const [projectFilter, setProjectFilter] = React.useState<number | null>(null);
+  const [outcomeFilter, setOutcomeFilter] = React.useState<OutcomeFilter>("all");
+  const [detailPage, setDetailPage] = React.useState(1);
 
   const key = JSON.stringify(filter);
+  React.useEffect(() => {
+    setProjectFilter(null);
+    setOutcomeFilter("all");
+    setDetailPage(1);
+  }, [key]);
   React.useEffect(() => {
     let disposed = false;
     setLoading(true);
@@ -191,7 +248,51 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
     return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>;
   }
 
-  const v = data.verdicts;
+  const findings = data.findings ?? [];
+  const latestCounts = findings.reduce(
+    (acc, row) => {
+      acc[row.outcome] += 1;
+      return acc;
+    },
+    { fixed: 0, reproduced: 0, inconclusive: 0, never: 0, pending: 0, running: 0, failed: 0 } as Record<RetestOutcome, number>,
+  );
+  const activeCount = latestCounts.pending + latestCounts.running;
+  const projectRows = data.by_task ?? [];
+  const selectedProject = projectFilter == null ? null : projectRows.find((t) => t.task_id === projectFilter) ?? null;
+  const scopedFindings = projectFilter == null ? findings : findings.filter((row) => row.task_id === projectFilter);
+  const outcomeCounts = {
+    all: scopedFindings.length,
+    reproduced: scopedFindings.filter((row) => row.outcome === "reproduced").length,
+    fixed: scopedFindings.filter((row) => row.outcome === "fixed").length,
+    inconclusive: scopedFindings.filter((row) => row.outcome === "inconclusive").length,
+    never: scopedFindings.filter((row) => row.outcome === "never").length,
+    active: scopedFindings.filter((row) => row.outcome === "pending" || row.outcome === "running").length,
+  };
+  const outcomeFilters: { value: OutcomeFilter; label: string; count: number }[] = [
+    { value: "all", label: "全部", count: outcomeCounts.all },
+    { value: "reproduced", label: "仍可复现", count: outcomeCounts.reproduced },
+    { value: "fixed", label: "已修复", count: outcomeCounts.fixed },
+    { value: "inconclusive", label: "无法确认", count: outcomeCounts.inconclusive },
+    { value: "never", label: "未复测", count: outcomeCounts.never },
+    { value: "active", label: "进行中", count: outcomeCounts.active },
+  ];
+  const filteredFindings = scopedFindings.filter((row) => {
+    if (outcomeFilter === "all") return true;
+    if (outcomeFilter === "active") return row.outcome === "pending" || row.outcome === "running";
+    return row.outcome === outcomeFilter;
+  });
+  const detailPages = Math.max(1, Math.ceil(filteredFindings.length / DETAIL_PAGE_SIZE));
+  const currentDetailPage = Math.min(detailPage, detailPages);
+  const pagedFindings = filteredFindings.slice((currentDetailPage - 1) * DETAIL_PAGE_SIZE, currentDetailPage * DETAIL_PAGE_SIZE);
+  const selectProject = (taskId: number | null) => {
+    setProjectFilter(taskId);
+    setOutcomeFilter("all");
+    setDetailPage(1);
+  };
+  const selectOutcome = (value: OutcomeFilter) => {
+    setOutcomeFilter(value);
+    setDetailPage(1);
+  };
   const sevSegments = data.by_severity
     .filter((r) => r.total > 0)
     .map((r) => ({
@@ -202,36 +303,273 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
         <GradientStat
           icon={<ShieldCheckIcon className="size-3.5" />}
-          label="修复率"
-          value={data.conclusive > 0 ? pct(data.fix_rate) : "—"}
-          hint={`已修复 ${data.fixed} / 有明确结论 ${data.conclusive}`}
-          tone={data.conclusive === 0 ? "slate" : data.fix_rate >= 0.8 ? "emerald" : data.fix_rate >= 0.5 ? "amber" : "rose"}
+          label="已修复"
+          value={String(latestCounts.fixed)}
+          hint={`修复率 ${data.conclusive > 0 ? pct(data.fix_rate) : "—"} · 有明确结论 ${data.conclusive}`}
+          tone={latestCounts.fixed > 0 ? "emerald" : "slate"}
+        />
+        <GradientStat
+          icon={<SparklesIcon className="size-3.5" />}
+          label="仍可复现"
+          value={String(latestCounts.reproduced)}
+          hint="仍未修复，优先跟进"
+          tone={latestCounts.reproduced > 0 ? "rose" : "emerald"}
         />
         <GradientStat
           icon={<TargetIcon className="size-3.5" />}
-          label="复测覆盖率"
+          label="无法确认"
+          value={String(latestCounts.inconclusive)}
+          hint={`复测失败/中断 ${latestCounts.failed}`}
+          tone={latestCounts.inconclusive > 0 ? "amber" : "slate"}
+        />
+        <GradientStat
+          icon={<ShieldCheckIcon className="size-3.5" />}
+          label="未复测"
+          value={String(latestCounts.never)}
+          hint={`共 ${data.total} 个漏洞待统筹`}
+          tone="slate"
+        />
+        <GradientStat
+          icon={<TargetIcon className="size-3.5" />}
+          label="已复测覆盖"
           value={pct(data.cover_rate)}
-          hint={`已复测 ${data.retested} / 共 ${data.total} · 未复测 ${data.never}`}
+          hint={`已测 ${data.retested} / ${data.total} · 每次按漏洞去重`}
           tone={data.cover_rate >= 0.6 ? "emerald" : data.cover_rate >= 0.3 ? "amber" : "rose"}
         />
         <GradientStat
           icon={<RadioIcon className="size-3.5" />}
           label="进行中"
-          value={String(data.active)}
-          hint={`累计复测 ${data.runs} 次`}
-          tone={data.active > 0 ? "blue" : "slate"}
-        />
-        <GradientStat
-          icon={<SparklesIcon className="size-3.5" />}
-          label="仍可复现"
-          value={String(v.reproduced)}
-          hint={`无法确认 ${v.inconclusive} · 复测失败 ${v.failed}`}
-          tone={v.reproduced > 0 ? "rose" : "emerald"}
+          value={String(activeCount)}
+          hint={`累计复测 ${data.runs} 次 · 排队 ${latestCounts.pending}`}
+          tone={activeCount > 0 ? "blue" : "slate"}
         />
       </div>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="border-b py-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <div className="text-sm font-medium">项目复测矩阵</div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                一眼看清每个项目：哪些仍可复现、哪些已修复、哪些无法确认、哪些还没复测。点击项目可筛选下方漏洞明细。
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              {selectedProject ? (
+                <Button size="sm" variant="ghost" onClick={() => selectProject(null)}>
+                  清除项目筛选
+                </Button>
+              ) : null}
+              <span>{projectRows.length} 个项目</span>
+            </div>
+          </div>
+        </CardHeader>
+        <div className="max-h-[22rem] overflow-auto">
+          <Table className="min-w-[980px]">
+            <TableHeader className="bg-muted/35 sticky top-0 z-10">
+              <TableRow>
+                <TableHead className="min-w-[190px]">项目</TableHead>
+                <TableHead className="text-right">漏洞</TableHead>
+                <TableHead className="text-right">已复测</TableHead>
+                <TableHead className="text-right">仍可复现</TableHead>
+                <TableHead className="text-right">已修复</TableHead>
+                <TableHead className="text-right">无法确认</TableHead>
+                <TableHead className="text-right">失败/中断</TableHead>
+                <TableHead className="text-right">未复测</TableHead>
+                <TableHead className="text-right">进行中</TableHead>
+                <TableHead className="text-right">覆盖率</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {projectRows.map((t) => {
+                const active = projectFilter === t.task_id;
+                const name = projectDisplayName(t);
+                return (
+                  <TableRow
+                    key={String(t.task_id)}
+                    className={cn("cursor-pointer", active ? "bg-accent/70 hover:bg-accent/70" : "hover:bg-muted/35")}
+                    onClick={() => selectProject(active ? null : t.task_id)}
+                  >
+                    <TableCell className="max-w-[240px]">
+                      <button
+                        type="button"
+                        className="block w-full truncate text-left text-xs font-medium hover:underline"
+                        title={name}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectProject(active ? null : t.task_id);
+                        }}
+                      >
+                        {name}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{t.total}</TableCell>
+                    <TableCell className="text-right tabular-nums">{t.retested}</TableCell>
+                    <TableCell className={cn("text-right font-medium tabular-nums", t.reproduced > 0 && "text-rose-600 dark:text-rose-400")}>{t.reproduced}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", t.fixed > 0 && "font-medium text-emerald-600 dark:text-emerald-400")}>{t.fixed}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", t.inconclusive > 0 && "font-medium text-amber-700 dark:text-amber-400")}>{t.inconclusive}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{t.failed}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{t.never}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", t.active > 0 && "font-medium text-blue-600 dark:text-blue-400")}>{t.active}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{pct(t.cover_rate)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        {projectRows.length === 0 ? <div className="py-8 text-center text-xs text-muted-foreground">当前筛选下暂无项目</div> : null}
+      </Card>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="border-b py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium">漏洞复测明细</div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                每个漏洞只看最新一次复测：仍可复现 = 尚未修复；已修复 = 复测未复现。无法确认 / 未复测单独列出，方便统筹。
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {outcomeFilters.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={outcomeFilter === item.value}
+                  onClick={() => selectOutcome(item.value)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors",
+                    outcomeFilter === item.value
+                      ? "border-transparent bg-accent font-medium text-accent-foreground"
+                      : "border-border text-muted-foreground hover:bg-muted/40",
+                  )}
+                >
+                  {item.label}
+                  <span className="tabular-nums opacity-70">{item.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {selectedProject ? (
+            <div className="text-xs text-muted-foreground">
+              当前项目：<span className="font-medium text-foreground">{projectDisplayName(selectedProject)}</span>
+              <button type="button" className="ml-2 hover:text-foreground hover:underline" onClick={() => selectProject(null)}>
+                查看全部项目
+              </button>
+            </div>
+          ) : null}
+        </CardHeader>
+        <div className="overflow-x-auto">
+          <Table className="min-w-[1180px]">
+            <TableHeader className="bg-muted/35">
+              <TableRow>
+                <TableHead className="min-w-[150px]">项目</TableHead>
+                <TableHead className="min-w-[300px]">漏洞</TableHead>
+                <TableHead>等级</TableHead>
+                <TableHead>原漏洞状态</TableHead>
+                <TableHead className="min-w-[150px]">最新复测结论</TableHead>
+                <TableHead className="min-w-[120px]">修复判断</TableHead>
+                <TableHead className="min-w-[260px]">最新摘要 / 依据</TableHead>
+                <TableHead className="whitespace-nowrap">最近复测</TableHead>
+                <TableHead className="text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pagedFindings.map((row) => {
+                const meta = outcomeMeta(row.outcome);
+                const title = row.name?.trim() || row.vulnclass?.trim() || "未命名漏洞";
+                const summary = row.summary?.trim() || row.error?.trim() || "";
+                return (
+                  <TableRow key={String(row.finding_id)} className="align-top">
+                    <TableCell className="max-w-[190px]">
+                      <span className="block truncate text-xs text-muted-foreground" title={projectDisplayName(row)}>
+                        {projectDisplayName(row)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="max-w-[420px]">
+                      <div className="line-clamp-2 text-[13px] leading-snug [overflow-wrap:anywhere]" title={title}>
+                        {title}
+                      </div>
+                      {row.vulnclass ? <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{row.vulnclass}</div> : null}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge domain="severity" value={row.severity} />
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge domain="finding" value={row.finding_status} dot />
+                    </TableCell>
+                    <TableCell>
+                      <OutcomeBadge outcome={row.outcome} />
+                      <div className="mt-1 text-[11px] text-muted-foreground">{meta.detail}</div>
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={cn(
+                          "text-xs",
+                          row.outcome === "reproduced" && "font-medium text-rose-600 dark:text-rose-400",
+                          row.outcome === "fixed" && "font-medium text-emerald-600 dark:text-emerald-400",
+                        )}
+                      >
+                        {row.outcome === "reproduced"
+                          ? "未修复"
+                          : row.outcome === "fixed"
+                            ? "已修复"
+                            : row.outcome === "inconclusive"
+                              ? "待确认"
+                              : row.outcome === "never"
+                                ? "未验证"
+                                : "复测中"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="max-w-[360px]">
+                      {summary ? (
+                        <span className="line-clamp-2 text-xs leading-snug text-muted-foreground" title={summary}>
+                          {summary}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground/60">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                      {row.latest_at || "—"}
+                      {row.retest_count > 1 ? <div className="text-[11px]">共 {row.retest_count} 次</div> : null}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button asChild size="xs" variant="ghost">
+                        <Link href={`/function/findings/detail?id=${row.finding_id}`}>
+                          详情 <ArrowUpRightIcon />
+                        </Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        {filteredFindings.length === 0 ? (
+          <div className="py-10 text-center text-xs text-muted-foreground">当前项目/结论筛选下没有漏洞。</div>
+        ) : null}
+        {filteredFindings.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+            <span>
+              共 <span className="font-medium tabular-nums text-foreground">{filteredFindings.length}</span> 条 · 第 {currentDetailPage}/{detailPages} 页
+              {loading ? " · 正在刷新…" : ""}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button size="xs" variant="outline" disabled={currentDetailPage <= 1} onClick={() => setDetailPage(currentDetailPage - 1)}>
+                上一页
+              </Button>
+              <Button size="xs" variant="outline" disabled={currentDetailPage >= detailPages} onClick={() => setDetailPage(currentDetailPage + 1)}>
+                下一页
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <GlowPanel tone="emerald">
@@ -249,12 +587,12 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
           </div>
           <DistributionBar
             segments={[
-              { label: `已修复 ${v.fixed}`, value: v.fixed, tone: "emerald" },
-              { label: `仍可复现 ${v.reproduced}`, value: v.reproduced, tone: "rose" },
-              { label: `无法确认 ${v.inconclusive}`, value: v.inconclusive, tone: "amber" },
-              { label: `复测失败 ${v.failed}`, value: v.failed, tone: "slate" },
+              { label: `已修复 ${latestCounts.fixed}`, value: latestCounts.fixed, tone: "emerald" },
+              { label: `仍可复现 ${latestCounts.reproduced}`, value: latestCounts.reproduced, tone: "rose" },
+              { label: `无法确认 ${latestCounts.inconclusive}`, value: latestCounts.inconclusive, tone: "amber" },
+              { label: `复测失败 ${latestCounts.failed}`, value: latestCounts.failed, tone: "slate" },
             ]}
-            total={v.fixed + v.reproduced + v.inconclusive + v.failed}
+            total={latestCounts.fixed + latestCounts.reproduced + latestCounts.inconclusive + latestCounts.failed}
           />
         </GlowPanel>
 
@@ -285,7 +623,7 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
         </GlowPanel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div>
         <GlowPanel tone="amber">
           <div className="mb-3 flex items-baseline justify-between">
             <span className="text-sm font-medium">近 14 天复测趋势</span>
@@ -310,32 +648,6 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
           </ChartContainer>
         </GlowPanel>
 
-        <GlowPanel tone="violet">
-          <div className="mb-3 flex items-baseline justify-between">
-            <span className="text-sm font-medium">按任务（漏洞数 Top 8）</span>
-            <span className="text-muted-foreground text-[11px]">覆盖 / 修复率</span>
-          </div>
-          <RankBars
-            rows={data.by_task.map((t) => ({
-              label: t.task_name || `#${t.task_id}`,
-              value: t.total,
-              tone: t.fix_rate >= 0.8 ? "emerald" : t.fix_rate >= 0.5 ? "amber" : "rose",
-            }))}
-            limit={8}
-          />
-          <div className="mt-2 space-y-1 border-t pt-2">
-            {data.by_task.slice(0, 4).map((t) => (
-              <div key={t.task_id} className="flex items-center justify-between text-[11px]">
-                <span className="max-w-[12rem] truncate text-muted-foreground" title={t.task_name}>
-                  {t.task_name || `任务 #${t.task_id}`}
-                </span>
-                <span className="tabular-nums text-muted-foreground">
-                  覆盖 {t.retested}/{t.total} · 修复 {t.total > 0 && t.fixed + 0 >= 0 ? pct(t.fix_rate) : "—"}
-                </span>
-              </div>
-            ))}
-          </div>
-        </GlowPanel>
       </div>
 
       <Card className="border-dashed">
@@ -350,7 +662,7 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
 }
 
 export default function RetestsPage() {
-  const [tab, setTab] = React.useState("workbench");
+  const [tab, setTab] = React.useState("overview");
   const [page, setPage] = React.useState(1);
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [task, setTask] = React.useState("all");
@@ -542,11 +854,11 @@ export default function RetestsPage() {
       <PageHeader
         icon={<ShieldCheckIcon />}
         title="复测"
-        description="跨任务查看漏洞复测情况：勾选后可批量发起复测；「复测概览」看修复率与覆盖率。"
+        description="按项目统筹复测：一眼看清哪些漏洞仍可复现（未修复）、已修复（复测未复现）、无法确认或尚未复测；需要发起复测时切到「复测执行」。"
         actions={
           <TabsList>
+            <TabsTrigger value="overview">复测总览</TabsTrigger>
             <TabsTrigger value="workbench">复测执行</TabsTrigger>
-            <TabsTrigger value="overview">复测概览</TabsTrigger>
           </TabsList>
         }
       />
