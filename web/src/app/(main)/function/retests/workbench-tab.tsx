@@ -147,7 +147,6 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   const findings = data.findings ?? [];
   const projects = data.by_task ?? [];
   const counts = countOutcomes(findings);
-  const needs = counts.never + counts.reproduced + counts.inconclusive + counts.failed;
   const selectedRows = findings.filter((row) => selected.has(row.finding_id));
   const focused = findings.find((row) => row.finding_id === focusedId) ?? null;
 
@@ -215,21 +214,21 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
             <div className="text-[11px] text-muted-foreground">按最新复测状态一键勾选当前筛选范围；不设批量上限，全部进入后台待执行队列。</div>
           </div>
           <Button size="sm" variant="outline" onClick={() => selectMatching(null, "never")}>
-            未复测 <span className="ml-1 tabular-nums text-muted-foreground">{counts.never}</span>
+            勾选未复测
           </Button>
           <Button size="sm" variant="outline" onClick={() => selectMatching(null, "reproduced")}>
-            复测后仍存在 <span className="ml-1 tabular-nums text-muted-foreground">{counts.reproduced}</span>
+            勾选复测后仍存在
           </Button>
           <Button size="sm" variant="outline" onClick={() => selectMatching(null, "inconclusive")}>
-            无法确认 <span className="ml-1 tabular-nums text-muted-foreground">{counts.inconclusive}</span>
+            勾选无法确认
           </Button>
           {counts.failed > 0 ? (
             <Button size="sm" variant="outline" onClick={() => selectMatching(null, "failed")}>
-              复测失败/中断 <span className="ml-1 tabular-nums text-muted-foreground">{counts.failed}</span>
+              勾选失败/中断
             </Button>
           ) : null}
           <Button size="sm" variant="secondary" onClick={() => selectMatching(null, "needs")}>
-            全部需复测 <span className="ml-1 tabular-nums">{needs}</span>
+            勾选全部需复测
           </Button>
           {selected.size > 0 ? (
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>清空已选</Button>
@@ -246,9 +245,8 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
           <CardHeader className="flex-row items-center justify-between gap-2 border-b py-2.5">
             <div>
               <div className="text-sm font-medium">项目复测队列</div>
-              <div className="text-[11px] text-muted-foreground">展开项目查看漏洞；项目内可直接按状态勾选，跨项目选择会累计。</div>
+              <div className="text-[11px] text-muted-foreground">展开项目查看漏洞；点击项目上的状态徽标可快速勾选对应漏洞，跨项目选择会累计。</div>
             </div>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">已选 {selected.size}</span>
           </CardHeader>
           <CardContent className="max-h-[38rem] overflow-y-auto p-1.5">
             {projects.map((project) => {
@@ -270,30 +268,43 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
                         <span className="truncate text-[13px] font-medium" title={name}>{name}</span>
                         <span className="shrink-0 text-[11px] text-muted-foreground">共 {rows.length}</span>
                       </span>
-                      <span className="mt-1 flex flex-wrap gap-1 text-[10px]">
-                        {project.reproduced > 0 ? <span className="rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-600 dark:text-rose-400">仍存在 {project.reproduced}</span> : null}
-                        {project.inconclusive > 0 ? <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">无法确认 {project.inconclusive}</span> : null}
-                        {project.never > 0 ? <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">未复测 {project.never}</span> : null}
-                        {project.active > 0 ? <span className="rounded bg-blue-500/10 px-1.5 py-0.5 text-blue-600 dark:text-blue-400">进行中 {project.active}</span> : null}
-                        {project.failed > 0 ? <span className="rounded bg-slate-500/10 px-1.5 py-0.5 text-muted-foreground">失败 {project.failed}</span> : null}
-                        {project.fixed > 0 ? <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-400">已修复 {project.fixed}</span> : null}
-                        {rows.length === 0 ? <span className="text-muted-foreground">暂无漏洞</span> : null}
-                      </span>
                     </span>
                   </button>
+                  <div className="-mt-1 flex flex-wrap items-center gap-1 px-2 pb-2 pl-7 text-[10px]">
+                    {project.reproduced > 0 ? (
+                      <button type="button" title="勾选本项目复测后仍存在的漏洞" className="rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-600 transition-shadow hover:ring-1 hover:ring-rose-500/30 dark:text-rose-400" onClick={() => selectMatching(project.task_id, "reproduced")}>
+                        仍存在 {project.reproduced}
+                      </button>
+                    ) : null}
+                    {project.inconclusive > 0 ? (
+                      <button type="button" title="勾选本项目无法确认的漏洞" className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-700 transition-shadow hover:ring-1 hover:ring-amber-500/30 dark:text-amber-400" onClick={() => selectMatching(project.task_id, "inconclusive")}>
+                        无法确认 {project.inconclusive}
+                      </button>
+                    ) : null}
+                    {project.never > 0 ? (
+                      <button type="button" title="勾选本项目未复测的漏洞" className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground transition-shadow hover:ring-1 hover:ring-border" onClick={() => selectMatching(project.task_id, "never")}>
+                        未复测 {project.never}
+                      </button>
+                    ) : null}
+                    {project.active > 0 ? <span className="rounded bg-blue-500/10 px-1.5 py-0.5 text-blue-600 dark:text-blue-400">进行中 {project.active}</span> : null}
+                    {project.failed > 0 ? (
+                      <button type="button" title="勾选本项目复测失败/中断的漏洞" className="rounded bg-slate-500/10 px-1.5 py-0.5 text-muted-foreground transition-shadow hover:ring-1 hover:ring-border" onClick={() => selectMatching(project.task_id, "failed")}>
+                        失败 {project.failed}
+                      </button>
+                    ) : null}
+                    {project.fixed > 0 ? <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-400">已修复 {project.fixed}</span> : null}
+                    {rows.length === 0 ? <span className="text-muted-foreground">暂无漏洞</span> : null}
+                  </div>
                   {open ? (
                     <>
-                      {projectNeeds > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1 border-t border-border/60 px-2 py-1.5 text-[11px]">
-                          <span className="mr-0.5 text-muted-foreground">本项目快速勾选</span>
-                          {project.never > 0 ? <button type="button" className="rounded border px-1.5 py-0.5 hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "never")}>未复测 {project.never}</button> : null}
-                          {project.reproduced > 0 ? <button type="button" className="rounded border px-1.5 py-0.5 hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "reproduced")}>仍存在 {project.reproduced}</button> : null}
-                          {project.inconclusive > 0 ? <button type="button" className="rounded border px-1.5 py-0.5 hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "inconclusive")}>无法确认 {project.inconclusive}</button> : null}
-                          {project.failed > 0 ? <button type="button" className="rounded border px-1.5 py-0.5 hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "failed")}>失败/中断 {project.failed}</button> : null}
-                          <button type="button" className="rounded border px-1.5 py-0.5 font-medium hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "needs")}>全部需复测 {projectNeeds}</button>
-                        </div>
-                      ) : null}
                       <div className="border-t border-border/60 p-1">
+                        {projectNeeds > 0 ? (
+                          <div className="px-1.5 pb-1 pt-0.5 text-[11px]">
+                            <button type="button" className="rounded border px-1.5 py-0.5 hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "needs")}>
+                              勾选本项目全部需复测
+                            </button>
+                          </div>
+                        ) : null}
                         {rows.map((row) => {
                           const selectedRow = selected.has(row.finding_id);
                           const focusedRow = focusedId === row.finding_id;
