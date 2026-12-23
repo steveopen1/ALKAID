@@ -203,15 +203,6 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   return (
     <div className="space-y-4">
       <div>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <span className="text-sm font-medium">复测 → 修复 生命周期</span>
-            <span className="ml-2 text-[11px] text-muted-foreground">
-              未复测 / 无法确认 → 下发复测 → 仍可复现 = 继续修复后再次复测 → 已修复 = 复测未复现
-            </span>
-          </div>
-          <span className="text-[11px] text-muted-foreground">共 {findings.length} 个漏洞 · {projects.length} 个项目</span>
-        </div>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
           <GradientStat icon={<TargetIcon className="size-3.5" />} label="未复测" value={String(counts.never)} hint="尚无修复验证记录" tone="slate" />
           <GradientStat icon={<RadioIcon className="size-3.5" />} label="正在复测" value={String(active)} hint={`排队 ${counts.pending} · 执行 ${counts.running}`} tone={active > 0 ? "blue" : "slate"} />

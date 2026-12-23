@@ -582,7 +582,6 @@ export default function RetestsPage() {
   const [tab, setTab] = React.useState("overview");
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [task, setTask] = React.useState("all");
-  const [company, setCompany] = React.useState("all");
   const [retestState, setRetestState] = React.useState("all");
   const [search, setSearch] = React.useState("");
   const [query, setQuery] = React.useState("");
@@ -600,31 +599,28 @@ export default function RetestsPage() {
     () => ({
       severity: severity === "all" ? undefined : severity,
       task: task === "all" ? undefined : task,
-      company: company === "all" ? undefined : company,
       retest: retestState === "all" ? undefined : (retestState as FindingQuery["retest"]),
       query: query || undefined,
       sort: "severity",
     }),
-    [severity, task, company, retestState, query],
+    [severity, task, retestState, query],
   );
 
   const clearFilters = () => {
     setSeverity("all");
     setTask("all");
-    setCompany("all");
     setRetestState("all");
     setSearch("");
     setQuery("");
   };
   const hasFilters =
-    severity !== "all" || !!query || task !== "all" || company !== "all" || retestState !== "all";
+    severity !== "all" || !!query || task !== "all" || retestState !== "all";
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-4">
       <PageHeader
         icon={<ShieldCheckIcon />}
         title="复测"
-        description="按项目统筹复测→修复生命周期；复测执行以项目队列为主体，可按最新状态快速勾选并再次下发。"
         actions={
           <TabsList>
             <TabsTrigger value="overview">复测总览</TabsTrigger>
@@ -666,24 +662,6 @@ export default function RetestsPage() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Select value={company} onValueChange={setCompany}>
-          <SelectTrigger size="sm" className="w-40 shrink-0">
-            <SelectValue placeholder="公司" />
-          </SelectTrigger>
-          <SelectContent position="popper" align="start" className="w-[18rem]">
-            <SelectItem value="all">全部公司</SelectItem>
-            {(stats?.companies ?? []).map((c) => (
-              <SelectItem key={String(c.id)} value={String(c.id)}>
-                <span className="flex w-full items-center gap-1">
-                  <span className="min-w-0 truncate" title={c.name}>
-                    {c.name}
-                  </span>
-                  <span className="shrink-0 text-muted-foreground tabular-nums">（{c.count}）</span>
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <Select value={task} onValueChange={setTask}>
           <SelectTrigger size="sm" className="w-56 shrink-0">
             <SelectValue placeholder="项目 / 任务" />
