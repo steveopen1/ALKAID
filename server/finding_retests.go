@@ -14,6 +14,8 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +24,7 @@ import (
 	"artex/agent"
 	"artex/db"
 	"artex/intercept"
+	"artex/traffic"
 	actool "norma/tool"
 )
 
@@ -36,6 +39,72 @@ func (s *Server) listActiveFindingRetests(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 200, map[string]any{"retests": items})
+}
+
+type findingRetestWithTraffic struct {
+	*db.FindingRetest
+	Traffic []TrafficExchangeDTO `json:"traffic,omitempty"`
+}
+
+var retestURLPattern = regexp.MustCompile("https?://[^\\s`<>\"'）)，。；;]+")
+
+// matchRetestTraffic returns real recorded exchanges whose full URL appears in
+// the retest evidence and whose timestamp lies inside that retest's run window
+// (±2s). It never synthesizes requests; records without a unique-time match
+// receive no traffic entries and the UI must say evidence is unavailable.
+func (s *Server) matchRetestTraffic(ctx context.Context, items []*db.FindingRetest) map[int64][]TrafficExchangeDTO {
+	out := map[int64][]TrafficExchangeDTO{}
+	tr := s.m.Traffic()
+	if tr == nil {
+		return out
+	}
+	for _, item := range items {
+		if item.Status != "completed" || strings.TrimSpace(item.Evidence) == "" {
+			continue
+		}
+		wantedURLs := map[string]bool{}
+		hostSet := map[string]bool{}
+		for _, raw := range retestURLPattern.FindAllString(item.Evidence, -1) {
+			raw = strings.TrimRight(raw, ".,]}:;")
+			if strings.HasSuffix(raw, "...") || strings.Contains(raw, "…") {
+				continue
+			}
+			u, err := url.Parse(raw)
+			if err != nil || u.Hostname() == "" || u.Path == "" || u.Path == "/" {
+				continue
+			}
+			host := strings.ToLower(u.Hostname())
+			if host == "127.0.0.1" || host == "localhost" || host == "::1" {
+				continue
+			}
+			wantedURLs[raw] = true
+			hostSet[host] = true
+		}
+		if len(wantedURLs) == 0 {
+			continue
+		}
+		start, end := item.CreatedAt.Unix(), item.CreatedAt.Unix()
+		if item.StartedAt != nil {
+			start = item.StartedAt.Unix()
+		}
+		if item.FinishedAt != nil {
+			end = item.FinishedAt.Unix()
+		}
+		hosts := make([]string, 0, len(hostSet))
+		for h := range hostSet {
+			hosts = append(hosts, h)
+		}
+		matched := make([]traffic.ExchangeMeta, 0, 16)
+		for _, ex := range tr.ExchangesBetween(ctx, start-2, end+2, hosts, 500) {
+			if wantedURLs[ex.URL] {
+				matched = append(matched, ex)
+			}
+		}
+		if len(matched) > 0 {
+			out[item.ID] = trafficDTOs(matched)
+		}
+	}
+	return out
 }
 
 func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +129,15 @@ func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
 	items, err := pg.ListFindingRetests(id)
 	if err != nil {
 		writeErrRedacted(w, 500, err.Error())
+		return
+	}
+	matched := s.matchRetestTraffic(r.Context(), items)
+	if len(matched) > 0 {
+		enriched := make([]findingRetestWithTraffic, 0, len(items))
+		for _, item := range items {
+			enriched = append(enriched, findingRetestWithTraffic{FindingRetest: item, Traffic: matched[item.ID]})
+		}
+		writeJSON(w, 200, map[string]any{"retests": enriched})
 		return
 	}
 	writeJSON(w, 200, map[string]any{"retests": items})

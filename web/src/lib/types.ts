@@ -1196,6 +1196,8 @@ export interface FindingRetest {
   summary: string;
   evidence: string;
   error: string;
+  /** Real recorded exchanges matched by retest time window + URLs in evidence. */
+  traffic?: TrafficExchange[];
   created_at: string;
   started_at: string | null;
   finished_at: string | null;

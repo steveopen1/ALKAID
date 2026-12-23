@@ -31,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { parseRetestEvidence, plainEvidenceHeading } from "@/lib/retest-evidence";
-import type { FindingRetest } from "@/lib/types";
+import type { FindingRetest, TrafficExchange } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const statusLabels = {
@@ -85,6 +85,85 @@ function fmtRetestTime(value?: string | null) {
   if (!value) return "—";
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString("zh-CN", { hour12: false });
+}
+
+function httpStatusTone(status: number) {
+  if (status >= 500) return "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400";
+  if (status >= 400) return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400";
+  if (status >= 300) return "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400";
+  if (status >= 200) return "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
+  return "border-border bg-muted text-muted-foreground";
+}
+
+/** 真实录制流量步骤：默认只显示摘要，点开才请求原始请求/响应，避免大报文拖慢列表。 */
+function TrafficStepCard({ exchange, index }: { exchange: TrafficExchange; index: number }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const [detail, setDetail] = React.useState<{ req: string; resp: string } | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  React.useEffect(() => {
+    if (!expanded || detail) return;
+    let alive = true;
+    setLoading(true);
+    setError("");
+    void api
+      .trafficExchange(exchange.id)
+      .then((d) => {
+        if (alive) setDetail({ req: d.req ?? "", resp: d.resp ?? "" });
+      })
+      .catch((e: Error) => {
+        if (alive) setError(e.message || "加载原始流量失败");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [expanded, detail, exchange.id]);
+
+  return (
+    <div className="min-w-0 overflow-hidden rounded-md border bg-card/50">
+      <button
+        type="button"
+        className="flex w-full min-w-0 flex-wrap items-center gap-2 px-2.5 py-2 text-left hover:bg-muted/30"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+      >
+        <ChevronDownIcon className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", !expanded && "-rotate-90")} />
+        <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-link">步骤 {index + 1}</span>
+        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold">{exchange.method}</span>
+        <span className={cn("shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums", httpStatusTone(exchange.status))}>
+          {exchange.status}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" title={exchange.url}>
+          {exchange.url}
+        </span>
+        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{fmtRetestTime(exchange.ts)}</span>
+      </button>
+      {expanded ? (
+        <div className="min-w-0 space-y-2 border-t bg-muted/15 px-3 py-2.5">
+          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {loading && !detail ? (
+            <p className="flex items-center gap-1.5 text-muted-foreground text-xs"><Spinner className="size-3.5" /> 正在读取原始请求/响应…</p>
+          ) : null}
+          {detail ? (
+            <>
+              <div>
+                <div className="mb-1 text-[11px] font-medium text-muted-foreground">原始请求</div>
+                <pre className="max-h-64 min-w-0 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed">{detail.req || "（无请求内容）"}</pre>
+              </div>
+              <div>
+                <div className="mb-1 text-[11px] font-medium text-muted-foreground">原始响应</div>
+                <pre className="max-h-72 min-w-0 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed">{detail.resp || "（无响应内容）"}</pre>
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function FindingRetestPanel({
@@ -335,6 +414,31 @@ export function FindingRetestPanel({
                         ) : (
                           <div className="min-w-0 overflow-x-auto rounded-md border bg-muted/15 px-3 py-2">
                             <Markdown text={item.evidence} />
+                          </div>
+                        )
+                      ) : null}
+                      {item.status === "completed" ? (
+                        item.traffic && item.traffic.length > 0 ? (
+                          <div className="min-w-0 space-y-2">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <div className="flex items-center gap-1.5 text-sm font-medium">
+                                <ListChecksIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                                实跑流量证据
+                              </div>
+                              <span className="text-muted-foreground text-[11px]">
+                                {item.traffic.length} 条真实录制 · 按复测时间窗与证据完整URL匹配 · 点击步骤查看原始请求/响应
+                              </span>
+                            </div>
+                            <div className="min-w-0 space-y-2">
+                              {item.traffic.map((exchange, ti) => (
+                                <TrafficStepCard key={exchange.id} exchange={exchange} index={ti} />
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-md border border-dashed px-3 py-2.5 text-xs text-muted-foreground">
+                            <div className="font-medium text-foreground/80">未能匹配到真实录制流量</div>
+                            <div className="mt-0.5">本条复测没有可唯一对应的请求/响应原文，不能作为流量实证。可能原因：证据未写出完整URL、当时未经过录制代理或流量已超过保留期。</div>
                           </div>
                         )
                       ) : null}
