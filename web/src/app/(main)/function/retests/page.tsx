@@ -2,8 +2,8 @@
  * page.tsx：交付中心「复测」工作台 + 复测概览。
  *
  * 两个 tab：
- *   - 复测执行：可批量勾选的漏洞列表 + 右侧复测面板（发起/历史/证据）
- *   - 复测概览（最右）：修复率、覆盖率、分级/分任务态势、14 天趋势
+ *   - 复测总览（默认）：项目复测矩阵 + 逐漏洞最新结论/修复判断
+ *   - 复测执行：以项目为主体的生命周期队列 + 状态快选 + 无上限批量下发
  *
  * 口径（后端 db/retest_overview.go 同源）：
  *   - 修复率分母 = 有明确结论的最新一次复测（fixed + reproduced），
@@ -11,8 +11,7 @@
  *   - 「已复测」按漏洞去重，每个漏洞只看最新结论。
  *
  * 主要函数/类型：
- *   - RetestsPage：主组件（筛选 + tab 切换 + 批量操作）
- *   - FindingRow：单行（勾选框 + 聚焦 + 复测状态）
+ *   - RetestsPage：主组件（筛选 + tab 切换）
  *   - OverviewTab：复测态势面板
  */
 "use client";
@@ -21,13 +20,9 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { toast } from "sonner";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   ArrowUpRightIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  Loader2Icon,
   RadioIcon,
   SearchIcon,
   ShieldCheckIcon,
@@ -36,15 +31,10 @@ import {
 } from "lucide-react";
 
 import { DistributionBar, GlowPanel, GradientStat, type VizTone } from "@/components/biz-viz";
-import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { PageHeader } from "@/components/page-header";
-import { SelectAllToolbarButton } from "@/components/select-all-control";
 import { StatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -55,22 +45,16 @@ import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } f
 import { api } from "@/lib/api";
 import { SEVERITY_FILTER_OPTIONS, statusMeta } from "@/lib/status";
 import type {
-  ActiveFindingRetest,
-  Finding,
   FindingQuery,
   FindingRetestOverview,
   FindingStats,
-  FindingsPage,
   RetestFindingRow,
   RetestOutcome,
   Severity,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { RetestWorkbench } from "./workbench-tab";
 
-const PAGE_SIZE = 20;
-// 与后端 startFindingRetestsBatch 的 maxBatch 保持一致：超出会被 400 拒绝，
-// 所以前端在「未复测优先」里只取前 50 条，并在勾选超限时禁用批量按钮。
-const MAX_BATCH = 50;
 const UNASSIGNED_TASK = "__unassigned__";
 
 // 严重度 → 行左侧色条：列表扫一眼就能按紧急度分辨，比读文字快。
@@ -133,75 +117,8 @@ function OutcomeBadge({ outcome }: { outcome: string }) {
   );
 }
 
-function findingLabel(finding: Finding) {
-  return finding.name?.trim() || finding.vulnclass.trim() || "未分类";
-}
-
 function pct(v: number) {
   return `${Math.round(v * 100)}%`;
-}
-
-/** 单行：勾选框 + 标题 + 徽标。点行体（非勾选框）聚焦到右侧面板。 */
-function FindingRow({
-  finding,
-  checked,
-  focused,
-  retestStatus,
-  onToggle,
-  onFocus,
-}: {
-  finding: Finding;
-  checked: boolean;
-  focused: boolean;
-  retestStatus?: string;
-  onToggle: () => void;
-  onFocus: () => void;
-}) {
-  const sev = statusMeta("severity", finding.severity);
-  return (
-    <div
-      className={cn(
-        "group flex items-start gap-2 rounded-md px-1.5 py-2 transition-colors",
-        focused ? "bg-muted/70" : "hover:bg-muted/40",
-      )}
-    >
-      <Checkbox
-        checked={checked}
-        onCheckedChange={onToggle}
-        aria-label={`选择漏洞：${findingLabel(finding)}`}
-        className="mt-0.5"
-      />
-      <button type="button" onClick={onFocus} className="flex min-w-0 flex-1 items-start gap-2 text-left">
-        <span
-          className={cn("mt-1 h-8 w-1 shrink-0 rounded-full", SEVERITY_BAR[finding.severity] ?? "bg-muted-foreground/40")}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-[13px] leading-snug [overflow-wrap:anywhere]">{findingLabel(finding)}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-              {sev.label}
-            </Badge>
-            <StatusBadge domain="finding" value={finding.status} dot />
-            {retestStatus ? (
-              <Badge
-                variant={retestStatus === "running" ? "default" : "secondary"}
-                className="px-1.5 py-0 text-[10px]"
-              >
-                <RadioIcon className="mr-0.5 size-2.5" />
-                {retestStatus === "running" ? "复测中" : "排队中"}
-              </Badge>
-            ) : null}
-            {finding.task_description ? (
-              <span className="max-w-[9rem] truncate text-[10px] text-muted-foreground" title={finding.task_description}>
-                {finding.task_description}
-              </span>
-            ) : null}
-          </span>
-        </span>
-      </button>
-    </div>
-  );
 }
 
 function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize"> }) {
@@ -663,61 +580,21 @@ function OverviewTab({ filter }: { filter: Omit<FindingQuery, "page" | "pageSize
 
 export default function RetestsPage() {
   const [tab, setTab] = React.useState("overview");
-  const [page, setPage] = React.useState(1);
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [task, setTask] = React.useState("all");
   const [company, setCompany] = React.useState("all");
-  // 复测状态筛选：never=未复测 / retested=已复测 / active=复测中 /
-  // fixed|reproduced|inconclusive=最新一次复测的结论。
   const [retestState, setRetestState] = React.useState("all");
   const [search, setSearch] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [stats, setStats] = React.useState<FindingStats | null>(null);
-  const [data, setData] = React.useState<FindingsPage | null>(null);
-  const [selected, setSelected] = React.useState<Set<string>>(() => new Set());
-  const [focusedId, setFocusedId] = React.useState("");
-  const [active, setActive] = React.useState<Map<string, string>>(new Map());
-  const [selectingAll, setSelectingAll] = React.useState(false);
-  const [batchBusy, setBatchBusy] = React.useState(false);
-  const [refreshVersion, setRefreshVersion] = React.useState(0);
-  const refresh = React.useCallback(() => setRefreshVersion((v) => v + 1), []);
 
-  React.useEffect(() => {
-    setPage(1);
-  }, [severity, query, task, company, retestState]);
-
-  // 下拉选项
   React.useEffect(() => {
     let disposed = false;
     void api.findingStats().then((s) => !disposed && setStats(s)).catch(() => undefined);
     return () => {
       disposed = true;
     };
-  }, [refreshVersion]);
-
-  // 进行中的复测（用于行内「复测中」徽标）：轻量接口，5 秒刷一次。
-  React.useEffect(() => {
-    let disposed = false;
-    async function load() {
-      try {
-        const rows: ActiveFindingRetest[] = await api.activeFindingRetests();
-        if (disposed) return;
-        const m = new Map<string, string>();
-        for (const r of rows) m.set(String(r.finding_id), r.status);
-        setActive(m);
-      } catch {
-        /* 忽略：徽标不是关键路径 */
-      }
-    }
-    void load();
-    const t = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, 5000);
-    return () => {
-      disposed = true;
-      window.clearInterval(t);
-    };
-  }, [refreshVersion]);
+  }, []);
 
   const filter = React.useMemo<Omit<FindingQuery, "page" | "pageSize">>(
     () => ({
@@ -731,113 +608,6 @@ export default function RetestsPage() {
     [severity, task, company, retestState, query],
   );
 
-  React.useEffect(() => {
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function load() {
-      try {
-        const result = await api.findingsPage({ ...filter, page, pageSize: PAGE_SIZE });
-        if (disposed) return;
-        const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
-        if (page > lastPage) {
-          setPage(lastPage);
-          return;
-        }
-        setData(result);
-        setFocusedId((cur) => (result.items.some((f) => f.id === cur) ? cur : (result.items[0]?.id ?? "")));
-      } finally {
-        if (!disposed) timer = setTimeout(() => void load(), 6000);
-      }
-    }
-    void refreshVersion;
-    void load();
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-    };
-  }, [filter, page, refreshVersion]);
-
-  const loaded = data?.page === page;
-  const findings = loaded ? (data?.items ?? []) : [];
-  const focused = findings.find((f) => f.id === focusedId) ?? findings[0];
-  const hasFilters =
-    severity !== "all" || !!query || task !== "all" || company !== "all" || retestState !== "all";
-  const pageIds = findings.map((f) => f.id);
-  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
-
-  const toggle = React.useCallback((id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  const togglePage = React.useCallback(() => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allPageSelected) for (const id of pageIds) next.delete(id);
-      else for (const id of pageIds) next.add(id);
-      return next;
-    });
-  }, [allPageSelected, pageIds]);
-
-  const selectAllMatching = React.useCallback(async () => {
-    setSelectingAll(true);
-    try {
-      const { ids } = await api.findingIds(filter);
-      setSelected(new Set(ids.map(String)));
-      toast.success(`已选中全部筛选结果（${ids.length} 条）`);
-    } catch (e) {
-      toast.error((e as Error).message || "全选失败");
-    } finally {
-      setSelectingAll(false);
-    }
-  }, [filter]);
-
-  // 未复测优先：一键 = 把筛选切到「未复测」+ 勾上前 50 条。
-  // 为什么只取 50：批量接口单次上限就是 50（每条都会起一个复测会话，太多会压垮并发）。
-  // 跑完一批再点一次即可继续捞，队列会自然推进。
-  const selectNeverRetested = React.useCallback(async () => {
-    setRetestState("never");
-    setSelectingAll(true);
-    try {
-      const { ids, total } = await api.findingIds({ ...filter, retest: "never" });
-      const picked = ids.slice(0, MAX_BATCH);
-      setSelected(new Set(picked.map(String)));
-      if (picked.length === 0) {
-        toast.info("当前筛选下没有未复测的漏洞");
-      } else if (ids.length > MAX_BATCH) {
-        toast.success(`已选中前 ${picked.length} 条未复测（共 ${total} 条，单次上限 ${MAX_BATCH}，可重复执行）`);
-      } else {
-        toast.success(`已选中全部 ${picked.length} 条未复测漏洞`);
-      }
-    } catch (e) {
-      toast.error((e as Error).message || "选取未复测漏洞失败");
-    } finally {
-      setSelectingAll(false);
-    }
-  }, [filter]);
-
-  const runBatch = React.useCallback(async () => {
-    if (selected.size === 0) return;
-    setBatchBusy(true);
-    try {
-      const res = await api.startFindingRetestsBatch([...selected].map(Number), "");
-      const parts = [`已发起 ${res.created.length} 个复测`];
-      if (res.skipped.length) parts.push(`${res.skipped.length} 个已在复测中（跳过）`);
-      if (res.failed.length) parts.push(`${res.failed.length} 个失败`);
-      (res.failed.length ? toast.warning : toast.success)(parts.join("，"));
-      setSelected(new Set());
-      refresh();
-    } catch (e) {
-      toast.error((e as Error).message || "批量发起失败");
-    } finally {
-      setBatchBusy(false);
-    }
-  }, [selected, refresh]);
-
   const clearFilters = () => {
     setSeverity("all");
     setTask("all");
@@ -846,15 +616,15 @@ export default function RetestsPage() {
     setSearch("");
     setQuery("");
   };
+  const hasFilters =
+    severity !== "all" || !!query || task !== "all" || company !== "all" || retestState !== "all";
 
   return (
-    // 外层就是 Tabs：这样 TabsList 能挂到 PageHeader 右侧，tab 切换在页面右上角，
-    // 不占内容区一行。TabsContent 仍是它的子树，Radix 的 context 不受影响。
     <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-4">
       <PageHeader
         icon={<ShieldCheckIcon />}
         title="复测"
-        description="按项目统筹复测：一眼看清哪些漏洞仍可复现（未修复）、已修复（复测未复现）、无法确认或尚未复测；需要发起复测时切到「复测执行」。"
+        description="按项目统筹复测→修复生命周期；复测执行以项目队列为主体，可按最新状态快速勾选并再次下发。"
         actions={
           <TabsList>
             <TabsTrigger value="overview">复测总览</TabsTrigger>
@@ -863,13 +633,15 @@ export default function RetestsPage() {
         }
       />
 
-      {/* 筛选器在 tab 外：切到概览时同一组筛选继续生效，两页口径一致。 */}
       <div className="flex flex-wrap items-center gap-2">
         <InputGroup className="w-56 shrink-0">
           <InputGroupInput
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setQuery(search.trim());
+            }}
             placeholder="检索漏洞内容"
             aria-label="检索漏洞内容"
           />
@@ -914,14 +686,14 @@ export default function RetestsPage() {
         </Select>
         <Select value={task} onValueChange={setTask}>
           <SelectTrigger size="sm" className="w-56 shrink-0">
-            <SelectValue placeholder="任务" />
+            <SelectValue placeholder="项目 / 任务" />
           </SelectTrigger>
           <SelectContent position="popper" align="start" className="w-[20rem]">
-            <SelectItem value="all">全部任务</SelectItem>
+            <SelectItem value="all">全部项目 / 任务</SelectItem>
             <SelectItem value={UNASSIGNED_TASK}>未关联 / 任务已删除</SelectItem>
             {(stats?.tasks ?? []).map((t) => {
               const id = String(t.id);
-              const label = t.name || t.description || `任务 #${id}（已删除）`;
+              const label = t.name || t.description || "未命名项目";
               return (
                 <SelectItem key={id} value={id}>
                   <span className="flex w-full items-center gap-1">
@@ -936,7 +708,7 @@ export default function RetestsPage() {
           </SelectContent>
         </Select>
         <Select value={retestState} onValueChange={setRetestState}>
-          <SelectTrigger size="sm" className="w-32 shrink-0">
+          <SelectTrigger size="sm" className="w-36 shrink-0">
             <SelectValue placeholder="复测状态" />
           </SelectTrigger>
           <SelectContent>
@@ -945,7 +717,7 @@ export default function RetestsPage() {
             <SelectItem value="retested">已复测（任一）</SelectItem>
             <SelectItem value="active">复测中</SelectItem>
             <SelectItem value="fixed">已修复</SelectItem>
-            <SelectItem value="reproduced">仍可复现</SelectItem>
+            <SelectItem value="reproduced">复测后仍存在</SelectItem>
             <SelectItem value="inconclusive">无法确认</SelectItem>
           </SelectContent>
         </Select>
@@ -956,145 +728,11 @@ export default function RetestsPage() {
         ) : null}
       </div>
 
-      <TabsContent value="workbench">
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
-            <Card className="min-w-0 gap-0 py-0">
-              <CardHeader className="flex-row items-center justify-between gap-2 border-b py-2">
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    checked={allPageSelected}
-                    onCheckedChange={togglePage}
-                    aria-label="全选本页"
-                    disabled={findings.length === 0}
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    本页 {findings.length}
-                    {loaded ? ` · 共 ${data?.total ?? 0}` : ""}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void selectNeverRetested()}
-                    disabled={selectingAll || batchBusy}
-                    title="切到「未复测」筛选并勾选前 50 条（批量单次上限）"
-                  >
-                    {selectingAll ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
-                    未复测优先
-                  </Button>
-                  <SelectAllToolbarButton
-                    onSelectAllMatching={selectAllMatching}
-                    onClearSelection={() => setSelected(new Set())}
-                    selectedCount={selected.size}
-                    selectingAllMatching={selectingAll}
-                  />
-                </div>
-              </CardHeader>
-              <CardContent className="max-h-[30rem] overflow-y-auto p-1">
-                {!loaded ? <Skeleton className="m-2 h-24" /> : null}
-                {findings.map((f) => (
-                  <FindingRow
-                    key={f.id}
-                    finding={f}
-                    checked={selected.has(f.id)}
-                    focused={focused?.id === f.id}
-                    retestStatus={active.get(f.finding_id || f.id)}
-                    onToggle={() => toggle(f.id)}
-                    onFocus={() => setFocusedId(f.id)}
-                  />
-                ))}
-                {loaded && findings.length === 0 ? (
-                  <Empty className="py-10">
-                    <EmptyHeader>
-                      <EmptyTitle>{hasFilters ? "当前筛选暂无漏洞" : "暂无漏洞"}</EmptyTitle>
-                      <EmptyDescription>{hasFilters ? "请调整任务、公司或风险等级。" : "任务确认漏洞后即可复测。"}</EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                ) : null}
-              </CardContent>
-              {loaded && (data?.total ?? 0) > PAGE_SIZE ? (
-                <CardFooter className="justify-between gap-2 border-t py-2">
-                  <Button size="icon-sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="上一页">
-                    <ChevronLeftIcon />
-                  </Button>
-                  <span className="text-xs text-muted-foreground">
-                    {page} / {Math.ceil((data?.total ?? 0) / PAGE_SIZE)}
-                  </span>
-                  <Button
-                    size="icon-sm"
-                    variant="outline"
-                    disabled={page * PAGE_SIZE >= (data?.total ?? 0)}
-                    onClick={() => setPage(page + 1)}
-                    aria-label="下一页"
-                  >
-                    <ChevronRightIcon />
-                  </Button>
-                </CardFooter>
-              ) : null}
-
-              {/* 批量操作条：有勾选才出现，避免空占位 */}
-              {selected.size > 0 ? (
-                <div className="bg-muted/60 sticky bottom-0 flex items-center justify-between gap-2 border-t px-3 py-2">
-                  <span className="text-xs">
-                    已选 <span className="font-semibold tabular-nums">{selected.size}</span> 条
-                    {selected.size > 500 ? (
-                      <span className="ml-1 text-amber-600 dark:text-amber-400">· 单批次最多 500 个漏洞</span>
-                    ) : null}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={batchBusy}>
-                      清空
-                    </Button>
-                    <Button size="sm" onClick={() => void runBatch()} disabled={batchBusy}>
-                      {batchBusy ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
-                      批量发起复测
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </Card>
-
-            {focused ? (
-              <div className="flex min-w-0 flex-col gap-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="min-w-0 flex-1 break-words font-medium">{findingLabel(focused)}</h2>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {focused.task_id ? (
-                      <Button asChild variant="ghost" size="sm">
-                        <Link href={`/function/tasks/detail?id=${focused.task_id}`}>
-                          <TargetIcon /> {focused.task_description || `任务 #${focused.task_id}`}
-                        </Link>
-                      </Button>
-                    ) : null}
-                    <Button asChild variant="ghost" size="sm">
-                      <Link href={`/function/findings/detail?id=${focused.finding_id || focused.id}`}>
-                        漏洞详情 <ArrowUpRightIcon data-icon="inline-end" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-                <FindingRetestPanel
-                  key={focused.id}
-                  findingId={focused.finding_id || focused.id}
-                  findingName={findingLabel(focused)}
-                  onCompleted={() => {
-                    refresh();
-                  }}
-                />
-              </div>
-            ) : (
-              <Card>
-                <CardContent className="py-16 text-center text-sm text-muted-foreground">
-                  从左侧选择一条漏洞，即可发起复测并查看历史记录。
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </TabsContent>
-
       <TabsContent value="overview">
         <OverviewTab filter={filter} />
+      </TabsContent>
+      <TabsContent value="workbench">
+        <RetestWorkbench filter={filter} />
       </TabsContent>
     </Tabs>
   );

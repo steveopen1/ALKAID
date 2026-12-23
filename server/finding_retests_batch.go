@@ -12,7 +12,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -59,9 +58,9 @@ func (s *Server) retestGate(w http.ResponseWriter) (*db.DB, *db.Agent, bool) {
 }
 
 // startFindingRetestsBatch 为多个漏洞一次性发起复测。
-// 上限 50 条：每条复测都会起一个会话跑 agent，批量太大既烧 token 也压垮并发。
+// 不限制单次数量：这里只创建 pending 复测记录与会话，真正的执行由
+// runRetestDispatchLoop 按 worker 并发闸门逐批拉起，不会同时启动全部 agent。
 func (s *Server) startFindingRetestsBatch(w http.ResponseWriter, r *http.Request) {
-	const maxBatch = 50
 	var req struct {
 		IDs   []int64 `json:"ids"`
 		Notes string  `json:"notes"`
@@ -88,11 +87,6 @@ func (s *Server) startFindingRetestsBatch(w http.ResponseWriter, r *http.Request
 		writeErr(w, 400, "请至少选择一个漏洞")
 		return
 	}
-	if len(ids) > maxBatch {
-		writeErr(w, 400, "单次最多批量复测 "+strconv.Itoa(maxBatch)+" 个漏洞，请分批提交")
-		return
-	}
-
 	pg, _, ok := s.retestGate(w)
 	if !ok {
 		return
