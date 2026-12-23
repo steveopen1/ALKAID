@@ -56,16 +56,6 @@ function OutcomePill({ outcome }: { outcome: RetestOutcome }) {
   );
 }
 
-function countOutcomes(rows: RetestFindingRow[]) {
-  return rows.reduce(
-    (acc, row) => {
-      acc[row.outcome] += 1;
-      return acc;
-    },
-    { fixed: 0, reproduced: 0, inconclusive: 0, never: 0, pending: 0, running: 0, failed: 0 } as Record<RetestOutcome, number>,
-  );
-}
-
 /**
  * 复测执行：以项目为主体的修复验证工作台。
  * 生命周期：未复测 / 无法确认 -> 下发复测 -> 仍可复现 = 继续修复后再次复测 -> 已修复。
@@ -77,9 +67,8 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   const [selected, setSelected] = React.useState<Set<number>>(() => new Set());
   const [focusedId, setFocusedId] = React.useState<number | null>(null);
   const [openTask, setOpenTask] = React.useState<number | null>(null);
-  // undefined = 尚未初始化（首次加载自动展开首个项目）；
-  // null = 用户已手动收起全部项目，后续轮询保持收起。
-  const openTaskRef = React.useRef<number | null | undefined>(undefined);
+  // null = 用户尚未选择项目 / 已收起全部项目。首次加载不自动展开任何项目。
+  const openTaskRef = React.useRef<number | null>(null);
   const [batchBusy, setBatchBusy] = React.useState(false);
   const [refreshVersion, setRefreshVersion] = React.useState(0);
   const refresh = React.useCallback(() => setRefreshVersion((v) => v + 1), []);
@@ -89,7 +78,7 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
     setSelected(new Set());
     setFocusedId(null);
     setOpenTask(null);
-    openTaskRef.current = undefined;
+    openTaskRef.current = null;
   }, [filterKey]);
 
   React.useEffect(() => {
@@ -103,18 +92,11 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
         setData(d);
         setError("");
         const prevOpen = openTaskRef.current;
-        const nextOpen =
-          prevOpen === undefined
-            ? (d.by_task[0]?.task_id ?? null)
-            : prevOpen != null && d.by_task.some((t) => t.task_id === prevOpen)
-              ? prevOpen
-              : null;
+        const nextOpen = prevOpen != null && d.by_task.some((t) => t.task_id === prevOpen) ? prevOpen : null;
         openTaskRef.current = nextOpen;
         setOpenTask(nextOpen);
         setFocusedId((cur) =>
-          cur != null && d.findings.some((f) => f.finding_id === cur)
-            ? cur
-            : (d.findings.find((f) => f.task_id === nextOpen)?.finding_id ?? d.findings[0]?.finding_id ?? null),
+          cur != null && d.findings.some((f) => f.finding_id === cur) ? cur : null,
         );
         setSelected((prev) => new Set([...prev].filter((id) => d.findings.some((f) => f.finding_id === id))));
       } catch (e) {
@@ -146,9 +128,9 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
 
   const findings = data.findings ?? [];
   const projects = data.by_task ?? [];
-  const counts = countOutcomes(findings);
   const selectedRows = findings.filter((row) => selected.has(row.finding_id));
   const focused = findings.find((row) => row.finding_id === focusedId) ?? null;
+  const openProject = openTask == null ? null : (projects.find((project) => project.task_id === openTask) ?? null);
 
   const toggleSelected = (id: number) => {
     setSelected((prev) => {
@@ -187,6 +169,16 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
     if (first) setFocusedId(first.finding_id);
   };
 
+  const selectProjectStatus = (taskId: number, kind: "never" | "reproduced" | "inconclusive" | "needs" | "failed") => {
+    if (openTaskRef.current !== taskId) {
+      openTaskRef.current = taskId;
+      setOpenTask(taskId);
+      const first = findings.find((row) => row.task_id === taskId);
+      if (first) setFocusedId(first.finding_id);
+    }
+    selectMatching(taskId, kind);
+  };
+
   const runBatch = async () => {
     if (selectedRows.length === 0) return;
     setBatchBusy(true);
@@ -207,45 +199,47 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
 
   return (
     <div className="space-y-4">
-      <Card className="gap-0 py-0">
-        <CardContent className="flex flex-wrap items-center gap-2 py-3">
-          <div className="mr-1">
-            <div className="text-sm font-medium">快速勾选需复测漏洞</div>
-            <div className="text-[11px] text-muted-foreground">按最新复测状态一键勾选当前筛选范围；不设批量上限，全部进入后台待执行队列。</div>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => selectMatching(null, "never")}>
-            勾选未复测
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => selectMatching(null, "reproduced")}>
-            勾选复测后仍存在
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => selectMatching(null, "inconclusive")}>
-            勾选无法确认
-          </Button>
-          {counts.failed > 0 ? (
-            <Button size="sm" variant="outline" onClick={() => selectMatching(null, "failed")}>
-              勾选失败/中断
+      {openProject ? (
+        <Card className="gap-0 py-0">
+          <CardContent className="flex flex-wrap items-center gap-2 py-3">
+            <div className="mr-1">
+              <div className="text-sm font-medium">快速勾选需复测漏洞 · {openProject.task_name?.trim() || (openProject.task_id ? "未命名项目" : "未关联项目")}</div>
+              <div className="text-[11px] text-muted-foreground">仅勾选当前项目；不设批量上限，全部进入后台待执行队列。</div>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => selectMatching(openProject.task_id, "never")}>
+              勾选未复测
             </Button>
-          ) : null}
-          <Button size="sm" variant="secondary" onClick={() => selectMatching(null, "needs")}>
-            勾选全部需复测
-          </Button>
-          {selected.size > 0 ? (
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>清空已选</Button>
-          ) : null}
-          <Button size="sm" className="ml-auto" onClick={() => void runBatch()} disabled={batchBusy || selected.size === 0}>
-            {batchBusy ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
-            批量发起复测{selected.size > 0 ? `（${selected.size}）` : ""}
-          </Button>
-        </CardContent>
-      </Card>
+            <Button size="sm" variant="outline" onClick={() => selectMatching(openProject.task_id, "reproduced")}>
+              勾选复测后仍存在
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => selectMatching(openProject.task_id, "inconclusive")}>
+              勾选无法确认
+            </Button>
+            {openProject.failed > 0 ? (
+              <Button size="sm" variant="outline" onClick={() => selectMatching(openProject.task_id, "failed")}>
+                勾选失败/中断
+              </Button>
+            ) : null}
+            <Button size="sm" variant="secondary" onClick={() => selectMatching(openProject.task_id, "needs")}>
+              勾选全部需复测
+            </Button>
+            {selected.size > 0 ? (
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>清空已选</Button>
+            ) : null}
+            <Button size="sm" className="ml-auto" onClick={() => void runBatch()} disabled={batchBusy || selected.size === 0}>
+              {batchBusy ? <Loader2Icon className="mr-1 size-3.5 animate-spin" /> : null}
+              批量发起复测{selected.size > 0 ? `（${selected.size}）` : ""}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)]">
         <Card className="min-w-0 gap-0 py-0">
           <CardHeader className="flex-row items-center justify-between gap-2 border-b py-2.5">
             <div>
               <div className="text-sm font-medium">项目复测队列</div>
-              <div className="text-[11px] text-muted-foreground">展开项目查看漏洞；点击项目上的状态徽标可快速勾选对应漏洞，跨项目选择会累计。</div>
+              <div className="text-[11px] text-muted-foreground">点击项目展开后启用快捷勾选；也可直接点项目上的状态徽标勾选对应漏洞，跨项目选择会累计。</div>
             </div>
           </CardHeader>
           <CardContent className="max-h-[38rem] overflow-y-auto p-1.5">
@@ -253,7 +247,6 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
               const rows = findings.filter((row) => row.task_id === project.task_id);
               const open = openTask === project.task_id;
               const name = project.task_name?.trim() || (project.task_id ? "未命名项目" : "未关联项目");
-              const projectNeeds = rows.filter((row) => NEEDS_RETEST.includes(row.outcome)).length;
               return (
                 <div key={String(project.task_id)} className={cn("mb-1 overflow-hidden rounded-md border", open ? "border-border bg-muted/15" : "border-transparent")}>
                   <button
@@ -272,23 +265,23 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
                   </button>
                   <div className="-mt-1 flex flex-wrap items-center gap-1 px-2 pb-2 pl-7 text-[10px]">
                     {project.reproduced > 0 ? (
-                      <button type="button" title="勾选本项目复测后仍存在的漏洞" className="rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-600 transition-shadow hover:ring-1 hover:ring-rose-500/30 dark:text-rose-400" onClick={() => selectMatching(project.task_id, "reproduced")}>
+                      <button type="button" title="勾选本项目复测后仍存在的漏洞" className="rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-600 transition-shadow hover:ring-1 hover:ring-rose-500/30 dark:text-rose-400" onClick={() => selectProjectStatus(project.task_id, "reproduced")}>
                         仍存在 {project.reproduced}
                       </button>
                     ) : null}
                     {project.inconclusive > 0 ? (
-                      <button type="button" title="勾选本项目无法确认的漏洞" className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-700 transition-shadow hover:ring-1 hover:ring-amber-500/30 dark:text-amber-400" onClick={() => selectMatching(project.task_id, "inconclusive")}>
+                      <button type="button" title="勾选本项目无法确认的漏洞" className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-700 transition-shadow hover:ring-1 hover:ring-amber-500/30 dark:text-amber-400" onClick={() => selectProjectStatus(project.task_id, "inconclusive")}>
                         无法确认 {project.inconclusive}
                       </button>
                     ) : null}
                     {project.never > 0 ? (
-                      <button type="button" title="勾选本项目未复测的漏洞" className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground transition-shadow hover:ring-1 hover:ring-border" onClick={() => selectMatching(project.task_id, "never")}>
+                      <button type="button" title="勾选本项目未复测的漏洞" className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground transition-shadow hover:ring-1 hover:ring-border" onClick={() => selectProjectStatus(project.task_id, "never")}>
                         未复测 {project.never}
                       </button>
                     ) : null}
                     {project.active > 0 ? <span className="rounded bg-blue-500/10 px-1.5 py-0.5 text-blue-600 dark:text-blue-400">进行中 {project.active}</span> : null}
                     {project.failed > 0 ? (
-                      <button type="button" title="勾选本项目复测失败/中断的漏洞" className="rounded bg-slate-500/10 px-1.5 py-0.5 text-muted-foreground transition-shadow hover:ring-1 hover:ring-border" onClick={() => selectMatching(project.task_id, "failed")}>
+                      <button type="button" title="勾选本项目复测失败/中断的漏洞" className="rounded bg-slate-500/10 px-1.5 py-0.5 text-muted-foreground transition-shadow hover:ring-1 hover:ring-border" onClick={() => selectProjectStatus(project.task_id, "failed")}>
                         失败 {project.failed}
                       </button>
                     ) : null}
@@ -298,13 +291,6 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
                   {open ? (
                     <>
                       <div className="border-t border-border/60 p-1">
-                        {projectNeeds > 0 ? (
-                          <div className="px-1.5 pb-1 pt-0.5 text-[11px]">
-                            <button type="button" className="rounded border px-1.5 py-0.5 hover:bg-muted/60" onClick={() => selectMatching(project.task_id, "needs")}>
-                              勾选本项目全部需复测
-                            </button>
-                          </div>
-                        ) : null}
                         {rows.map((row) => {
                           const selectedRow = selected.has(row.finding_id);
                           const focusedRow = focusedId === row.finding_id;

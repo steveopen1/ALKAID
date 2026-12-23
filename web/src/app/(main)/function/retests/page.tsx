@@ -28,6 +28,7 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
   TargetIcon,
+  XIcon,
 } from "lucide-react";
 
 import { DistributionBar, GlowPanel, GradientStat, type VizTone } from "@/components/biz-viz";
@@ -35,7 +36,7 @@ import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -598,6 +599,12 @@ export default function RetestsPage() {
     };
   }, []);
 
+  // 输入即搜：防抖 300ms；按 Enter 仍可立即搜索。
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   // 状态下拉的数量只随风险/项目/搜索变化；不包含“复测状态”自身，
   // 否则选了一个状态后其它状态的数量都会变成0。
   React.useEffect(() => {
@@ -665,24 +672,37 @@ export default function RetestsPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="w-56 shrink-0">
+        <InputGroup className="h-9 w-72 shrink-0 rounded-md bg-background/70">
           <InputGroupInput
-            type="search"
+            type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") setQuery(search.trim());
             }}
-            placeholder="检索漏洞内容"
-            aria-label="检索漏洞内容"
+            placeholder="搜索漏洞名称、摘要或项目"
+            aria-label="搜索漏洞"
+            className="text-sm"
           />
           <InputGroupAddon>
             <SearchIcon aria-hidden="true" />
           </InputGroupAddon>
+          {search ? (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="清除搜索"
+                title="清除搜索"
+                onClick={() => {
+                  setSearch("");
+                  setQuery("");
+                }}
+              >
+                <XIcon aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
         </InputGroup>
-        <Button size="sm" variant="outline" onClick={() => setQuery(search.trim())}>
-          搜索
-        </Button>
         <ToggleGroup
           type="single"
           value={severity}
