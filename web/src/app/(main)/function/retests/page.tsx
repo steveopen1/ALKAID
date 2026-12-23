@@ -725,13 +725,13 @@ export default function RetestsPage() {
             <SelectValue placeholder="复测状态" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">全部复测状态{statusCounts ? `（${statusCounts.all}）` : ""}</SelectItem>
-            <SelectItem value="never">未复测{statusCounts ? `（${statusCounts.never}）` : ""}</SelectItem>
-            <SelectItem value="retested">已复测{statusCounts ? `（${statusCounts.retested}）` : ""}</SelectItem>
-            <SelectItem value="active">复测中{statusCounts ? `（${statusCounts.active}）` : ""}</SelectItem>
-            <SelectItem value="fixed">已修复{statusCounts ? `（${statusCounts.fixed}）` : ""}</SelectItem>
-            <SelectItem value="reproduced">复测后仍存在{statusCounts ? `（${statusCounts.reproduced}）` : ""}</SelectItem>
-            <SelectItem value="inconclusive">无法确认{statusCounts ? `（${statusCounts.inconclusive}）` : ""}</SelectItem>
+            <SelectItem value="all">全部复测状态{statusCounts ? ` ${statusCounts.all}` : ""}</SelectItem>
+            <SelectItem value="never">未复测{statusCounts ? ` ${statusCounts.never}` : ""}</SelectItem>
+            <SelectItem value="retested">已复测{statusCounts ? ` ${statusCounts.retested}` : ""}</SelectItem>
+            <SelectItem value="active">复测中{statusCounts ? ` ${statusCounts.active}` : ""}</SelectItem>
+            <SelectItem value="fixed">已修复{statusCounts ? ` ${statusCounts.fixed}` : ""}</SelectItem>
+            <SelectItem value="reproduced">复测后仍存在{statusCounts ? ` ${statusCounts.reproduced}` : ""}</SelectItem>
+            <SelectItem value="inconclusive">无法确认{statusCounts ? ` ${statusCounts.inconclusive}` : ""}</SelectItem>
           </SelectContent>
         </Select>
         {hasFilters ? (
