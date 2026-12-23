@@ -71,8 +71,38 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   const openTaskRef = React.useRef<number | null>(null);
   const [batchBusy, setBatchBusy] = React.useState(false);
   const [refreshVersion, setRefreshVersion] = React.useState(0);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const [paneHeight, setPaneHeight] = React.useState<number | null>(null);
+  const hasData = data !== null;
   const refresh = React.useCallback(() => setRefreshVersion((v) => v + 1), []);
   const filterKey = JSON.stringify(filter);
+
+  // 桌面端：把工作台约束在 #main-content 的剩余视口高度内，左右列各自滚动，
+  // 避免右侧复测证据撑高整页时把左侧项目队列一起带着滚。
+  React.useEffect(() => {
+    const root = rootRef.current;
+    const main = document.getElementById("main-content");
+    if (!root || !main) return;
+    const measure = () => {
+      if (window.innerWidth < 1024) {
+        setPaneHeight(null);
+        return;
+      }
+      const mainRect = main.getBoundingClientRect();
+      const rootRect = root.getBoundingClientRect();
+      const padBottom = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+      const visibleBottom = Math.min(mainRect.bottom, window.innerHeight);
+      setPaneHeight(Math.max(360, Math.floor(visibleBottom - rootRect.top - padBottom)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(main);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [hasData]);
 
   React.useEffect(() => {
     setSelected(new Set());
@@ -198,7 +228,11 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   };
 
   return (
-    <div className="space-y-4">
+    <div
+      ref={rootRef}
+      className="flex min-h-0 flex-col gap-4 lg:overflow-hidden"
+      style={paneHeight != null ? { height: paneHeight } : undefined}
+    >
       {openProject ? (
         <Card className="gap-0 py-0">
           <CardContent className="flex flex-wrap items-center gap-2 py-3">
@@ -234,15 +268,15 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
         </Card>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)]">
-        <Card className="min-w-0 gap-0 py-0">
-          <CardHeader className="flex-row items-center justify-between gap-2 border-b py-2.5">
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)]">
+        <Card className="min-w-0 gap-0 py-0 lg:h-full lg:min-h-0 lg:flex lg:flex-col">
+          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 border-b py-2.5">
             <div>
               <div className="text-sm font-medium">项目复测队列</div>
               <div className="text-[11px] text-muted-foreground">点击项目展开后启用快捷勾选；也可直接点项目上的状态徽标勾选对应漏洞，跨项目选择会累计。</div>
             </div>
           </CardHeader>
-          <CardContent className="max-h-[38rem] overflow-y-auto p-1.5">
+          <CardContent data-retest-pane="queue" className="max-h-[38rem] overflow-y-auto p-1.5 lg:max-h-none lg:min-h-0 lg:flex-1">
             {projects.map((project) => {
               const rows = findings.filter((row) => row.task_id === project.task_id);
               const open = openTask === project.task_id;
@@ -328,7 +362,7 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
             })}
             {projects.length === 0 ? <div className="py-10 text-center text-xs text-muted-foreground">当前筛选下暂无项目</div> : null}
           </CardContent>
-          <CardFooter className="sticky bottom-0 z-10 flex-wrap gap-2 border-t bg-background/95 px-3 py-2.5 backdrop-blur">
+          <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-wrap gap-2 border-t bg-background/95 px-3 py-2.5 backdrop-blur lg:static">
             <span className="text-xs">
               已选 <span className="font-semibold tabular-nums">{selected.size}</span> 个
               {selected.size > 0 ? <span className="ml-1 text-muted-foreground">· 全部下发，无批量上限</span> : null}
@@ -344,7 +378,7 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
         </Card>
 
         {focused ? (
-          <div className="flex min-w-0 flex-col gap-3">
+          <div data-retest-pane="detail" className="min-w-0 space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <h2 className="break-words font-medium">{rowLabel(focused)}</h2>
