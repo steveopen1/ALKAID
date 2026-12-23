@@ -9,13 +9,10 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   Loader2Icon,
-  RadioIcon,
-  ShieldCheckIcon,
-  SparklesIcon,
   TargetIcon,
 } from "lucide-react";
 
-import { GlowPanel, GradientStat } from "@/components/biz-viz";
+import { GlowPanel } from "@/components/biz-viz";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -150,7 +147,6 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   const findings = data.findings ?? [];
   const projects = data.by_task ?? [];
   const counts = countOutcomes(findings);
-  const active = counts.pending + counts.running;
   const needs = counts.never + counts.reproduced + counts.inconclusive + counts.failed;
   const selectedRows = findings.filter((row) => selected.has(row.finding_id));
   const focused = findings.find((row) => row.finding_id === focusedId) ?? null;
@@ -212,16 +208,6 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
-          <GradientStat icon={<TargetIcon className="size-3.5" />} label="未复测" value={String(counts.never)} hint="尚无修复验证记录" tone="slate" />
-          <GradientStat icon={<RadioIcon className="size-3.5" />} label="正在复测" value={String(active)} hint={`排队 ${counts.pending} · 执行 ${counts.running}`} tone={active > 0 ? "blue" : "slate"} />
-          <GradientStat icon={<SparklesIcon className="size-3.5" />} label="复测后仍存在" value={String(counts.reproduced)} hint="继续修复，修复后再次复测" tone={counts.reproduced > 0 ? "rose" : "emerald"} />
-          <GradientStat icon={<TargetIcon className="size-3.5" />} label="无法确认" value={String(counts.inconclusive)} hint={`证据/环境不足；失败/中断 ${counts.failed}`} tone={counts.inconclusive > 0 ? "amber" : "slate"} />
-          <GradientStat icon={<ShieldCheckIcon className="size-3.5" />} label="已修复" value={String(counts.fixed)} hint="最新复测未复现" tone={counts.fixed > 0 ? "emerald" : "slate"} />
-        </div>
-      </div>
-
       <Card className="gap-0 py-0">
         <CardContent className="flex flex-wrap items-center gap-2 py-3">
           <div className="mr-1">

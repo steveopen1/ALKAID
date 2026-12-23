@@ -100,6 +100,8 @@ const OUTCOME_META: Record<RetestOutcome, { label: string; detail: string; badge
 type OutcomeFilter = "all" | "reproduced" | "fixed" | "inconclusive" | "never" | "active";
 const DETAIL_PAGE_SIZE = 12;
 
+type RetestStatusCounts = Record<"all" | "never" | "retested" | "active" | "fixed" | "reproduced" | "inconclusive", number>;
+
 function outcomeMeta(outcome: string) {
   return OUTCOME_META[outcome as RetestOutcome] ?? OUTCOME_META.failed;
 }
@@ -586,6 +588,7 @@ export default function RetestsPage() {
   const [search, setSearch] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [stats, setStats] = React.useState<FindingStats | null>(null);
+  const [statusCounts, setStatusCounts] = React.useState<RetestStatusCounts | null>(null);
 
   React.useEffect(() => {
     let disposed = false;
@@ -594,6 +597,38 @@ export default function RetestsPage() {
       disposed = true;
     };
   }, []);
+
+  // 状态下拉的数量只随风险/项目/搜索变化；不包含“复测状态”自身，
+  // 否则选了一个状态后其它状态的数量都会变成0。
+  React.useEffect(() => {
+    let disposed = false;
+    void api
+      .findingRetestOverview({
+        severity: severity === "all" ? undefined : severity,
+        task: task === "all" ? undefined : task,
+        query: query || undefined,
+        sort: "severity",
+      })
+      .then((d) => {
+        if (disposed) return;
+        const raw: Record<RetestOutcome, number> = { fixed: 0, reproduced: 0, inconclusive: 0, never: 0, pending: 0, running: 0, failed: 0 };
+        for (const row of d.findings ?? []) raw[row.outcome] += 1;
+        const total = (d.findings ?? []).length;
+        setStatusCounts({
+          all: total,
+          never: raw.never,
+          retested: total - raw.never,
+          active: raw.pending + raw.running,
+          fixed: raw.fixed,
+          reproduced: raw.reproduced,
+          inconclusive: raw.inconclusive,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+    };
+  }, [severity, task, query]);
 
   const filter = React.useMemo<Omit<FindingQuery, "page" | "pageSize">>(
     () => ({
@@ -686,17 +721,17 @@ export default function RetestsPage() {
           </SelectContent>
         </Select>
         <Select value={retestState} onValueChange={setRetestState}>
-          <SelectTrigger size="sm" className="w-36 shrink-0">
+          <SelectTrigger size="sm" className="w-48 shrink-0">
             <SelectValue placeholder="复测状态" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">全部复测状态</SelectItem>
-            <SelectItem value="never">未复测</SelectItem>
-            <SelectItem value="retested">已复测（任一）</SelectItem>
-            <SelectItem value="active">复测中</SelectItem>
-            <SelectItem value="fixed">已修复</SelectItem>
-            <SelectItem value="reproduced">复测后仍存在</SelectItem>
-            <SelectItem value="inconclusive">无法确认</SelectItem>
+            <SelectItem value="all">全部复测状态{statusCounts ? `（${statusCounts.all}）` : ""}</SelectItem>
+            <SelectItem value="never">未复测{statusCounts ? `（${statusCounts.never}）` : ""}</SelectItem>
+            <SelectItem value="retested">已复测{statusCounts ? `（${statusCounts.retested}）` : ""}</SelectItem>
+            <SelectItem value="active">复测中{statusCounts ? `（${statusCounts.active}）` : ""}</SelectItem>
+            <SelectItem value="fixed">已修复{statusCounts ? `（${statusCounts.fixed}）` : ""}</SelectItem>
+            <SelectItem value="reproduced">复测后仍存在{statusCounts ? `（${statusCounts.reproduced}）` : ""}</SelectItem>
+            <SelectItem value="inconclusive">无法确认{statusCounts ? `（${statusCounts.inconclusive}）` : ""}</SelectItem>
           </SelectContent>
         </Select>
         {hasFilters ? (
