@@ -80,7 +80,9 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   const [selected, setSelected] = React.useState<Set<number>>(() => new Set());
   const [focusedId, setFocusedId] = React.useState<number | null>(null);
   const [openTask, setOpenTask] = React.useState<number | null>(null);
-  const openTaskRef = React.useRef<number | null>(null);
+  // undefined = 尚未初始化（首次加载自动展开首个项目）；
+  // null = 用户已手动收起全部项目，后续轮询保持收起。
+  const openTaskRef = React.useRef<number | null | undefined>(undefined);
   const [batchBusy, setBatchBusy] = React.useState(false);
   const [refreshVersion, setRefreshVersion] = React.useState(0);
   const refresh = React.useCallback(() => setRefreshVersion((v) => v + 1), []);
@@ -90,7 +92,7 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
     setSelected(new Set());
     setFocusedId(null);
     setOpenTask(null);
-    openTaskRef.current = null;
+    openTaskRef.current = undefined;
   }, [filterKey]);
 
   React.useEffect(() => {
@@ -103,10 +105,13 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
         if (disposed) return;
         setData(d);
         setError("");
+        const prevOpen = openTaskRef.current;
         const nextOpen =
-          openTaskRef.current != null && d.by_task.some((t) => t.task_id === openTaskRef.current)
-            ? openTaskRef.current
-            : (d.by_task[0]?.task_id ?? null);
+          prevOpen === undefined
+            ? (d.by_task[0]?.task_id ?? null)
+            : prevOpen != null && d.by_task.some((t) => t.task_id === prevOpen)
+              ? prevOpen
+              : null;
         openTaskRef.current = nextOpen;
         setOpenTask(nextOpen);
         setFocusedId((cur) =>
@@ -176,6 +181,11 @@ export function RetestWorkbench({ filter }: { filter: Omit<FindingQuery, "page" 
   };
 
   const focusProject = (taskId: number) => {
+    if (openTaskRef.current === taskId) {
+      openTaskRef.current = null;
+      setOpenTask(null);
+      return;
+    }
     openTaskRef.current = taskId;
     setOpenTask(taskId);
     const first = findings.find((row) => row.task_id === taskId);
