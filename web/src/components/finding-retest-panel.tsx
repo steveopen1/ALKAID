@@ -9,7 +9,16 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { RotateCcwIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  ClockIcon,
+  FileSearchIcon,
+  ListChecksIcon,
+  RotateCcwIcon,
+} from "lucide-react";
 
 import { FindingRetestDialog } from "@/components/finding-retest-dialog";
 import { Markdown } from "@/components/markdown";
@@ -21,7 +30,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
+import { parseRetestEvidence, plainEvidenceHeading } from "@/lib/retest-evidence";
 import type { FindingRetest } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const statusLabels = {
   pending: "等待启动",
@@ -30,10 +41,50 @@ const statusLabels = {
   failed: "复测失败",
   stopped: "已停止",
 };
-const verdictLabels = { reproduced: "仍可复现", fixed: "已修复", inconclusive: "无法确认" };
-
 function active(r: FindingRetest) {
   return r.status === "pending" || r.status === "running";
+}
+
+function retestVerdict(item: FindingRetest) {
+  if (item.status === "completed" && item.verdict === "fixed") {
+    return { label: "已修复", note: "复测未复现", tone: "emerald", badge: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", accent: "border-l-emerald-500" };
+  }
+  if (item.status === "completed" && item.verdict === "reproduced") {
+    return { label: "仍可复现", note: "漏洞仍存在 · 尚未修复", tone: "rose", badge: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400", accent: "border-l-rose-500" };
+  }
+  if (item.status === "completed" && item.verdict === "inconclusive") {
+    return { label: "无法确认", note: "证据或环境不足，不能判定已修复", tone: "amber", badge: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400", accent: "border-l-amber-500" };
+  }
+  if (item.status === "completed") {
+    return { label: "无明确结论", note: "已完成但未保存结论", tone: "amber", badge: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400", accent: "border-l-amber-500" };
+  }
+  if (active(item)) {
+    return { label: statusLabels[item.status], note: "正在核对当前状态", tone: "blue", badge: "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400", accent: "border-l-blue-500" };
+  }
+  return { label: statusLabels[item.status], note: "未取得有效结论，可重新发起", tone: "slate", badge: "border-slate-500/30 bg-slate-500/10 text-muted-foreground", accent: "border-l-slate-400" };
+}
+
+function VerdictIcon({ tone }: { tone: string }) {
+  if (tone === "emerald") return <CircleCheckIcon className="size-3.5 shrink-0" aria-hidden="true" />;
+  if (tone === "rose" || tone === "slate") return <CircleXIcon className="size-3.5 shrink-0" aria-hidden="true" />;
+  if (tone === "blue") return <ClockIcon className="size-3.5 shrink-0" aria-hidden="true" />;
+  return <CircleAlertIcon className="size-3.5 shrink-0" aria-hidden="true" />;
+}
+
+function VerdictBadge({ item }: { item: FindingRetest }) {
+  const info = retestVerdict(item);
+  return (
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium", info.badge)}>
+      <VerdictIcon tone={info.tone} />
+      {info.label}
+    </span>
+  );
+}
+
+function fmtRetestTime(value?: string | null) {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString("zh-CN", { hour12: false });
 }
 
 export function FindingRetestPanel({
@@ -50,6 +101,7 @@ export function FindingRetestPanel({
   const [items, setItems] = React.useState<FindingRetest[] | null>(null);
   const [error, setError] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState<Record<number, boolean>>({});
   const requestSeq = React.useRef(0);
   const previousItems = React.useRef<FindingRetest[]>([]);
 
@@ -152,50 +204,147 @@ export function FindingRetestPanel({
             </EmptyHeader>
           </Empty>
         ) : null}
-        {!error && items
-          ? items.map((item) => (
-              <div key={item.id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant={item.status === "completed" && item.verdict === "reproduced" ? "destructive" : "secondary"}
-                  >
-                    {item.status === "completed" && item.verdict
-                      ? verdictLabels[item.verdict]
-                      : statusLabels[item.status]}
-                  </Badge>
-                  <span className="text-muted-foreground text-xs">
-                    #{item.id} · {new Date(item.created_at).toLocaleString("zh-CN")}
-                  </span>
-                  {item.conversation_id != null ? (
-                    <Button asChild variant="ghost" size="sm" className="ml-auto">
-                      <Link href={`/chat?c=${item.conversation_id}`}>查看会话</Link>
-                    </Button>
-                  ) : (
-                    <span className="text-muted-foreground text-xs">会话已删除</span>
-                  )}
-                </div>
-                {item.status === "completed" && item.summary ? (
-                  <p className="whitespace-pre-wrap break-words text-sm">{item.summary}</p>
-                ) : null}
-                {item.error ? (
-                  <p className="whitespace-pre-wrap break-words text-destructive text-sm">{item.error}</p>
-                ) : null}
-                {item.notes ? (
-                  <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
-                    补充说明：{item.notes}
-                  </p>
-                ) : null}
-                {item.status === "completed" && item.evidence ? (
-                  <details className="min-w-0">
-                    <summary className="cursor-pointer text-sm">复测证据</summary>
-                    <div className="mt-3 overflow-x-auto">
-                      <Markdown text={item.evidence} />
-                    </div>
-                  </details>
-                ) : null}
+        {!error && items ? (
+          <div className="space-y-3">
+            {items.length > 0 ? (
+              <div className="text-[11px] text-muted-foreground">
+                共 {items.length} 次复测 · 最新一次默认展开；历史记录点击标题展开
               </div>
-            ))
-          : null}
+            ) : null}
+            {items.map((item, index) => {
+              const isLatest = index === 0;
+              const expanded = !(collapsed[item.id] ?? !isLatest);
+              const info = retestVerdict(item);
+              const doc = expanded && item.status === "completed" && item.evidence ? parseRetestEvidence(item.evidence) : null;
+              const hasStructured = !!doc && !!(doc.intro || doc.sections.length);
+              return (
+                <div
+                  key={item.id}
+                  className={cn("min-w-0 overflow-hidden rounded-lg border bg-card", isLatest && "border-primary/30")}
+                >
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
+                      onClick={() =>
+                        setCollapsed((prev) => ({
+                          ...prev,
+                          [item.id]: expanded,
+                        }))
+                      }
+                      aria-expanded={expanded}
+                    >
+                      <ChevronDownIcon className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !expanded && "-rotate-90")} />
+                      <span className="text-sm font-medium">第 {items.length - index} 次复测</span>
+                      {isLatest ? (
+                        <span className="rounded bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">最新</span>
+                      ) : null}
+                      <VerdictBadge item={item} />
+                      <span className="text-muted-foreground text-xs">{fmtRetestTime(item.finished_at ?? item.created_at)}</span>
+                    </button>
+                    {item.conversation_id != null ? (
+                      <Button asChild variant="ghost" size="sm">
+                        <Link href={`/chat?c=${item.conversation_id}`}>查看会话</Link>
+                      </Button>
+                    ) : (
+                      <span className="text-muted-foreground text-xs">会话已删除</span>
+                    )}
+                  </div>
+
+                  {expanded ? (
+                    <div className="min-w-0 space-y-3 border-t px-3 py-3">
+                      {item.status === "completed" && item.summary ? (
+                        <div className={cn("rounded-md border border-l-2 bg-muted/20 px-3 py-2.5", info.accent)}>
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                            <ListChecksIcon className="size-3.5" aria-hidden="true" />
+                            本次复测摘要
+                            <span className="ml-auto font-normal text-muted-foreground">{info.note}</span>
+                          </div>
+                          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{item.summary}</p>
+                        </div>
+                      ) : null}
+                      {item.status !== "completed" && !item.error ? (
+                        <p className="text-sm text-muted-foreground">{info.note}</p>
+                      ) : null}
+                      {item.error ? (
+                        <p className="whitespace-pre-wrap break-words text-destructive text-sm">{item.error}</p>
+                      ) : null}
+                      {item.notes ? (
+                        <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
+                          补充说明：{item.notes}
+                        </p>
+                      ) : null}
+
+                      {item.status === "completed" && item.evidence ? (
+                        hasStructured && doc ? (
+                          <div className="min-w-0 space-y-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex items-center gap-1.5 text-sm font-medium">
+                                <FileSearchIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                                复测证据与步骤
+                              </div>
+                              <span className="text-muted-foreground text-[11px]">按证据原文分节；步骤与代码块保留</span>
+                            </div>
+                            {doc.title ? (
+                              <div className="text-muted-foreground text-xs font-medium">{plainEvidenceHeading(doc.title)}</div>
+                            ) : null}
+                            {doc.intro ? (
+                              <div className="min-w-0 overflow-x-auto rounded-md border bg-muted/20 px-3 py-2">
+                                <Markdown text={doc.intro} />
+                              </div>
+                            ) : null}
+                            {doc.sections.map((section, si) => (
+                              <section key={`${item.id}-${si}`} className="min-w-0 overflow-hidden rounded-md border bg-background/40">
+                                {section.title ? (
+                                  <div className="flex items-center gap-2 border-b bg-muted/30 px-3 py-2">
+                                    <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-primary/10 px-1 text-[11px] font-semibold tabular-nums text-link">
+                                      {String(si + 1).padStart(2, "0")}
+                                    </span>
+                                    <h4 className="min-w-0 flex-1 break-words text-sm font-semibold">
+                                      {plainEvidenceHeading(section.title)}
+                                    </h4>
+                                  </div>
+                                ) : null}
+                                <div className="space-y-3 px-3 py-2.5">
+                                  {section.body ? (
+                                    <div className="min-w-0 overflow-x-auto">
+                                      <Markdown text={section.body} />
+                                    </div>
+                                  ) : null}
+                                  {section.steps.map((step, sti) => (
+                                    <div key={`${item.id}-${si}-${sti}`} className="min-w-0 rounded-md border bg-card/60 px-3 py-2">
+                                      <div className="flex items-start gap-2">
+                                        <span className="mt-0.5 inline-flex shrink-0 items-center rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-link">
+                                          步骤 {sti + 1}
+                                        </span>
+                                        <div className="min-w-0 flex-1 break-words text-sm font-medium">
+                                          {plainEvidenceHeading(step.title)}
+                                        </div>
+                                      </div>
+                                      {step.body ? (
+                                        <div className="mt-2 min-w-0 overflow-x-auto border-t pt-2">
+                                          <Markdown text={step.body} />
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ))}
+                                </div>
+                              </section>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="min-w-0 overflow-x-auto rounded-md border bg-muted/15 px-3 py-2">
+                            <Markdown text={item.evidence} />
+                          </div>
+                        )
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
       </CardContent>
       {open ? (
         <FindingRetestDialog
