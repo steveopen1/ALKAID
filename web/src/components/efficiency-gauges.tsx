@@ -8,8 +8,8 @@
  * 实现：纯 SVG + CSS transition，不引第三方图表库；角度 -120°..+120°（240° 扫角），
  * 数值变化时指针 600ms 缓动走过去，超过红区自动亮起红线光晕。
  *
- * 背光模仿汽车仪表：点火开关接通（组件挂载）后表盘已经亮起；熄火待机只表示发动机
- * 不运转，不再把整只表压暗。发动机实际运转时（lit=true）再加强色区高光与指针光晕。
+ * 背光模仿汽车仪表：任务跑起来（发动机运转，lit=true）时整组表盘全亮，色区和刻度
+ * 加实，数字和指针带柔和光晕；熄火待机时保持压暗，突出运转/待机的亮度对比。
  *
  * 主要导出：
  *   - EngineGauge：单只指针表（含刻度、色区、数字读数、红区提示）
@@ -58,7 +58,7 @@ export function EngineGauge({
   icon,
   format,
   className,
-  /** 发动机是否在运转：在常亮背光之上加强高光/光晕；熄火待机不熄灭背光。 */
+  /** 发动机是否在运转：运转时点亮整组仪表的背光、刻度、色区和指针光晕。 */
   lit = false,
   /** 自检序号：每次变化触发一次「扫针」（0→满量程→回落），模拟启动自检。 */
   igniteSeq = 0,
@@ -118,18 +118,17 @@ export function EngineGauge({
     <div className={cn("relative flex select-none flex-col items-center", className)}>
       <svg
         viewBox="0 0 200 132"
-        className="w-full max-w-[210px] transition-[filter] duration-500"
-        style={{
-          filter: lit
-            ? `drop-shadow(0 0 6px ${color}70) drop-shadow(0 0 20px ${color}33)`
-            : `drop-shadow(0 0 5px ${color}4d) drop-shadow(0 0 16px ${color}24)`,
-        }}
+        className={cn(
+          "w-full max-w-[210px] transition-[opacity,filter] duration-500",
+          lit ? "opacity-100" : "opacity-55",
+        )}
+        style={lit ? { filter: `drop-shadow(0 0 6px ${color}70) drop-shadow(0 0 20px ${color}33)` } : undefined}
       >
         <defs>
           <radialGradient id={bezelId} cx="50%" cy="62%" r="62%">
-            <stop offset="0%" stopColor={color} stopOpacity={lit ? 0.22 : 0.16} />
-            <stop offset="70%" stopColor={color} stopOpacity={lit ? 0.10 : 0.075} />
-            <stop offset="100%" stopColor={color} stopOpacity={lit ? 0.20 : 0.14} />
+            <stop offset="0%" stopColor={lit ? color : "currentColor"} stopOpacity={lit ? 0.22 : 0.06} />
+            <stop offset="70%" stopColor={lit ? color : "currentColor"} stopOpacity={lit ? 0.10 : 0.03} />
+            <stop offset="100%" stopColor={lit ? color : "currentColor"} stopOpacity={lit ? 0.20 : 0.09} />
           </radialGradient>
           <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="4" result="b" />
@@ -147,13 +146,13 @@ export function EngineGauge({
           r={R + 14}
           fill={`url(#${bezelId})`}
           stroke="currentColor"
-          strokeOpacity={lit ? 0.24 : 0.18}
+          strokeOpacity={lit ? 0.24 : 0.12}
         />
 
         {/* 三段色区 */}
-        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity={lit ? 0.86 : 0.72} strokeWidth={10} strokeLinecap="round" />
-        <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity={lit ? 0.82 : 0.68} strokeWidth={10} />
-        <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.95 : lit ? 0.68 : 0.55} strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity={lit ? 0.86 : 0.18} strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity={lit ? 0.82 : 0.2} strokeWidth={10} />
+        <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.95 : lit ? 0.68 : 0.16} strokeWidth={10} strokeLinecap="round" />
 
         {/* 刻度 */}
         {ticks.map((t) => (
@@ -164,7 +163,7 @@ export function EngineGauge({
             x2={t.p2.x}
             y2={t.p2.y}
             stroke="currentColor"
-            strokeOpacity={t.major ? (lit ? 0.95 : 0.84) : lit ? 0.62 : 0.5}
+            strokeOpacity={t.major ? (lit ? 0.95 : 0.55) : lit ? 0.62 : 0.25}
             strokeWidth={t.major ? 1.6 : 1}
           />
         ))}
@@ -197,7 +196,7 @@ export function EngineGauge({
         <div className="flex items-baseline gap-1">
           <span
             className="text-2xl font-semibold tabular-nums"
-            style={{ color, textShadow: `0 0 14px ${color}59` }}
+            style={{ color, textShadow: lit ? `0 0 14px ${color}59` : undefined }}
           >
             {format ? format(value) : Math.round(value)}
           </span>
