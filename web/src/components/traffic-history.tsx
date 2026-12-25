@@ -717,8 +717,8 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
       </div>
 
       {/* Advanced filters (issue #177): narrow 660k+ exchanges down to the one packet. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
-        <span className="pl-1 text-xs font-medium text-muted-foreground">高级筛选</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">高级筛选</span>
         <div className="relative w-56">
           <Input
             placeholder="响应内容（正文关键词，≥3字）"
