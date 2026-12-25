@@ -12,7 +12,7 @@ import * as React from "react";
 
 import { ChevronRightIcon, MessageSquareIcon } from "lucide-react";
 
-import { GlowPanel, GradientStat } from "@/components/biz-viz";
+import { GradientStat } from "@/components/biz-viz";
 import { EngineerAvatar } from "@/components/engineer-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -164,7 +164,7 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <GlowPanel tone={running ? "emerald" : "blue"} className="shrink-0 p-2.5">
+      <div className="shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 items-center gap-2">
             <span
@@ -209,7 +209,7 @@ export function WorkbenchTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?
             />
           </div>
         </div>
-      </GlowPanel>
+      </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
         {/* 路径画布 */}

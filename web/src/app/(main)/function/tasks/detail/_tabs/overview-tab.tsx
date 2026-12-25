@@ -32,7 +32,7 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { GlowPanel, GradientStat, ProgressRing } from "@/components/biz-viz";
+import { GradientStat } from "@/components/biz-viz";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -261,51 +261,49 @@ export function OverviewTab({ taskId, onOpenTab }: { taskId: string; onOpenTab?:
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 任务脉搏：目标/覆盖用光环表达，意图与 Token 用渐变仪表格。
-          比纯数字横排更像「态势大屏」，也让第一眼先看到完成度而不是明细。 */}
-      <GlowPanel tone={task?.status === "running" ? "emerald" : "blue"}>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
-          <div className="flex items-center justify-center gap-5 sm:justify-start">
-            <ProgressRing
-              value={goalsPct}
-              label="目标达成"
-              sublabel={`${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`}
-              tone="emerald"
-            />
-            <ProgressRing
-              value={coverage?.enabled && coverage.pct != null ? coverage.pct * 100 : 0}
-              label="资产覆盖"
-              sublabel={
-                coverage?.enabled && coverage.denominator > 0
-                  ? `已测 ${coverage.tested}/${coverage.denominator}`
-                  : "未启用"
-              }
-              tone="blue"
-            />
-          </div>
-          <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <GradientStat
-              label="活跃意图"
-              value={open.length}
-              hint={`共 ${activeIntents.length} · 完成 ${doneIntents}`}
-              tone="violet"
-            />
-            <GradientStat
-              label="Token"
-              value={fmtTokens(tokenTotals.input + tokenTotals.output) || "—"}
-              hint={`${tokenTotals.calls} 次调用`}
-              tone="amber"
-            />
-            <GradientStat label="阻塞意图" value={blocked.length} hint="需要人工判断" tone="rose" />
-            <GradientStat
-              label="已完成意图"
-              value={doneIntents}
-              hint={`目标 ${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`}
-              tone="emerald"
-            />
-          </div>
-        </div>
-      </GlowPanel>
+      {/* 任务脉搏：统一成中性底面 + 语义小色点，不再用大块彩色渐变 + 光环抢注意力。 */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <GradientStat
+          label="目标达成"
+          value={`${goalsPct}%`}
+          hint={`${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`}
+          tone={goalsPct > 0 ? "emerald" : "slate"}
+        />
+        <GradientStat
+          label="资产覆盖"
+          value={coverage?.enabled && coverage.pct != null ? `${Math.round(coverage.pct * 100)}%` : "—"}
+          hint={
+            coverage?.enabled && coverage.denominator > 0
+              ? `已测 ${coverage.tested}/${coverage.denominator}`
+              : "未启用"
+          }
+          tone={coverage?.enabled && coverage.pct != null && coverage.pct > 0 ? "blue" : "slate"}
+        />
+        <GradientStat
+          label="活跃意图"
+          value={open.length}
+          hint={`共 ${activeIntents.length} · 完成 ${doneIntents}`}
+          tone="violet"
+        />
+        <GradientStat
+          label="阻塞意图"
+          value={blocked.length}
+          hint={blocked.length > 0 ? "需要人工判断" : "无阻塞"}
+          tone={blocked.length > 0 ? "rose" : "slate"}
+        />
+        <GradientStat
+          label="已完成意图"
+          value={doneIntents}
+          hint={`目标 ${task?.goals_met ?? 0}/${task?.goals_total ?? 0}`}
+          tone="emerald"
+        />
+        <GradientStat
+          label="Token"
+          value={fmtTokens(tokenTotals.input + tokenTotals.output) || "—"}
+          hint={`${tokenTotals.calls} 次调用`}
+          tone="amber"
+        />
+      </div>
 
       {/* 执行成员：谁在干活、最近做了什么。点开看该成员的工具调用与动态。 */}
       <WorkforceStrip taskId={taskId} taskStatus={task?.status} />

@@ -508,7 +508,7 @@ export function GlowPanel({
   );
 }
 
-/** GradientStat：带色调渐变底的小指标格，比纯边框卡片更有「仪表」感。 */
+/** 统计格：只用语义色做小标记，数值和底面保持中性，避免大块彩底造成视觉压力。 */
 export function GradientStat({
   label,
   value,
@@ -528,38 +528,25 @@ export function GradientStat({
   const color = VIZ_TONE[tone].fill;
   if (compact) {
     return (
-      <div
-        className="min-w-0 rounded-md border px-2 py-1.5"
-        style={{
-          background: `linear-gradient(135deg, ${color}18, transparent 70%)`,
-          borderColor: `${color}2e`,
-        }}
-      >
+      <div className="border-border/70 min-w-0 rounded-md border px-2.5 py-1.5">
         <div className="flex min-w-0 items-baseline justify-between gap-2">
-          <span className="text-muted-foreground truncate text-[10px]">{label}</span>
-          <span className="shrink-0 font-semibold text-sm tabular-nums" style={{ color }}>
-            {value}
+          <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 truncate text-[10px]">
+            {icon ?? <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
+            {label}
           </span>
+          <span className="shrink-0 font-semibold text-sm tabular-nums">{value}</span>
         </div>
         {hint ? <div className="text-muted-foreground/75 mt-0.5 truncate text-[9px]">{hint}</div> : null}
       </div>
     );
   }
   return (
-    <div
-      className="rounded-lg border px-3 py-2.5"
-      style={{
-        background: `linear-gradient(135deg, ${color}22, transparent 70%)`,
-        borderColor: `${color}33`,
-      }}
-    >
+    <div className="border-border/70 rounded-none border px-3 py-2.5">
       <div className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
-        {icon}
+        {icon ? <span style={{ color }}>{icon}</span> : <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
         <span className="truncate">{label}</span>
       </div>
-      <div className="mt-0.5 text-xl font-semibold tabular-nums" style={{ color }}>
-        {value}
-      </div>
+      <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
       {hint ? <div className="text-muted-foreground/80 mt-0.5 truncate text-[10px]">{hint}</div> : null}
     </div>
   );
