@@ -47,6 +47,7 @@ import {
   PlayIcon,
   PlusIcon,
   SaveIcon,
+  SearchIcon,
   SlidersHorizontalIcon,
   StarIcon,
   TablePropertiesIcon,
@@ -122,7 +123,6 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { SearchField } from "@/components/ui/search-field";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -941,14 +941,25 @@ export default function TasksPage() {
               {/* 「当前任务 / 已归档」统一放在工具条最左：与搜索、筛选同一条视觉带，
                   不再单独占一行悬在卡片之上。两个面板的位置保持一致。 */}
               <TaskScopeTabs />
-              <SearchField
-                value={query}
-                onChange={setQuery}
-                placeholder="搜索描述 / 目标 / ID"
-                ariaLabel="搜索任务"
-                shortcut="/"
-                className="w-full sm:max-w-xs"
-              />
+              <div className="relative w-full sm:max-w-xs">
+                <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+                <Input
+                  placeholder="搜索描述 / 目标 / ID"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="pl-8"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="清除搜索"
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
+                  >
+                    <XIcon className="size-4" />
+                  </button>
+                )}
+              </div>
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as TaskStatus | "all")}>
                 <SelectTrigger className="w-36">
                   <SelectValue placeholder="状态" />
@@ -2212,17 +2223,18 @@ function TaskArchivesPanel({ onChanged, scopeTabs }: { onChanged: () => void; sc
       <CardContent className="flex flex-col gap-4 px-0 pt-0">
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3 lg:px-6">
           {scopeTabs}
-          <SearchField
-            value={query}
-            onChange={(value) => {
-              setQuery(value);
-              setPage(1);
-            }}
-            placeholder="搜索任务名称 / 描述 / ID"
-            ariaLabel="搜索归档任务"
-            shortcut="/"
-            className="w-full sm:max-w-xs"
-          />
+          <div className="relative w-full sm:max-w-xs">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+              placeholder="搜索任务名称 / 描述 / ID"
+              className="pl-8"
+            />
+          </div>
           <Select
             value={stateFilter}
             onValueChange={(value) => {

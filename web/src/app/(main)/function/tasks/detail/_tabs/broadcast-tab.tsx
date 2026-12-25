@@ -25,6 +25,7 @@ import {
   type LucideIcon,
   PauseIcon,
   PlayIcon,
+  SearchIcon,
   TargetIcon,
 } from "lucide-react";
 
@@ -32,7 +33,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { SearchField } from "@/components/ui/search-field";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -744,14 +745,16 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         <>
           {/* 工具条 */}
           <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-            <SearchField
-              value={queryInput}
-              onChange={setQueryInput}
-              placeholder="搜索内容 / 来源 / 节点 id"
-              ariaLabel="搜索播报"
-              shortcut="/"
-              className="w-full sm:w-64"
-            />
+            <div className="relative w-full sm:w-64">
+              <SearchIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={queryInput}
+                onChange={(e) => setQueryInput(e.target.value)}
+                placeholder="搜索内容 / 来源 / 节点 id"
+                className="h-8 pl-8"
+                aria-label="搜索播报"
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-1">
               {FILTER_KINDS.map((kind) => {
                 const meta = KIND_META[kind];

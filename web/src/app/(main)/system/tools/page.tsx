@@ -11,7 +11,7 @@ import * as React from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { PageEmpty, PageError, PageSkeleton } from "@/components/page-state";
-import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, Trash2Icon, WrenchIcon } from "lucide-react";
+import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon, WrenchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { SearchField } from "@/components/ui/search-field";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -481,14 +480,15 @@ export default function ToolsPage() {
                 <TabsTrigger value="custom">自定义工具</TabsTrigger>
                 <TabsTrigger value="assets">外部工具</TabsTrigger>
               </TabsList>
-              <SearchField
-                placeholder="搜索工具名、描述、Agent…"
-                value={query}
-                onChange={setQuery}
-                ariaLabel="搜索工具"
-                shortcut="/"
-                className="w-64"
-              />
+              <div className="relative w-64">
+                <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+                <Input
+                  className="h-8 pl-8 text-sm"
+                  placeholder="搜索工具名、描述、Agent…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
             </>
           }
         />

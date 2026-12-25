@@ -24,9 +24,11 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   ArrowUpRightIcon,
   RadioIcon,
+  SearchIcon,
   ShieldCheckIcon,
   SparklesIcon,
   TargetIcon,
+  XIcon,
 } from "lucide-react";
 
 import { DistributionBar, GlowPanel, GradientStat, type VizTone } from "@/components/biz-viz";
@@ -34,8 +36,8 @@ import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -670,18 +672,37 @@ export default function RetestsPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            if (!value.trim()) setQuery("");
-          }}
-          onSubmit={() => setQuery(search.trim())}
-          placeholder="搜索漏洞名称、摘要或项目"
-          ariaLabel="搜索漏洞"
-          shortcut="/"
-          className="h-9 w-72 shrink-0"
-        />
+        <InputGroup className="h-9 w-72 shrink-0 rounded-md bg-background/70">
+          <InputGroupInput
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setQuery(search.trim());
+            }}
+            placeholder="搜索漏洞名称、摘要或项目"
+            aria-label="搜索漏洞"
+            className="text-sm"
+          />
+          <InputGroupAddon>
+            <SearchIcon aria-hidden="true" />
+          </InputGroupAddon>
+          {search ? (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="清除搜索"
+                title="清除搜索"
+                onClick={() => {
+                  setSearch("");
+                  setQuery("");
+                }}
+              >
+                <XIcon aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
         <ToggleGroup
           type="single"
           value={severity}

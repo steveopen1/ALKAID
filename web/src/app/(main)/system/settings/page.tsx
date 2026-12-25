@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { SearchField } from "@/components/ui/search-field";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -695,14 +694,16 @@ export default function SystemSettingsPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div>
         <PageHeader title="系统配置" description="全局运行时开关" />
-        <SearchField
-          value={settingQuery}
-          onChange={setSettingQuery}
-          placeholder="搜索设置，例如：截图、OPSEC、代理、流量"
-          ariaLabel="搜索系统设置"
-          shortcut="/"
-          className="mt-4 max-w-xl"
-        />
+        <div className="relative mt-4 max-w-xl">
+          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+          <Input
+            value={settingQuery}
+            onChange={(event) => setSettingQuery(event.target.value)}
+            placeholder="搜索设置，例如：截图、OPSEC、代理、流量"
+            className="pl-9"
+            aria-label="搜索系统设置"
+          />
+        </div>
       </div>
 
       {loaded ? (() => {
