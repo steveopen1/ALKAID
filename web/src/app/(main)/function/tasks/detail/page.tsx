@@ -655,7 +655,7 @@ function TaskDetailInner() {
 
   const completed = task.status === "done";
   const terminal = ["done", "failed", "timeout"].includes(task.status);
-  // 手动暂停是用户自己的操作，原因不言自明：收成标题旁的徽标即可，不必占一整行。
+  // 手动暂停是用户自己的操作，原因不言自明：不重复展示；右侧「已暂停」徽标与「恢复」按钮已经说明状态。
   // 代理异常/预算耗尽这类需要用户介入的，才保留独立一行（带重连进度、错误、测试按钮）。
   const simplePause = task.paused && task.pause_reason === "paused_by_user";
   const archiveLifecycleEligible = terminal || paused || task.status === "paused";
@@ -722,28 +722,15 @@ function TaskDetailInner() {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          {/* 标题 + 简单暂停原因放同一组：
-              之前标题是 flex-1，短标题右侧会空出一大片，而"暂停原因：你手动暂停了任务"
-              又在下面单独占一行 —— 一块空地 + 一行冗余。现在简单原因收成标题旁的
-              小徽标，把空白用起来，同时省掉一整行高度。
+          {/* 标题 + 目标摘要同一行；手动暂停不再额外显示原因，
+              任务头的「已暂停」与「恢复」按钮已经说明了状态。
               只有需要诊断的暂停（代理异常、重连、错误详情）才保留独立一行。 */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            {/* min-w-[5rem]：保证标题至少留 5rem，不会被旁边的徽标挤成「内.」。
-                徽标才是该让位的那个 —— 标题是这一行唯一的识别信息。 */}
+            {/* min-w-[5rem]：保证标题至少留 5rem，不会被旁边的摘要挤成「内.」。
+                摘要才是该让位的那个 —— 标题是这一行唯一的识别信息。 */}
             <h1 className="min-w-[5rem] truncate font-semibold text-sm" title={task.name || task.description}>
               {task.name || task.description}
             </h1>
-            {simplePause && (
-              // 极窄屏先藏起来：那里「已暂停」状态徽标已经说明问题，
-              // 且行内还要塞下 LLM 配置、归档、恢复按钮，硬挤会把标题压没。
-              <span
-                className="hidden shrink items-center gap-1 truncate rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-600 lg:inline-flex dark:text-amber-400"
-                title={`暂停原因：${pauseReasonLabel(task.pause_reason ?? "")}`}
-              >
-                <PauseIcon className="size-3 shrink-0" />
-                <span className="truncate">{pauseReasonLabel(task.pause_reason ?? "")}</span>
-              </span>
-            )}
             {/* 态势摘要并进标题行：已跑 / 目标 / 覆盖 / 定时。
                 原来这些信息占一整条带边框的横条，右侧还要塞当前意图；
                 标题右侧本来就是空的，并进来后少一行、也去掉重复的状态徽标。 */}
