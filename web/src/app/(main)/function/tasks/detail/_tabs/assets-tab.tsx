@@ -346,13 +346,13 @@ function AllAssetRow({ asset, onRemove }: { asset: Asset; onRemove: (asset: Asse
       <TableCell className="max-w-[22rem]">
         <AssetIdentity asset={asset} />
       </TableCell>
-      <TableCell className="max-w-[26rem] text-xs">
+      <TableCell className="max-w-[26rem] whitespace-normal text-xs">
         {facts.length === 0 ? (
           <span className="text-muted-foreground">—</span>
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {facts.map((fact) => (
-              <span key={`${fact.label}-${fact.value}`} className="whitespace-nowrap">
+              <span key={`${fact.label}-${fact.value}`} className="min-w-0 max-w-full [overflow-wrap:anywhere]">
                 <span className="text-muted-foreground">{fact.label} </span>
                 <span className="font-mono">{fact.value}</span>
               </span>
