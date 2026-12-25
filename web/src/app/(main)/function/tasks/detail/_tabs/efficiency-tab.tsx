@@ -87,7 +87,7 @@ function LiveStrip({ rows, receivedAt, now }: { rows: EffRunning[]; receivedAt: 
             key={r.id}
             className={cn(
               "rounded-lg border px-2.5 py-2 transition-colors",
-              stuck ? "border-amber-500/40 bg-amber-500/5" : "bg-card",
+              stuck && "border-amber-500/40 bg-amber-500/5",
             )}
           >
             <div className="flex items-baseline justify-between gap-2">

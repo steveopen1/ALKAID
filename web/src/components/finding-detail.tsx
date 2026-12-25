@@ -720,7 +720,7 @@ function EvidenceStrip({
         onChange={(e) => onFiles(e.target.files)}
       />
       {items.map((it) => (
-        <figure key={it.evidence.id} className="group relative w-40 overflow-hidden rounded-md border bg-card">
+        <figure key={it.evidence.id} className="group relative w-40 overflow-hidden rounded-md border">
           {/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-zoom thumbnail */}
           <img
             src={it.url}

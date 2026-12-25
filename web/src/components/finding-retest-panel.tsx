@@ -301,7 +301,7 @@ export function FindingRetestPanel({
               return (
                 <div
                   key={item.id}
-                  className={cn("min-w-0 overflow-hidden rounded-lg border bg-card", isLatest && "border-primary/30")}
+                  className={cn("min-w-0 overflow-hidden rounded-lg border", isLatest && "border-primary/30")}
                 >
                   <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                     <button
@@ -393,7 +393,7 @@ export function FindingRetestPanel({
                                     </div>
                                   ) : null}
                                   {section.steps.map((step, sti) => (
-                                    <div key={`${item.id}-${si}-${sti}`} className="min-w-0 rounded-md border bg-card/60 px-3 py-2">
+                                    <div key={`${item.id}-${si}-${sti}`} className="min-w-0 rounded-md border px-3 py-2">
                                       <div className="flex items-start gap-2">
                                         <span className="mt-0.5 inline-flex shrink-0 items-center rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-link">
                                           步骤 {sti + 1}
