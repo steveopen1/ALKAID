@@ -258,7 +258,7 @@ function BoardView({ data }: { data: PolicyView }) {
           <Empty text="无目标" />
         ) : (
           data.goals.map((g) => (
-            <div key={g.id} className="rounded-md border bg-card px-2.5 py-2 text-xs">
+            <div key={g.id} className="rounded-md border px-2.5 py-2 text-xs">
               <div className="mb-1 flex items-center gap-1.5">
                 <Badge variant={g.state === "met" ? "default" : "outline"} className="text-[10px]">
                   {g.state === "met" ? "已达成" : "未达成"}
@@ -282,7 +282,7 @@ function BoardView({ data }: { data: PolicyView }) {
           <Empty text="无约束" />
         ) : (
           data.constraints.map((c) => (
-            <div key={c.id} className="rounded-md border bg-card px-2.5 py-2 text-xs">
+            <div key={c.id} className="rounded-md border px-2.5 py-2 text-xs">
               <div className="mb-1">
                 <Badge variant="outline" className="text-[10px]">
                   {c.kind === "deny" ? "禁止" : "允许"}
@@ -301,7 +301,7 @@ function BoardView({ data }: { data: PolicyView }) {
         count={null}
         hint="可让步的调度偏好，优先级最低"
       >
-        <div className="rounded-md border bg-card px-2.5 py-2 text-xs">
+        <div className="rounded-md border px-2.5 py-2 text-xs">
           <div className="mb-1.5 font-medium">{data.policy.label}</div>
           <p className="mb-2 text-muted-foreground text-xs">{POLICY_HINT[data.policy.policy]}</p>
           <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
