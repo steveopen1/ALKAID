@@ -491,6 +491,22 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   background-color: transparent !important;
   border-color: transparent !important;
 }
+/* 带壳搜索框同理：外壳已经有边框和底色，内层 input 只负责输入。
+   否则那条「表单控件一律提亮」的 !important 会把内层刷成 7% 的蓝底，
+   配合 Input 自带的圆角，在圆角胶囊外壳里再画出一层小圆角矩形（框中框）。 */
+.dark[data-theme-preset="abyss"] [data-input-shell] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.dark[data-theme-preset="abyss"] [data-input-shell] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover,
+.dark[data-theme-preset="abyss"] [data-input-shell] textarea,
+.dark[data-theme-preset="abyss"] [data-input-shell] textarea:hover,
+.dark[data-theme-preset="abyss"] [data-slot="input-group"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.dark[data-theme-preset="abyss"] [data-slot="input-group"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover,
+.dark[data-theme-preset="abyss"] [data-slot="input-group"] textarea,
+.dark[data-theme-preset="abyss"] [data-slot="input-group"] textarea:hover,
+.dark[data-theme-preset="abyss"] [data-slot="combobox-chips"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.dark[data-theme-preset="abyss"] [data-slot="combobox-chips"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
 
 /* 主内容顶栏：吸顶时不能透出滚动内容，但色相必须与容器一致 */
 .dark[data-theme-preset="abyss"] header[data-slot="dashboard-header"],
