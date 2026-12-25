@@ -619,7 +619,7 @@ function AssetSearchBox({
             loading={loading}
             invalid={Boolean(error)}
             shortcut="/"
-            className="h-9 min-w-0 flex-1"
+            className="h-10 min-w-0 flex-1 rounded-xl"
         />
         {hasValue ? (
           <span role="status" aria-live="polite" className="shrink-0 text-muted-foreground text-xs tabular-nums">
@@ -1139,7 +1139,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
 
       {/* 工具行：搜索 + 生效中的筛选（每条都可单独移除） */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-56 flex-1">
+        <div className="w-full max-w-2xl">
           <AssetSearchBox
             value={query}
             onChange={setQuery}
