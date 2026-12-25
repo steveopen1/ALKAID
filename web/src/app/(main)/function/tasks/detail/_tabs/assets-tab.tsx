@@ -619,7 +619,6 @@ function AssetSearchBox({
           )}
         >
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-          {/* 全局 :focus-visible 的 outline 盖过了工具类；内联关掉，只保留容器的轻微 focus-within 变化。 */}
           <Input
             ref={inputRef}
             value={value}
@@ -628,7 +627,6 @@ function AssetSearchBox({
             aria-label="搜索测试资产"
             title="直接输入关键词即可；也支持 domain=example 这类高级语法"
             className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
-            style={{ outline: "none" }}
           />
           {loading ? <Spinner className="size-3.5 shrink-0" /> : null}
           {hasValue ? (

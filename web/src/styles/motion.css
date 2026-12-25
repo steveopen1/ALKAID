@@ -161,13 +161,19 @@ button:not(:disabled):active,
   transition: transform 60ms ease-out;
 }
 
-/* ═══ 应用：焦点可见 ═══
+/* ═══ 应用：焦点可见（兜底） ═══
    键盘导航时给一圈柔和外环（鼠标点击不触发 —— :focus-visible）。
-   这是无障碍要求，不做的话键盘用户完全看不到焦点在哪。 */
-:focus-visible {
-  outline: 2px solid rgba(129, 167, 255, 0.75);
-  outline-offset: 2px;
-  border-radius: 4px;
+   这是无障碍要求，不做的话键盘用户完全看不到焦点在哪。
+
+   必须在 @layer base 里：它是组件没有自定义焦点样式时的兜底，
+   压在 unlayered 层会盖过 Tailwind utilities 里的 outline-none / ring，
+   让所有组件自己的焦点环外面又多出一圈蓝色描边。 */
+@layer base {
+  :focus-visible {
+    outline: 2px solid rgba(129, 167, 255, 0.75);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 /* ═══ 应用：数字变化的"闪一下" ═══
