@@ -8,6 +8,9 @@
  * 实现：纯 SVG + CSS transition，不引第三方图表库；角度 -120°..+120°（240° 扫角），
  * 数值变化时指针 600ms 缓动走过去，超过红区自动亮起红线光晕。
  *
+ * 背光模仿汽车仪表：点火开关接通（组件挂载）后表盘已经亮起；熄火待机只表示发动机
+ * 不运转，不再把整只表压暗。发动机实际运转时（lit=true）再加强色区高光与指针光晕。
+ *
  * 主要导出：
  *   - EngineGauge：单只指针表（含刻度、色区、数字读数、红区提示）
  *   - IndicatorLights：仪表警告灯（ok / warn / bad 三态）
@@ -55,7 +58,7 @@ export function EngineGauge({
   icon,
   format,
   className,
-  /** 发动机是否在运转：点亮背光与刻度；熄火时整表变暗。 */
+  /** 发动机是否在运转：在常亮背光之上加强高光/光晕；熄火待机不熄灭背光。 */
   lit = false,
   /** 自检序号：每次变化触发一次「扫针」（0→满量程→回落），模拟启动自检。 */
   igniteSeq = 0,
@@ -76,6 +79,10 @@ export function EngineGauge({
   lit?: boolean;
   igniteSeq?: number;
 }) {
+  // 用 React 生成的合法 id：label 含空格/中文，直接拼进 SVG id 会让 url(#...) 失效。
+  const uid = React.useId().replace(/:/g, "");
+  const bezelId = `gauge-bezel-${uid}`;
+  const glowId = `gauge-glow-${uid}`;
   // 启动自检：指针先打到满量程，再缓动回真实值（真车仪表点火就是这个动作）。
   const [sweeping, setSweeping] = React.useState(true);
   React.useEffect(() => {
@@ -111,16 +118,20 @@ export function EngineGauge({
     <div className={cn("relative flex select-none flex-col items-center", className)}>
       <svg
         viewBox="0 0 200 132"
-        className={cn("w-full max-w-[210px] transition-opacity duration-500", lit ? "opacity-100" : "opacity-55")}
-        style={lit ? { filter: `drop-shadow(0 0 6px ${color}22)` } : undefined}
+        className="w-full max-w-[210px] transition-[filter] duration-500"
+        style={{
+          filter: lit
+            ? `drop-shadow(0 0 6px ${color}70) drop-shadow(0 0 20px ${color}33)`
+            : `drop-shadow(0 0 5px ${color}4d) drop-shadow(0 0 16px ${color}24)`,
+        }}
       >
         <defs>
-          <radialGradient id={`g-bezel-${label}`} cx="50%" cy="62%" r="62%">
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.06" />
-            <stop offset="70%" stopColor="currentColor" stopOpacity="0.03" />
-            <stop offset="100%" stopColor="currentColor" stopOpacity="0.09" />
+          <radialGradient id={bezelId} cx="50%" cy="62%" r="62%">
+            <stop offset="0%" stopColor={color} stopOpacity={lit ? 0.22 : 0.16} />
+            <stop offset="70%" stopColor={color} stopOpacity={lit ? 0.10 : 0.075} />
+            <stop offset="100%" stopColor={color} stopOpacity={lit ? 0.20 : 0.14} />
           </radialGradient>
-          <filter id={`g-glow-${label}`} x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="4" result="b" />
             <feMerge>
               <feMergeNode in="b" />
@@ -130,12 +141,19 @@ export function EngineGauge({
         </defs>
 
         {/* 表盘底 */}
-        <circle cx={CX} cy={CY} r={R + 14} fill={`url(#g-bezel-${label})`} stroke="currentColor" strokeOpacity="0.12" />
+        <circle
+          cx={CX}
+          cy={CY}
+          r={R + 14}
+          fill={`url(#${bezelId})`}
+          stroke="currentColor"
+          strokeOpacity={lit ? 0.24 : 0.18}
+        />
 
         {/* 三段色区 */}
-        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity={lit ? 0.55 : 0.18} strokeWidth={10} strokeLinecap="round" />
-        <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity={lit ? 0.55 : 0.2} strokeWidth={10} />
-        <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.85 : lit ? 0.45 : 0.16} strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, START_DEG, degOf(warnRatio))} fill="none" stroke="#3b82f6" strokeOpacity={lit ? 0.86 : 0.72} strokeWidth={10} strokeLinecap="round" />
+        <path d={arcPath(CX, CY, R, degOf(warnRatio), degOf(redRatio))} fill="none" stroke="#f59e0b" strokeOpacity={lit ? 0.82 : 0.68} strokeWidth={10} />
+        <path d={arcPath(CX, CY, R, degOf(redRatio), START_DEG + SWEEP_DEG)} fill="none" stroke="#f43f5e" strokeOpacity={value >= (redAt ?? max) ? 0.95 : lit ? 0.68 : 0.55} strokeWidth={10} strokeLinecap="round" />
 
         {/* 刻度 */}
         {ticks.map((t) => (
@@ -146,7 +164,7 @@ export function EngineGauge({
             x2={t.p2.x}
             y2={t.p2.y}
             stroke="currentColor"
-            strokeOpacity={t.major ? 0.55 : 0.25}
+            strokeOpacity={t.major ? (lit ? 0.95 : 0.84) : lit ? 0.62 : 0.5}
             strokeWidth={t.major ? 1.6 : 1}
           />
         ))}
@@ -167,7 +185,7 @@ export function EngineGauge({
             stroke={color}
             strokeWidth={3}
             strokeLinecap="round"
-            filter={tone === "rose" ? `url(#g-glow-${label})` : undefined}
+            filter={lit || tone === "rose" ? `url(#${glowId})` : undefined}
           />
         </g>
         <circle cx={CX} cy={CY} r={7} style={{ fill: "var(--card)" }} stroke={color} strokeWidth={2.5} />
@@ -177,7 +195,10 @@ export function EngineGauge({
       {/* 数字读数（贴表盘下沿） */}
       <div className="-mt-6 flex flex-col items-center">
         <div className="flex items-baseline gap-1">
-          <span className="text-2xl font-semibold tabular-nums" style={{ color }}>
+          <span
+            className="text-2xl font-semibold tabular-nums"
+            style={{ color, textShadow: `0 0 14px ${color}59` }}
+          >
             {format ? format(value) : Math.round(value)}
           </span>
           {unit ? <span className="text-muted-foreground text-[10px]">{unit}</span> : null}
