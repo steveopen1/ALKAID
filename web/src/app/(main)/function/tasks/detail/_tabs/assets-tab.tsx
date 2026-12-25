@@ -35,7 +35,6 @@ import {
   NetworkIcon,
   PlusIcon,
   RefreshCwIcon,
-  SearchIcon,
   ServerIcon,
   Trash2Icon,
   WaypointsIcon,
@@ -56,7 +55,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -607,47 +606,32 @@ function AssetSearchBox({
   error: string;
   resultText: string;
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
   const hasValue = value.trim() !== "";
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2">
-        <div
-          className={cn(
-            "flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-muted/60 pr-1.5 pl-3",
-            "transition-colors focus-within:border-border focus-within:bg-background",
-          )}
-        >
-          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-          <Input
-            ref={inputRef}
+        <SearchField
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={onChange}
             placeholder="搜索域名、IP、URL、标题…"
-            aria-label="搜索测试资产"
+            ariaLabel="搜索测试资产"
             title="直接输入关键词即可；也支持 domain=example 这类高级语法"
-            className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
-          />
-          {loading ? <Spinner className="size-3.5 shrink-0" /> : null}
-          {hasValue ? (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="shrink-0 rounded-full"
-              aria-label="清除搜索"
-              title="清除搜索"
-              onClick={() => {
-                onChange("");
-                inputRef.current?.focus();
-              }}
-            >
-              <XIcon />
-            </Button>
-          ) : null}
-        </div>
-        {hasValue ? <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{resultText}</span> : null}
+            loading={loading}
+            invalid={Boolean(error)}
+            shortcut="/"
+            className="h-9 min-w-0 flex-1"
+        />
+        {hasValue ? (
+          <span role="status" aria-live="polite" className="shrink-0 text-muted-foreground text-xs tabular-nums">
+            {resultText}
+          </span>
+        ) : null}
       </div>
-      {error ? <p className="pl-3 text-destructive text-xs [overflow-wrap:anywhere]">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="pl-3 text-destructive text-xs [overflow-wrap:anywhere]">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

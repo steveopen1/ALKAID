@@ -9,7 +9,7 @@
 
 import * as React from "react";
 
-import { CheckIcon, CopyIcon, Loader2Icon, RadioIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, Loader2Icon, RadioIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
@@ -32,6 +32,7 @@ import { WorkerBadge } from "@/components/worker-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -343,15 +344,14 @@ export default function LLMRecordsPage() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-sm flex-1">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="搜索 Session ID..."
-            value={session}
-            onChange={(e) => setSession(e.target.value)}
-            className="h-8 pl-8"
-          />
-        </div>
+        <SearchField
+          placeholder="搜索 Session ID..."
+          value={session}
+          onChange={setSession}
+          ariaLabel="搜索 Session ID"
+          shortcut="/"
+          className="max-w-sm flex-1"
+        />
         <Input placeholder="Model" className="h-8 w-48" value={model} onChange={(e) => setModel(e.target.value)} />
         <Select value={pickedTask} onValueChange={setPickedTask}>
           <SelectTrigger size="sm" className="w-56">

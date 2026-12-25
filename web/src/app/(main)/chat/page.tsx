@@ -65,6 +65,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
@@ -1801,27 +1802,15 @@ export default function ChatPage() {
               onChange={changeAgentFilter}
               disabled={bulkDeleting}
             />
-            <div className="relative">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={convQuery}
-                onChange={(e) => setConvQuery(e.target.value)}
-                placeholder="搜索对话标题"
-                aria-label="搜索对话"
-                className="h-8 pr-8 pl-8 text-xs"
-              />
-              {convQuery && (
-                <button
-                  type="button"
-                  onClick={() => setConvQuery("")}
-                  aria-label="清除搜索"
-                  title="清除搜索"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <XIcon className="size-3.5" />
-                </button>
-              )}
-            </div>
+            <SearchField
+              value={convQuery}
+              onChange={setConvQuery}
+              placeholder="搜索对话标题"
+              ariaLabel="搜索对话"
+              shortcut="/"
+              inputClassName="text-xs"
+              className="w-full"
+            />
             {convs.length > 0 &&
               (selectionMode ? (
                 <div className="flex items-center gap-2 px-1">

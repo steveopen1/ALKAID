@@ -8,7 +8,7 @@
 
 import * as React from "react";
 
-import { BarChart3Icon, Loader2Icon, SearchIcon, TerminalIcon } from "lucide-react";
+import { BarChart3Icon, Loader2Icon, TerminalIcon } from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { InlineCopy } from "@/components/copy-button";
 import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
@@ -164,15 +165,14 @@ export default function CommandsPage() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-sm flex-1">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="搜索工具 / 参数..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-8 pl-8"
-          />
-        </div>
+        <SearchField
+          placeholder="搜索工具 / 参数..."
+          value={query}
+          onChange={setQuery}
+          ariaLabel="搜索工具调用"
+          shortcut="/"
+          className="max-w-sm flex-1"
+        />
         <Input
           placeholder="任务 ID"
           className="h-8 w-28"
