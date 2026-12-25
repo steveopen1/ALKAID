@@ -426,7 +426,6 @@ export function EfficiencyTab({ taskId }: { taskId: string }) {
           <div className="relative overflow-hidden rounded-none border border-border bg-transparent p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
-                <span className="text-sm font-medium">发动机工况</span>
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
