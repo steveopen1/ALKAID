@@ -134,7 +134,7 @@ function LiveTrend({ points }: { points: { t: string; running: number; latency: 
         <CartesianGrid vertical={false} strokeDasharray="2 4" />
         <XAxis dataKey="t" tick={false} axisLine={false} tickLine={false} height={6} />
         <YAxis tick={false} axisLine={false} tickLine={false} width={22} allowDecimals={false} />
-        <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" />} />
+        {/* 运行状态已由顶部状态条和「正在执行」区展示；趋势图仅保留曲线，不弹悬浮标记。 */}
         <Area dataKey="running" type="stepAfter" stroke="var(--color-running)" strokeWidth={1.6} fill="url(#effTrendRun)" isAnimationActive={false} />
         <Area dataKey="latency" type="monotone" stroke="var(--color-latency)" strokeWidth={1.2} strokeDasharray="3 3" fill="transparent" isAnimationActive={false} />
       </AreaChart>
