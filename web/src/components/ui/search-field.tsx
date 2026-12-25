@@ -4,7 +4,7 @@
  * 用成熟的搜索框习惯代替各页面手搓的「input + 绝对定位放大镜」：
  *   - 左侧放大镜，右侧清除按钮 / 加载态 / 快捷键提示；
  *   - Esc 清空（已为空则失焦），Enter 可立即提交；
- *   - 空值时显示快捷键提示，按 `/` 可从页面任意非输入位置聚焦；
+ *   - 聚焦时显示快捷键提示，按 `/` 可从页面任意非输入位置聚焦；
  *   - type=search + enterKeyHint=search，可访问性与移动键盘都一致。
  */
 "use client";
@@ -48,6 +48,7 @@ export function SearchField({
   autoFocus?: boolean;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = React.useState(false);
   const hasValue = value.length > 0;
   const hotkey = typeof shortcut === "string" && shortcut.length === 1 ? shortcut : null;
 
@@ -79,7 +80,6 @@ export function SearchField({
     <InputGroup
       className={cn(
         "border-border/70 h-8 min-w-0 rounded-lg bg-background/40 shadow-none transition-colors dark:bg-input/20",
-        "has-[[data-slot=input-group-control]:focus-visible]:border-ring/60 has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/15",
         className,
       )}
       aria-busy={loading || undefined}
@@ -93,6 +93,8 @@ export function SearchField({
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -122,7 +124,7 @@ export function SearchField({
           <InputGroupButton size="icon-xs" aria-label="清除搜索" title="清除搜索（Esc）" onClick={clear}>
             <XIcon aria-hidden="true" />
           </InputGroupButton>
-        ) : hotkey ? (
+        ) : hotkey && !focused ? (
           <Kbd aria-hidden="true" className="text-[10px]">
             {hotkey}
           </Kbd>
