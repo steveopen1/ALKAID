@@ -47,7 +47,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
-import { NAV_ACTIVE_CLASS } from "@/lib/nav-active";
 import { cn } from "@/lib/utils";
 import { globalModules, moduleForPath } from "@/navigation/sidebar/global-nav";
 
@@ -255,7 +254,7 @@ export function TopNav({
               className={cn(
                 "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 text-[13px] transition-colors",
                 on
-                  ? NAV_ACTIVE_CLASS
+                  ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                   : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               )}
               aria-current={on ? "page" : undefined}
