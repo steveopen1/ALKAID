@@ -1144,7 +1144,10 @@ export default function TasksPage() {
                     >
                       目标进度
                     </TableHead>
-                    <TableHead className="text-center" title="独立漏洞：严重 / 高 / 中 / 低">
+                    <TableHead
+                      className={cn("text-center", !visibleColumns.findings && "hidden")}
+                      title="独立漏洞：严重 / 高 / 中 / 低"
+                    >
                       漏洞 <span className="text-muted-foreground font-normal">严/高/中/低</span>
                     </TableHead>
                     <TableHead
@@ -1507,7 +1510,10 @@ const TaskRow = React.memo(function TaskRow({
           {task.description}
         </Link>
       </TableCell>
-      <TableCell className="text-muted-foreground max-w-40 truncate" title={task.goal}>
+      <TableCell
+        className={cn("text-muted-foreground max-w-40 truncate", !visibleColumns.goal && "hidden")}
+        title={task.goal}
+      >
         {task.goal}
       </TableCell>
       <TableCell className={cn(!visibleColumns.status && "hidden")}>
