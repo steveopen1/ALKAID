@@ -16,6 +16,7 @@ import { BellRingIcon, ExternalLinkIcon, Maximize2Icon, PanelLeftCloseIcon, Pane
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { NAV_ACTIVE_CLASS } from "@/lib/nav-active";
 import { cn } from "@/lib/utils";
 import {
   type GlobalModule,
@@ -109,7 +110,7 @@ function LocalLinks({
                 "flex h-9 items-center gap-2.5 rounded-md text-sm transition-colors",
                 collapsed ? "justify-center px-0" : "px-2.5",
                 on
-                  ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground relative before:absolute before:left-0.5 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-ring before:shadow-[0_0_8px_rgba(129,167,255,0.65)]"
+                  ? NAV_ACTIVE_CLASS
                   : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               );
               const content = (
@@ -172,7 +173,7 @@ function LocalLinks({
                         className={cn(
                           "relative flex h-9 items-center justify-center rounded-md border transition-colors",
                           on
-                            ? "border-ring/30 bg-ring/[0.04] text-foreground relative before:absolute before:left-0.5 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-ring before:shadow-[0_0_8px_rgba(129,167,255,0.65)]"
+                            ? NAV_ACTIVE_CLASS
                             : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         )}
                       >
@@ -204,7 +205,7 @@ function LocalLinks({
                         className={cn(
                           "relative flex h-8 items-center gap-2 rounded-md border px-2 text-[13px] transition-colors",
                           on
-                            ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground relative before:absolute before:left-0.5 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-ring before:shadow-[0_0_8px_rgba(129,167,255,0.65)]"
+                            ? NAV_ACTIVE_CLASS
                             : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                         )}
                       >
@@ -352,7 +353,7 @@ export function ModuleRail({
                       className={cn(
                         "relative flex h-9 items-center gap-2.5 rounded-md border px-2.5 text-sm transition-colors",
                         on
-                          ? "border-ring/30 bg-ring/[0.04] font-medium text-foreground relative before:absolute before:left-0.5 before:top-1/2 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-ring before:shadow-[0_0_8px_rgba(129,167,255,0.65)]"
+                          ? NAV_ACTIVE_CLASS
                           : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       )}
                     >

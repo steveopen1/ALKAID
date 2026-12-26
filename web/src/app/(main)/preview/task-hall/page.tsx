@@ -8,7 +8,6 @@
  *   B 泳道看板：按状态分列，适合"排队多不多、卡在哪一列"；
  *   C 时间轴：每行一条泳道，用刻度表达意图推进节奏；
  *   D 数据台账：极密表格 + 客户分组，适合"几十个任务一起管"；
- *   E 作战大屏：深色面板 + 实时流，适合投屏/值班。
  *
  * 数据是硬编码的样例（真实字段名与 Task DTO 对齐，便于后续接线）。
  */
@@ -30,7 +29,6 @@ import {
   LayersIcon,
   PauseIcon,
   PlayIcon,
-  RadarIcon,
   ShieldCheckIcon,
   TimerIcon,
   UsersIcon,
@@ -471,85 +469,6 @@ function SchemeD() {
   );
 }
 
-// ───────────────────────── 方案 E：作战大屏（深色）─────────────────────────
-
-function SchemeE() {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#070b14] p-4 text-slate-200 shadow-2xl">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <RadarIcon className="size-4 text-cyan-400" />
-          <span className="text-sm font-semibold tracking-wide">任务作战态势</span>
-          <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
-            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-            实时
-          </span>
-        </div>
-        <div className="flex gap-4 text-[10px] text-slate-400">
-          <span>引擎槽位 6/12</span>
-          <span>今日意图 412</span>
-          <span>漏洞 137</span>
-        </div>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-[1.15fr_1fr]">
-        <div className="space-y-1.5">
-          {SAMPLES.slice(0, 5).map((t) => {
-            const m = statusMeta[t.status];
-            return (
-              <div
-                key={t.id}
-                className="flex items-center gap-3 rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 transition-colors hover:border-cyan-400/30 hover:bg-cyan-400/[0.06]"
-              >
-                <span className={cn("h-8 w-0.5 rounded-full", m.bar)} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs text-slate-100">{t.name}</p>
-                  <p className="text-[10px] text-slate-500">
-                    {t.company} · {m.label} · {t.workers} worker
-                  </p>
-                </div>
-                <div className="w-24 shrink-0">
-                  <div className="h-1 overflow-hidden rounded-full bg-white/10">
-                    <div className={cn("h-full", m.bar)} style={{ width: `${t.progress}%` }} />
-                  </div>
-                </div>
-                <span className="w-9 shrink-0 text-right text-[11px] tabular-nums text-cyan-300">{t.progress}%</span>
-              </div>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { k: "严重", v: 11, c: "text-rose-400", b: "from-rose-500/20" },
-            { k: "高危", v: 33, c: "text-orange-400", b: "from-orange-500/20" },
-            { k: "中危", v: 47, c: "text-amber-300", b: "from-amber-500/20" },
-            { k: "低危", v: 46, c: "text-sky-300", b: "from-sky-500/20" },
-          ].map((x) => (
-            <div key={x.k} className={cn("rounded-lg border border-white/5 bg-gradient-to-br to-transparent p-3", x.b)}>
-              <p className="text-[10px] text-slate-400">{x.k}</p>
-              <p className={cn("text-xl font-semibold tabular-nums", x.c)}>{x.v}</p>
-            </div>
-          ))}
-          <div className="col-span-2 space-y-1 rounded-lg border border-white/5 bg-white/[0.03] p-3">
-            <p className="text-[10px] text-slate-400">最近事件</p>
-            {[
-              ["12s", "任务 32 · 意图已放行 4 条", "text-emerald-300"],
-              ["41s", "任务 31 · 新增高危漏洞：未授权 API", "text-orange-300"],
-              ["2m", "任务 33 · 排队中（等待槽位）", "text-amber-300"],
-            ].map(([t, msg, c]) => (
-              <p key={t} className="flex gap-2 text-[10px] text-slate-400">
-                <span className="w-7 shrink-0 tabular-nums text-slate-600">{t}</span>
-                <span className={cn("truncate", c)}>{msg}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ───────────────────────── 页面：方案切换 ─────────────────────────
-
 const SCHEMES = [
   {
     id: "now",
@@ -561,7 +480,6 @@ const SCHEMES = [
   { id: "B", title: "泳道看板", note: "按状态分列；排队积压与卡点一眼可见，适合每天开工先看", icon: <LayersIcon className="size-3.5" /> },
   { id: "C", title: "意图时间轴", note: "每行一条泳道，格子表达意图推进节奏；适合复盘节奏与停滞", icon: <ActivityIcon className="size-3.5" /> },
   { id: "D", title: "客户台账", note: "极密表格 + 客户分组；几十个任务同时管时的信息密度最优", icon: <CrosshairIcon className="size-3.5" /> },
-  { id: "E", title: "作战大屏", note: "深色面板 + 实时事件流；投屏/值班室场景，最不像上层", icon: <RadarIcon className="size-3.5" /> },
 ] as const;
 
 export default function TaskHallPreviewPage() {
@@ -576,7 +494,7 @@ export default function TaskHallPreviewPage() {
             任务大厅 · 改版方案预览
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            五种信息结构（不是换色）：当前 {meta.id} · {meta.title} — {meta.note}
+            四种信息结构（不是换色）：当前 {meta.id} · {meta.title} — {meta.note}
           </p>
         </div>
         <Tabs value={cur} onValueChange={setCur}>
@@ -619,7 +537,6 @@ export default function TaskHallPreviewPage() {
       {cur === "B" ? <SchemeB /> : null}
       {cur === "C" ? <SchemeC /> : null}
       {cur === "D" ? <SchemeD /> : null}
-      {cur === "E" ? <SchemeE /> : null}
 
       <div className="rounded-lg border border-dashed px-3 py-2 text-[11px] text-muted-foreground">
         说明：本页仅为选型预览（数据为样例，不接后端）。选定方案后我再把它接上真实数据、筛选与操作，并替换现有任务大厅。

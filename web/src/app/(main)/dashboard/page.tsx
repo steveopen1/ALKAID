@@ -13,7 +13,6 @@ import * as React from "react";
 import Link from "next/link";
 
 import {
-  MonitorPlayIcon,
   ActivityIcon,
   ArrowUpRightIcon,
   BugIcon,
@@ -607,12 +606,6 @@ export default function DashboardPage() {
         actions={
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             <SystemResourceStatus metrics={systemMetrics} />
-            <Button size="sm" variant="outline" asChild>
-              <Link href="/screen/">
-                <MonitorPlayIcon className="size-3.5" />
-                作战大屏
-              </Link>
-            </Button>
           </div>
         }
       />
