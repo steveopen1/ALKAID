@@ -29,17 +29,12 @@ value: abyss
    会盖掉 `.dark` 的暗色变量：卡片变白底黑字、侧栏文字变深灰。
    加上 :not(.dark) 后本块只作用于亮色，暗色由 globals 的 `.dark` 接管。
    Abyss 的暗色端覆盖则由后文 `.dark[data-theme-preset="abyss"]` 单独给。 */
+/* 亮色端配色参考 CyberStrikeAI 的浅色主题：
+   https://github.com/Sycun/CyberStrikeAI (web/frontend/src/styles/app.css)
+   品牌主色 #3266e3，文字 #192438 / #465269 / #737f93，
+   细描边 rgba(36,55,88,.10)，弱面 #f5f7fb / #f9fafe。
+   主画布仍保持纯白，不引入纸纹或环境光。 */
 :root:not(.dark)[data-theme-preset="abyss"] {
-  /* 亮色端配色 = 对参考亮色截图（docs/screenshots/02-settings-light.png, 1920×1080）
-     做像素采样的实测值：
-       外壳缝隙 #fefeff / 侧栏 #ffffff / 画布 #fdfeff（微蓝）/ 控件 #ffffff
-       内容区亮度 p5=248 p25=252 p50=254 p75=255 p95=255
-     即**几乎纯白**，只有极淡的蓝调（不是灰蓝）。
-
-     此前我把亮色侧栏做成冷灰蓝(#7f8794 那档视觉)、画布纯白 —— 与参考正好相反：
-     参考是"侧栏和画布都接近纯白，靠 1px 描边与极淡蓝底纹分层"。
-
-     语义色保持与默认一致（白底上要够深才可读）。 */
   --severity-critical: #e11d48;
   --severity-high: #dc2626;
   --severity-medium: #8b5a3c;
@@ -55,49 +50,46 @@ value: abyss
   --radius-3xl: 0px;
   --radius-4xl: 0px;
 
-  /* 画布：纯白。亮色模式不再用蓝灰底或蓝色点阵纸纹来模拟层次。 */
+  /* 画布维持纯白；参考色的轻冷底色只用于 secondary / muted 弱面。 */
   --background: #ffffff;
-  --foreground: #1b2026;
+  --foreground: #192438;
 
-  /* 卡片/弹层：纯白 —— 从几乎白的画布上靠 1px 描边与极轻阴影浮起 */
   --card: #ffffff;
-  --card-foreground: #1b2026;
+  --card-foreground: #192438;
   --popover: #ffffff;
-  --popover-foreground: #1b2026;
+  --popover-foreground: #192438;
 
-  /* 主按钮：亮色同样是**中性浅灰底 + 深字**（与暗色口径一致，参考全站按钮皆中性色） */
-  --primary: #e8eaee;
-  --primary-foreground: #15181d;
+  /* 品牌蓝：来自 CyberStrikeAI light primary。 */
+  --primary: #3266e3;
+  --primary-foreground: #ffffff;
 
-  --secondary: #f4f6f9;
-  --secondary-foreground: #24292f;
-  --muted: #f4f6f9;
-  --muted-foreground: #5f6773;
-  --accent: #eef4fb;
-  --accent-foreground: #1f3d5c;
+  --secondary: #f9fafe;
+  --secondary-foreground: #465269;
+  --muted: #f5f7fb;
+  --muted-foreground: #737f93;
+  --accent: #edf2ff;
+  --accent-foreground: #2049ae;
   --destructive: #c4342b;
 
-  /* 描边：亮色靠它分层，取略深的冷灰（参考的行分隔线清晰但不重） */
-  --border: #e3e8ef;
-  --input: #e8ecf2;
-  --ring: #8b93a1;
+  --border: rgba(36, 55, 88, 0.1);
+  --input: rgba(36, 55, 88, 0.12);
+  --ring: #3266e3;
+  --link: #3266e3;
 
-  /* 图表：参考折线为 #5a89c3 系 */
-  --chart-1: #5a89c3;
-  --chart-2: #7ba3d4;
-  --chart-3: #3b6498;
-  --chart-4: #9db9dd;
+  --chart-1: #3266e3;
+  --chart-2: #5a82e8;
+  --chart-3: #2049ae;
+  --chart-4: #9fb8f5;
   --chart-5: #c2724a;
 
-  /* 侧栏：实测 #ffffff —— 与画布几乎同色，靠右缘 1px 描边分开 */
   --sidebar: #ffffff;
-  --sidebar-foreground: #1b2026;
-  --sidebar-primary: #5ca6ff;
+  --sidebar-foreground: #192438;
+  --sidebar-primary: #3266e3;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5fa;
-  --sidebar-accent-foreground: #1f3d5c;
-  --sidebar-border: #e3e8ef;
-  --sidebar-ring: #8b93a1;
+  --sidebar-accent: #edf2ff;
+  --sidebar-accent-foreground: #2049ae;
+  --sidebar-border: rgba(36, 55, 88, 0.1);
+  --sidebar-ring: #3266e3;
 
   --shadow-2xs: 0 1px 2px 0 hsl(220 20% 40% / 0.04);
   --shadow-xs: 0 1px 2px 0 hsl(220 20% 40% / 0.05);
