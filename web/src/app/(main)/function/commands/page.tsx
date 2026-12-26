@@ -12,13 +12,12 @@ import { BarChart3Icon, Loader2Icon, SearchIcon, TerminalIcon } from "lucide-rea
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
 import { PageHeader } from "@/components/page-header";
-import { RankBars, type VizTone } from "@/components/biz-viz";
 import { RefreshingBar } from "@/components/loading-indicator";
 import { TablePagination } from "@/components/table-pagination";
 import { Badge } from "@/components/ui/badge";
 import { WorkerBadge } from "@/components/worker-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -150,7 +149,7 @@ export default function CommandsPage() {
   const statsMax = stats.reduce((n, s) => Math.max(n, s.total), 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         icon={<TerminalIcon />}
         title={
@@ -186,61 +185,8 @@ export default function CommandsPage() {
         <ColumnPicker columns={CMD_COLUMNS} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
       </div>
 
-      {/* 工具执行画像：调用量 Top + 错误率。
-          数据来自已有 commandStats（按工具聚合，与列表同筛选口径）。
-          表格回答「每次调了什么」，这两块回答「主要在用什么工具、哪些不稳定」
-          —— 后者是判断工具链是否健康、是否需要换实现的直接依据。 */}
-      {stats.length > 0 && (
-        <div className="grid shrink-0 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <Card className="py-3">
-            <CardContent className="px-4">
-              <RankBars
-                rows={stats.map((st) => ({
-                  label: st.tool,
-                  value: st.total,
-                  // 错误率 > 10% 的工具标红：这类是「不稳定」而不是「用得少」。
-                  tone: (st.errors / Math.max(1, st.total) > 0.1 ? "red" : "blue") as VizTone,
-                }))}
-                title="调用量 Top 8"
-                limit={8}
-                valueSuffix=" 次"
-                // 下钻：点工具 → 列表按该工具过滤（搜索框同步），从「谁最多」直接到「具体哪几次」。
-                onSelect={(label) => {
-                  setQuery(label);
-                  setPage(0);
-                }}
-              />
-            </CardContent>
-          </Card>
-          <Card className="py-3">
-            <CardContent className="px-4">
-              <RankBars
-                rows={stats
-                  .filter((st) => st.errors > 0)
-                  .map((st) => ({
-                    label: st.tool,
-                    value: Math.round((st.errors / Math.max(1, st.total)) * 100),
-                    tone: "red" as VizTone,
-                  }))}
-                title="错误率 Top 6（%）"
-                limit={6}
-                valueSuffix="%"
-                onSelect={(label) => {
-                  setQuery(label);
-                  setPage(0);
-                }}
-              />
-              <p className="text-muted-foreground mt-2 text-[10px]">
-                总计 {statsTotal} 次调用，其中 {statsErrors} 次出错 （
-                {statsTotal > 0 ? Math.round((statsErrors / statsTotal) * 100) : 0}%）
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
       {/* History table */}
-      <div className="flex h-[calc(100vh-17rem)] min-h-0 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         <Card className="relative flex min-h-0 flex-1 flex-col overflow-hidden py-0">
           {/* 后台刷新指示：保留旧内容 + 顶部进度线，不闪成 Spinner。 */}
           <RefreshingBar active={loading && loaded} />
