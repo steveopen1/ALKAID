@@ -170,6 +170,8 @@ export function TrafficEvidenceViewer({
                 </div>
                 <HttpCodeBlock
                   raw={`${(side === "request" ? detail.binding.snapshot.req_head : detail.binding.snapshot.resp_head)?.trimEnd() ?? ""}\n\n${detail[side].content}`}
+                  className="mx-0 my-0 h-[50vh]"
+                  heightClass="max-h-none"
                 />
                 {detail[side].truncated && !detail[side].binary ? (
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => void more(side)}>
@@ -227,11 +229,11 @@ export function CapturedTrafficViewer({ id, onClose }: { id: string | null; onCl
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="min-w-0">
               <p className="mb-1 px-1 text-sm font-medium">请求 Request</p>
-              <HttpCodeBlock raw={detail.req} />
+              <HttpCodeBlock raw={detail.req} className="mx-0 my-0 h-[50vh]" heightClass="max-h-none" />
             </div>
             <div className="min-w-0">
               <p className="mb-1 px-1 text-sm font-medium">响应 Response</p>
-              <HttpCodeBlock raw={detail.resp} />
+              <HttpCodeBlock raw={detail.resp} className="mx-0 my-0 h-[50vh]" heightClass="max-h-none" />
             </div>
           </div>
         ) : (

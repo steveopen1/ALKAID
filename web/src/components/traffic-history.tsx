@@ -1243,7 +1243,11 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                         加载报文…
                       </div>
                     ) : (
-                      <HttpCodeBlock raw={raw} />
+                      <HttpCodeBlock
+                        raw={raw}
+                        className="mx-0 my-0 h-[50vh]"
+                        heightClass="max-h-none"
+                      />
                     )}
                   </div>
                 ))}
