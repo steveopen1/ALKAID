@@ -55,8 +55,8 @@ value: abyss
   --radius-3xl: 0px;
   --radius-4xl: 0px;
 
-  /* 画布：实测 #fdfeff（几乎白，带 1 点蓝） */
-  --background: #f4f7fb;
+  /* 画布：纯白。亮色模式不再用蓝灰底或蓝色点阵纸纹来模拟层次。 */
+  --background: #ffffff;
   --foreground: #1b2026;
 
   /* 卡片/弹层：纯白 —— 从几乎白的画布上靠 1px 描边与极轻阴影浮起 */
@@ -729,53 +729,15 @@ body.alkaid-resizing-sidebar [data-slot="sidebar-container"] {
   );
 }
 
-/* ═══════════ 亮色：玻璃 + 淡蓝点阵 ═══════════
-   参考亮色截图里能看到极淡的蓝色点阵（放大后是 8~10px 间距的小点），
-   以及侧栏/画布都接近纯白、靠 1px 描边分层。
-   暗色的"玻璃叠在外壳上"在这里同样成立：外壳 #fefeff 上叠 30% 白玻璃。 */
-
-/* 亮色背板：只放点阵，不铺色（底色由 html 承担） */
+/* ═══════════ 亮色：纯白画布 ═══════════
+   点阵、拓扑网格、光池、晕影属于深空暗色的氛围语言。
+   亮色模式全部关掉，画布、侧栏、卡片都回到真正的亮白；
+   层次只靠 1px 描边和留白，不靠纸纹或灰蓝底色。 */
 :root:not(.dark)[data-theme-preset="abyss"] .abyss-backdrop {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background-color: #f4f7fb;
+  display: none;
 }
-
-:root:not(.dark)[data-theme-preset="abyss"] .abyss-backdrop {
-  z-index: -1;
-}
-
-:root:not(.dark) .abyss-backdrop__layer {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle at 1px 1px, rgba(90, 137, 195, 0.085) 1px, transparent 0);
-  background-size: 26px 26px;
-  will-change: transform;
-  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform: translate3d(
-    calc(var(--abyss-px, 0) * 5px),
-    calc(var(--abyss-py, 0) * 5px),
-    0
-  );
-}
-
-/* 亮色：光池更淡（白底上强光会直接过曝） */
-:root:not(.dark) .abyss-backdrop__glow {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1100px 620px at 74% -12%, rgba(122, 163, 212, 0.10), transparent 62%),
-    radial-gradient(900px 560px at 6% 108%, rgba(150, 170, 200, 0.07), transparent 60%);
-  pointer-events: none;
-}
-
-/* 亮色外壳/玻璃：与暗色同构 —— html 铺外壳白，两块面板叠 30% 白玻璃 */
 :root:not(.dark)[data-theme-preset="abyss"] {
-  background-color: #f4f7fb;
+  background-color: #ffffff;
 }
 :root:not(.dark)[data-theme-preset="abyss"] [data-slot="sidebar-inner"] {
   background: rgba(255, 255, 255, 0.72);
