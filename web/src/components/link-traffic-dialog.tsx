@@ -74,7 +74,9 @@ export function LinkTrafficDialog({
         selected.finding_id,
         trafficIds.map((traffic_id) => ({ traffic_id })),
       );
-      toast.success(`已关联 ${trafficIds.length} 条流量到漏洞 #${selected.finding_id}`);
+      toast.success(
+        `已关联 ${trafficIds.length} 条流量到漏洞「${selected.name || vulnClassLabel(selected.vulnclass ?? "")}」`,
+      );
       onBound();
       onClose();
     } catch (e) {
@@ -126,7 +128,7 @@ export function LinkTrafficDialog({
             >
               <span className="flex min-w-0 flex-col gap-1">
                 <span>
-                  #{f.finding_id ?? f.id} · {f.name || vulnClassLabel(f.vulnclass ?? "")}
+                  {f.name || vulnClassLabel(f.vulnclass ?? "")}
                 </span>
                 <span className="line-clamp-2 text-xs text-muted-foreground">{f.summary}</span>
               </span>
@@ -151,7 +153,7 @@ export function LinkTrafficDialog({
           pageSizeOptions={[10, 20, 50]}
         />
         <p className="text-sm">
-          {selected ? `已选漏洞：#${selected.finding_id} ${selected.name || vulnClassLabel(selected.vulnclass ?? "")}` : "请选择一个漏洞"}
+          {selected ? `已选漏洞：${selected.name || vulnClassLabel(selected.vulnclass ?? "")}` : "请选择一个漏洞"}
         </p>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>

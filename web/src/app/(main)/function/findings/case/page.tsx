@@ -220,7 +220,7 @@ function CaseDetail() {
                   </p>
                   <p className="text-muted-foreground">
                     {e.reason}
-                    {e.finding_ids.length > 0 ? ` · #${e.finding_ids.join(" / #")}` : ""}
+                    {e.finding_ids.length > 0 ? ` · 涉及 ${e.finding_ids.length} 条上报` : ""}
                   </p>
                 </div>
               ))}

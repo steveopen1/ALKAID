@@ -96,7 +96,7 @@ export function FindingCaseMemberRow({
             className="truncate font-medium hover:underline"
             href={`/function/findings/detail?id=${id}${contextTask ? `&context_task=${contextTask}` : ""}`}
           >
-            #{id} {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
+            {cleanFindingTitle(f.name) || (f.vulnclass ? vulnClassLabel(f.vulnclass) : "未分类")}
           </Link>
           <VulnClassBadge vulnclass={f.vulnclass} />
         </div>
@@ -271,7 +271,7 @@ function FindingMergeSuggestionCard({
                 aria-label={`归并时包含上报 #${id}`}
               />
               <Link className="underline underline-offset-4" href={`/function/findings/detail/?id=${id}`}>
-                查看原报告 #{id}
+                查看原报告
               </Link>
             </span>
           ))}
