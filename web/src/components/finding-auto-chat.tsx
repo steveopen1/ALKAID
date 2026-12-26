@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api";
+import { formatConversationTitle } from "@/lib/conversation-title";
 import type { Activity, Conversation } from "@/lib/types";
 
 function mergeActivities(oldItems: Activity[], incoming: Activity[]) {
@@ -266,7 +267,7 @@ export function FindingAutoChat({
               )}
             </p>
             <p className="truncate text-muted-foreground text-xs">
-              漏洞 #{findingId} · {safeTitle}
+              {formatConversationTitle(`漏洞 #${findingId} · ${safeTitle}`)}
             </p>
           </div>
           <Button
@@ -296,7 +297,7 @@ export function FindingAutoChat({
                       onClick={() => selectHistory(item)}
                     >
                       <span className="flex items-center gap-2 whitespace-normal break-words text-sm leading-5">
-                        {item.title}
+                        {formatConversationTitle(item.title)}
                         {item.id === conversation?.id && <span className="shrink-0 text-link text-xs">当前</span>}
                       </span>
                       <span className="flex items-center gap-2 text-muted-foreground text-xs">
