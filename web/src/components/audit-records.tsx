@@ -10,19 +10,36 @@
 import * as React from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2Icon, RefreshCwIcon, SearchIcon } from "lucide-react";
+import {
+  FilterXIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  SearchIcon,
+  Settings2Icon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from "lucide-react";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
-import { DensityToggle, SavedViews, useTableDensity } from "@/components/table-views";
+import { SavedViews, useTableDensity } from "@/components/table-views";
 import { InlineCopy } from "@/components/copy-button";
-import { ColumnPicker, ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
+import { ResizableTh, useTableColumns, type TableColumn } from "@/components/table-columns";
 import { TablePagination } from "@/components/table-pagination";
 import { MiniTrend, RankBars, type VizTone } from "@/components/biz-viz";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
@@ -98,6 +115,8 @@ export function AuditRecords() {
   const [reloadTick, setReloadTick] = React.useState(0);
   const [dense, toggleDense, rowClass] = useTableDensity();
   const cols = useTableColumns("alkaid_audit_columns", AUDIT_COLUMNS);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const [displayOpen, setDisplayOpen] = React.useState(false);
 
   React.useEffect(() => {
     const t = setTimeout(() => setQApplied(q.trim()), 300);
@@ -157,6 +176,13 @@ export function AuditRecords() {
     setQ("");
     setQApplied("");
   }, []);
+  const panelFilterCount =
+    Number(category !== "all") + Number(action !== "all") + Number(result !== "all");
+  const clearPanelFilters = () => {
+    setCategory("all");
+    setAction("all");
+    setResult("all");
+  };
 
   // 空单元格：加载中 / 出错 / 无匹配，三种状态互斥。出错时不能显示
   // 「没有匹配的记录」——那会把故障说成空数据，用户以为本来就没日志。
@@ -194,42 +220,98 @@ export function AuditRecords() {
       <Card>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="w-36">
-                <SelectValue placeholder="分类" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部分类</SelectItem>
-                <SelectItem value="auth">登录认证</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={action} onValueChange={setAction}>
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="动作" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部动作</SelectItem>
-                {actionCatalog.map((a) => (
-                  <SelectItem key={a} value={a}>
-                    {ACTION_LABELS[a] ?? a}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={result} onValueChange={setResult}>
-              <SelectTrigger className="w-32">
-                <SelectValue placeholder="结果" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部结果</SelectItem>
-                <SelectItem value="success">成功</SelectItem>
-                <SelectItem value="fail">失败</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="relative min-w-48 flex-1">
-              <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索消息或 IP" className="pl-8" />
+            <div className="relative min-w-48 max-w-md flex-1">
+              <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="搜索消息或 IP"
+                aria-label="搜索审计日志"
+                className="h-8 pl-8"
+              />
             </div>
+
+            <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  aria-label={panelFilterCount > 0 ? `高级筛选，已启用 ${panelFilterCount} 项` : "高级筛选"}
+                >
+                  <SlidersHorizontalIcon className="size-3.5" />
+                  高级筛选
+                  {panelFilterCount > 0 ? (
+                    <span className="text-muted-foreground text-[10px] tabular-nums">{panelFilterCount}</span>
+                  ) : null}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[22rem] p-0">
+                <PopoverHeader className="border-b px-3 py-2">
+                  <PopoverTitle className="text-sm">高级筛选</PopoverTitle>
+                  <PopoverDescription className="text-[11px]">修改后自动生效，关闭不会清空条件。</PopoverDescription>
+                </PopoverHeader>
+                <div className="grid grid-cols-2 gap-3 px-3 py-3">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-muted-foreground text-[11px]">分类</span>
+                    <Select value={category} onValueChange={setCategory}>
+                      <SelectTrigger size="sm" className="w-full">
+                        <SelectValue placeholder="分类" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">全部分类</SelectItem>
+                        <SelectItem value="auth">登录认证</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-muted-foreground text-[11px]">结果</span>
+                    <Select value={result} onValueChange={setResult}>
+                      <SelectTrigger size="sm" className="w-full">
+                        <SelectValue placeholder="结果" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">全部结果</SelectItem>
+                        <SelectItem value="success">成功</SelectItem>
+                        <SelectItem value="fail">失败</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="col-span-2 flex flex-col gap-1.5">
+                    <span className="text-muted-foreground text-[11px]">动作</span>
+                    <Select value={action} onValueChange={setAction}>
+                      <SelectTrigger size="sm" className="w-full">
+                        <SelectValue placeholder="动作" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">全部动作</SelectItem>
+                        {actionCatalog.map((a) => (
+                          <SelectItem key={a} value={a}>
+                            {ACTION_LABELS[a] ?? a}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-t px-2 py-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={panelFilterCount === 0}
+                    onClick={clearPanelFilters}
+                  >
+                    <FilterXIcon className="size-3.5" />
+                    清除筛选
+                  </Button>
+                  <Button size="sm" className="h-7" onClick={() => setFiltersOpen(false)}>
+                    完成
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+
             <Button
               variant="outline"
               size="sm"
@@ -252,9 +334,97 @@ export function AuditRecords() {
                 setQApplied(v.q ?? "");
               }}
             />
-            <DensityToggle dense={dense} onToggle={toggleDense} />
-            <ColumnPicker columns={AUDIT_COLUMNS} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
+
+            <Popover open={displayOpen} onOpenChange={setDisplayOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8">
+                  <Settings2Icon className="size-3.5" />
+                  显示
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-64 p-0">
+                <div className="flex items-center justify-between border-b px-3 py-2">
+                  <span className="text-sm font-medium">显示设置</span>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[11px]"
+                    onClick={() => {
+                      cols.reset();
+                      if (dense) toggleDense();
+                    }}
+                  >
+                    恢复默认
+                  </button>
+                </div>
+                <div className="flex flex-col gap-3 px-3 py-3">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs">
+                    <Checkbox checked={dense} onCheckedChange={() => toggleDense()} />
+                    紧凑行距
+                  </label>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-muted-foreground text-xs">显示列</span>
+                      <span className="text-muted-foreground text-[11px] tabular-nums">
+                        {cols.visible.length}/{AUDIT_COLUMNS.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      {AUDIT_COLUMNS.map((c) => (
+                        <label
+                          key={c.key}
+                          className="hover:bg-muted/50 flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-xs"
+                        >
+                          <Checkbox
+                            checked={!cols.hidden.has(c.key)}
+                            onCheckedChange={() => cols.toggle(c.key)}
+                          />
+                          {c.label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex justify-end border-t px-3 py-2">
+                  <Button size="sm" className="h-7" onClick={() => setDisplayOpen(false)}>
+                    完成
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
+
+          {panelFilterCount > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-muted-foreground text-xs">筛选</span>
+              {category !== "all" ? (
+                <Badge variant="secondary" className="gap-1 font-normal">
+                  分类：{category === "auth" ? "登录认证" : category}
+                  <button type="button" aria-label="移除分类筛选" title="移除分类筛选" onClick={() => setCategory("all")}>
+                    <XIcon className="size-3" />
+                  </button>
+                </Badge>
+              ) : null}
+              {action !== "all" ? (
+                <Badge variant="secondary" className="gap-1 font-normal">
+                  动作：{ACTION_LABELS[action] ?? action}
+                  <button type="button" aria-label="移除动作筛选" title="移除动作筛选" onClick={() => setAction("all")}>
+                    <XIcon className="size-3" />
+                  </button>
+                </Badge>
+              ) : null}
+              {result !== "all" ? (
+                <Badge variant="secondary" className="gap-1 font-normal">
+                  结果：{result === "success" ? "成功" : "失败"}
+                  <button type="button" aria-label="移除结果筛选" title="移除结果筛选" onClick={() => setResult("all")}>
+                    <XIcon className="size-3" />
+                  </button>
+                </Badge>
+              ) : null}
+              <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={clearFilters}>
+                清除全部筛选
+              </Button>
+            </div>
+          ) : null}
 
           {error ? (
             <Alert variant="destructive">

@@ -9,7 +9,18 @@
 
 import * as React from "react";
 
-import { CheckIcon, CopyIcon, Loader2Icon, RadioIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CopyIcon,
+  FilterXIcon,
+  Loader2Icon,
+  RadioIcon,
+  SearchIcon,
+  Settings2Icon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { FilteredEmptyState } from "@/components/filtered-empty-state";
@@ -32,6 +43,14 @@ import { WorkerBadge } from "@/components/worker-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -118,6 +137,8 @@ export default function LLMRecordsPage() {
   } | null>(null);
   const [retentionBusy, setRetentionBusy] = React.useState(false);
   const [cleanupOpen, setCleanupOpen] = React.useState(false);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [cleaning, setCleaning] = React.useState(false);
 
   const loadRetention = React.useCallback(() => {
@@ -240,6 +261,13 @@ export default function LLMRecordsPage() {
     setModel("");
     setPickedTask("");
   }, []);
+  const activeFilterCount = Number(model.trim() !== "") + Number(pickedTask !== "");
+  const clearFacetFilters = () => {
+    setModel("");
+    setPickedTask("");
+  };
+  const settingsNeedsAttention =
+    !recEnabled || Boolean(retention && retention.retention_days === 0 && retention.size_bytes > 1024 * 1024 * 1024);
 
   // Load list.
   React.useEffect(() => {
@@ -329,7 +357,7 @@ export default function LLMRecordsPage() {
   }, [selected]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         icon={<RadioIcon />}
         title={
@@ -341,125 +369,254 @@ export default function LLMRecordsPage() {
         description="LLM 请求与响应的原始录制，用于排查模型行为与复盘。"
       />
 
-      {/* Toolbar */}
+      {/* Main toolbar: search is primary; model/task filters and recording/retention live in popovers. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-sm flex-1">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative min-w-56 max-w-md flex-1">
+          <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
             placeholder="搜索 Session ID..."
+            aria-label="搜索 Session ID"
             value={session}
             onChange={(e) => setSession(e.target.value)}
             className="h-8 pl-8"
           />
         </div>
-        <Input placeholder="Model" className="h-8 w-48" value={model} onChange={(e) => setModel(e.target.value)} />
-        <Select value={pickedTask} onValueChange={setPickedTask}>
-          <SelectTrigger size="sm" className="w-56">
-            <SelectValue placeholder="选择任务…" />
-          </SelectTrigger>
-          <SelectContent>
-            {tasks.length === 0 ? (
-              <SelectItem value="__none__" disabled>
-                暂无任务记录
-              </SelectItem>
-            ) : (
-              tasks.map((t, index) => (
-                <SelectItem key={t.task_id} value={t.task_id}>
-                  <span>任务 {index + 1}</span>
-                  <span className="ml-2 text-muted-foreground">（{t.count}）</span>
-                </SelectItem>
-              ))
-            )}
-          </SelectContent>
-        </Select>
-        <Button
-          variant="destructive"
-          size="sm"
-          className="h-8"
-          disabled={!pickedTask || deleting}
-          title={pickedTask ? undefined : "先在上方选择任务"}
-          onClick={() => setDeleteOpen(true)}
-        >
-          <Trash2Icon className="size-3.5" />
-          删除任务对话
-        </Button>
 
-        {/* Recording on/off — off means no LLM calls are recorded */}
-        <div className="flex items-center gap-2 rounded-md border px-2.5 py-1">
-          <Switch
-            id="llm-rec-toggle"
-            size="sm"
-            checked={recEnabled}
-            onCheckedChange={toggleRecording}
-            disabled={recBusy}
-          />
-          <label
-            htmlFor="llm-rec-toggle"
-            className={cn(
-              "cursor-pointer text-xs font-medium select-none",
-              recEnabled ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
-            {recEnabled ? "录制中" : "已关闭"}
-          </label>
-        </div>
-
-        {/* 保留策略：录制开着时表会一直涨（生产库实测单行 190KB、任务跑一天
-            涨 400–700MB），所以在这里能看到占用并调整保留天数。 */}
-        <div className="flex items-center gap-2 rounded-md border px-2.5 py-1">
-          <span className="text-muted-foreground text-xs">保留</span>
-          <Select
-            value={String(retention?.retention_days ?? 0)}
-            onValueChange={(v) => void changeRetention(Number(v))}
-            disabled={retentionBusy}
-          >
-            <SelectTrigger size="sm" className="h-6 w-[86px] text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">永久保留</SelectItem>
-              <SelectItem value="1">1 天</SelectItem>
-              <SelectItem value="3">3 天</SelectItem>
-              <SelectItem value="7">7 天</SelectItem>
-              <SelectItem value="14">14 天</SelectItem>
-              <SelectItem value="30">30 天</SelectItem>
-            </SelectContent>
-          </Select>
-          {retention ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {retention.count} 条 · {fmtBytes(retention.size_bytes)}
-            </span>
-          ) : null}
-          {/* 永久保留时提醒表会一直涨 —— 用户选了「永久」多半没意识到代价。
-              体积越大提示越醒目：llm_records 单行平均 190KB（存的是 LLM 调用的
-              请求响应原文），跑一天能涨 1GB+，不清就会一路涨到撑爆磁盘。 */}
-          {retention && retention.retention_days === 0 ? (
-            <span
-              className={cn(
-                "text-xs",
-                retention.size_bytes > 1024 * 1024 * 1024
-                  ? "font-medium text-amber-600 dark:text-amber-400"
-                  : "text-muted-foreground",
-              )}
-              title={
-                retention.size_bytes > 1024 * 1024 * 1024
-                  ? "录制记录已超过 1GB 且不会自动清理，建议设置保留天数并清理一次。"
-                  : "录制记录会一直累积，不会自动清理。任务跑一天可能增加数百 MB。"
-              }
+        <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              aria-label={activeFilterCount > 0 ? `筛选，已启用 ${activeFilterCount} 项` : "筛选"}
             >
-              {retention.size_bytes > 1024 * 1024 * 1024 ? "不会自动清理 · 建议设置保留天数" : "不会自动清理"}
-            </span>
-          ) : null}
-          {retention && retention.retention_days > 0 ? (
-            <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" onClick={() => setCleanupOpen(true)}>
-              立即清理
+              <SlidersHorizontalIcon className="size-3.5" />
+              筛选
+              {activeFilterCount > 0 ? (
+                <span className="text-muted-foreground text-[10px] tabular-nums">{activeFilterCount}</span>
+              ) : null}
             </Button>
-          ) : null}
-        </div>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[22rem] p-0">
+            <PopoverHeader className="border-b px-3 py-2">
+              <PopoverTitle className="text-sm">筛选</PopoverTitle>
+              <PopoverDescription className="text-[11px]">修改后自动生效，关闭不会清空条件。</PopoverDescription>
+            </PopoverHeader>
+            <div className="flex flex-col gap-3 px-3 py-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-muted-foreground text-[11px]">模型</span>
+                <Input
+                  placeholder="模型名，如 deepseek-v4.1-flash"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  className="h-8"
+                />
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-muted-foreground text-[11px]">任务</span>
+                <Select value={pickedTask || "__all__"} onValueChange={(value) => setPickedTask(value === "__all__" ? "" : value)}>
+                  <SelectTrigger size="sm" className="w-full">
+                    <SelectValue placeholder="全部任务" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">全部任务</SelectItem>
+                    {tasks.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        暂无任务记录
+                      </SelectItem>
+                    ) : (
+                      tasks.map((t, index) => (
+                        <SelectItem key={t.task_id} value={t.task_id}>
+                          <span>任务 {index + 1}</span>
+                          <span className="ml-2 text-muted-foreground">（{t.count}）</span>
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex items-center justify-between border-t px-2 py-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                disabled={activeFilterCount === 0}
+                onClick={clearFacetFilters}
+              >
+                <FilterXIcon className="size-3.5" />
+                清除筛选
+              </Button>
+              <Button size="sm" className="h-7" onClick={() => setFiltersOpen(false)}>
+                完成
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8"
+              aria-label={settingsNeedsAttention ? "设置，需要关注" : "设置"}
+              title={settingsNeedsAttention ? "录制已关闭或有存储风险" : "录制与保留设置"}
+            >
+              <Settings2Icon className="size-3.5" />
+              设置
+              {settingsNeedsAttention ? <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" /> : null}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[22rem] p-0">
+            <PopoverHeader className="border-b px-3 py-2">
+              <PopoverTitle className="text-sm">录制与保留</PopoverTitle>
+              <PopoverDescription className="text-[11px]">只影响新录制与过期记录的自动清理。</PopoverDescription>
+            </PopoverHeader>
+            <div className="flex flex-col gap-3 px-3 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="llm-rec-toggle" className="cursor-pointer">
+                  <span className="block text-xs font-medium">录制 LLM 调用</span>
+                  <span className="text-muted-foreground block text-[11px]">关闭后不再写入新记录</span>
+                </label>
+                <Switch
+                  id="llm-rec-toggle"
+                  size="sm"
+                  checked={recEnabled}
+                  onCheckedChange={toggleRecording}
+                  disabled={recBusy}
+                />
+              </div>
+
+              <div className="border-t pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-medium">保留策略</div>
+                    <div className="text-muted-foreground text-[11px]">超期记录自动清理</div>
+                  </div>
+                  <Select
+                    value={String(retention?.retention_days ?? 0)}
+                    onValueChange={(v) => void changeRetention(Number(v))}
+                    disabled={retentionBusy}
+                  >
+                    <SelectTrigger size="sm" className="h-7 w-[96px] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">永久保留</SelectItem>
+                      <SelectItem value="1">1 天</SelectItem>
+                      <SelectItem value="3">3 天</SelectItem>
+                      <SelectItem value="7">7 天</SelectItem>
+                      <SelectItem value="14">14 天</SelectItem>
+                      <SelectItem value="30">30 天</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {retention ? (
+                  <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                    <span className="tabular-nums">
+                      {retention.count} 条 · {fmtBytes(retention.size_bytes)}
+                    </span>
+                    {retention.retention_days === 0 ? (
+                      <span
+                        className={cn(
+                          retention.size_bytes > 1024 * 1024 * 1024
+                            ? "font-medium text-amber-600 dark:text-amber-400"
+                            : "text-muted-foreground",
+                        )}
+                        title={
+                          retention.size_bytes > 1024 * 1024 * 1024
+                            ? "录制记录已超过 1GB 且不会自动清理，建议设置保留天数并清理一次。"
+                            : "录制记录会一直累积，不会自动清理。任务跑一天可能增加数百 MB。"
+                        }
+                      >
+                        {retention.size_bytes > 1024 * 1024 * 1024
+                          ? "永久保留，记录会持续增长 · 建议设置保留天数"
+                          : "永久保留，不会自动清理"}
+                      </span>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-auto h-6 px-2 text-xs"
+                        onClick={() => {
+                          setSettingsOpen(false);
+                          setCleanupOpen(true);
+                        }}
+                      >
+                        立即清理
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="border-t pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-medium">删除任务对话</div>
+                    <div className="text-muted-foreground text-[11px]">先在「筛选」中选择任务</div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={!pickedTask || deleting}
+                    title={pickedTask ? undefined : "先在筛选里选择任务"}
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    <Trash2Icon className="size-3.5" />
+                    删除…
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end border-t px-3 py-2">
+              <Button size="sm" className="h-7" onClick={() => setSettingsOpen(false)}>
+                完成
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
 
+      {activeFilterCount > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-muted-foreground text-xs">筛选</span>
+          {model.trim() ? (
+            <Badge variant="secondary" className="max-w-64 gap-1 font-normal">
+              <span className="truncate" title={`模型：${model.trim()}`}>
+                模型：{model.trim()}
+              </span>
+              <button type="button" aria-label="移除模型筛选" title="移除模型筛选" onClick={() => setModel("")}>
+                <XIcon className="size-3" />
+              </button>
+            </Badge>
+          ) : null}
+          {pickedTask ? (
+            <Badge variant="secondary" className="gap-1 font-normal">
+              {taskDisplayLabel(pickedTask)}
+              <button
+                type="button"
+                aria-label="移除任务筛选"
+                title="移除任务筛选"
+                onClick={() => setPickedTask("")}
+              >
+                <XIcon className="size-3" />
+              </button>
+            </Badge>
+          ) : null}
+          <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={clearFilters}>
+            清除全部筛选
+          </Button>
+        </div>
+      ) : null}
+
       {/* History table + inline detail (Burp-style split) */}
-      <div className="flex h-[calc(100vh-13rem)] min-h-0 flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <Card className="relative flex min-h-0 flex-1 flex-col overflow-hidden py-0">
           {/* 切筛选条件时的后台刷新指示：内容保持可见（不闪成转圈占位），
               顶部一条进度线告诉用户「在更新」。 */}
