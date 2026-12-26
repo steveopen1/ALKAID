@@ -333,7 +333,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		s.toolAssetsSyncAll()                           // 已认领工具接入 agent 可调用集合 + 注册受管执行入口
 		domainReg := buildDomainReg(m.Assets())
 		wireTools(m.pg, domainReg) // 内置工具表：按 agent 过滤 + 覆盖描述/schema + 注入默认值
-		seedPrompts(m.pg)          // 内置 agent 默认提示词正文播种进 agent_prompts(仅空时)
+		agent.RemoteToolRoute = s.remoteToolRoute
+		seedPrompts(m.pg) // 内置 agent 默认提示词正文播种进 agent_prompts(仅空时)
 		// 去标识化：把历史提示词里残留的产品名换成中性表述。
 		// 放在 seedPrompts 之后（新库播种的是已去标识的代码默认，无需再改），
 		// 且只做等价替换、不重置默认 —— 用户对提示词的其它编辑必须保留。
@@ -958,6 +959,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/update/apply", s.updateApply)
 	mux.HandleFunc("POST /api/update/rollback", s.updateRollback)
 	mux.HandleFunc("GET /api/update/stream", s.updateStream)
+
+	mux.HandleFunc("GET /api/execution-nodes", s.listExecutionNodes)
+	mux.HandleFunc("POST /api/execution-nodes/enrollments", s.createExecutionNodeEnrollment)
+	mux.HandleFunc("PATCH /api/execution-nodes/{id}", s.updateExecutionNode)
+	mux.HandleFunc("DELETE /api/execution-nodes/{id}", s.revokeExecutionNode)
+	mux.HandleFunc("POST /api/node/enroll", s.executionNodeEnroll)
+	mux.HandleFunc("POST /api/node/heartbeat", s.executionNodeHeartbeat)
+	mux.HandleFunc("GET /api/node/jobs/next", s.executionNodeNextJob)
+	mux.HandleFunc("POST /api/node/jobs/{id}/result", s.executionNodeJobResult)
 
 	mux.HandleFunc("GET /api/tasks", s.listTasks)
 	mux.HandleFunc("POST /api/tasks", s.createTask)
@@ -2264,6 +2274,7 @@ type createTaskReq struct {
 	StandingIntel *bool `json:"standing_intel,omitempty"`
 	// StandingAgent 常驻意图的执行器 executor_key；空/省略=内置 recon agent。
 	StandingAgent     string `json:"standing_agent,omitempty"`
+	ExecutorNodeID    int64  `json:"executor_node_id,omitempty"`
 	ShareGlobalAssets bool   `json:"share_global_assets"`
 	CoverageEnabled   *bool  `json:"coverage_enabled,omitempty"` // 资产覆盖度功能;省略/null=默认开(true)。false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets。company 关联不受影响。
 	// ScopeEnforcement 任务级授权范围校验开关;省略/null=默认开(true)。false=本任务跳过
@@ -2387,6 +2398,16 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, fmt.Sprintf("Worker 运行数量最多 %d", db.MaxTaskWorkerCount))
 		return
 	}
+	if req.ExecutorNodeID < 0 {
+		writeErr(w, 400, "executor_node_id 无效")
+		return
+	}
+	if req.ExecutorNodeID > 0 {
+		if err := s.m.pg.EnsureUsableExecutionNode(req.ExecutorNodeID); err != nil {
+			writeErr(w, 400, "所选执行节点不存在或已吊销")
+			return
+		}
+	}
 	// 【增强·P-TPL·S13】起 —— planner 提示词三级快照链（K22：手改 prompt > template_id 模板 > 默认模板）。
 	// 解析结果快照进 options.PlannerPrompt → 落 tasks.planner_prompt_override（00 册 D2），
 	// 此后模板改/删/换默认都不影响本任务（D11-b 快照语义）；仍为空 → 运行期走 00 册 A4 链兜底。
@@ -2499,6 +2520,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		PlannerTemplateID: req.PlannerTemplateID, WorkerCount: req.WorkerCount,
 		WorkerPrompt: workerPrompt, WorkerTemplateID: req.WorkerTemplateID,
 		ReviewEnabled: reviewEnabled, AssetMode: assetMode,
+		ExecutorNodeID: req.ExecutorNodeID,
 	})
 	if err != nil {
 		if errors.Is(err, db.ErrTaskCategoryInvalid) || errors.Is(err, db.ErrTaskCategoryNotFound) {

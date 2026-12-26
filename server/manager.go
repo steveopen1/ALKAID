@@ -95,6 +95,7 @@ type Task struct {
 	AssetMode             string `json:"asset_mode"`                        // 【增强·P-REVIEW·D12】资产图模式标签（m04039）
 	StandingIntel         bool   `json:"standing_intel"`                    // 信息收集常驻开关（占 worker 槽位；引擎在意图结算后重排同一条意图）
 	StandingAgent         string `json:"standing_agent,omitempty"`          // 常驻意图执行器 executor_key（空=内置 recon）
+	ExecutorNodeID        int64  `json:"executor_node_id,omitempty"`        // 任务级远程执行节点；0=中心本地
 	// 【增强·P-INTENT·D7】止
 	FirstRunAt          int64                  `json:"first_run_at,omitempty"`
 	DeadlineAt          int64                  `json:"deadline_at,omitempty"`
@@ -1370,6 +1371,7 @@ func taskFromPG(m *Manager, pt *pgdb.Task, store *pgdb.ExplorationStore, ic *int
 		AssetMode:             pt.AssetMode,
 		StandingIntel:         pt.StandingIntel,
 		StandingAgent:         pt.StandingAgent,
+		ExecutorNodeID:        pt.ExecutorNodeID,
 		FirstRunAt:            unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
 		ActiveRunSeconds: pt.ActiveRunSeconds, RunSegmentStartedAt: unixOrZero(pt.RunSegmentStartedAt),
 		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
@@ -1466,6 +1468,9 @@ func (m *Manager) UpdateTaskMetadata(taskID string, patch pgdb.TaskPatch) (*Task
 	}
 	if patch.StandingAgent != nil {
 		task.StandingAgent = updated.StandingAgent
+	}
+	if patch.ExecutorNodeID != nil {
+		task.ExecutorNodeID = updated.ExecutorNodeID
 	}
 	if patch.ScopeEnforcement != nil {
 		task.ScopeEnforcement = updated.ScopeEnforcement

@@ -79,6 +79,11 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 		def.FindingGuidance = ""
 		def.CaseGuidance += historicalFindingReviewGuidance
 	}
+	if RemoteToolRoute != nil {
+		if caller := RemoteToolRoute(ctx, agentKey); caller != nil {
+			out = wrapRemoteTools(ctx, agentKey, out, caller)
+		}
+	}
 	for i, t := range out {
 		out[i] = guardPanic(t)
 	}

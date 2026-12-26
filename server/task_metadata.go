@@ -39,6 +39,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		StandingAgent         *string `json:"standing_agent"`          // 常驻意图执行器 executor_key（''=内置 recon）
 		ScopeEnforcement      *bool   `json:"scope_enforcement"`       // 授权范围校验开关（默认开）
 		WorkerCount           *int    `json:"worker_count"`            // 任务级 Worker 并发（0=跟随全局，1..50）
+		ExecutorNodeID        *int64  `json:"executor_node_id"`        // 任务级执行节点；0=中心本地
 	}
 	if err := decode(r, &request); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -49,13 +50,25 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil && request.StandingAgent == nil && request.ScopeEnforcement == nil && request.WorkerCount == nil {
-		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval、standing_intel、standing_agent、scope_enforcement 或 worker_count")
+	if request.Name == nil && request.Pinned == nil && request.Remark == nil && request.ShareGlobalAssets == nil && request.ReviewAuto == nil && request.ReviewEnabled == nil && request.ModelFallbackApproval == nil && request.StandingIntel == nil && request.StandingAgent == nil && request.ScopeEnforcement == nil && request.WorkerCount == nil && request.ExecutorNodeID == nil {
+		writeErr(w, http.StatusBadRequest, "至少需要提供 name、pinned、remark、share_global_assets、review_auto、review_enabled、model_fallback_approval、standing_intel、standing_agent、scope_enforcement、worker_count 或 executor_node_id")
 		return
 	}
 	if request.WorkerCount != nil && (*request.WorkerCount < 0 || *request.WorkerCount > db.MaxTaskWorkerCount) {
 		writeErr(w, http.StatusBadRequest, fmt.Sprintf("worker_count 必须在 0 到 %d 之间", db.MaxTaskWorkerCount))
 		return
+	}
+	if request.ExecutorNodeID != nil {
+		if *request.ExecutorNodeID < 0 {
+			writeErr(w, http.StatusBadRequest, "executor_node_id 无效")
+			return
+		}
+		if *request.ExecutorNodeID > 0 {
+			if err := s.m.pg.EnsureUsableExecutionNode(*request.ExecutorNodeID); err != nil {
+				writeErr(w, http.StatusBadRequest, "所选执行节点不存在或已吊销")
+				return
+			}
+		}
 	}
 	if request.Name != nil {
 		name := strings.TrimSpace(*request.Name)
@@ -129,7 +142,7 @@ func (s *Server) updateTaskMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 		request.StandingAgent = &trimmed
 	}
-	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel, StandingAgent: request.StandingAgent, ScopeEnforcement: request.ScopeEnforcement, WorkerCount: request.WorkerCount})
+	task, err := s.m.UpdateTaskMetadata(taskID, db.TaskPatch{Name: request.Name, Pinned: request.Pinned, Remark: request.Remark, ShareGlobalAssets: request.ShareGlobalAssets, ReviewAuto: request.ReviewAuto, ReviewEnabled: request.ReviewEnabled, ModelFallbackApproval: request.ModelFallbackApproval, StandingIntel: request.StandingIntel, StandingAgent: request.StandingAgent, ScopeEnforcement: request.ScopeEnforcement, WorkerCount: request.WorkerCount, ExecutorNodeID: request.ExecutorNodeID})
 	if err != nil {
 		writeErrRedacted(w, http.StatusInternalServerError, err.Error())
 		return

@@ -49,6 +49,8 @@ import type {
   CredentialTrafficDetail,
   DeleteTaskOptions,
   DeleteTaskResult,
+  ExecutionNode,
+  ExecutionNodeEnrollment,
   Edge,
   Enrichment,
   EvidenceBodyPreview,
@@ -269,6 +271,7 @@ export const tasksApi = {
     workerPrompt?: string; // Worker 提示词全文快照；优先于 workerTemplateId
     workerTemplateId?: number; // Worker 模板 id：创建时保存正文快照
     workerCount?: number; // 任务级 worker 池：0=跟随全局，1~16 专属
+    executorNodeId?: number; // 任务级远程执行节点；0/省略=中心本地
     reviewEnabled?: boolean; // 【增强·P-REVIEW·D2c】任务级意图审核总开关（m04034；默认关）
     assetMode?: string; // 【增强·P-REVIEW·D12】资产图模式（m04039；空=分类带出）
     // 【增强·P-INTENT·U1】止
@@ -308,6 +311,7 @@ export const tasksApi = {
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。
       worker_template_id: input.workerTemplateId || undefined,
       worker_count: input.workerCount ?? 0,
+      executor_node_id: input.executorNodeId ?? 0,
       review_enabled: input.reviewEnabled ?? false, // 【增强·P-REVIEW·D2c】
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。
       asset_mode: input.assetMode || undefined, // 【增强·P-REVIEW·D12】
@@ -368,6 +372,7 @@ export const tasksApi = {
       standing_agent?: string; // 常驻意图执行器 executor_key（''=内置 recon）
       scope_enforcement?: boolean; // 授权范围校验开关（默认开；false=本任务跳过范围拦截）
       worker_count?: number; // 任务级 Worker 并发（0=跟随全局，1..50）；运行中修改实时生效
+      executor_node_id?: number; // 任务级远程执行节点；0=中心本地
     },
   ) => patch<Task>(`/tasks/${id}`, input),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),
@@ -388,6 +393,10 @@ export const tasksApi = {
   setStallPolicy: (id: string, input: { mode: string; min_minutes: number; min_rounds: number }) =>
     put<StallPolicyConfig>(`/tasks/${id}/stall-policy`, input),
   createTaskCategory: (name: string) => post<TaskCategory>("/task-categories", { name }),
+  executionNodes: () => get<{ nodes: ExecutionNode[] }>("/execution-nodes").then((r) => arr(r.nodes)),
+  createExecutionNodeEnrollment: (input: { name?: string; labels?: string[] }) =>
+    post<ExecutionNodeEnrollment>("/execution-nodes/enrollments", { name: input.name ?? "", labels: input.labels ?? [] }),
+  revokeExecutionNode: (id: number) => del<{ ok: boolean }>(`/execution-nodes/${id}`),
   renameTaskCategory: (
     id: number,
     input:

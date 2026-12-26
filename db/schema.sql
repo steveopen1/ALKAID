@@ -2385,3 +2385,62 @@ CREATE TABLE IF NOT EXISTS finding_repro_jobs (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_repro_jobs_run ON finding_repro_jobs(run_id) WHERE run_id <> '';
 CREATE INDEX IF NOT EXISTS idx_repro_jobs_finding ON finding_repro_jobs(finding_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_repro_jobs_active ON finding_repro_jobs(status) WHERE status IN ('queued','running');
+
+-- ═══ ALKAID Edge Runner：出站执行节点、配对码与远程工具作业 ═══
+CREATE TABLE IF NOT EXISTS execution_nodes (
+    id              BIGSERIAL PRIMARY KEY,
+    name            TEXT NOT NULL DEFAULT '',
+    hostname        TEXT NOT NULL DEFAULT '',
+    os              TEXT NOT NULL DEFAULT '',
+    arch            TEXT NOT NULL DEFAULT '',
+    version         TEXT NOT NULL DEFAULT '',
+    labels          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    capabilities    JSONB NOT NULL DEFAULT '[]'::jsonb,
+    max_concurrency INT NOT NULL DEFAULT 4 CHECK (max_concurrency BETWEEN 1 AND 64),
+    token_hash      TEXT NOT NULL UNIQUE,
+    last_seen_at    TIMESTAMPTZ,
+    revoked_at      TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_execution_nodes_active ON execution_nodes(id) WHERE revoked_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS execution_node_enrollments (
+    id         BIGSERIAL PRIMARY KEY,
+    code_hash  TEXT NOT NULL UNIQUE,
+    name       TEXT NOT NULL DEFAULT '',
+    labels     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_execution_enrollments_expiry ON execution_node_enrollments(expires_at);
+
+CREATE TABLE IF NOT EXISTS execution_jobs (
+    id                BIGSERIAL PRIMARY KEY,
+    node_id           BIGINT NOT NULL REFERENCES execution_nodes(id) ON DELETE CASCADE,
+    task_id           BIGINT NOT NULL,
+    intent_id         BIGINT NOT NULL DEFAULT 0,
+    agent_key         TEXT NOT NULL DEFAULT '',
+    tool_name         TEXT NOT NULL,
+    tool_use_id       TEXT NOT NULL DEFAULT '',
+    input             JSONB NOT NULL,
+    working_dir       TEXT NOT NULL DEFAULT '',
+    max_output_chars  INT NOT NULL DEFAULT 0,
+    status            TEXT NOT NULL DEFAULT 'queued'
+                      CHECK (status IN ('queued','running','succeeded','failed','cancelled')),
+    lease_id          TEXT NOT NULL DEFAULT '',
+    lease_expires_at  TIMESTAMPTZ,
+    cancel_requested  BOOLEAN NOT NULL DEFAULT false,
+    attempts          INT NOT NULL DEFAULT 0,
+    result_output     TEXT NOT NULL DEFAULT '',
+    result_is_error   BOOLEAN NOT NULL DEFAULT false,
+    error             TEXT NOT NULL DEFAULT '',
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at        TIMESTAMPTZ,
+    finished_at       TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_execution_jobs_claim ON execution_jobs(node_id, id) WHERE status='queued';
+CREATE INDEX IF NOT EXISTS idx_execution_jobs_running ON execution_jobs(node_id) WHERE status='running';
+CREATE INDEX IF NOT EXISTS idx_execution_jobs_task ON execution_jobs(task_id, id DESC);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS executor_node_id BIGINT REFERENCES execution_nodes(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_tasks_executor_node ON tasks(executor_node_id) WHERE executor_node_id IS NOT NULL;

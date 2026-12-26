@@ -53,6 +53,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -61,7 +62,7 @@ import { api } from "@/lib/api";
 import { HttpError } from "@/lib/api/http";
 import { defaultTabFor } from "@/lib/task-detail-tab";
 import { MAX_TASK_WORKER_COUNT, parseWorkerCountInput } from "@/lib/types";
-import type { LLMProfile, Task, TaskTimer } from "@/lib/types";
+import type { ExecutionNode, LLMProfile, Task, TaskTimer } from "@/lib/types";
 import { cn, fmtDuration } from "@/lib/utils";
 
 import { AssetsTab } from "./_tabs/assets-tab";
@@ -287,7 +288,16 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
 function TaskWorkerControl({ task, onUpdated }: { task: Task; onUpdated: (task: Task) => void }) {
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState(String(task.worker_count ?? 0));
+  const [nodeID, setNodeID] = React.useState(String(task.executor_node_id ?? 0));
+  const [nodes, setNodes] = React.useState<ExecutionNode[]>([]);
   const [saving, setSaving] = React.useState(false);
+  React.useEffect(() => {
+    let alive = true;
+    void api.executionNodes().then((list) => { if (alive) setNodes(list); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const selectedNode = task.executor_node_id ? nodes.find((node) => node.id === task.executor_node_id) : null;
+  const nodeLabel = task.executor_node_id ? selectedNode?.name || `节点 #${task.executor_node_id}` : "本地执行";
   const actual = task.worker_actual_count;
   const target = task.worker_target_count;
   const draining = actual !== undefined && target !== undefined && actual > target;
@@ -301,10 +311,10 @@ function TaskWorkerControl({ task, onUpdated }: { task: Task; onUpdated: (task: 
     }
     setSaving(true);
     try {
-      const updated = await api.updateTask(task.id, { worker_count: count });
+      const updated = await api.updateTask(task.id, { worker_count: count, executor_node_id: Number(nodeID) || 0 });
       onUpdated(updated);
       setOpen(false);
-      toast.success("Worker 并发已更新");
+      toast.success("执行设置已更新");
     } catch (error) {
       toast.error(`更新失败：${(error as Error).message}`);
     } finally {
@@ -317,22 +327,28 @@ function TaskWorkerControl({ task, onUpdated }: { task: Task; onUpdated: (task: 
       <span className="tabular-nums" title="存活 worker 循环 / 目标槽位">
         Worker {actual ?? "—"}/{target ?? "—"}
       </span>
+      <span className="hidden max-w-32 truncate sm:inline" title={`工具执行节点：${nodeLabel}`}>
+        · {nodeLabel}
+      </span>
       <Popover
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (next) setDraft(String(task.worker_count ?? 0));
+          if (next) {
+            setDraft(String(task.worker_count ?? 0));
+            setNodeID(String(task.executor_node_id ?? 0));
+          }
         }}
       >
         <PopoverTrigger asChild>
           <Button size="sm" variant="outline" className="h-7 text-xs">
-            调整并发
+            执行设置
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[min(25rem,calc(100vw-2rem))] gap-4 p-4">
           <PopoverHeader>
-            <PopoverTitle>调整 Worker 并发</PopoverTitle>
-            <PopoverDescription>运行中修改即时生效：新增槽位立即开跑，缩减等待当前意图完成后退出。</PopoverDescription>
+            <PopoverTitle>执行设置</PopoverTitle>
+            <PopoverDescription>Worker 并发与工具执行节点。远程节点只执行工具，规划、模型调用和漏洞记录仍在中心。</PopoverDescription>
           </PopoverHeader>
           <form onSubmit={save} className="space-y-3">
             <div className="space-y-2">
@@ -349,6 +365,25 @@ function TaskWorkerControl({ task, onUpdated }: { task: Task; onUpdated: (task: 
               />
             </div>
             {draining && <p className="text-xs text-amber-600">有 Worker 正在等待当前意图收尾后退出。</p>}
+            <div className="space-y-2">
+              <Label htmlFor="task-executor-node">执行工具节点</Label>
+              <Select value={nodeID} onValueChange={setNodeID}>
+                <SelectTrigger id="task-executor-node" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">本地（中心执行）</SelectItem>
+                  {nodes.filter((node) => !node.revoked).map((node) => (
+                    <SelectItem key={node.id} value={String(node.id)}>
+                      {node.name || `节点 #${node.id}`} · {node.online ? "在线" : "离线"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-muted-foreground text-xs">
+                下一轮工具调用生效。Bash、读文件、写文件、编辑文件、列目录等工具在该节点执行；已运行的工具调用不会迁移。
+              </p>
+            </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)} disabled={saving}>
                 取消

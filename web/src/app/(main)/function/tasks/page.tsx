@@ -158,6 +158,7 @@ import type {
   Company,
   DeleteTaskOptions,
   DeleteTaskResult,
+  ExecutionNode,
   LLMProfile,
   PlannerTemplate, // 【增强·P-REVIEW·D12】分类预设模板下拉
   ScheduleInput,
@@ -3751,6 +3752,8 @@ function CreateTaskSheet({
   const [workerTemplateID, setWorkerTemplateID] = React.useState<number | null>(null);
   const [workerPrompt, setWorkerPrompt] = React.useState("");
   const [workerCount, setWorkerCount] = React.useState(""); // 任务级 worker 数输入态；''=0=跟随全局默认
+  const [executorNodes, setExecutorNodes] = React.useState<ExecutionNode[]>([]);
+  const [executorNodeId, setExecutorNodeId] = React.useState("0");
   // 【增强·P-TPL·U2】止
   // 【增强·P-INTENT·U2】起 —— 种子意图预选执行器（K23 opt-in，默认 worker；m00973：种子不送审，选中即直发）
   const [preAgent, setPreAgent] = React.useState("");
@@ -3790,6 +3793,10 @@ function CreateTaskSheet({
       .companies()
       .then(setCompanies)
       .catch(() => setCompanies([]));
+    api
+      .executionNodes()
+      .then(setExecutorNodes)
+      .catch(() => setExecutorNodes([]));
   }, []);
 
   // pickFiles uploads the chosen files into this draft's staging dir and appends their
@@ -3869,6 +3876,7 @@ function CreateTaskSheet({
         reviewEnabled, // 【增强·P-REVIEW·D2c】
         shareGlobalAssets,
         workerCount: workerCountNum,
+        executorNodeId: Number(executorNodeId) || 0,
         schedule: scheduleEnabled ? { ...schedule, task_ids: [] } : undefined,
         interceptRules: interceptRules
           .map((r) => ({ ...r, pattern: r.pattern.trim() }))
@@ -3895,6 +3903,7 @@ function CreateTaskSheet({
       setWorkerTemplateID(null);
       setWorkerPrompt("");
       setWorkerCount("");
+      setExecutorNodeId("0");
       // 【增强·P-TPL·U2】止
       setReviewEnabled(false); // 【增强·P-REVIEW·D2c】
       setAssetMode("pentest"); // 【增强·P-REVIEW·D12】
@@ -4131,6 +4140,27 @@ function CreateTaskSheet({
                 <span className="text-muted-foreground ml-auto text-xs font-normal">并发 · 超时 · 心跳 · 首个意图 · 常驻</span>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-5 pt-5">
+                <div className="grid gap-2">
+                  <Label htmlFor="task-executor-node">执行工具节点</Label>
+                  <Select value={executorNodeId} onValueChange={setExecutorNodeId}>
+                    <SelectTrigger id="task-executor-node" className="w-full sm:w-80">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">本地（中心执行）</SelectItem>
+                      {executorNodes
+                        .filter((node) => !node.revoked)
+                        .map((node) => (
+                          <SelectItem key={node.id} value={String(node.id)}>
+                            {node.name || `节点 #${node.id}`} · {node.online ? "在线" : "离线"}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-muted-foreground text-xs">
+                    默认本地执行。选择远程节点后，Bash、文件读写、编辑、列目录等工具在节点执行；规划、模型调用、漏洞记录和报告仍在中心完成。
+                  </p>
+                </div>
                 <div className="grid gap-2">
                   <Label htmlFor="worker-count">Worker 运行数量（可选）</Label>
                   <Input

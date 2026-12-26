@@ -107,7 +107,8 @@ type Task struct {
 	// 跑完由引擎重排（有次数上限）。它占普通 worker 槽位、受 worker 数统筹，不额外开通道。
 	StandingIntel bool `json:"standing_intel"`
 	// StandingAgent 是常驻意图的执行器 executor_key；空=内置 recon agent。
-	StandingAgent string `json:"standing_agent,omitempty"`
+	StandingAgent  string `json:"standing_agent,omitempty"`
+	ExecutorNodeID int64  `json:"executor_node_id,omitempty"`
 	// ScopeEnforcement 任务级「授权范围校验」开关（默认 true）。
 	// false = 该任务跳过 scope 校验（命令级/代理层/受管工具/重放），用于临时靶场等
 	// 不需要范围约束的场景。只是不做拦截，task_scope 条目仍保留（仍可用作覆盖度分母）。
@@ -310,7 +311,8 @@ type TaskCreateOptions struct {
 	InterceptRules []TaskInterceptRuleInput
 	// 【增强·P-INTENT·D7】起 —— TaskCreateOptions 五新字段（00 册 D7；pre_agent 种子 executor + planner 快照/模板 + worker 池）
 	// PreAgent 种子意图 executor_key（01 册 S10：种子落 open 时写 payload.executor；空=默认 worker）。
-	PreAgent string
+	PreAgent       string
+	ExecutorNodeID int64
 	// PlannerPrompt 提示词全文快照（与 PlannerTemplateID 同传时本字段优先，K22）。
 	PlannerPrompt string
 	// PlannerTemplateID 仅选模板 id：建任务时取正文试渲染后【快照】进 PlannerPromptOverride（03 册 S13）。
@@ -425,11 +427,12 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 		ReviewEnabled:         opts.ReviewEnabled,
 		ReviewAuto:            opts.ReviewAuto,
 		AssetMode:             opts.AssetMode,
+		ExecutorNodeID:        opts.ExecutorNodeID,
 	}
 	if err := tx.QueryRow(`
-INSERT INTO tasks(name, remark, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, plan_heartbeat_seconds, coverage_enabled, share_global_assets, worker_count, planner_prompt_override, worker_prompt_override, review_enabled, asset_mode, review_auto, scope_enforcement, no_result_seconds, no_result_min_findings, no_result_min_severity)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
-RETURNING id, status, paused, created_at`, opts.Name, opts.Remark, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled, opts.ShareGlobalAssets, opts.WorkerCount, opts.PlannerPrompt, opts.WorkerPrompt, opts.ReviewEnabled, opts.AssetMode, opts.ReviewAuto, scopeEnforcement, opts.NoResultSeconds, opts.NoResultMinFindings, opts.NoResultMinSeverity).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
+INSERT INTO tasks(name, remark, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, plan_heartbeat_seconds, coverage_enabled, share_global_assets, worker_count, planner_prompt_override, worker_prompt_override, review_enabled, asset_mode, review_auto, scope_enforcement, no_result_seconds, no_result_min_findings, no_result_min_severity, executor_node_id)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,NULLIF($22::bigint,0))
+RETURNING id, status, paused, created_at`, opts.Name, opts.Remark, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled, opts.ShareGlobalAssets, opts.WorkerCount, opts.PlannerPrompt, opts.WorkerPrompt, opts.ReviewEnabled, opts.AssetMode, opts.ReviewAuto, scopeEnforcement, opts.NoResultSeconds, opts.NoResultMinFindings, opts.NoResultMinSeverity, opts.ExecutorNodeID).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
 		return nil, err
 	}
 	// 【增强·P-INTENT·D7】内网派发：分发目标资产登记（唯一键防跨父任务/并发的同资产重复派发）。
@@ -582,11 +585,11 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 const taskCols = `id, COALESCE(name,''), remark, category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,60), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0), COALESCE(standing_intel,false), COALESCE(standing_agent, ''), COALESCE(scope_enforcement,true), no_result_seconds, no_result_min_findings, no_result_min_severity, no_result_base_seconds, no_result_checked_at, stop_reason` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
+description, goal, exploration_id, status, paused, COALESCE(pause_reason,''), queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,60), COALESCE(coverage_enabled,true), share_global_assets, first_run_at, deadline_at, COALESCE(active_run_seconds,0), run_segment_started_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest'), COALESCE(model_fallback_approval,false), scheduled_at, COALESCE(scheduled_action,''), COALESCE(exploration_policy,'balanced'), COALESCE(untested_min_count,0), COALESCE(untested_pct,0), COALESCE(stale_minutes,0), COALESCE(dry_run_streak,0), COALESCE(standing_intel,false), COALESCE(standing_agent, ''), COALESCE(scope_enforcement,true), no_result_seconds, no_result_min_findings, no_result_min_severity, no_result_base_seconds, no_result_checked_at, stop_reason, COALESCE(executor_node_id,0)` // 【增强·P-TPL·D2】尾部追加两列【增强·P-REVIEW·D2b】再追加 review_auto【增强·P-REVIEW·D2c】再追加 review_enabled【增强·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak, &t.StandingIntel, &t.StandingAgent, &t.ScopeEnforcement, &t.NoResultSeconds, &t.NoResultMinFindings, &t.NoResultMinSeverity, &t.NoResultBaseSeconds, &t.NoResultCheckedAt, &t.StopReason); err != nil { // 【增强·P-TPL·D2】尾部追加两个 Scan 目标【增强·P-REVIEW·D2b】再追加 ReviewAuto【增强·P-REVIEW·D2c】再追加 ReviewEnabled【增强·P-REVIEW·D12】再追加 AssetMode
+	if err := sc.Scan(&t.ID, &t.Name, &t.Remark, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.PauseReason, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.ShareGlobalAssets, &t.FirstRunAt, &t.DeadlineAt, &t.ActiveRunSeconds, &t.RunSegmentStartedAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode, &t.ModelFallbackApproval, &t.ScheduledAt, &t.ScheduledAction, &t.ExplorationPolicy, &t.UntestedMinCount, &t.UntestedPct, &t.StaleMinutes, &t.DryRunStreak, &t.StandingIntel, &t.StandingAgent, &t.ScopeEnforcement, &t.NoResultSeconds, &t.NoResultMinFindings, &t.NoResultMinSeverity, &t.NoResultBaseSeconds, &t.NoResultCheckedAt, &t.StopReason, &t.ExecutorNodeID); err != nil { // 【增强·P-TPL·D2】尾部追加两个 Scan 目标【增强·P-REVIEW·D2b】再追加 ReviewAuto【增强·P-REVIEW·D2c】再追加 ReviewEnabled【增强·P-REVIEW·D12】再追加 AssetMode
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -680,6 +683,8 @@ type TaskPatch struct {
 	ScopeEnforcement *bool
 	// WorkerCount 任务级 Worker 并发数（0=跟随全局，上限 MaxTaskWorkerCount）。
 	WorkerCount *int
+	// ExecutorNodeID 任务级远程执行节点；0 或 nil 表示中心本地执行。
+	ExecutorNodeID *int64
 }
 
 // UpdateTask applies a partial metadata/visibility mutation and returns the updated row.
@@ -696,6 +701,10 @@ func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	if patch.StandingAgent != nil {
 		standingAgent = *patch.StandingAgent
 	}
+	executorNodeID := int64(0)
+	if patch.ExecutorNodeID != nil {
+		executorNodeID = *patch.ExecutorNodeID
+	}
 	task, err := scanTask(d.QueryRow(`UPDATE tasks SET
 	name = CASE WHEN $2::boolean THEN $3 ELSE name END,
 	remark = CASE WHEN $5::boolean THEN $6 ELSE remark END,
@@ -711,9 +720,10 @@ func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	standing_agent = CASE WHEN $16::boolean THEN $17 ELSE standing_agent END,
 	scope_enforcement = CASE WHEN $18::boolean THEN $19 ELSE scope_enforcement END,
 	worker_count = COALESCE($20::integer, worker_count),
-	share_global_assets = COALESCE($7::boolean, share_global_assets)
+	share_global_assets = COALESCE($7::boolean, share_global_assets),
+	executor_node_id = CASE WHEN $21::boolean THEN NULLIF($22::bigint,0) ELSE executor_node_id END
 WHERE id=$1 AND deleted_at IS NULL
-RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval, patch.StandingIntel != nil, patch.StandingIntel, patch.StandingAgent != nil, standingAgent, patch.ScopeEnforcement != nil, patch.ScopeEnforcement, patch.WorkerCount))
+RETURNING `+taskCols, id, patch.Name != nil, patch.Name, patch.Pinned, patch.Remark != nil, patch.Remark, patch.ShareGlobalAssets, patch.ReviewAuto != nil, patch.ReviewAuto, patch.ReviewEnabled != nil, patch.ReviewEnabled, patch.ModelFallbackApproval != nil, patch.ModelFallbackApproval, patch.StandingIntel != nil, patch.StandingIntel, patch.StandingAgent != nil, standingAgent, patch.ScopeEnforcement != nil, patch.ScopeEnforcement, patch.WorkerCount, patch.ExecutorNodeID != nil, executorNodeID))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

@@ -1,0 +1,17 @@
+FROM golang:1.26-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY third_party/norma/go.mod third_party/norma/go.sum ./third_party/norma/
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alkaid-node ./cmd/alkaid-node
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates bash curl python3 jq \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/alkaid-node /usr/local/bin/alkaid-node
+WORKDIR /data
+VOLUME ["/data"]
+ENTRYPOINT ["alkaid-node"]
+CMD ["run", "--config", "/data/config.json", "--workdir", "/data/workspace"]

@@ -93,7 +93,8 @@ type TaskDTO struct {
 	NoResultMinFindings int                `json:"no_result_min_findings"`
 	NoResultMinSeverity string             `json:"no_result_min_severity"`
 	StopReason          string             `json:"stop_reason"`
-	StandingAgent       string             `json:"standing_agent,omitempty"` // 常驻意图执行器 executor_key（空=内置 recon）
+	StandingAgent       string             `json:"standing_agent,omitempty"`   // 常驻意图执行器 executor_key（空=内置 recon）
+	ExecutorNodeID      int64              `json:"executor_node_id,omitempty"` // 任务级远程执行节点；0=中心本地
 	ShareGlobalAssets   bool               `json:"share_global_assets"`
 	WorkerCount         int                `json:"worker_count"`        // 本任务 Worker 数;0=用全局默认
 	WorkerActualCount   int                `json:"worker_actual_count"` // 存活 worker 循环数（含等待收尾的）
@@ -208,6 +209,7 @@ func taskDTO(t *Task, status string) TaskDTO {
 		StopReason:           t.StopReason,
 		ScopeEnforcement:     t.ScopeEnforcement,
 		StandingAgent:        t.StandingAgent,
+		ExecutorNodeID:       t.ExecutorNodeID,
 		PlanHeartbeatSeconds: t.PlanHeartbeatSeconds,
 	}
 }

@@ -37,6 +37,7 @@ import {
   Radio,
   Repeat,
   ScrollText,
+  Server,
   Settings2,
   ShieldAlert,
   ShieldCheck,
@@ -220,11 +221,12 @@ export const systemModule: GlobalModule = {
   label: "系统",
   icon: Settings2,
   href: "/system/settings",
-  match: ["/system/settings", "/system/notify"],
+  match: ["/system/settings", "/system/notify", "/system/execution-nodes"],
   sections: [
     {
       items: [
         { id: "settings", title: "系统配置", url: "/system/settings", icon: Settings2 },
+        { id: "execution-nodes", title: "执行节点", url: "/system/execution-nodes", icon: Server },
         { id: "notify", title: "通知推送", url: "/system/notify", icon: BellRing },
       ],
     },

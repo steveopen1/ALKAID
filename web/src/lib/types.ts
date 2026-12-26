@@ -31,6 +31,7 @@ export interface Task {
   id: string;
   remark?: string;
   worker_count?: number; // 本任务 Worker 数;0/缺省=用全局默认;1~50=任务级专属池
+  executor_node_id?: number; // 任务级远程执行节点;0/缺省=中心本地
   worker_actual_count?: number; // 存活 worker 循环数（含等待收尾的）
   worker_target_count?: number; // 目标 worker 槽位数
   plan_heartbeat_seconds?: number; // 实际生效的 planner 心跳间隔(秒)；后端已归一，恒 >=15
@@ -2975,4 +2976,27 @@ export interface AnnualReport {
   arsenal: AnnualArsenalStats;
   traffic: AnnualTrafficStats;
   rhythm: AnnualRhythmStats;
+}
+
+export interface ExecutionNode {
+  id: number;
+  name: string;
+  hostname: string;
+  os: string;
+  arch: string;
+  version: string;
+  labels: string[];
+  capabilities: string[];
+  max_concurrency: number;
+  online: boolean;
+  revoked: boolean;
+  active_jobs: number;
+  last_seen_at?: string;
+  created_at: string;
+}
+
+export interface ExecutionNodeEnrollment {
+  code: string;
+  expires_at: string;
+  heartbeat_secs: number;
 }
